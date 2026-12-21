@@ -50,6 +50,7 @@ export function SnowTerrainMesh({
     track,
     trackJoins,
     hiddenSides = 0,
+    snowSkirts = false,
     blockId,
     terrainOrigin,
     terrainRotation = 0,
@@ -61,6 +62,7 @@ export function SnowTerrainMesh({
     track?: 'flat' | 'ramp';
     trackJoins?: number;
     hiddenSides?: number;
+    snowSkirts?: boolean;
     blockId: string;
     terrainOrigin: [number, number, number];
     terrainRotation?: number;
@@ -116,7 +118,7 @@ export function SnowTerrainMesh({
         minCoverage,
         localCoverReached,
         lift: groundSnowLift,
-        verticalTop: track !== undefined ? true : undefined,
+        terrainTint: track !== undefined,
     });
     const snowMaterial = useMemo(() => {
         if (!surface.enabled || !integratedSource) return undefined;
@@ -149,6 +151,7 @@ export function SnowTerrainMesh({
                           hiddenSides,
                           track,
                           trackJoins,
+                          snowSkirts,
                       )
                     : hideSnowTileSides(geometry, hiddenSides)
             }
@@ -159,7 +162,7 @@ export function SnowTerrainMesh({
                     <SnowOverlay
                         geometry={geometry}
                         minCoverage={minCoverage}
-                        hiddenTerrainSides={hiddenSides}
+                        hiddenTerrainSides={snowSkirts ? 0 : hiddenSides}
                         {...getSnowTileOverlayPreset(track !== undefined)}
                     />
                 </group>

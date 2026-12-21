@@ -5,9 +5,9 @@ import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import { SnowTile } from './BlockSnow';
 import { dryGroundBaseColor } from './dryGroundPalette';
 import {
-    groundSurfaceColors,
     useGroundPatchMaterial,
     useGroundPatchStandardMaterial,
 } from './helpers/groundPatchMaterial';
@@ -158,36 +158,12 @@ export function BlockSandReverseCorner({
     );
 }
 
-export function BlockSnowReverseCorner({
-    stack,
-    block,
-    rotation,
-}: EntityInstanceProps) {
+export function BlockSnowReverseCorner(props: EntityInstanceProps) {
     const { nodes } = useGameGLTF('BlockTerrainReverseCorner');
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
-    const currentStackHeight = useStackHeight(stack, block);
-    const snowMaterial = useGroundPatchStandardMaterial({
-        color: groundSurfaceColors.snow,
-        metalness: 0,
-        roughness: 0.8,
-        surface: 'snow',
-    });
-
     return (
-        <animated.group
-            position={stack.position.clone().setY(currentStackHeight + 0.2)}
-            rotation={animatedRotation as unknown as [number, number, number]}
-        >
-            <mesh
-                castShadow
-                receiveShadow
-                geometry={nodes.Block_Sand_Reverse_Corner_1.geometry}
-                material={snowMaterial}
-            />
-            <SnowOverlay
-                geometry={nodes.Block_Sand_Reverse_Corner_1.geometry}
-                {...snowPresets.snowReverseCorner}
-            />
-        </animated.group>
+        <SnowTile
+            {...props}
+            geometry={nodes.Block_Sand_Reverse_Corner_1.geometry}
+        />
     );
 }

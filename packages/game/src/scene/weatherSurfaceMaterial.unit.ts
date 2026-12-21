@@ -15,6 +15,7 @@ import {
     localSnowCoverStyle,
 } from '../snow/localSnowCover';
 import { snowCoverRules } from '../snow/snowCoverRules';
+import { snowPresets } from '../snow/snowPresets';
 import {
     getCloudShadowAttenuationMaterialUniforms,
     retainCloudShadowAttenuationMaterial,
@@ -601,6 +602,35 @@ test('snow-only flat shading retains the custom world-normal fallback', () => {
     );
 
     material.dispose();
+    source.dispose();
+});
+
+test('snow tiles and tracks lift alike but only tracks read the painted grooves', () => {
+    const source = new MeshStandardMaterial();
+    const keys = new Set<string>();
+    for (const terrainTint of [false, true]) {
+        const material = createIntegratedWeatherSurfaceMaterial(source, {
+            rain: { ...options.rain, enabled: false },
+            snow: { ...options.snow, ...snowPresets.snow, terrainTint },
+        });
+        const shader = shaderFixture();
+        Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
+        assert.match(
+            shader.vertexShader,
+            /grediceSnowOnTop \? 1\.0 : grediceSnowSideFactor/,
+        );
+        assert.equal(
+            shader.vertexShader.includes('aSnowTerrainTint'),
+            terrainTint,
+        );
+        assert.equal(
+            shader.fragmentShader.includes('vGrediceSnowTerrainTint'),
+            terrainTint,
+        );
+        keys.add(material.customProgramCacheKey());
+        material.dispose();
+    }
+    assert.equal(keys.size, 2);
     source.dispose();
 });
 

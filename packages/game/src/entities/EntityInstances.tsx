@@ -559,6 +559,20 @@ export function EntityInstances({
         renderStableChunksAsMergedGeometry: true,
     };
 
+    // Snow tiles, including ramps and both corners, lift straight up as
+    // one surface. The slope's open edges need only vertical skirts.
+    const snowTileProps = {
+        ...mergedTerrainChunkProps,
+        ...commonSnowProps,
+        staticOpaqueCacheGroup: 'base-terrain',
+        groundPatch: 'snow',
+        weatherSurface: 'base-ground',
+        yOffset: 0.2,
+        material: () => snowMaterial,
+        snow: snowPresets.snowTile,
+        snowLift: groundSnowLift,
+    } satisfies Partial<EntityInstancesAssetBlockProps>;
+
     const content = (
         <EntityBlockInstanceIndexContext.Provider
             value={entityBlockInstanceIndex}
@@ -776,76 +790,33 @@ export function EntityInstances({
                         assetName="BlockSand"
                         stacks={stacks}
                         name={name}
-                        staticOpaqueCacheGroup="base-terrain"
-                        groundPatch="snow"
-                        weatherSurface="base-ground"
-                        yOffset={0.2}
-                        geometry={(gltf) => gltf.nodes.Block_Sand_1.geometry}
-                        material={() => snowMaterial}
-                        snow={snowPresets.snow}
-                        snowLift={groundSnowLift}
-                        // A closed flat tile's walls rise with the top.
                         snowSkirts={false}
-                        {...mergedTerrainChunkProps}
-                        {...commonSnowProps}
+                        geometry={(gltf) => gltf.nodes.Block_Sand_1.geometry}
+                        {...snowTileProps}
                     />
                 ))}
                 <EntityInstancesAssetBlock
                     assetName="BlockSandAngle"
                     stacks={stacks}
                     name="Block_Snow_Angle"
-                    staticOpaqueCacheGroup="base-terrain"
-                    groundPatch="snow"
-                    yOffset={0.2}
-                    geometry={(gltf) =>
-                        bridgeWeatherCreases(
-                            gltf.nodes.Block_Sand_Angle_1.geometry,
-                        )
-                    }
-                    material={() => snowMaterial}
-                    weatherSurface="base-ground"
-                    snow={snowPresets.snow}
-                    snowLift={0.003}
-                    {...mergedTerrainChunkProps}
-                    {...commonSnowProps}
+                    geometry={(gltf) => gltf.nodes.Block_Sand_Angle_1.geometry}
+                    {...snowTileProps}
                 />
                 <EntityInstancesAssetBlock
                     assetName="BlockTerrainCorner"
                     stacks={stacks}
                     name="Block_Snow_Corner"
-                    staticOpaqueCacheGroup="base-terrain"
-                    groundPatch="snow"
-                    yOffset={0.2}
-                    geometry={(gltf) =>
-                        bridgeWeatherCreases(
-                            gltf.nodes.Block_Sand_Corner_1.geometry,
-                        )
-                    }
-                    material={() => snowMaterial}
-                    weatherSurface="base-ground"
-                    snow={snowPresets.snow}
-                    snowLift={0.003}
-                    {...mergedTerrainChunkProps}
-                    {...commonSnowProps}
+                    geometry={(gltf) => gltf.nodes.Block_Sand_Corner_1.geometry}
+                    {...snowTileProps}
                 />
                 <EntityInstancesAssetBlock
                     assetName="BlockTerrainReverseCorner"
                     stacks={stacks}
                     name="Block_Snow_Reverse_Corner"
-                    staticOpaqueCacheGroup="base-terrain"
-                    groundPatch="snow"
-                    yOffset={0.2}
                     geometry={(gltf) =>
-                        bridgeWeatherCreases(
-                            gltf.nodes.Block_Sand_Reverse_Corner_1.geometry,
-                        )
+                        gltf.nodes.Block_Sand_Reverse_Corner_1.geometry
                     }
-                    material={() => snowMaterial}
-                    weatherSurface="base-ground"
-                    snow={snowPresets.snow}
-                    snowLift={0.003}
-                    {...mergedTerrainChunkProps}
-                    {...commonSnowProps}
+                    {...snowTileProps}
                 />
                 {renderDetails && (
                     <AutumnEntityLeaves
