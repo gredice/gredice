@@ -38,6 +38,9 @@ export type DecodedRedisCacheValue =
 
 type EncodeRedisCacheValueOptions = {
     maxStoredBytes: number;
+    // Optional earlier compression keeps existing readers compatible. Only
+    // use the Brotli envelope when it actually saves bytes.
+    compressAboveBytes?: number;
     maxUncompressedBytes?: number;
 };
 
@@ -125,7 +128,15 @@ export function encodeRedisCacheValue(
     const plainPayload = JSON.stringify(plainEnvelope);
     const sourceBytes = Buffer.byteLength(plainPayload);
 
-    if (sourceBytes <= options.maxStoredBytes) {
+    const fitsPlain = sourceBytes <= options.maxStoredBytes;
+    const maxUncompressedBytes =
+        options.maxUncompressedBytes ?? DEFAULT_MAX_UNCOMPRESSED_CACHE_BYTES;
+    if (
+        fitsPlain &&
+        (sourceBytes <=
+            (options.compressAboveBytes ?? options.maxStoredBytes) ||
+            sourceBytes > maxUncompressedBytes)
+    ) {
         return {
             cacheValue: plainEnvelope,
             encoding: 'plain',
@@ -134,8 +145,6 @@ export function encodeRedisCacheValue(
         };
     }
 
-    const maxUncompressedBytes =
-        options.maxUncompressedBytes ?? DEFAULT_MAX_UNCOMPRESSED_CACHE_BYTES;
     if (sourceBytes > maxUncompressedBytes) {
         return {
             cacheValue: null,
@@ -158,6 +167,14 @@ export function encodeRedisCacheValue(
         value: compressedValue,
     };
     const storedBytes = Buffer.byteLength(JSON.stringify(compressedEnvelope));
+    if (fitsPlain && storedBytes >= sourceBytes) {
+        return {
+            cacheValue: plainEnvelope,
+            encoding: 'plain',
+            sourceBytes,
+            storedBytes: sourceBytes,
+        };
+    }
 
     return {
         cacheValue:

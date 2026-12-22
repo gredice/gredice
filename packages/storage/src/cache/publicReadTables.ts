@@ -10,6 +10,16 @@ export const publicCatalogTables = [
     'entity_search_documents',
 ] as const;
 
+// Scores follow the earliest membership. Accepted edits count requests only.
+// The request's entity FK is NO ACTION, so catalogue writes cannot remove edits.
+export const publicLeaderboardTables = [
+    'accounts',
+    'users',
+    'account_users',
+    'account_achievements',
+    'community_edit_requests',
+] as const;
+
 // Only applied requests supply contribution counts and page references.
 export const publicProfileDataTables = [
     'accounts',
@@ -29,7 +39,7 @@ export const publicProfileLabelTables = [
     'attribute_definitions',
 ] as const;
 
-// Preserve the original dependencies for the leaderboard, v2 and gardens.
+// Preserve the original dependencies for legacy leaderboards, v2 and gardens.
 export const publicProfileTables = [
     ...publicCatalogTables,
     ...publicProfileDataTables,

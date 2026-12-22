@@ -556,10 +556,19 @@ test('directory entity search exposes operation visual keys from stages', async 
 
     assert.equal(rows[0]?.entityId, operationId);
     assert.equal(rows[0]?.visualKey, 'watering');
+    await storage()
+        .update(entities)
+        .set({ state: 'draft' })
+        .where(eq(entities.id, stageId));
+    const [withoutStage] = await searchDirectoryEntities({
+        query: operationToken,
+        entityTypeNames: ['operation'],
+    });
+    assert.equal(withoutStage?.visualKey, null);
 });
 
-test('directory entity search returns canonical plant sort URLs through parent plant data', async () => {
-    createTestDb();
+test('directory search reads one parent for the plant sort URL and inherited image', async (t) => {
+    const db = createTestDb();
     const sortToken = uniqueToken('cherrysort');
     const plantId = await createSearchableEntity({
         entityTypeName: 'plant',
@@ -610,11 +619,17 @@ test('directory entity search returns canonical plant sort URLs through parent p
     });
     await updateEntity({ id: sortId, state: 'published' });
 
+    const queries = t.mock.method(db._.session, 'prepareQuery');
     const rows = await searchDirectoryEntities({
         query: sortToken,
         entityTypeNames: ['plantSort'],
     });
 
+    assert.equal(
+        queries.mock.callCount(),
+        4,
+        'rank, document, sort and parent',
+    );
     assert.equal(rows[0]?.entityId, sortId);
     assert.equal(
         rows[0]?.publicUrl,
@@ -625,6 +640,19 @@ test('directory entity search returns canonical plant sort URLs through parent p
         'https://cdn.gredice.com/search/sort-parent.jpg',
     );
     assert.equal(rows[0]?.imageAlt, 'Rajčica kao naslijeđena slika sorte');
+
+    // Simulate an index that has not caught up with a change to the parent.
+    await db
+        .update(entities)
+        .set({ state: 'draft' })
+        .where(eq(entities.id, plantId));
+    assert.deepEqual(
+        await searchDirectoryEntities({
+            query: sortToken,
+            entityTypeNames: ['plantSort'],
+        }),
+        [],
+    );
 });
 
 test('directory entity search returns canonical seed detail URLs', async () => {
@@ -746,6 +774,16 @@ test('directory entity search returns canonical seed detail URLs', async () => {
     });
     assert.equal(refreshedRows[0]?.entityId, seedId);
     assert.equal(refreshedRows[0]?.publicUrl, `/sjeme/sjeme-cherry-${token}`);
+    await storage()
+        .update(entities)
+        .set({ state: 'draft' })
+        .where(eq(entities.id, plantId));
+    const [withoutParent] = await searchDirectoryEntities({
+        query: token,
+        entityTypeNames: ['seed'],
+    });
+    assert.equal(withoutParent?.imageUrl, null);
+    assert.equal(withoutParent?.imageAlt, null);
 });
 
 test('directory entity search includes prefix matches after exact token matches', async () => {

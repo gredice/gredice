@@ -19,6 +19,7 @@ export { lockPausedPublicReadCache } from './cache/publicReadMaintenance';
 export {
     publicCatalogTables,
     publicGardenTables,
+    publicLeaderboardTables,
     publicProfileDataTables,
     publicProfileLabelTables,
     publicProfileTables,

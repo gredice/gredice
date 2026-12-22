@@ -127,7 +127,9 @@ The public read cache shares selected anonymous projections for up to 24 hours
 by default. Only [on-demand profile data](#on-demand-profile-data) opts into
 a seven-day maximum.
 A warm response checks the current revisions and pending writes independently
-in the Gredice and Plants Redis stores. Its payload lives only in Gredice Redis.
+in the Gredice and Plants Redis stores. Only Gredice Redis stores shared
+payloads. One oversized published catalogue can stay in process memory
+under the same two checks, as described below.
 Garden unpublish, deletion, preview replacement and other relevant writes mark
 at least one store before changing PostgreSQL. Readers use live data whenever a
 store is unavailable, revisions differ from the stored payload, or a relevant
@@ -146,10 +148,17 @@ for the public user, account membership, achievements, visible gardens, previews
 and applied edit requests. Page references keep their original order. Only
 profiles with pages read `profile-labels:v1:<sorted unique entity IDs>` for up
 to six titles. This batch follows entities, entity types, attribute definitions
-and values. A miss in either part reports an origin read. The leaderboard
-(`users:public-leaderboard:v1`) and legacy v2 profiles retain the broader
-`publicProfileTables` dependencies. Both routes ignore viewer identity and keep HTTP
-`no-store`. Private user reads bypass this cache. Bump both keys when changing
+and values. A miss in either part reports an origin read.
+
+The leaderboard (`users:public-leaderboard:v1`) follows users, account
+memberships, accounts, achievements and edit requests. Account deletion can
+cascade to memberships and achievements. The edit request's entity foreign key
+uses `NO ACTION`. Edits to the catalogue, garden previews or request details
+alone leave rankings current. Legacy leaderboards and v2 profiles retain the
+broader `publicProfileTables` set. Its distinct fingerprint keeps the old
+payload separate until expiry. Expect one initial fill for the new dependency
+set. Both routes ignore viewer identity and keep HTTP `no-store`. Private
+user reads bypass this cache. Bump both keys when changing
 the recognized achievement keys used for scoring. Unreviewed garden scene
 versions, arbitrary CMS slug lookups outside the rules below and unknown keys
 stay build-specific.
@@ -239,6 +248,35 @@ with disposable PostgreSQL and local Redis to check the five-query FAQ read,
 zero SQL on the next build, revocation and live fallback. Run
 `pnpm --filter api unit lib/http/directoryEntityRoute.node.spec.ts` to check
 ID validation and the response type guard.
+
+#### Published directory searches and contributor targets
+
+Only the first page of an unfiltered v1 search for one normalized word
+(`[a-z]{2,32}`) with a public limit of 1 or 20 and no custom block image
+version can cross builds. The storage limit includes one lookahead row.
+Publication checks also apply to linked plants, varieties and stage images
+or visual keys. Search results still follow the full catalogue dependencies,
+including the search index. Each HTTP request keeps its quota check and
+private response headers. Contributor target indexes share only published
+IDs and parent IDs for the six supported types. Contributor details are read
+separately. Date-sensitive landing content and pricing rules stay build-local.
+
+Directory payloads above 64 KiB use the existing Brotli format when smaller.
+Redis still accepts at most 512 KiB. One compressed full published catalogue
+over that limit and up to 1 MiB can stay in a module-local slot after a cold read. Only reviewed
+shared full-list keys qualify. This slot never causes a Redis fill, stores
+no live objects and expires on the original fixed TTL. Every reuse requires
+the same database, projection, TTL and two current revision vectors with no
+pending writes. Each reader decodes a fresh copy. Larger results continue to
+read through to storage. This adds no warming job, extra key or probe.
+
+Run `pnpm --filter @gredice/storage test:node publicDirectorySearch.node.spec.ts publicLeaderboard.node.spec.ts publicReadDiagnostics.node.spec.ts publicReadCache.node.spec.ts`
+with local PostgreSQL and Redis. The deployment replay compares legacy and
+current projection choices with the same scripts, a preview write and two
+builds. It records loader calls, requests, JSON bytes in both directions
+and Redis commands including script operations, separately for both stores.
+For production measurements compare these [diagnostics](public-read-diagnostics.md)
+with provider counters, matched request volumes and deployment windows.
 
 #### On-demand profile data
 
