@@ -56,6 +56,7 @@ export default async function RaisedBedPage({
     params: Promise<{ raisedBedId: string }>;
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+    await auth(['admin']);
     const { raisedBedId: raisedBedIdParam } = await params;
     const resolvedSearchParams = await searchParams;
     const raisedBedId = parsePositiveIntegerRouteParam(raisedBedIdParam);
@@ -63,7 +64,6 @@ export default async function RaisedBedPage({
         notFound();
     }
 
-    await auth(['admin']);
     const raisedBed = await getRaisedBed(raisedBedId);
     if (!raisedBed) {
         notFound();

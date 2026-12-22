@@ -103,13 +103,13 @@ export default async function AutomationsPage({
 }: {
     searchParams: Promise<AutomationsSearchParams>;
 }) {
+    await auth(['admin']);
     const params = await searchParams;
     const redirectUrl = legacyFailedOnlyRedirectUrl(params);
     if (redirectUrl) {
         redirect(redirectUrl);
     }
 
-    await auth(['admin']);
     await ensureDefaultAutomationDefinitions();
 
     const definitionStatusFilter = parseDefinitionStatusFilter(params.status);

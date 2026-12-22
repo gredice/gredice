@@ -54,11 +54,11 @@ export default async function AccountPage({
     params: Promise<{ accountId: string }>;
     searchParams: Promise<ListSearchParams>;
 }) {
+    await auth(['admin']);
     const [{ accountId }, resolvedSearchParams] = await Promise.all([
         params,
         searchParams,
     ]);
-    await auth(['admin']);
 
     const actionBound = sendDeleteAccountEmail.bind(null, accountId);
     const [currentTimeZone, gardens, referralState] = await Promise.all([

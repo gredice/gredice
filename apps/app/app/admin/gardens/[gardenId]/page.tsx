@@ -66,8 +66,8 @@ export default async function GardenPage({
     searchParams: Promise<ListSearchParams>;
     params: Promise<{ gardenId: number }>;
 }) {
-    const { gardenId } = await params;
     await auth(['admin']);
+    const { gardenId } = await params;
     const from = listValue((await searchParams).from);
     const garden = await getGarden(gardenId);
 

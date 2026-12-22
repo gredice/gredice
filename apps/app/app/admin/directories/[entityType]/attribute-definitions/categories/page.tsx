@@ -6,11 +6,13 @@ import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
 } from '../../../../../../components/admin/navigation';
+import { auth } from '../../../../../../lib/auth/auth';
 import { KnownPages } from '../../../../../../src/KnownPages';
 
 export default async function EntityTypeAttributeDefinitionCategoriesPage({
     params,
 }: PageProps<'/admin/directories/[entityType]/attribute-definitions/categories'>) {
+    await auth(['admin']);
     const { entityType: entityTypeName } = await params;
     const entityType = await getEntityTypeByName(entityTypeName);
     if (!entityType) {

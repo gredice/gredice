@@ -6,6 +6,7 @@ import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
 } from '../../../../../components/admin/navigation';
+import { auth } from '../../../../../lib/auth/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,7 @@ export default async function AttributesPage({
 }: {
     params: Promise<{ entityType: string }>;
 }) {
+    await auth(['admin']);
     const { entityType: entityTypeName } = await params;
     const entityType = await getEntityTypeByName(entityTypeName);
     if (!entityType) {

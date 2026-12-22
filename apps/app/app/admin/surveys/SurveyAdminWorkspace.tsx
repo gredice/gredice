@@ -3,7 +3,6 @@ import {
     listSurveysAdmin,
 } from '@gredice/storage';
 import { notFound } from 'next/navigation';
-import { auth } from '../../../lib/auth/auth';
 import { SurveyCreateView } from './SurveyCreateView';
 import { SurveyDesignView } from './SurveyDesignView';
 import { SurveyIndexView } from './SurveyIndexView';
@@ -33,8 +32,6 @@ export async function SurveyAdminWorkspace({
     >;
     view: SurveyWorkspaceView;
 }) {
-    await auth(['admin']);
-
     const params = (await searchParams) ?? {};
 
     if (view === 'index') {

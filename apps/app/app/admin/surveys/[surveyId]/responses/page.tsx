@@ -1,3 +1,4 @@
+import { auth } from '../../../../../lib/auth/auth';
 import { SurveyAdminWorkspace } from '../../SurveyAdminWorkspace';
 import type { SurveyResponseSearchParams } from '../../surveyResponseQuery';
 
@@ -10,6 +11,7 @@ export default async function SurveyResponsesPage({
     params: Promise<{ surveyId: string }>;
     searchParams: Promise<SurveyResponseSearchParams>;
 }) {
+    await auth(['admin']);
     const { surveyId } = await params;
     return (
         <SurveyAdminWorkspace

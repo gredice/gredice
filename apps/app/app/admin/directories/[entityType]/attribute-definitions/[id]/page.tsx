@@ -8,6 +8,7 @@ import {
     AdminPageHeader,
 } from '../../../../../../components/admin/navigation';
 import { ServerActionIconButton } from '../../../../../../components/shared/ServerActionIconButton';
+import { auth } from '../../../../../../lib/auth/auth';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { deleteAttributeDefinition } from '../../../../../(actions)/definitionActions';
 import { FormCheckbox, FormDataTypeSelect, FormInput } from './Form';
@@ -19,6 +20,7 @@ export default async function AttributeDefinitionPage({
 }: {
     params: Promise<{ entityType: string; id: string }>;
 }) {
+    await auth(['admin']);
     const { entityType: entityTypeName, id: idString } = await params;
     const id = parseInt(idString, 10);
     if (Number.isNaN(id) || id < 0) {

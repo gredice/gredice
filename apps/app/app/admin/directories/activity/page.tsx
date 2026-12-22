@@ -4,6 +4,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { AdminPageTitle } from '../../../../components/admin/navigation';
+import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
 
 const actionLabels: Record<string, string> = {
@@ -33,6 +34,7 @@ function formatDateTime(value: Date): string {
 }
 
 export default async function DirectoryActivityPage() {
+    await auth(['admin']);
     const revisions = await getLatestEntityRevisions(200);
 
     return (
