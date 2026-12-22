@@ -3,11 +3,12 @@ import type { Group } from 'three';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useFoliagePreview } from '../hooks/useFoliagePreview';
-import { useSeasonState } from '../hooks/useSeasonState';
+import { useSeasonState, useSpringBlossom } from '../hooks/useSeasonState';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import {
     getAutumnTreeCanopyStage,
     resolveTreeFoliageColorProgress,
+    treeCanopyGeometry,
 } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { animated } from '../scene/sceneSpring';
@@ -37,6 +38,7 @@ export function Tree({
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !weatherDisabled);
     const { nodes, materials } = useGameGLTF('Tree');
+    const flowering = useSpringBlossom(weatherDisabled);
     const autumn = useAutumnState();
     const season = useSeasonState();
     const visualizationDisabled = useGameState(
@@ -53,14 +55,7 @@ export function Tree({
         weatherDisabled || visualizationDisabled ? 1 : autumn.leafRetention,
         block.id,
     );
-    // A bare winter tree draws no crown; the sparse crown only keeps the
-    // foliage hooks below stable.
-    const canopyGeometry =
-        canopyStage === 'full'
-            ? nodes.Tree_1_2.geometry
-            : canopyStage === 'thinning'
-              ? nodes.Tree_AutumnThinning.geometry
-              : nodes.Tree_AutumnSparse.geometry;
+    const canopyGeometry = treeCanopyGeometry(nodes, canopyStage, flowering);
     const palette = getAutumnPaletteSeed(block.id);
     const colored = useAutumnFoliageGeometry(
         canopyGeometry,
@@ -74,6 +69,7 @@ export function Tree({
         'tree',
         palette,
         canopyStage,
+        { blossom: flowering ? nodes.Tree_Blossom.geometry : undefined },
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,
@@ -119,7 +115,11 @@ export function Tree({
                         />
                     </mesh>
                     <SnowOverlay
-                        geometry={clustered ? leafGeometry : canopyGeometry}
+                        geometry={
+                            clustered || flowering
+                                ? leafGeometry
+                                : canopyGeometry
+                        }
                         {...snowPresets.treeCanopyInner}
                         renderOrder={2}
                     />

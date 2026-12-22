@@ -155,16 +155,30 @@ function growMass(
     const sparse = stage === 'sparse';
     const density = sparse ? 0.64 : stage === 'thinning' ? 0.82 : 1;
     const leafLength = Math.min(broadLength * size, Math.sqrt(area) * 0.84);
-    const groups = Math.ceil(
-        (600 * area * density * (0.54 + 0.46 * detail)) / (size * size),
-    );
+    // Overview and Low start with a leaf-only crown sized for the first
+    // shadow pass, before the screen-space index reductions can run.
+    // The last scattered blades on bare branches keep their own pattern.
+    const compact = detail <= 0.35;
+    const multi = envelopes.length > 1;
+    let groups: number;
+    if (!compact) {
+        groups = Math.ceil(
+            (600 * area * density * (0.54 + 0.46 * detail)) / (size * size),
+        );
+    } else if (sparse) {
+        groups = multi ? 3 : 8;
+    } else {
+        // One round crown gets 40 bunches. Split that budget across a
+        // maple's pads, leaving enough folds to close the smallest pad.
+        groups = Math.ceil((multi ? Math.max(12, 270 * area) : 40) * density);
+    }
     const offset = rng.nextFloat() * Math.PI * 2;
 
     const down = new Vector3();
     // A small mass of a crown cannot hide a leaf as long as itself.
     const innerLength = Math.min(
         7.9 * Math.sqrt(area / groups) * density,
-        1.1 * Math.sqrt(area),
+        (compact ? (multi ? 1.5 : 1.2) : 1.1) * Math.sqrt(area),
     );
     let row = 0;
     for (let k = 0; k < groups; k++) {
@@ -195,7 +209,7 @@ function growMass(
             .applyAxisAngle(out, angle);
         const length =
             leafLength * (1 - 0.2 * taper) * rng.nextRange(0.92, 1.17);
-        const rise = rng.nextRange(0.06, 0.38);
+        const rise = rng.nextRange(0.06, 0.38) + (compact ? 0.08 : 0);
         const tint = rng.nextRange(0.72, 1.42);
         const light = (0.69 + rise * 1.24) * rng.nextRange(0.89, 1.16);
         const height =
@@ -242,14 +256,26 @@ function growMass(
         anchor
             .copy(point)
             .addScaledVector(down, -innerLength * 0.49)
-            .addScaledVector(out, -innerLength * 0.245);
-        addLeaf(i, angle, innerLength, light * 0.87, tint, 0.51, 0, 'support');
+            .addScaledVector(out, -innerLength * (compact ? 0.15 : 0.245));
+        addLeaf(
+            i,
+            angle,
+            innerLength,
+            light * (compact ? 1 : 0.87),
+            tint,
+            compact ? 0.6 : 0.51,
+            0,
+            'support',
+        );
+        // On the overview, wider folded leaves fill the silhouette. Keep
+        // one raised blade above each, just at the top on small maple pads.
+        if (compact && y < (multi ? 0.6 : -0.4)) continue;
         // The underside also has leaves, but fewer raised tips.
         anchor
             .copy(point)
             .addScaledVector(down, -0.28 * length)
             .addScaledVector(out, -0.06 * length);
-        const count = taper > 0.62 ? 2 : 3;
+        const count = compact ? 1 : taper > 0.62 ? 2 : 3;
         for (let j = 0; j < count; j++) {
             const turn = (j - (count - 1) / 2) * (count === 2 ? 1.47 : 1.03);
             addLeaf(
@@ -260,9 +286,10 @@ function growMass(
                 tint,
                 0.425,
                 rise,
+                compact ? 'blade' : 'fan',
             );
         }
-        if (y < -0.55) continue;
+        if (compact || y < -0.55) continue;
         addLeaf(
             i,
             angle + Math.PI + rng.nextRange(-0.48, 0.48),

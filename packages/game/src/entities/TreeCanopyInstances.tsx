@@ -17,9 +17,11 @@ import { treeEntityScale } from './treeEntityScale';
 export function TreeCanopyInstances({
     stacks,
     renderSnow = true,
+    flowering,
     snowOverlayMinCoverage = 0.02,
 }: {
     stacks: Stack[] | undefined;
+    flowering: boolean;
     renderSnow?: boolean;
     snowOverlayMinCoverage?: number;
 }) {
@@ -56,6 +58,7 @@ export function TreeCanopyInstances({
                         instances={instances}
                         palette={palette}
                         stage={stage}
+                        flowering={flowering}
                         renderSnow={renderSnow}
                         snowOverlayMinCoverage={snowOverlayMinCoverage}
                     />

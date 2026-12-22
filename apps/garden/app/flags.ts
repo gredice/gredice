@@ -150,8 +150,8 @@ export const enableGardenTreeDetailsFlag = flag<boolean>({
         'Lisnate krošnje drveća, slojeviti borovi i gušće grmlje u 3D vrtu.',
     ...(process.env.FLAGS
         ? { adapter: vercelAdapter }
-        : { decide: () => false }),
-    defaultValue: false,
+        : { decide: () => true }),
+    defaultValue: true,
     options: booleanFlagOptions,
 });
 

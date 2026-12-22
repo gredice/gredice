@@ -81,8 +81,13 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
         expect(managedFlagDeclaration).toBeDefined();
         expect(managedFlagDeclaration).toContain('process.env.FLAGS');
         expect(managedFlagDeclaration).toContain('adapter: vercelAdapter');
-        expect(managedFlagDeclaration).toContain('decide: () => false');
-        expect(managedFlagDeclaration).toContain('defaultValue: false');
+        const defaultValue = managedFlagName === 'enableGardenTreeDetailsFlag';
+        expect(managedFlagDeclaration).toContain(
+            `decide: () => ${defaultValue}`,
+        );
+        expect(managedFlagDeclaration).toContain(
+            `defaultValue: ${defaultValue}`,
+        );
     }
 });
 

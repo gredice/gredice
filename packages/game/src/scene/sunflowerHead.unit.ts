@@ -15,9 +15,13 @@ test('plant detail is available on Medium and High and disabled on constrained p
     assert.equal(foliageDetail(gameQualityProfiles.high.modelDetailScale), 1);
 });
 
-test('plant flags default off and override the comparison preset independently', () => {
+test('tree details default on and plant details stay independent of the tree setting', () => {
     const off = { trees: false, plants: false };
-    assert.deepEqual(foliageDefaults({}), off);
+    assert.deepEqual(foliageDefaults({}), { trees: true, plants: false });
+    assert.deepEqual(
+        foliageDefaults({ enableGardenTreeDetailsFlag: false }),
+        off,
+    );
     assert.deepEqual(foliageDefaults({ foliagePreview: 'layers' }), off);
     assert.deepEqual(foliageDefaults({ enableGardenTreeDetailsFlag: true }), {
         ...off,

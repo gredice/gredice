@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Vector3 } from 'three';
+import { AutumnShrub } from '../src/entities/AutumnShrub';
 import { Bush } from '../src/entities/Bush';
 import { EntityInstances } from '../src/entities/EntityInstances';
 import { FenceGate } from '../src/entities/FenceGate';
 import { GardenBox } from '../src/entities/GardenBox';
 import { QueuedPlacementDropAnimation } from '../src/entities/helpers/PlacementDropAnimation';
 import { OutletDisplayTable } from '../src/entities/OutletDisplayTable';
+import { SeasonalMaple } from '../src/entities/SeasonalMaple';
 import { Tree } from '../src/entities/Tree';
 import { WoodenBench } from '../src/entities/WoodenBench';
+import { GameFlagsContext } from '../src/GameFlagsContext';
 import { ParticleSystemProvider } from '../src/particles/ParticleSystem';
 import { AutumnLeaves } from '../src/scene/AutumnLeaves';
 import type { GameQualityTier } from '../src/scene/gameQuality';
@@ -23,6 +26,9 @@ import {
     useDisposeGameStateStore,
 } from '../src/useGameState';
 import { AutumnSceneProbe } from './AutumnSceneProbe';
+
+const vegetationModels = { Tree, Bush, AutumnShrub, SeasonalMaple };
+const smoothCrowns = { enableGardenTreeDetailsFlag: false };
 
 function MovingAutumnBench({ targetX }: { targetX: number }) {
     const stack = useMemo(
@@ -49,6 +55,8 @@ function MovingAutumnBench({ targetX }: { targetX: number }) {
 export function AutumnVisualFixture({
     stage = 'midAutumn',
     vegetation = 'Tree',
+    smoothCanopies = false,
+    sceneTier = 'low',
     weatherDisabled = false,
     calendarDate,
     disabled = false,
@@ -73,7 +81,10 @@ export function AutumnVisualFixture({
     focus,
     cameraHeight = 4,
 }: {
-    vegetation?: 'Tree' | 'Bush';
+    vegetation?: keyof typeof vegetationModels;
+    smoothCanopies?: boolean;
+    /** The seasonal baselines use a Low scene with independent leaf and ground budgets. */
+    sceneTier?: GameQualityTier;
     weatherDisabled?: boolean;
     stage?: keyof ReturnType<typeof getSeasonDebugDates>;
     calendarDate?: readonly [year: number, month: number, day: number];
@@ -229,8 +240,8 @@ export function AutumnVisualFixture({
         return next;
     }, [stage, calendarDate, disabled, snow, rain]);
     useDisposeGameStateStore(store);
-    const Foliage = vegetation === 'Bush' ? Bush : Tree;
-    return (
+    const Foliage = vegetationModels[vegetation];
+    const fixture = (
         <QueryClientProvider client={client}>
             <GameStateContext.Provider value={store}>
                 <div
@@ -304,7 +315,7 @@ export function AutumnVisualFixture({
                                 6 + (focus?.[2] ?? 0),
                             ]}
                             zoom={zoom}
-                            quality={gameQualityProfiles.low}
+                            quality={gameQualityProfiles[sceneTier]}
                             fixedTimeSeconds={gusts ? 10.7 : 12}
                             animateSprings={animateSprings}
                             style={{ width: '100%', height: '100%' }}
@@ -344,6 +355,7 @@ export function AutumnVisualFixture({
                                 {instanced ? (
                                     <>
                                         <EntityInstances
+                                            weatherDisabled={weatherDisabled}
                                             stacks={stacks}
                                             quality={
                                                 gameQualityProfiles[
@@ -351,7 +363,7 @@ export function AutumnVisualFixture({
                                                     entities ||
                                                     partEntities
                                                         ? tier
-                                                        : 'low'
+                                                        : sceneTier
                                                 ]
                                             }
                                             weather={{
@@ -483,5 +495,11 @@ export function AutumnVisualFixture({
                 </div>
             </GameStateContext.Provider>
         </QueryClientProvider>
+    );
+    if (!smoothCanopies) return fixture;
+    return (
+        <GameFlagsContext.Provider value={smoothCrowns}>
+            {fixture}
+        </GameFlagsContext.Provider>
     );
 }

@@ -1,6 +1,39 @@
+import type { Locator } from '@playwright/test';
+import sharp from 'sharp';
 import { AutumnGustLeaseFixture } from '../../../packages/game/tests/AutumnGustLeaseFixture';
 import { AutumnVisualFixture } from '../../../packages/game/tests/AutumnVisualFixture';
 import { expect, snapshotTest, test } from './webglComponentTest';
+
+async function leafyCanopies(fixture: Locator) {
+    await expect(fixture).toHaveAttribute('data-canopies', /:leafy:/);
+    await expect(fixture).toHaveAttribute('data-sprigs', '');
+    const canopies = (await fixture.getAttribute('data-canopies')) ?? '';
+    expect(canopies.split(',')).toHaveLength(3);
+    for (const entry of canopies.split(',')) expect(entry).toContain(':leafy:');
+    return canopies;
+}
+
+// Each blade has its own tint, even in summer. Compare each crown with its
+// own green baseline to detect the turn at the top ahead of the bottom.
+function expectYellowingFromTop(summer: string, august: string) {
+    const green = summer.split(',');
+    for (const [index, entry] of august.split(',').entries()) {
+        const [bottom, top] = entry.split(':')[0].split('-');
+        const [greenBottom, greenTop] = green[index].split(':')[0].split('-');
+        expect(bottom).toBe(greenBottom);
+        expect(top).not.toBe(greenTop);
+    }
+}
+
+function expectAutumnGradient(canopies: string) {
+    const redToGreen = (color: string) =>
+        Number.parseInt(color.slice(0, 2), 16) /
+        Number.parseInt(color.slice(2, 4), 16);
+    for (const entry of canopies.split(',')) {
+        const [bottom, top] = entry.split(':')[0].split('-');
+        expect(redToGreen(top)).toBeGreaterThan(redToGreen(bottom));
+    }
+}
 
 for (const stage of [
     'summer',
@@ -11,7 +44,12 @@ for (const stage of [
 ] as const) {
     snapshotTest(`deciduous trees at ${stage}`, async ({ mount, page }) => {
         const fixture = await mount(<AutumnVisualFixture stage={stage} />);
-        await expect(fixture).toHaveAttribute('data-canopies', /.+/);
+        if (stage === 'winter')
+            await expect(fixture).toHaveAttribute(
+                'data-canopies',
+                /^branches:/,
+            );
+        else await leafyCanopies(fixture);
         await expect(page.locator('canvas')).toHaveScreenshot(
             `autumn-${stage}.png`,
             { maxDiffPixelRatio: 0.005 },
@@ -21,14 +59,69 @@ for (const stage of [
 
 test('disabled seasonal weather keeps summer color', async ({ mount }) => {
     const fixture = await mount(<AutumnVisualFixture stage="summer" />);
-    await expect(fixture).toHaveAttribute('data-canopies', /.+/);
-    const summer = await fixture.getAttribute('data-canopies');
-    await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
-    const summerSprigs = await fixture.getAttribute('data-sprigs');
+    const summer = await leafyCanopies(fixture);
+    await fixture.update(<AutumnVisualFixture stage="midAutumn" />);
+    await expect(fixture).not.toHaveAttribute('data-canopies', summer);
     await fixture.update(<AutumnVisualFixture stage="midAutumn" disabled />);
-    await expect(fixture).toHaveAttribute('data-canopies', summer ?? '');
-    await expect(fixture).toHaveAttribute('data-sprigs', summerSprigs ?? '');
+    await expect(fixture).toHaveAttribute('data-canopies', summer);
 });
+
+async function pinkPixels(image: Buffer) {
+    const pixels = await sharp(image).removeAlpha().raw().toBuffer();
+    let pink = 0;
+    for (let i = 0; i < pixels.length; i += 3) {
+        const green = pixels[i + 1];
+        if (pixels[i] > green + 35 && pixels[i + 2] > green + 12) pink++;
+    }
+    return pink;
+}
+
+for (const [vegetation, instanced, tier] of [
+    ['Tree', true, 'low'],
+    ['Tree', false, 'high'],
+    ['Bush', false, 'low'],
+    ['Bush', true, 'high'],
+    ['SeasonalMaple', false, 'low'],
+    ['AutumnShrub', false, 'high'],
+] as const) {
+    test(`spring blossom on ${vegetation} at ${tier} when instanced=${instanced}`, async ({
+        mount,
+    }, testInfo) => {
+        const props = {
+            vegetation,
+            instanced,
+            sceneTier: tier,
+            // Cover the full crown on High and the compact overview on Low.
+            zoom: tier === 'high' ? 135 : 95,
+        };
+        const fixture = await mount(
+            <AutumnVisualFixture {...props} calendarDate={[2024, 5, 10]} />,
+        );
+        const spring = await leafyCanopies(fixture);
+        const canvas = fixture.locator('canvas');
+        // Check visible petals, including palette multiplication on bushes.
+        const image = await canvas.screenshot({
+            path: testInfo.outputPath('spring.png'),
+        });
+        expect(await pinkPixels(image)).toBeGreaterThan(60);
+
+        if (instanced) {
+            await fixture.update(
+                <AutumnVisualFixture
+                    {...props}
+                    calendarDate={[2024, 5, 10]}
+                    weatherDisabled
+                />,
+            );
+            await expect(fixture).not.toHaveAttribute('data-canopies', spring);
+            expect(await pinkPixels(await canvas.screenshot())).toBe(0);
+        }
+        await fixture.update(<AutumnVisualFixture {...props} stage="summer" />);
+        await expect(fixture).not.toHaveAttribute('data-canopies', spring);
+        await leafyCanopies(fixture);
+        expect(await pinkPixels(await canvas.screenshot())).toBe(0);
+    });
+}
 
 test('grass blocks render fewer wildflowers as autumn progresses', async ({
     mount,
@@ -88,45 +181,16 @@ for (const instanced of [false, true]) {
                     calendarDate={[2024, 8, 21]}
                 />,
             );
-            await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
-            const summer = await fixture.getAttribute('data-sprigs');
-            for (const pair of (summer ?? '').split(',')) {
-                const [bottom, top] = pair.split('-');
-                expect(top).toBe(bottom);
-            }
-            const summerCanopies = await fixture.getAttribute('data-canopies');
+            const summer = await leafyCanopies(fixture);
             await fixture.update(
                 <AutumnVisualFixture
                     instanced={instanced}
                     calendarDate={[2024, 8, 29]}
                 />,
             );
-            // The crown is one dome; the sprig slot is only a small core hidden
-            // mid-crown (`generate-party-core.py`), so in late August the visible
-            // crown has started to turn from the top while the core, lower in
-            // the crown, has not turned yet. It may never turn the wrong way.
-            await expect(fixture).not.toHaveAttribute(
-                'data-canopies',
-                summerCanopies ?? '',
-            );
-            const redToGreen = (color: string) =>
-                Number.parseInt(color.slice(0, 2), 16) /
-                Number.parseInt(color.slice(2, 4), 16);
-            for (const entry of (
-                (await fixture.getAttribute('data-canopies')) ?? ''
-            ).split(',')) {
-                const [bottom, top] = entry.split(':')[0].split('-');
-                expect(redToGreen(top)).toBeGreaterThan(redToGreen(bottom));
-            }
-            for (const entry of (
-                (await fixture.getAttribute('data-sprigs')) ?? ''
-            ).split(',')) {
-                const [bottom, top] = entry.split('-');
-                expect(redToGreen(top)).toBeGreaterThanOrEqual(
-                    redToGreen(bottom),
-                );
-            }
-            const augustColors = await fixture.getAttribute('data-canopies');
+            await expect(fixture).not.toHaveAttribute('data-canopies', summer);
+            const augustColors = await leafyCanopies(fixture);
+            expectYellowingFromTop(summer, augustColors);
             await fixture.update(
                 <AutumnVisualFixture
                     instanced={instanced}
@@ -135,8 +199,9 @@ for (const instanced of [false, true]) {
             );
             await expect(fixture).not.toHaveAttribute(
                 'data-canopies',
-                augustColors ?? '',
+                augustColors,
             );
+            expectAutumnGradient(await leafyCanopies(fixture));
             await expect(page.locator('canvas')).toHaveScreenshot(
                 `autumn-september-gradient-${instanced ? 'instanced' : 'individual'}.png`,
                 { maxDiffPixelRatio: 0.005, threshold: 0.05 },
@@ -148,27 +213,47 @@ for (const instanced of [false, true]) {
                     disabled
                 />,
             );
-            await expect(fixture).toHaveAttribute('data-sprigs', summer ?? '');
+            await expect(fixture).toHaveAttribute('data-canopies', summer);
         },
     );
 
-    test(`full autumn tree sprigs change color when instanced=${instanced}`, async ({
-        mount,
-    }) => {
-        const fixture = await mount(
-            <AutumnVisualFixture instanced={instanced} stage="summer" />,
-        );
-        await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
-        const summerSprigs = await fixture.getAttribute('data-sprigs');
-        await fixture.update(
-            <AutumnVisualFixture instanced={instanced} stage="midAutumn" />,
-        );
-        await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
-        await expect(fixture).not.toHaveAttribute(
-            'data-sprigs',
-            summerSprigs ?? '',
-        );
-    });
+    for (const vegetation of ['Tree', 'Bush'] as const) {
+        test(`smooth ${vegetation} sprigs change color when instanced=${instanced}`, async ({
+            mount,
+        }) => {
+            const props = { vegetation, instanced, smoothCanopies: true };
+            const fixture = await mount(
+                <AutumnVisualFixture {...props} stage="summer" />,
+            );
+            await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
+            const summer = await fixture.getAttribute('data-sprigs');
+            for (const pair of (summer ?? '').split(',')) {
+                const [bottom, top] = pair.split('-');
+                expect(top).toBe(bottom);
+            }
+            if (vegetation === 'Bush')
+                await expect(fixture).toHaveAttribute(
+                    'data-canopies',
+                    /:smooth:162/,
+                );
+            await fixture.update(
+                <AutumnVisualFixture {...props} stage="midAutumn" />,
+            );
+            await expect(fixture).not.toHaveAttribute(
+                'data-sprigs',
+                summer ?? '',
+            );
+            await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
+            await fixture.update(
+                <AutumnVisualFixture {...props} stage="winter" />,
+            );
+            await expect(fixture).toHaveAttribute('data-sprigs', '');
+            await expect(fixture).toHaveAttribute(
+                'data-canopies',
+                vegetation === 'Bush' ? /:smooth:42/ : /^branches:/,
+            );
+        });
+    }
 }
 
 for (const lighting of ['twilight', 'cloudy'] as const) {
@@ -210,7 +295,12 @@ for (const stage of ['summer', 'midAutumn', 'lateAutumn', 'winter'] as const) {
             const fixture = await mount(
                 <AutumnVisualFixture instanced stage={stage} />,
             );
-            await expect(fixture).toHaveAttribute('data-canopies', /.+/);
+            if (stage === 'winter')
+                await expect(fixture).toHaveAttribute(
+                    'data-canopies',
+                    /^branches:/,
+                );
+            else await leafyCanopies(fixture);
             await expect(page.locator('canvas')).toHaveScreenshot(
                 `autumn-instanced-${stage}.png`,
                 { maxDiffPixelRatio: 0.005 },
@@ -799,25 +889,7 @@ for (const instanced of [false, true]) {
                         focus={[0, 0.25, 0]}
                     />,
                 );
-                await expect(fixture).toHaveAttribute('data-canopies', /.+/);
-                // Each LOD shares its seasonal mesh's position buffer. The full
-                // mound has 162 vertices in Bush.glb and the sparse crown has 42.
-                if (stage === 'summer') {
-                    await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
-                    expect(
-                        (await fixture.getAttribute('data-canopies'))
-                            ?.split(',')
-                            .every((entry) => entry.endsWith(':162')),
-                    ).toBe(true);
-                }
-                if (stage === 'winter') {
-                    await expect(fixture).toHaveAttribute('data-sprigs', '');
-                    expect(
-                        (await fixture.getAttribute('data-canopies'))
-                            ?.split(',')
-                            .every((entry) => entry.endsWith(':42')),
-                    ).toBe(true);
-                }
+                await leafyCanopies(fixture);
                 await expect(page.locator('canvas')).toHaveScreenshot(
                     `autumn-bush-${stage}-${instanced ? 'instanced' : 'individual'}.png`,
                     { maxDiffPixelRatio: 0.005 },
@@ -836,10 +908,7 @@ for (const instanced of [false, true]) {
                     instanced={instanced}
                 />,
             );
-            await expect(fixture).toHaveAttribute('data-canopies', /.+/);
-            await expect(fixture).toHaveAttribute('data-sprigs', /.+/);
-            const summer = await fixture.getAttribute('data-canopies');
-            const summerSprigs = await fixture.getAttribute('data-sprigs');
+            const summer = await leafyCanopies(fixture);
             await fixture.update(
                 <AutumnVisualFixture
                     vegetation="Bush"
@@ -847,30 +916,9 @@ for (const instanced of [false, true]) {
                     instanced={instanced}
                 />,
             );
-            await expect(fixture).not.toHaveAttribute(
-                'data-canopies',
-                summer ?? '',
-            );
-            // The mound turns from the top down. The sprig slot is only a small
-            // core hidden low in the mound (`generate-party-core.py`), so it has
-            // not turned yet in late August and must not turn the wrong way.
-            for (const entry of (
-                (await fixture.getAttribute('data-canopies')) ?? ''
-            ).split(',')) {
-                const [bottom, top] = entry.split(':')[0].split('-');
-                expect(top).not.toBe(bottom);
-            }
-            const redToGreen = (color: string) =>
-                Number.parseInt(color.slice(0, 2), 16) /
-                Number.parseInt(color.slice(2, 4), 16);
-            for (const entry of (
-                (await fixture.getAttribute('data-sprigs')) ?? ''
-            ).split(',')) {
-                const [bottom, top] = entry.split('-');
-                expect(redToGreen(top)).toBeGreaterThanOrEqual(
-                    redToGreen(bottom),
-                );
-            }
+            await expect(fixture).not.toHaveAttribute('data-canopies', summer);
+            const august = await leafyCanopies(fixture);
+            expectYellowingFromTop(summer, august);
             await fixture.update(
                 <AutumnVisualFixture
                     vegetation="Bush"
@@ -880,6 +928,8 @@ for (const instanced of [false, true]) {
                     focus={[0, 0.25, 0]}
                 />,
             );
+            await expect(fixture).not.toHaveAttribute('data-canopies', august);
+            expectAutumnGradient(await leafyCanopies(fixture));
             await expect(page.locator('canvas')).toHaveScreenshot(
                 `autumn-bush-gradient-${instanced ? 'instanced' : 'individual'}.png`,
                 { maxDiffPixelRatio: 0.005 },
@@ -892,14 +942,7 @@ for (const instanced of [false, true]) {
                     disabled
                 />,
             );
-            await expect(fixture).toHaveAttribute(
-                'data-canopies',
-                summer ?? '',
-            );
-            await expect(fixture).toHaveAttribute(
-                'data-sprigs',
-                summerSprigs ?? '',
-            );
+            await expect(fixture).toHaveAttribute('data-canopies', summer);
             await fixture.update(
                 <AutumnVisualFixture
                     vegetation="Bush"
@@ -907,13 +950,23 @@ for (const instanced of [false, true]) {
                     instanced={instanced}
                 />,
             );
-            await expect(fixture).toHaveAttribute(
-                'data-canopies',
-                summer ?? '',
+            await expect(fixture).toHaveAttribute('data-canopies', summer);
+            await fixture.update(
+                <AutumnVisualFixture
+                    vegetation="Bush"
+                    stage="winter"
+                    instanced={instanced}
+                />,
             );
-            await expect(fixture).toHaveAttribute(
-                'data-sprigs',
-                summerSprigs ?? '',
+            await expect(fixture).not.toHaveAttribute('data-canopies', summer);
+            const winter = await leafyCanopies(fixture);
+            const vertexCounts = (crowns: string) =>
+                crowns
+                    .split(',')
+                    .map((entry) => Number(entry.split(':').at(-1)));
+            // Sparse bushes still have folded blades, but fewer than in summer.
+            expect(Math.max(...vertexCounts(winter))).toBeLessThan(
+                Math.min(...vertexCounts(summer)),
             );
         },
     );

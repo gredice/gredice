@@ -390,8 +390,8 @@ function DetailControls({
             </div>
             {!foliageAvailable && (
                 <div className="text-[11px] text-muted-foreground">
-                    Only pines use tree detail below Medium. Use Medium or High
-                    to compare plants.
+                    Trees and shrubs use fewer leaves below Medium. Use Medium
+                    or High to compare plant leaves.
                 </div>
             )}
             {available ? (

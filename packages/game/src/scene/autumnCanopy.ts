@@ -1,9 +1,26 @@
+import type { GLTFResult } from '../models/GameAssets';
 import type { Stack } from '../types/Stack';
 import { autumnSeed } from './autumnState';
 import type { SeasonState } from './seasonState';
 
 export type LeafyStage = 'full' | 'thinning' | 'sparse';
 export type CanopyStage = LeafyStage | 'bare';
+
+// The spring dome has the full crown's shape with room in the triangle
+// budget for the flowers. Bare trees use the sparse input for stable hooks.
+export function treeCanopyGeometry(
+    nodes: GLTFResult['nodes'],
+    stage: CanopyStage,
+    flowering: boolean,
+) {
+    if (stage === 'full')
+        return flowering
+            ? nodes.Tree_SpringFull.geometry
+            : nodes.Tree_1_2.geometry;
+    return stage === 'thinning'
+        ? nodes.Tree_AutumnThinning.geometry
+        : nodes.Tree_AutumnSparse.geometry;
+}
 
 export function getAutumnCanopyShadowKey(
     stacks: readonly Pick<Stack, 'blocks'>[] | undefined,

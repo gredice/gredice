@@ -25,11 +25,13 @@ export function BushCanopyBatch({
     palette,
     stage,
     renderSnow,
+    flowering,
     snowOverlayMinCoverage,
 }: {
     instances: EntityBlockInstance[];
     palette: string;
     stage: LeafyStage;
+    flowering: boolean;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
@@ -110,7 +112,11 @@ export function BushCanopyBatch({
         'bush',
         palette,
         stage,
-        selected.length > 0,
+        {
+            enabled: selected.length > 0,
+            blossom: flowering ? nodes.Bush_Blossom.geometry : undefined,
+            tint: bushTextureColor,
+        },
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,

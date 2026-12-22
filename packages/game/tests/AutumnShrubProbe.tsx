@@ -85,16 +85,7 @@ export function AutumnShrubProbe({
         );
         if (!legacyBush || !(canopy instanceof Mesh))
             throw new Error('Missing reference bush canopy');
-        // Seasonal vertex colours live on a clone of the matching GLTF mesh.
-        const legacyBushStage = Object.entries({
-            full: bush.nodes.Bush_1_1,
-            thinning: bush.nodes.Bush_AutumnThinning,
-            sparse: bush.nodes.Bush_AutumnSparse,
-        }).find(
-            ([, node]) =>
-                node.geometry.attributes.position.count ===
-                canopy.geometry.attributes.position.count,
-        )?.[0];
+        const legacyBushStage = canopy.userData.canopyStage;
         const legacyBushColors: string[] = [];
         legacyBush.traverse((node) => {
             if (

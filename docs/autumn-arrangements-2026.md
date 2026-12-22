@@ -85,7 +85,10 @@ mushrooms, the faceted stone and the lamp without its foot. On 2026-12-18
 they were captured again with the pine in leaf sprays, as every pine is now
 drawn. On 2026-12-21 they were captured again with the retuned night grade and
 day shadow hue (#5918): cast shadows are bluer by day, and at night the lawn,
-the path and the props take a cool grade. They await the owner's visual review. The notes under the tables describe the original
+the path and the props take a cool grade. The [22 December captures](autumn-starter-pack-review-2026/deciduous-leaves-recapture-2026-12-22.json)
+retain that lighting and show leafy deciduous crowns on both High and Low
+quality (#5916). They await the owner's visual review.
+The notes under the tables describe the original
 review of the earlier, muted art. In the party-toy
 style the night is light lavender, so night views are no longer dark and the
 lamp's warm pool is much fainter.

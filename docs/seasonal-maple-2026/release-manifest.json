@@ -4,13 +4,13 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/SeasonalMaple.blend",
-    "bytes": 169469,
-    "sha256": "19af8d4f540400a60a87ddd33e845b167d0ef0283dbfd702e3b0b39d5f3c3e8f"
+    "bytes": 170210,
+    "sha256": "0521780aa94855f816adba2666b6e24a1766370d879b56f49b7896a95b5bfaf6"
   },
   "overview": {
     "path": "packages/game/src/entities/seasonalMapleOverview.generated.ts",
     "bytes": 9608,
-    "sha256": "103d8b259e0cdedb4528da46fd321cdf91ae538934f943cf9484dbac2c81d897",
+    "sha256": "4e3ecdd8956a0367215616076060486042422a5a991974ad2652019a0259fa42",
     "trianglesByMesh": {
       "SeasonalMaple_Full": 300,
       "SeasonalMaple_Wood": 299
@@ -20,18 +20,19 @@
     {
       "name": "SeasonalMaple",
       "path": "apps/garden/public/assets/models/SeasonalMaple.glb",
-      "bytes": 81032,
-      "sha256": "35460f49e13b3e737fd288f4aa9e8ec45f6469441036c8987c5378b7c33e80f5",
-      "url": "https://vrt.gredice.com/assets/models/SeasonalMaple.glb?v=35460f49e13b",
-      "triangles": 3715,
+      "bytes": 82668,
+      "sha256": "d45e880f923b100bf1ea3486b12df642a9d4267e3f436a62dd85eba7f9d9a852",
+      "url": "https://vrt.gredice.com/assets/models/SeasonalMaple.glb?v=d45e880f923b",
+      "triangles": 3731,
       "trianglesByMesh": {
+        "SeasonalMaple_Blossom": 16,
         "SeasonalMaple_Full": 1220,
         "SeasonalMaple_Sparse": 660,
         "SeasonalMaple_Thinning": 900,
         "SeasonalMaple_Wood": 935
       },
-      "meshCount": 4,
-      "materialCount": 2
+      "meshCount": 5,
+      "materialCount": 3
     }
   ],
   "items": [
