@@ -14,7 +14,7 @@ export type FarmProfileActionState =
           avatarUrl: string | null;
           message: string;
       }
-    | { success: false; message: string }
+    | { success: false; message: string; field?: 'displayName' | 'avatarUrl' }
     | null;
 
 export async function updateFarmProfile(
@@ -32,12 +32,17 @@ export async function updateFarmProfile(
     ) {
         return {
             success: false,
+            field: 'displayName',
             message: 'Ime za prikaz mora sadržavati između 1 i 100 znakova.',
         };
     }
 
     if (typeof avatarValue !== 'string') {
-        return { success: false, message: 'Odaberi valjan avatar.' };
+        return {
+            success: false,
+            field: 'avatarUrl',
+            message: 'Odaberi valjan avatar.',
+        };
     }
 
     const displayName = nameValue.trim();
@@ -56,7 +61,11 @@ export async function updateFarmProfile(
             avatarUrl !== user.avatarUrl &&
             !AVATAR_OPTIONS.some((option) => option.avatarUrl === avatarUrl)
         ) {
-            return { success: false, message: 'Odaberi valjan avatar.' };
+            return {
+                success: false,
+                field: 'avatarUrl',
+                message: 'Odaberi valjan avatar.',
+            };
         }
 
         // The form displays a safe fallback, so an untouched name must not

@@ -1,7 +1,7 @@
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Modal } from '@gredice/ui/Modal';
-import { useState, useTransition } from 'react';
+import { useActionState, useEffect, useId, useState } from 'react';
 import type { PageCommand } from './KnowledgeTreeMenu';
 import { hasKnowledgeDraft } from './knowledgeDrafts';
 import type { Summary } from './knowledgeModel';
@@ -33,9 +33,44 @@ export function KnowledgeTreeCommand({
     commands: TreeCommands;
     close: (copy?: string) => void;
 }) {
-    const [error, setError] = useState('');
-    const [pending, start] = useTransition();
+    const titleId = useId();
+    const errorId = `${titleId}-error`;
     const [title, setTitle] = useState(row.title);
+    const [failure, submit, pending] = useActionState(async () => {
+        if (action === 'trash' && hasKnowledgeDraft()) {
+            return { title, message: 'Najprije spremite promjene.' };
+        }
+        if (blockedPage(row.id)) {
+            return {
+                title,
+                message: 'Najprije spremite promjene na ovoj stranici.',
+            };
+        }
+        try {
+            const result =
+                action === 'rename'
+                    ? await commands.rename(row.id, row.version, title.trim())
+                    : await commands[action](row.id, row.version);
+            if (!result.ok) return { title, message: result.error };
+            close(action === 'duplicate' ? result.item.id : undefined);
+            return null;
+        } catch {
+            return {
+                title,
+                message: 'Promjena nije spremljena. Pokušajte ponovno.',
+            };
+        }
+    }, null);
+    const canSubmit =
+        !pending &&
+        (action !== 'rename' || (!!title.trim() && title.trim() !== row.title));
+    const error = !pending && failure?.title === title ? failure.message : '';
+    const renameFailed = action === 'rename' && !!error;
+
+    useEffect(() => {
+        if (renameFailed) document.getElementById(titleId)?.focus();
+    }, [renameFailed, titleId]);
+
     return (
         <Modal
             open
@@ -46,48 +81,15 @@ export function KnowledgeTreeCommand({
                 if (!pending && !open) close();
             }}
         >
+            <span className="sr-only" role="status">
+                {pending ? 'Spremanje promjene…' : ''}
+            </span>
             <form
                 className="space-y-4"
+                action={submit}
+                aria-busy={pending}
                 onSubmit={(event) => {
-                    event.preventDefault();
-                    if (pending) return;
-                    if (action === 'trash' && hasKnowledgeDraft()) {
-                        setError('Najprije spremite promjene.');
-                        return;
-                    }
-                    if (blockedPage(row.id)) {
-                        setError(
-                            'Najprije spremite promjene na ovoj stranici.',
-                        );
-                        return;
-                    }
-                    setError('');
-                    start(async () => {
-                        try {
-                            const result =
-                                action === 'rename'
-                                    ? await commands.rename(
-                                          row.id,
-                                          row.version,
-                                          title.trim(),
-                                      )
-                                    : await commands[action](
-                                          row.id,
-                                          row.version,
-                                      );
-                            if (!result.ok) setError(result.error);
-                            else
-                                close(
-                                    action === 'duplicate'
-                                        ? result.item.id
-                                        : undefined,
-                                );
-                        } catch {
-                            setError(
-                                'Promjena nije spremljena. Pokušajte ponovno.',
-                            );
-                        }
-                    });
+                    if (!canSubmit) event.preventDefault();
                 }}
             >
                 <h2 className="pr-8 text-base font-semibold [overflow-wrap:anywhere]">
@@ -95,7 +97,9 @@ export function KnowledgeTreeCommand({
                 </h2>
                 {action === 'rename' && (
                     <Input
+                        id={titleId}
                         label="Naziv stranice"
+                        aria-describedby={renameFailed ? errorId : undefined}
                         fullWidth
                         required
                         maxLength={512}
@@ -117,7 +121,11 @@ export function KnowledgeTreeCommand({
                     </p>
                 )}
                 {error && (
-                    <p className="text-sm text-red-600" role="alert">
+                    <p
+                        id={errorId}
+                        className="text-sm text-red-600"
+                        role="alert"
+                    >
                         {error}
                     </p>
                 )}
@@ -134,12 +142,9 @@ export function KnowledgeTreeCommand({
                         type="submit"
                         color={action === 'trash' ? 'error' : 'primary'}
                         loading={pending}
-                        disabled={
-                            action === 'rename' &&
-                            (!title.trim() || title.trim() === row.title)
-                        }
+                        disabled={!canSubmit}
                     >
-                        {labels[action]}
+                        {renameFailed ? 'Pokušaj ponovno' : labels[action]}
                     </Button>
                 </div>
             </form>
