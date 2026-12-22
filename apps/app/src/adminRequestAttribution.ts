@@ -16,10 +16,24 @@ export function classifyAdminRequest(requestHeaders: Pick<Headers, 'get'>) {
     };
 }
 
-const getRequestAttribution = cache(async () => ({
-    requestId: randomUUID(),
-    ...classifyAdminRequest(await headers()),
-}));
+// Keep only the opaque Vercel request ID, never arbitrary client headers.
+export function vercelRequestId(value: string | null) {
+    return value?.match(
+        /^(?:[a-z]{3}\d::){1,2}([a-z0-9]{5}-\d{13}-[a-f0-9]{12})$/,
+    )?.[1];
+}
+
+export const getRequestAttribution = cache(async () => {
+    const requestHeaders = await headers();
+    const id =
+        process.env.VERCEL === '1'
+            ? vercelRequestId(requestHeaders.get('x-vercel-id'))
+            : undefined;
+    return {
+        requestId: id ?? randomUUID(),
+        ...classifyAdminRequest(requestHeaders),
+    };
+});
 
 export async function recordAdminRead(
     reader: string,

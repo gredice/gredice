@@ -1,18 +1,14 @@
 import { shouldLogPostHogProxyRequest } from '@gredice/js/observability';
 import { SeverityNumber } from '@opentelemetry/api';
 import { postHogMiddleware } from '@posthog/next';
-import {
-    type NextFetchEvent,
-    type NextProxy,
-    type NextRequest,
-    NextResponse,
-} from 'next/server';
+import { type NextProxy, NextResponse } from 'next/server';
 import {
     flushPostHogLogs,
     getPostHogLogger,
     isPostHogLoggingEnabled,
     POSTHOG_SERVICE_NAME,
 } from './lib/posthog-server';
+import { adminPageHeaders } from './src/adminPageRequest';
 
 const postHogApiKey =
     process.env.NODE_ENV === 'development'
@@ -53,21 +49,22 @@ function getProxyAttributes(response: Response) {
     };
 }
 
-const baseProxyHandler: NextProxy = postHogApiKey
-    ? postHogMiddleware({
-          apiKey: postHogApiKey,
-          proxy: postHogProxyHost ? { host: postHogProxyHost } : true,
-      })
-    : function proxy(_request: NextRequest) {
-          return NextResponse.next();
-      };
-
-const proxyHandler: NextProxy = async (
-    request: NextRequest,
-    event: NextFetchEvent,
-) => {
-    const response =
-        (await baseProxyHandler(request, event)) ?? NextResponse.next();
+const proxyHandler: NextProxy = async (request, event) => {
+    const headers = adminPageHeaders(
+        request.nextUrl.pathname,
+        request.method,
+        request.headers,
+    );
+    const next = NextResponse.next(
+        headers ? { request: { headers } } : undefined,
+    );
+    const response = postHogApiKey
+        ? await postHogMiddleware({
+              apiKey: postHogApiKey,
+              proxy: postHogProxyHost ? { host: postHogProxyHost } : true,
+              response: next,
+          })(request)
+        : next;
     const proxyAttributes = getProxyAttributes(response);
 
     if (

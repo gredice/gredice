@@ -1,6 +1,7 @@
 import 'server-only';
 import { getUser as storageGetUser } from '@gredice/storage';
 import { cookies } from 'next/headers';
+import { logAdminAccess } from './adminAccessLog';
 import {
     baseAuth,
     baseWithAuth,
@@ -71,23 +72,14 @@ function isUnauthenticatedError(error: unknown) {
     );
 }
 
-async function interruptExpectedAuthError(error: unknown): Promise<never> {
-    if (isAuthError(error, 'Unauthorized')) {
-        const { forbidden } = await import('next/navigation');
-        forbidden();
+function authFailure(error: unknown) {
+    if (
+        isAuthError(error, 'Unauthorized') ||
+        isAuthError(error, 'Account not found')
+    ) {
+        return 'forbidden';
     }
-
-    if (isAuthError(error, 'Account not found')) {
-        const { forbidden } = await import('next/navigation');
-        forbidden();
-    }
-
-    if (isUnauthenticatedError(error)) {
-        const { unauthorized } = await import('next/navigation');
-        unauthorized();
-    }
-
-    throw error;
+    return isUnauthenticatedError(error) ? 'unauthenticated' : 'error';
 }
 
 async function authFromToken(token: string, roles: string[]) {
@@ -137,20 +129,30 @@ async function authFromToken(token: string, roles: string[]) {
     };
 }
 
-export async function auth(...args: Parameters<typeof baseAuth>) {
+export async function auth(roles: string[]) {
+    const adminOnly = roles.length === 1 && roles[0] === 'admin';
     try {
-        const [roles] = args;
         const accessToken = await refreshSessionIfNeeded({
             // auth() is used during Server Component rendering, where cookies are read-only.
             persistCookies: false,
         });
-        if (accessToken) {
-            return await authFromToken(accessToken, roles);
-        }
-
-        return await baseAuth(...args);
+        const context = accessToken
+            ? await authFromToken(accessToken, roles)
+            : await baseAuth(roles);
+        if (adminOnly) await logAdminAccess('allowed');
+        return context;
     } catch (error) {
-        return await interruptExpectedAuthError(error);
+        const outcome = authFailure(error);
+        if (adminOnly) await logAdminAccess(outcome);
+        if (outcome === 'forbidden') {
+            const { forbidden } = await import('next/navigation');
+            forbidden();
+        }
+        if (outcome === 'unauthenticated') {
+            const { unauthorized } = await import('next/navigation');
+            unauthorized();
+        }
+        throw error;
     }
 }
 
