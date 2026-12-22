@@ -1,3 +1,4 @@
+import { logNodeRuntimeVersion } from '@gredice/js/observability';
 import { SeverityNumber } from '@opentelemetry/api';
 import { waitUntil } from '@vercel/functions';
 import type { Instrumentation } from 'next';
@@ -16,10 +17,7 @@ const requestLogger = getPostHogLogger(`${POSTHOG_SERVICE_NAME}.request`);
 export async function register() {
     registerPostHogLoggerProvider();
     registerPostHogConsoleForwarding();
-
-    if (process.env.NEXT_RUNTIME === 'nodejs') {
-        console.info('API Node.js runtime version:', process.version);
-    }
+    logNodeRuntimeVersion('API');
 }
 
 export const onRequestError: Instrumentation.onRequestError = (

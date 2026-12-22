@@ -5,6 +5,12 @@ function matchesPathSegment(pathname: string, path: string) {
     return pathname === path || pathname.startsWith(`${path}/`);
 }
 
+export function logNodeRuntimeVersion(app: string) {
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+        console.info(`${app} Node.js runtime version:`, process.version);
+    }
+}
+
 export function shouldInjectVercelAnalytics(vercelRuntime: string | undefined) {
     return vercelRuntime === '1';
 }
