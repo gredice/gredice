@@ -69,10 +69,12 @@ export function SensorMiniChart({
                     />
                     <Tooltip
                         cursor={{ stroke: color, strokeOpacity: 0.2 }}
-                        formatter={(value: number | string) => [
-                            `${value}${unit}`,
-                            undefined,
-                        ]}
+                        formatter={(value) =>
+                            typeof value === 'number' ||
+                            typeof value === 'string'
+                                ? [`${value}${unit}`, undefined]
+                                : null
+                        }
                         labelFormatter={(label) =>
                             new Date(label as number).toLocaleString('hr-HR', {
                                 month: 'short',

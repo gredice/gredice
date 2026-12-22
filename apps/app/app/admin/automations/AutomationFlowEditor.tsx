@@ -39,13 +39,11 @@ import { cx } from '@gredice/ui/utils';
 import {
     addEdge,
     Background,
-    type ColorMode,
     Controls,
     type Edge,
     Handle,
     MarkerType,
     type Node,
-    type NodeChange,
     type NodeProps,
     type OnConnect,
     Position,
@@ -55,7 +53,6 @@ import {
     useNodesState,
 } from '@xyflow/react';
 import { useRouter } from 'next/navigation';
-import { useTheme } from 'next-themes';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import {
     useCallback,
@@ -461,11 +458,6 @@ export function AutomationFlowEditor({
     testPanel,
 }: AutomationFlowEditorProps) {
     const router = useRouter();
-    const { resolvedTheme } = useTheme();
-    const flowColorMode: ColorMode =
-        resolvedTheme === 'dark' || resolvedTheme === 'light'
-            ? resolvedTheme
-            : 'system';
     const [currentAutomationId, setCurrentAutomationId] =
         useState(automationId);
     const [definitionKey, setDefinitionKey] = useState(initialKey);
@@ -485,7 +477,7 @@ export function AutomationFlowEditor({
     const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
         initialGraph.nodes[0]?.id ?? null,
     );
-    const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>(
+    const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(
         updateNodeSelection(
             graphToNodes(initialGraph, modulesByKey),
             selectedNodeId,
@@ -570,10 +562,6 @@ export function AutomationFlowEditor({
     function selectNode(nodeId: string | null) {
         setSelectedNodeId(nodeId);
         setNodes((current) => updateNodeSelection(current, nodeId));
-    }
-
-    function onNodesChange(changes: NodeChange<FlowNode>[]) {
-        onNodesChangeBase(changes);
     }
 
     const onConnect: OnConnect = (connection) => {
@@ -1131,7 +1119,6 @@ export function AutomationFlowEditor({
                                     // React Flow's stylesheet is unlayered, so theme its controls and attribution through its CSS variables.
                                     '[--xy-attribution-background-color:hsl(var(--card)/0.8)] [--xy-background-color:transparent] [--xy-controls-box-shadow:none] [--xy-controls-button-background-color-hover:hsl(var(--muted))] [--xy-controls-button-background-color:hsl(var(--card))] [--xy-controls-button-border-color:hsl(var(--border))] [--xy-controls-button-color-hover:hsl(var(--foreground))] [--xy-controls-button-color:hsl(var(--foreground))] [&_.react-flow__attribution_a]:text-muted-foreground!',
                                 )}
-                                colorMode={flowColorMode}
                                 defaultEdgeOptions={automationEdgeOptions}
                                 nodes={nodes}
                                 edges={edges}
