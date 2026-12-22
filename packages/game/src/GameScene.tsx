@@ -190,6 +190,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     renderDetails?: boolean;
     quality?: GameQualityTier;
     initialQualitySetting?: GameQualitySetting;
+    /** Quarter turns matching the initial camera, for controls and facing details. */
+    initialWorldRotation?: number;
 
     // Development purposes
     adaptiveHighQuality?: boolean;
@@ -217,7 +219,10 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     staticOpaqueSceneCache?: boolean;
 };
 
-type GameSceneInnerProps = Omit<GameSceneProps, 'initialQualitySetting'>;
+type GameSceneInnerProps = Omit<
+    GameSceneProps,
+    'initialQualitySetting' | 'initialWorldRotation'
+>;
 const DenseProfileActivity = lazy(
     () => import('./scene/webgpu/DenseProfileActivity'),
 );

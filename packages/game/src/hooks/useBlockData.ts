@@ -24,6 +24,16 @@ export function useBlockData() {
                           getLocalSandboxBlockData().map((block) => {
                               if (!controlled) return block;
                               const name = block.information.name;
+                              // A bed can straddle dirt and a thin layer of
+                              // coconut mulch when the farmer turns or moves it.
+                              if (name === 'MulchCoconut')
+                                  return {
+                                      ...block,
+                                      attributes: {
+                                          ...block.attributes,
+                                          height: 0,
+                                      },
+                                  };
                               if (name === 'Raised_Bed')
                                   return {
                                       ...block,

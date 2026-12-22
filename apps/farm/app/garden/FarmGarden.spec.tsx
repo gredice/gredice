@@ -26,33 +26,33 @@ test('saving a moved empty bed advances the revision and a conflict preserves th
             }}
         />,
     );
-    await page.getByRole('button', { name: 'Mreža' }).click();
+    await expect(page.getByRole('button', { name: 'Mreža' })).toHaveCount(0);
+    await expect(page.getByText(/Aktivne:|Prazne:/)).toHaveCount(0);
     const save = page.getByRole('button', { name: 'Spremi' });
     await expect(save).toBeDisabled();
-    await page.getByRole('button', { name: /Gredica 2 · prazna/ }).click();
-    await page
-        .getByRole('button', {
-            name: 'Slobodno mjesto, stupac 4, redak 4',
-            exact: true,
-        })
-        .click();
+    await page.getByRole('button', { name: 'Pomakni gredicu' }).click();
     await save.click();
-    await expect(page.getByText(/Spremljeno ·/)).toBeVisible();
+    await expect(page.getByText('Spremljeno')).toBeVisible();
     expect(attempts[0]).toMatchObject({ id: farm.id, layout: { revision: 0 } });
     expect(attempts[0].layout.beds[1]).toMatchObject({
         physicalId: '2',
         x: -1,
         y: 0,
     });
-    await page.getByRole('button', { name: /Bunar/ }).click();
-    await page.getByRole('button', { name: 'Ukloni' }).click();
+    await page.getByRole('button', { name: 'Pomakni gredicu' }).click();
     await save.click();
     await expect(page.getByRole('alert')).toContainText(
         'Raspored se promijenio',
     );
     expect(attempts[1].layout.revision).toBe(1);
-    await expect(page.getByRole('button', { name: /Bunar/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Poništi' }).click();
     await expect(save).toBeDisabled();
-    await expect(page.getByRole('button', { name: /Bunar/ })).toBeVisible();
+    await page
+        .getByRole('button', { name: 'Izgubljen grafički kontekst' })
+        .click();
+    await expect(page.getByRole('alert')).toContainText(
+        '3D prikaz farme nije dostupan',
+    );
+    await expect(page.getByRole('grid')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mreža' })).toHaveCount(0);
 });

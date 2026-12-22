@@ -13,6 +13,7 @@ export function GameSceneWrapper({
     freezeTime,
     dayNightCycleDisabled,
     initialQualitySetting,
+    initialWorldRotation,
     enableGameProfileController,
     mockGarden,
     mockGardenProfile,
@@ -40,6 +41,7 @@ export function GameSceneWrapper({
             flags={flags}
             freezeTime={freezeTime}
             initialQualitySetting={initialQualitySetting}
+            initialWorldRotation={initialWorldRotation}
             localHudPreview={localHudPreview}
             localSandboxInitialStacks={localSandboxInitialStacks}
             localSandboxStorageKey={localSandboxStorageKey}

@@ -4,8 +4,9 @@ Open `/garden` directly in Farm. There is no navigation entry. A farmer can
 view and edit assigned farms, and an admin can choose any non-deleted farm.
 Use `/garden?farmId=42` to open a specific farm.
 
-The initial view matches the raised-bed overview. Read from right to left,
-starting at the bottom.
+The physical numbering follows the raised-bed overview. Read from right to left, starting at
+the bottom. In the opening 3D view, bed 1 is on the right, beds 2 and 3 run
+diagonally down to the left, and the next rows recede toward the upper left.
 
 ```text
 …  8  7
@@ -16,7 +17,13 @@ starting at the bottom.
 Each visit checks the farm's physical identifiers and fills gaps up to the
 highest number. Every bed, including an empty one, carries the grey Garden
 number plate on the short end facing the camera. The **Gredice** picker
-marks empty positions as **prazna** and the grid shows ∅.
+marks empty positions as **prazna**.
+
+Each new bed starts on dirt with a one-tile border of coconut mulch. Adjacent
+beds share their border. The wooden fence runs across the bottom and along
+both long sides to the open top. Two tiles separate the front bed ends
+from the bottom fence. New rows extend the side fences where they meet the
+old edge. Moving or removing items leaves the other pieces in place.
 
 Multiple records for one identifier share a position. A replacement bed
 takes over its position, even if a farmer previously moved the empty bed.
@@ -69,9 +76,10 @@ Use **Alat** and **Dekoracija** to add items from the sandbox catalogue.
 an area with a supported item. An object that spans several cells needs level
 ground across its footprint. The paint roller changes the background colour.
 
-**Mreža** offers keyboard editing and works without WebGL. In the grid,
-use **Dodaj** for objects and terrain. Painting a tile in the grid replaces
-its terrain layers. **Poništi** undoes a change.
+If the browser cannot display the 3D scene, Farm shows a notice. Enable
+hardware acceleration or try another browser.
+
+**Poništi** undoes a change.
 **Spremi** saves the layout for everyone with access to that farm. Reload
 before editing again if someone else saved first or new positions appeared
 while editing.
@@ -91,5 +99,5 @@ The only write is a versioned layout in `settings` under
 layers, item variants, sign text and the background palette.
 Opening the editor creates no records. Editing leaves customer gardens,
 raised-bed records and sunflower balances unchanged. The editor supports
-up to 1,000 physical positions including gaps, 1,000 surrounding objects
-and 10,000 stored terrain layers per farm to bound the scene size.
+up to 1,000 physical positions including gaps, 3,032 surrounding objects
+including fences and 16,000 stored terrain layers per farm to bound the scene size.

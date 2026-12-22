@@ -19,6 +19,10 @@ import {
     users,
 } from '@gredice/storage';
 import {
+    farmBounds,
+    farmCellKey,
+    farmLayoutSchema,
+    farmPieceCells,
     isFarmPlacementValid,
     resolveFarmLayout,
 } from '@gredice/storage/farmLayout';
@@ -56,6 +60,84 @@ test('physical slots go left then up, fill missing rows, and preserve nonnumeric
     );
 });
 
+test('default dirt, coconut cover and fences follow all 24 positions, including gaps', () => {
+    const records = [{ physicalId: '24', status: 'active' }];
+    const scene = resolveFarmLayout(records);
+    assert.ok(scene);
+    const { layout } = scene;
+    const tiles = new Map(layout.terrain?.map((t) => [farmCellKey(t), t]));
+    const cells = layout.beds.flatMap(farmPieceCells).map(farmCellKey);
+    assert.equal(tiles.size, 7 * 25);
+    for (let y = -22; y <= 2; y++) {
+        for (let x = -3; x <= 3; x++) {
+            const key = farmCellKey({ x, y });
+            const tile = tiles.get(key);
+            assert.ok(tile);
+            if (cells.includes(key))
+                assert.deepEqual(tile, { x, y, name: 'Block_Ground' });
+            else {
+                assert.equal(tile.name, 'MulchCoconut');
+                assert.deepEqual(tile.under, [{ name: 'Block_Ground' }]);
+            }
+        }
+    }
+    const fences = new Set(
+        layout.surroundings.filter((p) => p.name === 'Fence').map(farmCellKey),
+    );
+    const { minY } = farmBounds(layout);
+    for (let x = -5; x <= 5; x++)
+        assert.ok(fences.delete(farmCellKey({ x, y: 4 })));
+    for (let y = minY; y < 4; y++)
+        for (const x of [-5, 5])
+            assert.ok(fences.delete(farmCellKey({ x, y })));
+    assert.equal(fences.size, 0);
+    assert.ok(isFarmPlacementValid(layout, layout));
+    assert.deepEqual(
+        resolveFarmLayout(records, farmLayoutSchema.parse(layout))?.layout,
+        layout,
+    );
+});
+
+test('growing the plot extends the fence and preserves removed items and painted terrain', () => {
+    const initial = resolveFarmLayout([{ physicalId: '5', status: 'active' }]);
+    assert.ok(initial?.layout.terrain);
+    const { layout } = initial;
+    layout.surroundings = layout.surroundings.filter(
+        (p) => p.x !== 0 || p.y !== 4,
+    );
+    layout.terrain = layout.terrain?.filter((t) => t.x !== 1 || t.y !== 0);
+    layout.terrain?.push({ x: -2, y: -4, name: 'Block_Gravel' });
+    const scene = resolveFarmLayout(
+        [{ physicalId: '9', status: 'active' }],
+        layout,
+    );
+    assert.ok(scene?.layout.terrain);
+    const next = scene.layout;
+    assert.ok(isFarmPlacementValid(next, next));
+    assert.ok(!next.surroundings.some((p) => p.x === 0 && p.y === 4));
+    assert.ok(
+        next.surroundings.some(
+            (p) => p.x === -5 && p.y === -8 && p.name === 'Fence',
+        ),
+    );
+    assert.ok(!next.terrain?.some((t) => t.x === 1 && t.y === 0));
+    assert.equal(
+        next.terrain?.find((t) => t.x === -2 && t.y === -4)?.name,
+        'Block_Gravel',
+    );
+    assert.equal(
+        next.terrain?.find((t) => t.x === -2 && t.y === -6)?.name,
+        'Block_Ground',
+    );
+});
+
+test('the maximum physical number still yields a valid and saveable layout', () => {
+    const scene = resolveFarmLayout([{ physicalId: '1000', status: 'active' }]);
+    assert.ok(scene);
+    assert.ok(farmLayoutSchema.safeParse(scene.layout).success);
+    assert.ok(isFarmPlacementValid(scene.layout, scene.layout));
+});
+
 test('new physical beds avoid existing water even under the second tile', () => {
     const scene = resolveFarmLayout([]);
     assert.ok(scene);
@@ -65,7 +147,11 @@ test('new physical beds avoid existing water even under the second tile', () => 
         scene.layout,
     );
     assert.ok(next);
-    assert.deepEqual(next.layout.terrain, scene.layout.terrain);
+    assert.ok(
+        next.layout.terrain?.some(
+            (t) => t.name === 'Block_Water' && t.x === 2 && t.y === 1,
+        ),
+    );
     assert.deepEqual(next.layout.beds.map((bed) => bed.physicalId).sort(), [
         '1',
         '2',
@@ -78,8 +164,8 @@ test('a full plot grows when a new physical identifier arrives', () => {
     assert.ok(scene);
     const { layout } = scene;
     layout.surroundings = [];
-    for (let x = -4; x <= 4; x++) {
-        for (let y = -5; y <= 3; y++)
+    for (let x = -5; x <= 5; x++) {
+        for (let y = -5; y <= 4; y++)
             layout.surroundings.push({
                 name: 'StoneWalkway',
                 x,
@@ -260,7 +346,10 @@ test('only assigned farmers and admins share a farm layout, independently of gar
     assert.deepEqual(next.beds[1], layout.beds[1]);
     assert.deepEqual(next.surroundings, layout.surroundings);
     assert.equal(next.backgroundPalette, 'mint');
-    assert.deepEqual(next.terrain, layout.terrain);
+    assert.deepEqual(
+        next.terrain?.find((t) => t.id === 'slab'),
+        layout.terrain[0],
+    );
     assert.ok(isFarmPlacementValid(next, next));
     assert.deepEqual(
         (
