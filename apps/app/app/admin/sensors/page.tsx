@@ -13,6 +13,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { Suspense } from 'react';
 import { SensorMiniChart } from '../../../components/admin/sensors/SensorMiniChart';
+import { auth } from '../../../lib/auth/auth';
 import { CreateSensorModal } from './CreateSensorModal';
 import { SensorServiceForm } from './SensorServiceForm';
 
@@ -206,6 +207,9 @@ async function RaisedBedSensorsCard({
 }
 
 export default async function SensorsPage() {
+    // The page can render before the admin layout finishes checking access.
+    await auth(['admin']);
+
     const raisedBeds = await getAllRaisedBeds();
     const uniqueRaisedBedsMap = new Map<string, RaisedBed>();
     for (const raisedBed of raisedBeds) {
