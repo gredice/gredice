@@ -209,29 +209,39 @@ function entityTitle(entity: EntitySearchSource) {
     );
 }
 
-async function resolveEntitySearchPublicUrl(entity: EntitySearchSource) {
-    let parentName: string | null = null;
-    let parentLabel: string | null = null;
+// A document can outlive publication of the entity or one of its links.
+// Check the rows already loaded for the public URL and image on each fill.
+function isPublished(
+    entity: EntitySearchSource | undefined,
+    expectedType?: string,
+): entity is EntitySearchSource {
+    return (
+        entity?.state === 'published' &&
+        entity.entityType?.isDeleted === false &&
+        (!expectedType || entity.entityTypeName === expectedType)
+    );
+}
 
-    if (entity.entityTypeName === 'plantSort') {
-        const parentPlantId = attributeRefId(entity, 'information', 'plant');
-        const parentPlant = parentPlantId
-            ? await getEntityRaw(parentPlantId)
-            : null;
-        parentName = parentPlant
-            ? attributeValue(parentPlant, 'information', 'name')
-            : null;
-        parentLabel = parentPlant
-            ? attributeValue(parentPlant, 'information', 'label')
-            : null;
-    }
+async function getSortParent(entity: EntitySearchSource) {
+    if (entity.entityTypeName !== 'plantSort') return;
+    const id = attributeRefId(entity, 'information', 'plant');
+    return id ? getEntityRaw(id) : undefined;
+}
 
+function resolveEntitySearchPublicUrl(
+    entity: EntitySearchSource,
+    parentPlant: EntitySearchSource | undefined,
+) {
     return resolveDirectoryEntityPublicPathFromParts({
         entityTypeName: entity.entityTypeName,
         name: attributeValue(entity, 'information', 'name'),
         label: attributeValue(entity, 'information', 'label'),
-        parentName,
-        parentLabel,
+        parentName: parentPlant
+            ? attributeValue(parentPlant, 'information', 'name')
+            : null,
+        parentLabel: parentPlant
+            ? attributeValue(parentPlant, 'information', 'label')
+            : null,
     });
 }
 
@@ -466,6 +476,7 @@ function directEntityImageMetadata(entity: EntitySearchSource) {
 
 async function entityImageMetadata(
     entity: EntitySearchSource,
+    parentPlant: EntitySearchSource | undefined,
 ): Promise<ImageMetadata | null> {
     const direct = directEntityImageMetadata(entity);
     if (direct) {
@@ -484,17 +495,15 @@ async function entityImageMetadata(
     }
 
     if (entity.entityTypeName === 'plantSort') {
-        const parentPlantId = attributeRefId(entity, 'information', 'plant');
-        const parentPlant = parentPlantId
-            ? await getEntityRaw(parentPlantId)
-            : null;
         return parentPlant ? directEntityImageMetadata(parentPlant) : null;
     }
 
     if (entity.entityTypeName === 'seed') {
         const plantSortId = attributeRefId(entity, 'information', 'plantSort');
-        const plantSort = plantSortId ? await getEntityRaw(plantSortId) : null;
-        const plantSortImage = plantSort
+        const plantSort = plantSortId
+            ? await getEntityRaw(plantSortId)
+            : undefined;
+        const plantSortImage = isPublished(plantSort, 'plantSort')
             ? directEntityImageMetadata(plantSort)
             : null;
         if (plantSortImage) {
@@ -502,8 +511,10 @@ async function entityImageMetadata(
         }
 
         const plantId = attributeRefId(entity, 'information', 'plant');
-        const plant = plantId ? await getEntityRaw(plantId) : null;
-        return plant ? directEntityImageMetadata(plant) : null;
+        const plant = plantId ? await getEntityRaw(plantId) : undefined;
+        return isPublished(plant, 'plant')
+            ? directEntityImageMetadata(plant)
+            : null;
     }
 
     return null;
@@ -517,8 +528,10 @@ async function entityVisualKey(entity: EntitySearchSource) {
     const categoryId =
         attributeRefId(entity, 'attributes', 'category') ??
         attributeRefId(entity, 'attributes', 'stage');
-    const category = categoryId ? await getEntityRaw(categoryId) : null;
-    return category ? attributeValue(category, 'information', 'name') : null;
+    const category = categoryId ? await getEntityRaw(categoryId) : undefined;
+    return isPublished(category)
+        ? attributeValue(category, 'information', 'name')
+        : null;
 }
 
 function searchVectorSql(values: EntitySearchDocumentValues) {
@@ -539,14 +552,15 @@ async function buildEntitySearchDocumentValues(
         return null;
     }
 
-    const publicUrl = await resolveEntitySearchPublicUrl(entity);
+    const parentPlant = await getSortParent(entity);
+    const publicUrl = resolveEntitySearchPublicUrl(entity, parentPlant);
     if (!publicUrl) {
         return null;
     }
 
     const title = entityTitle(entity);
     const summary = entitySummary(entity);
-    const image = await entityImageMetadata(entity);
+    const image = await entityImageMetadata(entity, parentPlant);
     const subtitleSearchText = compactText([
         summary,
         entity.entityType.label,
@@ -761,11 +775,14 @@ export function searchDirectoryEntities(
     const limit = searchLimit(options.limit);
     const key = JSON.stringify([
         'directory-search',
+        'v1',
         query,
         entityTypes,
         categories,
         limit,
         options.after,
+        // getBlockImageUrl reads this when no catalogue image is available.
+        process.env.NEXT_PUBLIC_BLOCK_IMAGE_VERSION?.trim() || null,
     ]);
     return publicReadCached(
         key,
@@ -920,15 +937,25 @@ async function readDirectorySearch(
         const rows = await Promise.all(
             batch.map(async (position) => {
                 const row = documentsById.get(position.id);
-                if (!row) return null;
+                if (
+                    row?.state !== 'published' ||
+                    row.entityTypeName !== position.entityType
+                )
+                    return null;
                 const entity = await getEntityRaw(row.entityId);
-                if (entity?.state !== 'published') return null;
-                const [publicUrl, image, visualKey] = await Promise.all([
-                    resolveEntitySearchPublicUrl(entity),
-                    entityImageMetadata(entity),
+                if (!isPublished(entity, row.entityTypeName)) return null;
+                const parentPlant = await getSortParent(entity);
+                if (parentPlant && !isPublished(parentPlant, 'plant'))
+                    return null;
+                const publicUrl = resolveEntitySearchPublicUrl(
+                    entity,
+                    parentPlant,
+                );
+                if (!publicUrl) return null;
+                const [image, visualKey] = await Promise.all([
+                    entityImageMetadata(entity, parentPlant),
                     entityVisualKey(entity),
                 ]);
-                if (!publicUrl) return null;
 
                 return {
                     ...row,

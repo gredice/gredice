@@ -5,9 +5,11 @@ import type { storage } from '../storage';
 import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
 import type { PreviewWriteScope } from './publicPreviewScopes';
 import {
-    observeProfilePayload,
-    type ProfileMiss,
-    type ProfilePayload,
+    describeMiss,
+    directoryFamily,
+    type ObservedPayload,
+    observePayload,
+    type PublicReadMiss,
     type PublicReadOrigin,
     recordPublicReadHit,
     runPublicRead,
@@ -24,9 +26,22 @@ import { redisFailFastClient } from './redisCache';
 import {
     decodeRedisCacheValue,
     encodeRedisCacheValue,
+    type RedisCacheEnvelope,
 } from './redisCacheCodec';
 
 const daySeconds = 86_400;
+const redisLimit = 512 * 1024;
+// One compressed, published catalogue per module. A caller always rechecks
+// both Redis versions, even for this overflow slot. Never retain live objects.
+let overflow:
+    | {
+          payload: string;
+          revision: string;
+          witnessRevision: string;
+          expires: number;
+          data: RedisCacheEnvelope;
+      }
+    | undefined;
 export const publicProfileDataTtlSeconds = 7 * daySeconds;
 const stores = ['gredice', 'plants'] as const;
 function client(name: (typeof stores)[number]) {
@@ -88,9 +103,16 @@ function payloadKey(control: string, key: string, deps: string, ttl: number) {
         return `${control}:payload:v${payloadFormat}:${hash}`;
     }
     const payload = forTtl(ttl);
-    if (environment !== 'production' || !key.startsWith('profile:'))
-        return { payload };
-    const profile: ProfilePayload = {
+    const family = key.startsWith('profile:')
+        ? 'profile'
+        : key === 'users:public-leaderboard:v1'
+          ? 'leaderboard'
+          : directoryFamily(key)
+            ? 'directory'
+            : undefined;
+    if (environment !== 'production' || !family) return { payload };
+    const observed: ObservedPayload = {
+        family,
         // Include database and format in the fingerprint without retaining keys.
         digest: createHash('sha256').update(payload).digest('hex'),
         scope: shared
@@ -101,9 +123,11 @@ function payloadKey(control: string, key: string, deps: string, ttl: number) {
     };
     return {
         payload,
-        profile,
+        observed,
         oneDay:
-            shared && ttl === publicProfileDataTtlSeconds
+            family === 'profile' &&
+            shared &&
+            ttl === publicProfileDataTtlSeconds
                 ? forTtl(daySeconds)
                 : undefined,
     };
@@ -156,29 +180,48 @@ local function version()
 end
 `;
 
+// EVAL with a write, never EVAL_RO/replica GET. A read-only replica must
+// redirect to the primary or reject the probe, which falls back to Postgres.
+// Trim the Lua indentation once to keep even the diagnostic probes compact.
 const probeVersion =
-    version +
+    version.replace(/^ +/gmu, '') +
     `
--- EVAL with a write, never EVAL_RO/replica GET. A read-only replica must
--- redirect to the primary or reject the probe, which falls back to Postgres.
 redis.call('HSETNX', KEYS[1], 'format', '1')
 local v = version()
 if v == nil then return {'paused'} end
 if not v then return {} end
 if not KEYS[2] then return {v} end
 local payload = redis.call('HMGET', KEYS[2], 'version', 'witness', 'data')
-if payload[1] and payload[1] ~= v then return {v, 'stale'} end
 `;
-const probe =
-    probeVersion +
-    `
+// Only for the profile and leaderboard. Bit zero denotes the epoch, followed
+// by the sorted dependencies. Never transfer an old revision vector or data
+// on a mismatch. Even the legacy profile fits in four hexadecimal digits.
+const identifyChanges = `
+if payload[1] and payload[1] ~= v then
+    local old = string.gmatch(payload[1], '[^/]+')
+    local mask,bit = 0,1
+    for part in string.gmatch(v,'[^/]+') do
+        if bit > 32768 then return {v,'stale'} end
+        if part ~= old() then mask = mask + bit end
+        bit = bit * 2
+    end
+    return {v,string.format('s%x',mask)}
+end
+`.replace(/^ +/gmu, '');
+const probeResult = `
 if payload[1] then return {v, payload[2], payload[3]} end
 return {v}
 `;
+const probe =
+    probeVersion +
+    "if payload[1] and payload[1] ~= v then return {v, 'stale'} end\n" +
+    probeResult;
+const leaderboardProbe = probeVersion + identifyChanges + probeResult;
 // The optional third key shares the control hash slot. Check only its
 // metadata on a cold lookup. Never fetch its data or use it for a hit.
 const profileProbe =
     probeVersion +
+    identifyChanges +
     `
 if payload[1] then
     local ttl = redis.pcall('PTTL', KEYS[2])
@@ -200,23 +243,6 @@ if version() ~= ARGV[2] then return 0 end
 redis.call('HSET', KEYS[2], 'version', ARGV[2], 'witness', ARGV[3], 'data', ARGV[4])
 return redis.call('EXPIRE', KEYS[2], ARGV[5])
 `;
-
-function profileMissSignal(
-    profile: ProfilePayload,
-    origin: 'cold' | 'stale',
-    result: unknown[],
-    witnessRevision: string,
-): ProfileMiss['signal'] {
-    const history = observeProfilePayload(profile);
-    if (origin === 'cold')
-        return result[1] === 'oneDay' && result[2] === witnessRevision
-            ? 'oneDayCurrent'
-            : history;
-    if (result.length === 2 && result[1] === 'stale') return 'primaryChanged';
-    if (typeof result[1] === 'string' && result[1].includes('/'))
-        return 'witnessChanged';
-    return 'unknown';
-}
 
 /** One per call. This describes the lookup, independent of any later fill. */
 export type PublicReadCacheObservation = {
@@ -254,7 +280,13 @@ export async function publicReadCached<T>(
         scopedProfile ? publicProfileDataTtlSeconds : daySeconds,
         Math.floor(ttlSeconds),
     );
-    const { payload, profile, oneDay } = payloadKey(control, key, deps, ttl);
+    const { payload, observed, oneDay } = payloadKey(control, key, deps, ttl);
+    const profile = observed?.family === 'profile';
+    const directory = observed?.family === 'directory';
+    const catalogue =
+        directory &&
+        observed.scope === 'shared' &&
+        key.startsWith('entities:formatted:');
     const scopes = profileId
         ? publicReadDependencies(
               tables.map((table) =>
@@ -267,11 +299,15 @@ export async function publicReadCached<T>(
     let revision: string | undefined;
     let witnessRevision: string | undefined;
     let origin: PublicReadOrigin = 'unavailable';
-    let miss: ProfileMiss | undefined;
+    let miss: PublicReadMiss | undefined;
     try {
         const [result, secondary] = await Promise.all([
             redis.eval<string[], unknown[]>(
-                profile ? profileProbe : probe,
+                profile
+                    ? profileProbe
+                    : observed?.family === 'leaderboard'
+                      ? leaderboardProbe
+                      : probe,
                 oneDay ? [control, payload, oneDay] : [control, payload],
                 [scopes],
             ),
@@ -283,6 +319,7 @@ export async function publicReadCached<T>(
             typeof result[0] === 'string' &&
             typeof secondary[0] === 'string' &&
             result[0].includes('/') &&
+            secondary[0].includes('/') &&
             result[0].split('/')[0] === secondary[0].split('/')[0]
         ) {
             revision = result[0];
@@ -298,7 +335,8 @@ export async function publicReadCached<T>(
                 );
                 if (decoded.hit) {
                     if (observation) observation.outcome = 'hit';
-                    if (profile) observeProfilePayload(profile, result[3]);
+                    if (profile) observePayload(observed, result[3]);
+                    if (directory) observePayload(observed, 'hit');
                     recordPublicReadHit(key);
                     return decoded.value as T;
                 }
@@ -309,58 +347,104 @@ export async function publicReadCached<T>(
                     (oneDay && result.length === 3 && result[1] === 'oneDay')
                         ? 'cold'
                         : 'stale';
-                if (profile) {
-                    miss = {
-                        scope: profile.scope,
-                        signal: profileMissSignal(
-                            profile,
-                            origin,
-                            result,
-                            witnessRevision,
-                        ),
-                    };
+                // Only an empty lookup can use the overflow slot. Reject stale
+                // Redis records and require both versions on every hit.
+                if (
+                    catalogue &&
+                    result.length === 1 &&
+                    secondary.length === 1 &&
+                    overflow?.payload === payload &&
+                    overflow.revision === revision &&
+                    overflow.witnessRevision === witnessRevision &&
+                    Date.now() < overflow.expires
+                ) {
+                    const decoded = decodeRedisCacheValue(overflow.data);
+                    if (decoded.hit) {
+                        if (observation) observation.outcome = 'hit';
+                        recordPublicReadHit(key);
+                        return decoded.value as T;
+                    }
                 }
+                if (observed)
+                    miss = describeMiss(
+                        observed,
+                        origin,
+                        result,
+                        witnessRevision,
+                        tables,
+                    );
                 if (observation) observation.outcome = 'miss';
             }
         }
     } catch {
         /* Missing either witness makes the live read authoritative. */
     }
-    const value = await runPublicRead(key, origin, read, miss);
-    if (revision && witnessRevision && value !== undefined && value !== null) {
+    if (!revision || !witnessRevision) return runPublicRead(key, origin, read);
+    const current = revision;
+    const currentWitness = witnessRevision;
+    const loadAndFill = async () => {
+        const value = await read();
+        if (value === undefined || value === null) return value;
         try {
-            const data = encodeRedisCacheValue(value, {
-                maxStoredBytes: 512 * 1024,
-            }).cacheValue;
-            if (data) {
-                // Align new plant counts with hourly maintenance. Keep the
-                // full day in the payload key so all readers find the fill.
-                const expirySeconds =
-                    key === 'statistics:plants:v1' &&
-                    ttlSeconds === daySeconds &&
-                    isSharedPublicProjection(key, deps)
-                        ? daySeconds -
-                          Math.ceil((Date.now() % 3_600_000) / 1000)
-                        : ttl;
-                const filled = await redis.eval(
-                    fill,
-                    [control, payload],
-                    [
-                        scopes,
-                        revision,
-                        witnessRevision,
-                        JSON.stringify(data),
-                        expirySeconds,
-                    ],
-                );
-                if (profile && filled === 1)
-                    observeProfilePayload(profile, expirySeconds * 1000);
+            const {
+                cacheValue: data,
+                encoding,
+                storedBytes,
+            } = encodeRedisCacheValue(value, {
+                maxStoredBytes: catalogue ? 2 * redisLimit : redisLimit,
+                compressAboveBytes: directory ? 64 * 1024 : undefined,
+            });
+            if (!data || storedBytes === null || storedBytes > redisLimit) {
+                if (directory && miss) {
+                    miss.fill = 'overflow';
+                    if (
+                        catalogue &&
+                        origin === 'cold' &&
+                        data &&
+                        encoding === 'brotli'
+                    ) {
+                        overflow = {
+                            payload,
+                            revision: current,
+                            witnessRevision: currentWitness,
+                            expires: Date.now() + ttl * 1000,
+                            data,
+                        };
+                        miss.fill = 'local';
+                    }
+                }
+                return value;
             }
+            // Align new plant counts with hourly maintenance. Keep the
+            // full day in the payload key so all readers find the fill.
+            const expirySeconds =
+                key === 'statistics:plants:v1' &&
+                ttlSeconds === daySeconds &&
+                isSharedPublicProjection(key, deps)
+                    ? daySeconds - Math.ceil((Date.now() % 3_600_000) / 1000)
+                    : ttl;
+            const filled = await redis.eval(
+                fill,
+                [control, payload],
+                [
+                    scopes,
+                    current,
+                    currentWitness,
+                    JSON.stringify(data),
+                    expirySeconds,
+                ],
+            );
+            if (observed && observed.family !== 'leaderboard' && filled === 1)
+                observePayload(observed, expirySeconds * 1000);
+            if (directory && miss)
+                miss.fill = filled === 1 ? 'stored' : 'raced';
         } catch {
+            if (directory && miss) miss.fill = 'failed';
             /* The successful live result is still usable. */
         }
-    }
-    return value;
+        return value;
+    };
+    return runPublicRead(key, origin, loadAndFill, miss);
 }
 
 const begin = `

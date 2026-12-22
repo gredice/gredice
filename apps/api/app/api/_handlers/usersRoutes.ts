@@ -9,10 +9,10 @@ import {
     getUser,
     getUserAchievementLeaderboard,
     getUserLoginMethodsPage,
+    publicLeaderboardTables,
     publicProfileDataTables,
     publicProfileDataTtlSeconds,
     publicProfileLabelTables,
-    publicProfileTables,
     publicReadCached,
     updateUser,
 } from '@gredice/storage';
@@ -156,7 +156,7 @@ const app = {
                             })),
                         };
                     },
-                    publicProfileTables,
+                    publicLeaderboardTables,
                 ),
             );
         },

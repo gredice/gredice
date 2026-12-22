@@ -16,6 +16,8 @@ import {
     getEntityFormatted,
     getEntityIncomingLinks,
     getEntityRaw,
+    getPublishedEntitiesFormattedPage,
+    getPublishedEntityFormatted,
     getPublishedPlantSortVisuals,
     updateEntity,
     upsertAttributeValue,
@@ -1028,8 +1030,8 @@ test('plant relationship mutations bust inherited plant sort relationships cache
     );
 });
 
-test('plant sort relationships include parent plant links and direct sort links', async () => {
-    createTestDb();
+test('plant sort attributes and relationships share one published plant read per result', async (t) => {
+    const db = createTestDb();
     const suffix = randomUUID();
     const { companionDefinitionId, createPlant } =
         await createPlantRelationshipTestData();
@@ -1105,11 +1107,24 @@ test('plant sort relationships include parent plant links and direct sort links'
         value: String(fennelId),
     });
 
+    const queries = t.mock.method(db._.session, 'prepareQuery');
+    const checkReads = (path: string) => {
+        const reads = queries.mock.calls.filter(
+            ({ arguments: [query] }) =>
+                query.params.includes('plant') &&
+                query.params.includes('published'),
+        );
+        assert.equal(reads.length, 1, path);
+        t.diagnostic(`${path} prepared ${queries.mock.callCount()} queries`);
+        queries.mock.resetCalls();
+    };
     const formattedSorts =
         await getEntitiesFormatted<FormattedPlantSortWithRelationships>(
             'plantSort',
         );
+    checkReads('list');
     const formattedSort = formattedSorts.find((sort) => sort.id === sortId);
+    assert.equal(formattedSort?.information.plant?.id, tomatoId);
 
     assert.deepEqual(
         formattedSort?.relationships?.companions?.map((plant) => plant.id),
@@ -1120,12 +1135,40 @@ test('plant sort relationships include parent plant links and direct sort links'
         [fennelId],
     );
 
+    const page = await getPublishedEntitiesFormattedPage('plantSort', {
+        afterId: sortId - 1,
+        limit: 2,
+    });
+    checkReads('page');
+    assert.deepEqual(page[0], formattedSort);
+    const detail = await getPublishedEntityFormatted(sortId, 'plantSort');
+    checkReads('detail');
+    assert.deepEqual(detail, formattedSort);
     const singleFormattedSort =
         await getEntityFormatted<FormattedPlantSortWithRelationships>(sortId);
+    checkReads('single');
+    assert.deepEqual(singleFormattedSort, formattedSort);
+
+    await updateEntity({ id: basilId, state: 'draft' });
+    const refreshed =
+        await getEntityFormatted<FormattedPlantSortWithRelationships>(sortId);
     assert.deepEqual(
-        singleFormattedSort.relationships?.companions?.map((plant) => plant.id),
-        [basilId, marigoldId],
+        refreshed.relationships?.companions?.map((plant) => plant.id),
+        [marigoldId],
     );
+
+    // With no reference to expand, the relationship builder must load plants itself.
+    const parent = (await getEntityRaw(sortId))?.attributes.find(
+        (attribute) =>
+            attribute.attributeDefinitionId === sortPlantDefinitionId,
+    );
+    assert.ok(parent);
+    await deleteAttributeValue(parent.id);
+    queries.mock.resetCalls();
+    const direct =
+        await getEntityFormatted<FormattedPlantSortWithRelationships>(sortId);
+    checkReads('direct relationships only');
+    assert.deepEqual(direct.relationships, refreshed.relationships);
 
     const formattedPlants = await getEntitiesFormatted<FormattedPlant>('plant');
     const fennel = formattedPlants.find((plant) => plant.id === fennelId);

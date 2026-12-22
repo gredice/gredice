@@ -53,6 +53,15 @@ test('Redis cache codec compresses large repetitive directory values', () => {
     assert.deepEqual(decoded.value, value);
 });
 
+test('optional early compression keeps the plain envelope when it is smaller', () => {
+    const value = { id: 1 };
+    const options = { maxStoredBytes: 512 * 1024 };
+    assert.deepEqual(
+        encodeRedisCacheValue(value, { ...options, compressAboveBytes: 1 }),
+        encodeRedisCacheValue(value, options),
+    );
+});
+
 test('Redis cache codec declines values above the uncompressed safety limit', () => {
     const encoded = encodeRedisCacheValue('x'.repeat(4096), {
         maxStoredBytes: 64,

@@ -32,7 +32,9 @@ import {
     publicWriteFence,
 } from '../src/cache/publicReadCache';
 import {
+    publicCatalogTables,
     publicGardenTables,
+    publicLeaderboardTables,
     publicProfileTables,
 } from '../src/cache/publicReadTables';
 import { publicMutationTables } from '../src/cache/publicWriteFence';
@@ -134,7 +136,12 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
                 await setTimeout(10);
             }
         }
-        const state = { unavailable: false, rejectActivation: false };
+        const state = {
+            unavailable: false,
+            rejectActivation: false,
+            requests: 0,
+            bytes: 0,
+        };
         const server = createServer(async (req, res) => {
             if (state.unavailable) {
                 res.writeHead(503).end();
@@ -154,7 +161,11 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
                       }))
                     : { result: command(input) };
                 res.setHeader('content-type', 'application/json');
-                res.end(JSON.stringify(payload));
+                const reply = JSON.stringify(payload);
+                state.requests++;
+                state.bytes +=
+                    Buffer.byteLength(raw) + Buffer.byteLength(reply);
+                res.end(reply);
             } catch {
                 res.writeHead(500).end();
             }
@@ -178,7 +189,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
                 );
                 return [
                     ...stats.matchAll(
-                        /^cmdstat_(eval|hget|hmget|hsetnx|hexists|hset|expire):calls=(\d+)/gm,
+                        /^cmdstat_(eval|hget|hmget|hsetnx|hexists|hset|expire|pttl|hincrby|hdel):calls=(\d+)/gm,
                     ),
                 ].reduce((sum, match) => sum + Number(match[2]), 0);
             },
@@ -428,7 +439,69 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     assert.equal(await sitemapContainsGarden(), false);
 
     await t.test(
-        'both public user projections follow every reviewed revision across builds',
+        'a deployment and preview write save fills without extra probes or traffic',
+        async (t) => {
+            // Replay the old key and dependency selection with the same scripts,
+            // values, writes and two production builds as the reviewed projections.
+            const replay = async (legacy: boolean) => {
+                const before = stores.map(({ state }) => ({ ...state }));
+                const commands = commandCounts();
+                let loads = 0;
+                const load = async () => {
+                    loads++;
+                    return ['published'];
+                };
+                const read = () =>
+                    Promise.all([
+                        publicReadCached(
+                            'users:public-leaderboard:v1',
+                            load,
+                            legacy
+                                ? publicProfileTables
+                                : publicLeaderboardTables,
+                        ),
+                        publicReadCached(
+                            legacy
+                                ? '["directory-search","rajcica",[],[],21,null]'
+                                : '["directory-search","v1","rajcica",[],[],21,null,null]',
+                            load,
+                            publicCatalogTables,
+                        ),
+                    ]);
+                deploy('a');
+                const coldResult = await read();
+                deploy('b');
+                assert.deepEqual(await read(), coldResult);
+                const fence = publicWriteFence();
+                await fence.before(['garden_previews']);
+                await fence.finish();
+                assert.deepEqual(await read(), coldResult);
+                return {
+                    loads,
+                    requests: stores.map(
+                        ({ state }, i) => state.requests - before[i].requests,
+                    ),
+                    bytes: stores.map(
+                        ({ state }, i) => state.bytes - before[i].bytes,
+                    ),
+                    commands: commandCounts().map((n, i) => n - commands[i]),
+                };
+            };
+            const legacy = await replay(true);
+            const current = await replay(false);
+            t.diagnostic(JSON.stringify({ legacy, current }));
+            assert.equal(legacy.loads, 4);
+            assert.equal(current.loads, 2);
+            for (const [i] of stores.entries()) {
+                assert.ok(current.requests[i] <= legacy.requests[i]);
+                assert.ok(current.commands[i] <= legacy.commands[i]);
+                assert.ok(current.bytes[i] <= legacy.bytes[i]);
+            }
+        },
+    );
+
+    await t.test(
+        'both legacy public user projections follow every reviewed revision across builds',
         async () => {
             const keys = [
                 `profile:v2:${randomUUID()}`,

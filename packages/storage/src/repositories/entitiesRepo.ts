@@ -539,12 +539,7 @@ interface EntityWithAttributesAndType extends SelectEntity {
 }
 type EntityTypeCache = Map<
     string,
-    Promise<
-        ReadonlyMap<
-            number,
-            Pick<EntityWithAttributesAndType, 'id' | 'attributes'>
-        >
-    >
+    Promise<ReadonlyMap<number, EntityWithAttributesAndType>>
 >;
 
 export type IncomingEntityLinkGroup = {
@@ -769,23 +764,17 @@ function applyPlantRelationshipReadModel<T>(
     }) as T[];
 }
 
-async function applyEntityRelationshipReadModels<T>(
-    entityTypeName: string,
+async function applyPlantSortRelationships<T>(
     formattedEntities: T[],
     rawEntities: EntityWithAttributesAndType[],
+    cache: EntityTypeCache,
 ) {
-    if (entityTypeName === 'plant') {
-        return applyPlantRelationshipReadModel(formattedEntities, rawEntities);
-    }
-
-    if (entityTypeName !== 'plantSort') {
-        return formattedEntities;
-    }
-
-    const plantEntities = (await getEntitiesRaw(
-        'plant',
-        'published',
-    )) as EntityWithAttributesAndType[];
+    // resolveRef loads the entire published catalogue in this expansion.
+    // Sorts with only direct relationship links can skip reference expansion.
+    const plants = cache.get('plant');
+    const plantEntities = plants
+        ? (await plants).values()
+        : await getEntitiesRaw('plant', 'published');
     return applyPlantRelationshipReadModel(formattedEntities, [
         ...rawEntities,
         ...plantEntities,
@@ -985,10 +974,10 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
             );
         }
         if (entityTypeName === 'plantSort') {
-            return await applyEntityRelationshipReadModels(
-                entityTypeName,
+            return applyPlantSortRelationships(
                 formattedEntities,
                 entities,
+                cache,
             );
         }
         return formattedEntities.map((entity) =>
@@ -1186,11 +1175,7 @@ async function readPublishedEntitiesFormattedPage(
         return applyPlantHealthReadModel(withRelationships, entities, health);
     }
     if (entityTypeName === 'plantSort') {
-        return applyEntityRelationshipReadModels(
-            entityTypeName,
-            formatted,
-            entities,
-        );
+        return applyPlantSortRelationships(formatted, entities, cache);
     }
     return formatted.map((entity) =>
         applyPlantHealthIssueFormatting(entityTypeName, entity),
@@ -1239,14 +1224,12 @@ async function formatSingleEntity<T>(
     const formattedEntity = (await expandEntity(entity, cache)) as T;
     if (entity?.entityTypeName !== 'plant') {
         if (entity?.entityTypeName === 'plantSort') {
-            const plantEntities = (await getEntitiesRaw(
-                'plant',
-                'published',
-            )) as EntityWithAttributesAndType[];
-            return applyPlantRelationshipReadModel(
+            const [sort] = await applyPlantSortRelationships(
                 [formattedEntity],
-                [entity, ...plantEntities],
-            )[0];
+                [entity],
+                cache,
+            );
+            return sort;
         }
         return applyPlantHealthIssueFormatting(
             entity?.entityTypeName ?? '',

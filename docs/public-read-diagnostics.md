@@ -33,6 +33,34 @@ Idle or retired instances can leave unreported counts. The log timestamp
 marks the flush, and a summary can span requests. These samples cannot
 establish wakeups, compute hours or savings.
 
+## Directory reads
+
+Group the `directoryList`, `directoryPage`, `directoryDetail`, `directorySearch`,
+`directoryTargets`, `directoryLanding`, `directoryVisuals` and remaining
+`directory` buckets when comparing with earlier totals. The `signals` field
+uses the scope and miss labels below. Directory history has its own limit of
+512 fingerprints. Only a confirmed Redis fill supplies a local expiry estimate.
+A hit checks no extra TTL and never extends that deadline. Expiry, eviction,
+a first request on another instance and an interrupted fill can look alike.
+
+The `fills` counts describe what happened after a miss. `stored` means Redis
+acknowledged the fill. `raced` means it was refused, for example after an
+intervening write. `failed` covers encoding or Redis errors. `local` means a
+reviewed compressed catalogue exceeded the Redis limit and was retained only
+in this process. `overflow` means neither location retained it. Null or skipped
+loads and exceptions can leave misses without a fill count.
+
+## Profile and leaderboard invalidations
+
+On stale profile and leaderboard reads, `changes` counts each differing table
+once, plus `epoch` for a cache generation change. A scoped user or preview
+change uses the physical table name. Several fields can change on one miss,
+so these counts can exceed the number of reads. The primary Lua probe
+returns a compact difference mask in place of its stale marker. Only when
+the primary version matches can the application compare the stored and live
+secondary versions. Missing metadata can leave the reason unknown. Cold
+leaderboard reads use the `cold` signal without retaining lookup history.
+
 ## On-demand profile misses
 
 `profile.cold` and `profile.stale` include a `signals` breakdown. Each lookup

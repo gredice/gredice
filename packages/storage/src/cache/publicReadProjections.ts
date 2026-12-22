@@ -2,6 +2,7 @@ import { cacheKeys } from './directoriesCached';
 import {
     publicCatalogTables,
     publicGardenTables,
+    publicLeaderboardTables,
     publicProfileDataTables,
     publicProfileLabelTables,
     publicProfileTables,
@@ -29,6 +30,7 @@ const profileKey = (version: 2 | 3) =>
     );
 const legacyProfileKey = profileKey(2);
 const profileDataKey = profileKey(3);
+const leaderboardKey = 'users:public-leaderboard:v1';
 const profileDataDependencies = publicReadDependencies(publicProfileDataTables);
 const profileDependencies = publicReadDependencies(publicProfileTables);
 
@@ -103,6 +105,12 @@ const sharedProjections = new Map<string, Projection[]>([
             ...publishedDirectoryTypes.map(cacheKeys.entityTypeName),
             publishedDirectoryPage,
             publishedDirectoryEntity,
+            // Only published target IDs and their parent IDs. Contributor
+            // profiles and section credits are resolved separately.
+            /^www:directory-credit-targets:v1:(?:plant|plantSort|plantDisease|plantPest|operation|block)$/u,
+            // A normalized word, no filters, 1 or 20 results plus lookahead.
+            // Cursors and deployment-specific block artwork stay build-local.
+            /^\["directory-search","v1","[a-z]{2,32}",\[\],\[\],(?:2|21),null,null\]$/u,
             'cjenik:active-packages:v1',
             // SHA-256 of up to 100 sorted, unique, positive int32 sort IDs.
             /^published-plant-sort-visuals:v1:[a-f0-9]{64}$/u,
@@ -127,16 +135,12 @@ const sharedProjections = new Map<string, Projection[]>([
         ]),
         ['statistics:plants:v1'],
     ],
-    [
-        profileDependencies,
-        [
-            // Both public users routes ignore viewer identity. Bump both keys
-            // when the recognized achievement keys used for scoring change.
-            'users:public-leaderboard:v1',
-            // publicIdToUserId returns a canonical lowercase UUID.
-            legacyProfileKey,
-        ],
-    ],
+    // Both public users routes ignore viewer identity. Bump both keys when
+    // the recognized achievement keys used for scoring change. The dependency
+    // fingerprint keeps legacy and narrowed leaderboard payloads separate.
+    [publicReadDependencies(publicLeaderboardTables), [leaderboardKey]],
+    [profileDependencies, [leaderboardKey, legacyProfileKey]],
+    // publicIdToUserId returns a canonical lowercase UUID.
     [profileDataDependencies, [profileDataKey]],
     [
         publicReadDependencies(publicProfileLabelTables),

@@ -313,6 +313,15 @@ test('public user routes reuse only public fields across builds and follow visib
         .set({ isDeleted: true })
         .where(eq(gardens.id, garden.id));
     assert.deepEqual(await publicGardens(), []);
+
+    queries.mock.resetCalls();
+    const warmLeaders = await leaders();
+    assert.deepEqual(await warmLeaders.json(), cold.leaderboard);
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'catalogue, edit detail, garden and preview changes keep rankings warm',
+    );
     await db.update(users).set({ displayName: 'Maja' }).where(eq(users.id, id));
     const renamed = await read();
     assert.equal(renamed.profile.user.displayName, 'Maja');

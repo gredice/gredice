@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
-import { gardens } from '@gredice/storage';
+import {
+    gardens,
+    publicCatalogTables,
+    publicReadDatabaseIdentity,
+} from '@gredice/storage';
 import { sql } from 'drizzle-orm';
+import { cacheKeys } from '../src/cache/directoriesCached';
 import {
     type PublicReadCacheObservation,
     publicReadCached,
     publicWriteFence,
 } from '../src/cache/publicReadCache';
 import { recordPublicReadHit } from '../src/cache/publicReadDiagnostics';
+import { encodeRedisCacheValue } from '../src/cache/redisCacheCodec';
 import { preparePublicCache } from './helpers/publicCache';
 import { createTestDb } from './testDb';
 
@@ -138,7 +145,7 @@ test('isolates nested, overlapping and lazy SQL, even without Redis', async (t) 
         'delivery.unavailable': counts(1, 1),
         'news.unavailable': counts(2),
         'directoryPage.unavailable': counts(2),
-        'directory.unavailable': counts(1),
+        'directoryList.unavailable': counts(1),
         'gardens.unavailable': counts(1, 1),
         'other.unavailable': counts(1),
     });
@@ -262,4 +269,175 @@ test('distinguishes hits, invalidation, skips and fallbacks with bounded output'
         'gardens.paused': counts(2),
         'other.bypass': counts(500),
     });
+});
+
+test('reports directory families, scopes and fill failures without new Redis requests', async (t) => {
+    const { logs, report, advance } = capture(t, 2032);
+    process.env.VERCEL_DEPLOYMENT_ID = 'private-build';
+    const fixture = await preparePublicCache(t);
+    if (!fixture) return;
+    const { main, witness, db } = fixture;
+    const primary = t.mock.method(main.client, 'eval');
+    const secondary = t.mock.method(witness.client, 'eval');
+    const key = cacheKeys.entityTypeName('plantSort');
+    const result = Array.from({ length: 1200 }, (_, id) => ({
+        id,
+        label: privateValue,
+        createdAt: new Date(0),
+    }));
+    const load = async () => {
+        await db.execute(sql`select 1`);
+        return result;
+    };
+    const read = () => publicReadCached(key, load, publicCatalogTables, 120);
+    assert.deepEqual(await read(), result);
+    assert.deepEqual(report()['directoryList.cold'], {
+        ...counts(1, 1),
+        signals: { 'shared.firstSeen': counts(1, 1) },
+        fills: { stored: 1 },
+    });
+    const [payload] = main.run('KEYS', '*:payload:*');
+    const expiry = main.run('PEXPIRETIME', payload);
+    const bytes = main.run('HSTRLEN', payload, 'data');
+    const baseline = encodeRedisCacheValue(result, {
+        maxStoredBytes: 512 * 1024,
+    });
+    assert.ok(baseline.storedBytes && bytes < baseline.storedBytes);
+    t.diagnostic(
+        `Directory envelope bytes: ${baseline.storedBytes} → ${bytes}`,
+    );
+    process.env.VERCEL_DEPLOYMENT_ID = 'private-new-build';
+    assert.deepEqual(await read(), result);
+    assert.equal(primary.mock.callCount(), 3);
+    assert.equal(secondary.mock.callCount(), 2);
+    assert.equal(main.run('PEXPIRETIME', payload), expiry);
+
+    main.run('DEL', payload);
+    advance();
+    advance();
+    await read();
+    assert.deepEqual(report()['directoryList.cold'].signals, {
+        'shared.ttlElapsed': counts(1, 1),
+    });
+    const search = JSON.stringify(['directory-search', privateValue]);
+    advance();
+    const failing = await publicReadCached(
+        search,
+        async () => {
+            main.unavailable = true;
+            return 'live';
+        },
+        publicCatalogTables,
+    );
+    main.unavailable = false;
+    assert.equal(failing, 'live');
+    assert.deepEqual(report()['directorySearch.cold'], {
+        ...counts(1),
+        signals: { 'deployment.firstSeen': counts(1) },
+        fills: { failed: 1 },
+    });
+    advance();
+    const raced = await publicReadCached(
+        search,
+        async () => {
+            const fence = publicWriteFence();
+            await fence.before(['entities']);
+            await fence.finish();
+            return 'before';
+        },
+        publicCatalogTables,
+    );
+    assert.equal(raced, 'before');
+    assert.deepEqual(report()['directorySearch.cold'].fills, { raced: 1 });
+    assert.equal(
+        await publicReadCached(
+            search,
+            async () => 'after',
+            publicCatalogTables,
+        ),
+        'after',
+    );
+    assert.doesNotMatch(
+        JSON.stringify(logs.mock.calls),
+        /private|profile:|public-read|[a-f0-9]{32}|select /i,
+    );
+});
+
+test('one compressed overflow catalogue requires both current witnesses and never creates a Redis payload', async (t) => {
+    const { report, advance } = capture(t, 2033);
+    process.env.VERCEL_DEPLOYMENT_ID = 'private-build';
+    const fixture = await preparePublicCache(t);
+    if (!fixture) return;
+    const { main, witness } = fixture;
+    const primary = t.mock.method(main.client, 'eval');
+    const secondary = t.mock.method(witness.client, 'eval');
+    const key = cacheKeys.entityTypeName('plant');
+    const label =
+        randomBytes(450 * 1024).toString('hex') + 'a'.repeat(250 * 1024);
+    let loads = 0;
+    const read = (name = key) =>
+        publicReadCached(
+            name,
+            async () => [{ version: ++loads, label }],
+            publicCatalogTables,
+            120,
+        );
+    const initial = await read();
+    assert.deepEqual(report()['directoryList.cold'].fills, { local: 1 });
+    initial[0].version = -1;
+    advance();
+    assert.equal((await read())[0].version, 1);
+    advance();
+    assert.equal((await read())[0].version, 2, 'a hit must not extend expiry');
+    assert.equal(primary.mock.callCount(), 3);
+    assert.equal(secondary.mock.callCount(), 3);
+    const control = `public-read:v2:{${publicReadDatabaseIdentity()}}`;
+    for (const store of [main, witness]) {
+        store.unavailable = true;
+        const expectedLive = loads + 1;
+        assert.equal((await read())[0].version, expectedLive);
+        store.unavailable = false;
+        store.run('HSET', control, 'rev:entities', `changed-${loads}`);
+        const next = loads + 1;
+        assert.equal((await read())[0].version, next);
+        assert.equal((await read())[0].version, next);
+    }
+    const fence = publicWriteFence();
+    await fence.before(['entities']);
+    const live = loads + 1;
+    assert.equal((await read())[0].version, live);
+    await fence.finish();
+    assert.equal((await read())[0].version, live + 1);
+    const other = cacheKeys.entityTypeName('plantSort');
+    await read(other);
+    assert.equal((await read())[0].version, live + 3, 'single local slot');
+    // A write can finish while the database is serving a cold catalogue.
+    // The compressed bytes of this result must never authorize the next hit.
+    await publicReadCached(
+        other,
+        async () => {
+            const writer = publicWriteFence();
+            await writer.before(['attribute_values']);
+            await writer.finish();
+            return [{ version: -1, label }];
+        },
+        publicCatalogTables,
+        120,
+    );
+    const fresh = loads + 1;
+    assert.equal((await read(other))[0].version, fresh);
+    assert.equal((await read(other))[0].version, fresh);
+    main.paused = witness.paused = true;
+    assert.equal((await read(other))[0].version, fresh + 1);
+    main.paused = witness.paused = false;
+    advance();
+    const search = '["directory-search","private"]';
+    await read(search);
+    assert.deepEqual(report()['directorySearch.cold'].fills, { overflow: 1 });
+    const before = loads;
+    await read(search);
+    assert.equal(loads, before + 1);
+    assert.equal(main.fills.size, 0);
+    assert.equal(main.run('DBSIZE'), 1);
+    assert.equal(witness.run('DBSIZE'), 1);
 });

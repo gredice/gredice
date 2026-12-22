@@ -124,6 +124,7 @@ test('checks one-day metadata on a seven-day miss without serving or renewing it
         'profile.stale': {
             ...counts(1, 1, 2),
             signals: { 'shared.witnessChanged': counts(1, 1, 2) },
+            changes: { gardens: 1 },
         },
     });
     main.run('DEL', current);
@@ -137,6 +138,24 @@ test('checks one-day metadata on a seven-day miss without serving or renewing it
     await read();
     assert.deepEqual(report()['profile.stale'].signals, {
         'shared.primaryChanged': counts(1, 1, 2),
+    });
+    assert.deepEqual(report()['profile.stale'].changes, { gardens: 1 });
+    main.run(
+        'HSET',
+        control,
+        'rev:account_users',
+        'private-change',
+        'rev:users',
+        'private-change',
+        'rev:garden_previews',
+        'private-change',
+    );
+    advance();
+    await read();
+    assert.deepEqual(report()['profile.stale'].changes, {
+        account_users: 1,
+        users: 1,
+        garden_previews: 1,
     });
     main.run('HDEL', current, 'witness');
     advance();
