@@ -6,45 +6,31 @@ import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { errorMessages } from '../../../misc/errorMessages';
 
 export function ForgotPasswordForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [email, setEmail] = useState(searchParams.get('email') || '');
-    const [error, setError] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
-
-    const handleSubmit = async (e: FormEvent) => {
-        e.preventDefault();
-
-        setError('');
-        setIsLoading(true);
+    const [error, sendEmail, pending] = useActionState(async () => {
         try {
             const response = await clientPublic().api.auth[
                 'send-change-password-email'
             ].$post({
-                json: {
-                    email,
-                },
+                json: { email },
             });
-
-            if (response.ok) {
-                router.push('/prijava/zaboravljena-zaporka/poslano');
-                return;
-            }
-
-            setError(errorMessages.forgotPasswordEmail);
+            if (!response.ok) return errorMessages.forgotPasswordEmail;
         } catch {
-            setError(errorMessages.forgotPasswordEmail);
-        } finally {
-            setIsLoading(false);
+            return errorMessages.forgotPasswordEmail;
         }
-    };
+        router.push('/prijava/zaboravljena-zaporka/poslano');
+        return null;
+    }, null);
+    const showError = !pending && error;
 
     return (
-        <form onSubmit={handleSubmit}>
+        <form action={sendEmail}>
             <Stack spacing={6}>
                 <Typography level="body2" center>
                     Unesi svoj email za promjenu zaporke
@@ -54,6 +40,8 @@ export function ForgotPasswordForm() {
                     type="email"
                     label="Email"
                     value={email}
+                    disabled={pending}
+                    aria-describedby={showError ? 'email-error' : undefined}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
                     className="h-11"
@@ -62,8 +50,9 @@ export function ForgotPasswordForm() {
                     required
                     style={{ fontSize: '16px' }}
                 />
-                {error && (
+                {showError && (
                     <Typography
+                        id="email-error"
                         level="body2"
                         color="danger"
                         role="alert"
@@ -76,10 +65,13 @@ export function ForgotPasswordForm() {
                     type="submit"
                     variant="soft"
                     fullWidth
-                    loading={isLoading}
+                    loading={pending}
+                    aria-busy={pending}
                     size="lg"
                 >
-                    Pošalji email
+                    <span aria-live="polite">
+                        {pending ? 'Slanje emaila…' : 'Pošalji email'}
+                    </span>
                 </Button>
             </Stack>
         </form>

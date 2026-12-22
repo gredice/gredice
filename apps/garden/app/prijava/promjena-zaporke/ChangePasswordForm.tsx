@@ -8,7 +8,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { errorMessages } from '../../../misc/errorMessages';
 
 export function ChangePasswordForm() {
@@ -17,39 +17,29 @@ export function ChangePasswordForm() {
     const token = searchParams.get('token');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [error, setError] = useState('');
-
-    const handleSubmit = async (e: FormEvent) => {
-        e.preventDefault();
+    const [error, changePassword, pending] = useActionState(async () => {
         if (password !== confirmPassword) {
-            setError(errorMessages.passwordsDontMatch);
-            return;
+            return errorMessages.passwordsDontMatch;
         }
-        if (!token) {
-            setError(errorMessages.tokenInvalid);
-            return;
-        }
-
-        const response = await clientPublic().api.auth['change-password'].$post(
-            {
-                json: {
-                    password,
-                    token,
-                },
-            },
-        );
-
-        if (!response.ok) {
-            console.error(response.statusText);
-            setError(errorMessages.changePassword);
-            return;
+        if (!token) return errorMessages.tokenInvalid;
+        try {
+            const response = await clientPublic().api.auth[
+                'change-password'
+            ].$post({ json: { password, token } });
+            if (!response.ok) return errorMessages.changePassword;
+        } catch {
+            return errorMessages.changePassword;
         }
 
         router.push('/prijava/promjena-zaporke/uspijeh');
-    };
+        return null;
+    }, null);
+    const mismatch = error === errorMessages.passwordsDontMatch;
+    const showError =
+        !pending && error && (!mismatch || password !== confirmPassword);
 
     return (
-        <form onSubmit={handleSubmit}>
+        <form action={changePassword}>
             <Stack spacing={6}>
                 {!token ? (
                     <>
@@ -72,6 +62,8 @@ export function ChangePasswordForm() {
                                 id="password"
                                 type="password"
                                 label="Nova zaporka"
+                                disabled={pending}
+                                autoComplete="new-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 required
@@ -79,7 +71,13 @@ export function ChangePasswordForm() {
                             <Input
                                 id="confirmPassword"
                                 type="password"
-                                label="Potvrda nove zaporka"
+                                label="Potvrda nove zaporke"
+                                disabled={pending}
+                                autoComplete="new-password"
+                                aria-invalid={Boolean(showError && mismatch)}
+                                aria-describedby={
+                                    showError ? 'password-error' : undefined
+                                }
                                 value={confirmPassword}
                                 onChange={(e) =>
                                     setConfirmPassword(e.target.value)
@@ -87,13 +85,27 @@ export function ChangePasswordForm() {
                                 required
                             />
                         </Stack>
-                        {error && (
-                            <Typography level="body2" color="danger" semiBold>
+                        {showError && (
+                            <Typography
+                                id="password-error"
+                                role="alert"
+                                level="body2"
+                                color="danger"
+                                semiBold
+                            >
                                 {error}
                             </Typography>
                         )}
-                        <Button type="submit" fullWidth variant="soft">
-                            Spremi
+                        <Button
+                            type="submit"
+                            loading={pending}
+                            aria-busy={pending}
+                            fullWidth
+                            variant="soft"
+                        >
+                            <span aria-live="polite">
+                                {pending ? 'Spremanje zaporke…' : 'Spremi'}
+                            </span>
                         </Button>
                     </>
                 )}

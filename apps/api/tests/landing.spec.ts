@@ -108,3 +108,55 @@ test('serves MCP test console', async ({ page }) => {
         page.getByRole('button', { name: /authenticated read tool/ }),
     ).toBeVisible();
 });
+
+test('MCP console keeps the draft and allows one explicit retry after a failed request', async ({
+    page,
+}) => {
+    const calls: string[] = [];
+    const pending = Promise.withResolvers<void>();
+    await page.route('**/api/mcp', async (route) => {
+        calls.push(route.request().postData() ?? '');
+        if (calls.length === 1) {
+            await pending.promise;
+            await route.fulfill({
+                status: 503,
+                json: { error: 'Unavailable' },
+            });
+        } else {
+            await route.fulfill({ status: 200, json: { result: 'Recovered' } });
+        }
+    });
+
+    await page.goto('/test');
+    const body = page.getByLabel('JSON request body');
+    const form = page.getByRole('form', { name: 'Run MCP request' });
+    const account = page.getByLabel('Account ID');
+    await account.fill('42');
+    await account.press('Enter');
+    await body.fill('[]');
+    await form.getByRole('button', { name: 'Run' }).click();
+    await expect(body).toHaveAccessibleDescription(
+        'Request body must be a JSON object.',
+    );
+    expect(calls).toHaveLength(0);
+
+    const draft = '{"method":"tools/list"}';
+    await body.fill(draft);
+    await form.getByRole('button', { name: 'Run' }).click();
+    await expect(page.getByRole('status')).toHaveText('Running request');
+    await expect(body).toBeDisabled();
+    await expect(account).toBeDisabled();
+    await expect(form.getByRole('button')).toBeDisabled();
+    await form.evaluate((element) => {
+        if (element instanceof HTMLFormElement) element.requestSubmit();
+    });
+    pending.resolve();
+    const failure = page.getByRole('alert').filter({ hasText: 'HTTP 503' });
+    await expect(failure).toBeVisible();
+    await expect(body).toHaveValue(draft);
+    await form.getByRole('button', { name: 'Retry' }).press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Received HTTP 200');
+    await expect(failure).toHaveCount(0);
+    await expect(body).toBeEnabled();
+    expect(calls).toEqual([draft, draft]);
+});

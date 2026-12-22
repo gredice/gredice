@@ -5,12 +5,12 @@ import { Input } from '@gredice/ui/Input';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { cx } from '@gredice/ui/utils';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import styles from './LoginModal.module.css';
 import { LoginNotice } from './LoginNotice';
 
 interface EmailPasswordFormProps {
-    onSubmit: (email: string, password: string) => Promise<void>;
+    onSubmit: (email: string, password: string) => Promise<string | undefined>;
     submitText: string;
     autoFocusEmail?: boolean;
     registration?: boolean;
@@ -25,30 +25,23 @@ export function EmailPasswordForm({
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [repeatPassword, setRepeatPassword] = useState('');
-    const [passwordsMatch, setPasswordsMatch] = useState<boolean | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
-
-    useEffect(() => {
-        if (registration && typeof passwordsMatch === 'boolean') {
-            setPasswordsMatch(password === repeatPassword);
+    const [submitted, setSubmitted] = useState(false);
+    const mismatch = registration && password !== repeatPassword;
+    const [error, submit, isLoading] = useActionState(async () => {
+        setSubmitted(true);
+        if (mismatch) return null;
+        try {
+            return (await onSubmit(email, password)) ?? null;
+        } catch {
+            return registration
+                ? 'Registracija nije uspjela. Pokušaj ponovno.'
+                : 'Prijava nije uspjela. Pokušaj ponovno.';
         }
-    }, [password, repeatPassword, registration, passwordsMatch]);
-
-    const handleSubmit = (e: FormEvent) => {
-        e.preventDefault();
-
-        const doPasswordsMarch = password === repeatPassword;
-        setPasswordsMatch(doPasswordsMarch);
-
-        if (!registration || doPasswordsMarch) {
-            setIsLoading(true);
-            onSubmit(email, password).then(() => setIsLoading(false));
-        }
-    };
+    }, null);
 
     return (
         <form
-            onSubmit={handleSubmit}
+            action={submit}
             className={cx(styles.form, 'flex w-full flex-col gap-5')}
         >
             <Stack spacing={3}>
@@ -66,6 +59,7 @@ export function EmailPasswordForm({
                         />
                     }
                     value={email}
+                    disabled={isLoading}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                 />
@@ -82,6 +76,7 @@ export function EmailPasswordForm({
                         />
                     }
                     value={password}
+                    disabled={isLoading}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                 />
@@ -100,10 +95,12 @@ export function EmailPasswordForm({
                                 />
                             }
                             value={repeatPassword}
+                            disabled={isLoading}
+                            aria-invalid={submitted && mismatch}
                             onChange={(e) => setRepeatPassword(e.target.value)}
                             required
                         />
-                        {passwordsMatch === false && (
+                        {submitted && mismatch && (
                             <LoginNotice>Zaporke se ne podudaraju</LoginNotice>
                         )}
                     </Stack>
@@ -135,6 +132,7 @@ export function EmailPasswordForm({
                 >
                     {submitText}
                 </GameCandyButton>
+                {!isLoading && error && <LoginNotice>{error}</LoginNotice>}
                 {!registration && (
                     <Button
                         type="button"

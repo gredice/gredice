@@ -30,10 +30,12 @@ export function DeliveryExceptionSheetStory({
     routeRevision = 8,
     responseStatuses = ['saved'],
     stop = bulkExceptionStop,
+    waitForResponse,
 }: {
     routeRevision?: number;
     responseStatuses?: readonly ResponseStatus[];
     stop?: DeliveryStopSummary;
+    waitForResponse?: (sequence: number) => Promise<void>;
 }) {
     const nextSubmissionRef = useRef(0);
     const [submissions, setSubmissions] = useState<
@@ -50,6 +52,7 @@ export function DeliveryExceptionSheetStory({
             { sequence, body: JSON.stringify(mutation) },
         ]);
 
+        await waitForResponse?.(sequence);
         const fallbackStatus = responseStatuses.at(-1) ?? 'saved';
         return responseFor(responseStatuses[sequence] ?? fallbackStatus);
     }

@@ -33,7 +33,6 @@ import { sessionQueries } from '../../lib/auth/sessionQueries';
 import { EmailPasswordForm } from './EmailPasswordForm';
 import LoginBanner from './LoginBanner';
 import styles from './LoginModal.module.css';
-import { LoginNotice } from './LoginNotice';
 import {
     FacebookLogo,
     GoogleLogo,
@@ -91,7 +90,6 @@ export default function LoginModal({
     const posthog = usePostHog();
     const router = useRouter();
     const queryClient = useQueryClient();
-    const [error, setError] = useState<string>();
     const [activeTab, setActiveTab] = useState<AuthTab>(defaultTab);
     const [emailExpanded, setEmailExpanded] = useState(false);
     const [shouldAnimateAuthContent, setShouldAnimateAuthContent] =
@@ -116,7 +114,6 @@ export default function LoginModal({
 
         setActiveTab(defaultTab);
         setEmailExpanded(false);
-        setError(undefined);
         setShouldAnimateAuthContent(false);
     }, [defaultTab, open]);
 
@@ -128,7 +125,6 @@ export default function LoginModal({
     }, [emailExpanded, emailTriggerId]);
 
     const handleLogin = async (email: string, password: string) => {
-        setError(undefined);
         posthog?.capture('user_login_started', {
             provider: 'password',
             surface: 'garden',
@@ -176,10 +172,7 @@ export default function LoginModal({
                         surface: 'garden',
                     });
                     console.debug('User is blocked until', json.blockedUntil);
-                    setError(
-                        `Korisnik je blokiran do ${new Date(json.blockedUntil).toLocaleString('hr-HR')}. Pokušaj ponovno kasnije.`,
-                    );
-                    return;
+                    return `Korisnik je blokiran do ${new Date(json.blockedUntil).toLocaleString('hr-HR')}. Pokušaj ponovno kasnije.`;
                 }
                 if ('leftAttempts' in json) {
                     posthog?.capture('user_login_failed', {
@@ -193,10 +186,7 @@ export default function LoginModal({
                         'Login failed with left attempts',
                         json.leftAttempts,
                     );
-                    setError(
-                        `Prijava nije uspjela. Preostalo pokušaja: ${json.leftAttempts}.`,
-                    );
-                    return;
+                    return `Prijava nije uspjela. Preostalo pokušaja: ${json.leftAttempts}.`;
                 }
             }
 
@@ -207,13 +197,11 @@ export default function LoginModal({
                 surface: 'garden',
             });
             console.error('Login failed with status', response.status);
-            setError('Prijava nije uspjela. Pokušaj ponovno.');
-            return;
+            return 'Prijava nije uspjela. Pokušaj ponovno.';
         }
     };
 
     const handleRegister = async (email: string, password: string) => {
-        setError(undefined);
         posthog?.capture('user_signup_started', {
             provider: 'password',
             surface: 'garden',
@@ -229,8 +217,7 @@ export default function LoginModal({
 
         if (response.status !== 201) {
             console.error('Registration failed with status', response.status);
-            setError('Registracija nije uspjela. Pokušaj ponovno.');
-            return;
+            return 'Registracija nije uspjela. Pokušaj ponovno.';
         }
 
         router.push(registrationSuccessHref);
@@ -259,7 +246,6 @@ export default function LoginModal({
         if (open) {
             setActiveTab(defaultTab);
             setEmailExpanded(false);
-            setError(undefined);
             setShouldAnimateAuthContent(false);
             setTabSwitched(false);
         }
@@ -273,7 +259,6 @@ export default function LoginModal({
         if (value === 'login' || value === 'register') {
             setTabSwitched(true);
             setActiveTab(value);
-            setError(undefined);
         }
     };
 
@@ -288,7 +273,6 @@ export default function LoginModal({
         setShouldAnimateAuthContent(true);
         setHeroReturns((count) => count + 1);
         setEmailExpanded(false);
-        setError(undefined);
     };
 
     const authContent = emailExpanded ? 'email' : 'providers';
@@ -537,11 +521,6 @@ export default function LoginModal({
                                                     onSubmit={handleLogin}
                                                     submitText="Prijava"
                                                 />
-                                                {error && (
-                                                    <LoginNotice key={error}>
-                                                        {error}
-                                                    </LoginNotice>
-                                                )}
                                             </Stack>
                                         </TabsContent>
                                         <TabsContent
@@ -563,11 +542,6 @@ export default function LoginModal({
                                                     submitText="Registriraj se"
                                                     registration
                                                 />
-                                                {error && (
-                                                    <LoginNotice key={error}>
-                                                        {error}
-                                                    </LoginNotice>
-                                                )}
                                             </Stack>
                                         </TabsContent>
                                         <GameCandyButton
