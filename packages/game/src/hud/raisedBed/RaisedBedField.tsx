@@ -17,6 +17,7 @@ import {
 } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
 import {
+    type ComponentProps,
     type CSSProperties,
     type ReactNode,
     useEffect,
@@ -37,6 +38,7 @@ import { previewStorageKey } from '../../previewStorageKey';
 import { isRaisedBedAbandoned } from '../../raisedBedConstants';
 import {
     gameFadeInClassName,
+    gameFadeOutClassName,
     gameHoverHopClassName,
     gameHoverSpinClassName,
     gameHoverWiggleClassName,
@@ -223,6 +225,68 @@ function RaisedBedFieldLayerToggle({
     );
 }
 
+// The whole bed shares two layers. Only the first view comes in with
+// the bed itself. After even a short trip into planting mode, either
+// layer can return while its previous exit is still running.
+function useFieldLayers(plantingMode: boolean) {
+    const tending = useGamePresence(!plantingMode);
+    const planting = useGamePresence(plantingMode);
+    return [
+        { mode: 'tending', ...tending },
+        { mode: 'planting', ...planting },
+    ]
+        .filter((layer) => layer.present)
+        .map(({ mode, exiting }) => ({
+            mode,
+            exiting,
+            entering: planting.entered && !exiting,
+        }));
+}
+
+function FieldLayers({
+    layers,
+    row,
+    ...field
+}: Omit<ComponentProps<typeof RaisedBedFieldItem>, 'plantingRow'> & {
+    layers: ReturnType<typeof useFieldLayers>;
+    row: number;
+}) {
+    return layers.map(({ mode, entering, exiting }) => {
+        const stagger = entering ? gameMotionIndex(row) : undefined;
+        return (
+            <div
+                key={mode}
+                className={cx(
+                    'size-full',
+                    entering && styles.modeWait,
+                    exiting && 'pointer-events-none absolute inset-0',
+                )}
+                style={stagger}
+            >
+                <div
+                    data-raised-bed-field-layer={mode}
+                    inert={exiting}
+                    className={cx(
+                        'size-full',
+                        entering && gameFadeInClassName,
+                        exiting && gameFadeOutClassName,
+                    )}
+                    style={stagger}
+                >
+                    <RaisedBedFieldItem
+                        {...field}
+                        // Only the active layer can open a field from a deep link.
+                        detailsHandledByOverlay={
+                            exiting || field.detailsHandledByOverlay
+                        }
+                        plantingRow={mode === 'planting' ? row : undefined}
+                    />
+                </div>
+            </div>
+        );
+    });
+}
+
 export function RaisedBedField({
     gardenId,
     raisedBedId,
@@ -241,9 +305,7 @@ export function RaisedBedField({
     const [dropAnimationDisabled, setDropAnimationDisabled] = useState(false);
     const [isHudDialogOpen, setIsHudDialogOpen] = useState(false);
     const [isPlantingMode, setIsPlantingMode] = useState(false);
-    // Once the player has switched planting mode, the fields' new content
-    // fades in row by row; the first view of the bed arrives with the bed.
-    const [plantingModeSwitched, setPlantingModeSwitched] = useState(false);
+    const fieldLayers = useFieldLayers(isPlantingMode);
     const isLocalHudPreview = useIsLocalHudPreview();
     const layerStorageKey = previewStorageKey(
         RAISED_BED_FIELD_LAYER_PREFERENCES_STORAGE_KEY,
@@ -587,7 +649,6 @@ export function RaisedBedField({
                     label={plantingModeToggleLabel}
                     onClick={() => {
                         setIsPlantingMode((current) => !current);
-                        setPlantingModeSwitched(true);
                         track('game_raised_bed_planting_mode_toggled', {
                             enabled: !isPlantingMode,
                             garden_id: gardenId,
@@ -735,89 +796,45 @@ export function RaisedBedField({
                                                             )
                                                         }
                                                     >
-                                                        {/* Keyed by the mode: the
-                                                            fields' content swaps
-                                                            in, row by row (the
-                                                            grid's 14 ms step, as
-                                                            when the bed opens). */}
-                                                        <div
-                                                            className={cx(
-                                                                'size-full',
-                                                                plantingModeSwitched &&
-                                                                    styles.modeWait,
+                                                        <FieldLayers
+                                                            layers={fieldLayers}
+                                                            row={row.index}
+                                                            raisedBed={
+                                                                raisedBed
+                                                            }
+                                                            isGardenLoading={
+                                                                isGardenLoading
+                                                            }
+                                                            cartPlantItem={
+                                                                cartItemsByPosition.get(
+                                                                    positionIndex,
+                                                                ) ?? null
+                                                            }
+                                                            gardenId={gardenId}
+                                                            isCartPending={
+                                                                isCartLoading
+                                                            }
+                                                            raisedBedId={
+                                                                raisedBedId
+                                                            }
+                                                            showPlantHistoryBadges={
+                                                                layerPreferences.showPlantHistoryBadges
+                                                            }
+                                                            positionIndex={
+                                                                positionIndex
+                                                            }
+                                                            isDragging={
+                                                                isDragging
+                                                            }
+                                                            plantingCount={
+                                                                plantingCountsByPosition.get(
+                                                                    positionIndex,
+                                                                ) ?? 0
+                                                            }
+                                                            detailsHandledByOverlay={advancedSowingPositionIndices.has(
+                                                                positionIndex,
                                                             )}
-                                                            key={
-                                                                isPlantingMode
-                                                                    ? 'planting'
-                                                                    : 'tending'
-                                                            }
-                                                            style={
-                                                                plantingModeSwitched
-                                                                    ? gameMotionIndex(
-                                                                          row.index,
-                                                                      )
-                                                                    : undefined
-                                                            }
-                                                        >
-                                                            <div
-                                                                className={cx(
-                                                                    'size-full',
-                                                                    plantingModeSwitched &&
-                                                                        gameFadeInClassName,
-                                                                )}
-                                                                style={
-                                                                    plantingModeSwitched
-                                                                        ? gameMotionIndex(
-                                                                              row.index,
-                                                                          )
-                                                                        : undefined
-                                                                }
-                                                            >
-                                                                <RaisedBedFieldItem
-                                                                    raisedBed={
-                                                                        raisedBed
-                                                                    }
-                                                                    isGardenLoading={
-                                                                        isGardenLoading
-                                                                    }
-                                                                    cartPlantItem={
-                                                                        cartItemsByPosition.get(
-                                                                            positionIndex,
-                                                                        ) ??
-                                                                        null
-                                                                    }
-                                                                    gardenId={
-                                                                        gardenId
-                                                                    }
-                                                                    isCartPending={
-                                                                        isCartLoading
-                                                                    }
-                                                                    raisedBedId={
-                                                                        raisedBedId
-                                                                    }
-                                                                    showPlantHistoryBadges={
-                                                                        layerPreferences.showPlantHistoryBadges
-                                                                    }
-                                                                    positionIndex={
-                                                                        positionIndex
-                                                                    }
-                                                                    isDragging={
-                                                                        isDragging
-                                                                    }
-                                                                    plantingCount={
-                                                                        plantingCountsByPosition.get(
-                                                                            positionIndex,
-                                                                        ) ?? 0
-                                                                    }
-                                                                    detailsHandledByOverlay={advancedSowingPositionIndices.has(
-                                                                        positionIndex,
-                                                                    )}
-                                                                    plantingMode={
-                                                                        isPlantingMode
-                                                                    }
-                                                                />
-                                                            </div>
-                                                        </div>
+                                                        />
                                                         {relationshipIndicatorsByPosition
                                                             .get(positionIndex)
                                                             ?.map(

@@ -4,6 +4,7 @@ import { cx } from '@gredice/ui/utils';
 import type { ButtonHTMLAttributes, CSSProperties } from 'react';
 import {
     gameHoverWiggleClassName,
+    gameMotionIndex,
     gamePopClassName,
 } from '../../shared-ui/game-motion';
 import {
@@ -99,12 +100,26 @@ export function RaisedBedFieldPositionLabel({
  */
 export function RaisedBedFieldEmptyContent({
     label = 'Posadi',
+    plantingRow,
 }: {
     label?: string | null;
+    plantingRow?: number;
 }) {
     return (
         <span aria-hidden className={styles.emptyContent}>
-            <span className={styles.emptyMedallion}>
+            {/* Two grid steps per row let the seed follow the tile's fade. */}
+            <span
+                className={cx(
+                    styles.emptyMedallion,
+                    plantingRow !== undefined && gamePopClassName,
+                )}
+                data-raised-bed-seed-medallion
+                style={
+                    plantingRow !== undefined
+                        ? gameMotionIndex(plantingRow * 2)
+                        : undefined
+                }
+            >
                 <GameSeedPacketIcon
                     className={cx(styles.emptyArt, gameHoverWiggleClassName)}
                 />

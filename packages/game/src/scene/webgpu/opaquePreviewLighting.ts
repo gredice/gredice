@@ -105,10 +105,26 @@ function createLightUniforms() {
 
 type LightUniforms = ReturnType<typeof createLightUniforms>;
 
+type NightLight = Record<'keep' | 'lift', readonly [number, number, number]>;
+
+const nightLights = new WeakMap<MeshStandardNodeMaterial, NightLight>();
+
+/**
+ * Dims a material's diffuse light at night, after the veil and the rim, as
+ * the water block shader does (`waterNightLight`).
+ */
+export function setGardenNightLight(
+    material: MeshStandardNodeMaterial,
+    nightLight: NightLight,
+) {
+    nightLights.set(material, nightLight);
+}
+
 function applyGardenDiffuseLighting(
     builder: NodeBuilder,
     gardenLights: LightUniforms,
     useSurfaceGradient: boolean,
+    nightLight?: NightLight,
 ) {
     const reflected = getReflectedDiffuse(builder);
     if (reflected) {
@@ -177,25 +193,66 @@ function applyGardenDiffuseLighting(
                 )
                 .toVar();
 
+            const veilColor = new Color(veil.color);
+            const periwinkle = vec3(
+                shaderConstant(veilColor.r),
+                shaderConstant(veilColor.g),
+                shaderConstant(veilColor.b),
+            );
+
+            // Night grade of the faces the key reaches, with the periwinkle
+            // screened against the light already there.
+            const lit = night.mul(shade.oneMinus()).toVar();
+            If(lit.greaterThan(0), () => {
+                const litTint = mix(
+                    vec3(1),
+                    shadeVeilTint(veil.night.lit.tint, veil.night.lit.lift),
+                    lit,
+                ).toVar();
+                directDiffuse.mulAssign(litTint);
+                indirectDiffuse.mulAssign(litTint);
+                indirectDiffuse.addAssign(
+                    periwinkle
+                        .mul(skyLuma.mul(veil.night.lit.strength).mul(lit))
+                        .mul(
+                            directDiffuse
+                                .add(indirectDiffuse)
+                                .saturate()
+                                .oneMinus(),
+                        ),
+                );
+            });
+
             If(shade.greaterThan(0), () => {
-                const veilColor = new Color(veil.color);
+                // By day a cast shadow on an up-facing face takes its own
+                // tint, on the key light left in it too, and no periwinkle.
+                const top = smoothstep(veil.upStart, veil.upEnd, normalWorld.y)
+                    .mul(night.oneMinus())
+                    .toVar();
                 const tint = mix(
-                    shadeVeilTint(veil.day.tint, veil.day.lift),
+                    mix(
+                        shadeVeilTint(veil.day.tint, veil.day.lift),
+                        shadeVeilTint(veil.day.top.tint, veil.day.top.lift),
+                        top,
+                    ),
                     shadeVeilTint(veil.night.tint, veil.night.lift),
                     night,
                 );
                 const strength = mix(
-                    veil.day.strength,
+                    top.oneMinus().mul(veil.day.strength),
                     veil.night.strength,
                     night,
                 );
+                directDiffuse.mulAssign(
+                    mix(
+                        vec3(1),
+                        shadeVeilTint(veil.day.top.tint, 1),
+                        shade.mul(top),
+                    ),
+                );
                 indirectDiffuse.mulAssign(mix(vec3(1), tint, shade));
                 indirectDiffuse.addAssign(
-                    vec3(
-                        shaderConstant(veilColor.r),
-                        shaderConstant(veilColor.g),
-                        shaderConstant(veilColor.b),
-                    ).mul(skyLuma.mul(strength).mul(shade)),
+                    periwinkle.mul(skyLuma.mul(strength).mul(shade)),
                 );
             });
 
@@ -210,6 +267,17 @@ function applyGardenDiffuseLighting(
                 .mul(smoothstep(0, 0.08, facing))
                 .mul(smoothstep(-0.15, 0.65, up));
             indirectDiffuse.addAssign(sky.mul(rim.mul(skyRimStrength)));
+
+            if (nightLight) {
+                const keep = mix(
+                    vec3(1),
+                    vec3(...nightLight.keep),
+                    night,
+                ).toVar();
+                directDiffuse.mulAssign(keep);
+                indirectDiffuse.mulAssign(keep);
+                indirectDiffuse.addAssign(vec3(...nightLight.lift).mul(night));
+            }
         });
     }
 }
@@ -277,6 +345,7 @@ export function createOpaquePreviewLighting(displayOutput = false) {
                 builder,
                 lightUniforms,
                 material.defines?.GREDICE_NO_SURFACE_GRADIENT !== true,
+                nightLights.get(material),
             );
         },
         snowLight(normal: Node<'vec3'>, snow: Node<'vec3'>) {

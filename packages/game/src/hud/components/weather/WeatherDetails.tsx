@@ -8,6 +8,7 @@ import {
     gameSwapClassName,
     gameSwapFrameClassName,
 } from '../../../shared-ui/game-motion';
+import { gameCardClassName } from '../../../shared-ui/game-pieces/GamePieces';
 import { TimeOfDayDetails } from '../TimeOfDayDetails';
 import { WeatherForecastDetails } from './WeatherForecastDetails';
 import { WeatherDataSources, WeatherNowDetails } from './WeatherNowDetails';
@@ -78,10 +79,9 @@ export function WeatherDetails({
     return (
         <div
             className={cx(
+                gameCardClassName,
                 'flex max-h-[min(calc(100vh-6rem),44rem)] min-h-0 flex-col overflow-hidden',
-                shownView === 'graph'
-                    ? 'w-[min(calc(100vw-2rem),44rem)]'
-                    : 'w-[min(calc(100vw-2rem),26rem)]',
+                'ml-auto w-full',
             )}
             data-weather-details="true"
             data-weather-view={shownView}

@@ -103,10 +103,68 @@ test('the shade veil cools shaded faces by day and night, terrain included', () 
     for (const strength of [
         gameShadeVeil.day.strength,
         gameShadeVeil.night.strength,
+        gameShadeVeil.night.lit.strength,
     ]) {
         assert.match(
             chunk,
             new RegExp(strength.toFixed(4).replace('.', '\\.')),
         );
     }
+});
+
+test('the shade veil reaches Lambert surfaces, so lawn blades match the lawn', () => {
+    const chunk = buildShadeVeilShaderChunk();
+    // Meadow blades, ground decorations and terrain marks are Lambert. They
+    // sit on graded ground, so they take the same veil.
+    assert.match(
+        chunk,
+        /#if \( defined\( STANDARD \) \|\| defined\( LAMBERT \) \) && NUM_HEMI_LIGHTS > 0/,
+    );
+    assert.doesNotMatch(chunk, /BASIC|PHONG|TOON/);
+});
+
+test('by day a cast shadow on an up-facing face takes its own tint', () => {
+    const { day, night, upEnd, upStart } = gameShadeVeil;
+    const chunk = buildShadeVeilShaderChunk();
+    // The face direction comes from the view matrix: no extra varying.
+    assert.ok(upStart < upEnd && upEnd < 1);
+    assert.match(
+        chunk,
+        /smoothstep\(\s*0\.6000,\s*0\.9000,\s*dot\( geometryNormal, viewMatrix\[ 1 \]\.xyz \)\s*\) \* \( 1\.0 - shadeVeilNight \)/,
+    );
+    // The key light left in the shadow is tinted too, and the added
+    // periwinkle fades out on tops.
+    assert.match(
+        chunk,
+        /reflectedLight\.directDiffuse \*= mix\([^;]*shadeVeilShade \* shadeVeilTop/,
+    );
+    assert.match(chunk, /0\.0150 \* \( 1\.0 - shadeVeilTop \)/);
+    // Tops are bluer than sides, and both keep red close enough to green
+    // that warm ground does not turn green.
+    const blueLead = ([red, , blue]: readonly number[]) => blue / red;
+    assert.ok(blueLead(day.top.tint) > blueLead(day.tint) * 1.5);
+    assert.ok(blueLead(day.tint) > 1);
+    for (const [red, green] of [day.tint, day.top.tint, night.lit.tint]) {
+        assert.ok(red / green >= 0.8, `${red} / ${green}`);
+    }
+});
+
+test('the night grade of lit faces screens its periwinkle and spares the day', () => {
+    const { lit } = gameShadeVeil.night;
+    const chunk = buildShadeVeilShaderChunk();
+    // Only faces the key reaches at night: zero by day and in shade.
+    assert.match(
+        chunk,
+        /float shadeVeilLit = shadeVeilNight \* \( 1\.0 - shadeVeilShade \);/,
+    );
+    assert.match(chunk, /if \( shadeVeilLit > 0\.0 \)/);
+    // Screened against the light already there, so stone does not clip.
+    assert.match(
+        chunk,
+        /\( 1\.0 - clamp\(\s*reflectedLight\.directDiffuse \+ reflectedLight\.indirectDiffuse,\s*0\.0,\s*1\.0\s*\) \)/,
+    );
+    // Cooler, never brighter: tops keep their value.
+    assert.ok(lit.tint[2] > lit.tint[1] && lit.tint[1] > lit.tint[0]);
+    assert.ok(lit.lift <= 1);
+    assert.ok(lit.strength < gameShadeVeil.night.strength);
 });

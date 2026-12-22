@@ -16,6 +16,8 @@ test('autumn collections remain readable and keyboard reachable on mobile', asyn
     const autumn = page.getByRole('button', { name: 'Jesen', exact: true });
     await autumn.focus();
     await page.keyboard.press('Enter');
+    // The label grows with its socket and briefly overshoots 80 px.
+    await settleMotion(page.locator('[data-active-items-picker="Jesen"]'));
     for (const name of [
         'Jesenska berba',
         'Šumski kutak',
@@ -42,15 +44,14 @@ test('autumn collections remain readable and keyboard reachable on mobile', asyn
     await page.keyboard.press('Enter');
     const picker = page.locator('[data-active-items-picker="Jesenska berba"]');
     await expect(picker).toBeVisible();
+    await settleMotion(picker);
     const bounds = await picker.boundingBox();
     expect(bounds?.x).toBeGreaterThanOrEqual(0);
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390);
     const pumpkin = picker.locator(
         '[data-items-hud-entity="HarvestPumpkinSquatOrange"]',
     );
-    // As below: the sheet takes focus back a frame after the group opens.
-    await settleMotion(picker);
-    await pumpkin.focus();
+    await expect(pumpkin).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
         page.getByRole('button', { name: /Postavi.*30/u }),
@@ -65,6 +66,7 @@ test('autumn collections remain readable and keyboard reachable on mobile', asyn
     await expect(
         page.locator('[data-active-items-picker="Jesen"]'),
     ).toBeVisible();
+    await expect(harvest).toBeFocused();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Dekoracija', exact: true }).click();
     await page.getByRole('button', { name: 'Ljeto', exact: true }).click();
@@ -174,8 +176,6 @@ for (const reference of [
         );
         const summary = preview.locator('summary');
         await expect(summary).toHaveText('Primjer rasporeda · 2 × 3');
-        // The pressed group button is gone, so the sheet takes focus back a
-        // frame later. Focus set before that would be lost again.
         await settleMotion(preview);
         await summary.focus();
         await page.keyboard.press('Enter');

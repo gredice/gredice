@@ -24,7 +24,7 @@ import styles from './WeatherHud.module.css';
 const weatherPopperClassName = cx(
     gameCardClassName,
     styles.panel,
-    'w-fit max-w-[calc(100vw-1rem)] overflow-hidden p-0',
+    'w-fit max-w-[calc(100vw-1rem)] p-0',
 );
 
 /** Opens the weather panel, e.g. from a tutorial task. */
@@ -105,8 +105,11 @@ export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
             <Popper
                 open={open}
                 onOpenChange={handleOpenChange}
+                align="end"
+                alignOffset={0}
                 side="bottom"
                 sideOffset={12}
+                positionerClassName="pointer-events-none"
                 className={weatherPopperClassName}
                 trigger={
                     <button

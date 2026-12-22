@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "cc1fb761d022e1182c3f4cf5471a03918ffa6d56e1dae440979f73e977663b2c",
+        "captureSha256": "6f39557d2b3b8950434eb07f586afb21943654de4f01df5126850658fe330610",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -440,7 +440,7 @@
                 ]
             }
         ],
-        "previewSha256": "219f6736c6d874bcfbdec9c14abca88e2b46b43549a7671762c24ec5de881980",
+        "previewSha256": "086fe2cfb7e201007cbf72e299fdf7fad09b30d72a6d58fbe30101e90c88a3cd",
         "models": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -602,7 +602,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
+                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
             },
             {
                 "path": "assets/game-assets/BlockGrass.blend",
@@ -634,7 +634,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
+                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
+                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -686,7 +686,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
+                "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
             },
             {
                 "path": "packages/game/src/entities/entityNameMap.ts",
@@ -746,7 +746,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
+                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -770,7 +770,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnCanopy.ts",
-                "sha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
+                "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
             },
             {
                 "path": "packages/game/src/scene/autumnPalette.ts",
@@ -874,7 +874,7 @@
             },
             {
                 "path": "packages/game/src/hooks/useSeasonState.ts",
-                "sha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
+                "sha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922"
             },
             {
                 "path": "packages/game/src/scene/atmosphereLighting.ts",
@@ -882,7 +882,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameArtStyle.ts",
-                "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
+                "sha256": "10669dd3825ead359de4a3fbfe2450834c9bf8d958e2c7e2c466d9ed23e3b0e6"
             },
             {
                 "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
@@ -898,7 +898,7 @@
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-                "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
+                "sha256": "ba79b8bba419f9de3d20f4fa9e6725f467502e56fdbf68ed345a7e8d269e8768"
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
@@ -942,7 +942,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
+                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -950,7 +950,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "1d9123c28202468d88855300b4989a920e43f3de1e542f4f68eb757df2e16ba2"
+                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -967,29 +967,13 @@
             {
                 "path": "packages/game/src/scene/autumnPropWind.ts",
                 "sha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71"
-            },
-            {
-                "path": "packages/game/src/FoliageDetails.tsx",
-                "sha256": "c1ce76af6ad0754ebe7ff047799ba80271523bd3a1eb753ef879609825706dec"
-            },
-            {
-                "path": "packages/game/src/hooks/useFoliagePreview.ts",
-                "sha256": "92a73b8b606d4ac28caee07f2444d4100fe67be96125f419b00ab5568e01bae8"
-            },
-            {
-                "path": "packages/game/src/scene/foliageClusters.ts",
-                "sha256": "204fba7dfd7aafd5369a0257a07b2bddbd932a0f2e8c0ccc6a66fe6129f09008"
-            },
-            {
-                "path": "packages/game/src/scene/foliagePreview.ts",
-                "sha256": "82e31304efa31b7d2cc8ed6094b945257094234a70d5acbd12dedb552eb5fa90"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "2cd4339bcf417719c533671ec5ddf77013d159d0",
-                "tree": "0d704adcc67ba62ac6455a99905a4652df91d203",
+                "commit": "5c84d0829115ced4e7c04ce123ceb62f83c5630c",
+                "tree": "3476eb49e54ba53ce1d57204fd1f560991fbf00e",
                 "status": ""
             },
             "previousCaptureSha256": "9048ae60c24d846dc0c4f248b18077dd250971ae694b7277f06b04a0de6272e7",
@@ -998,7 +982,7 @@
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "91ede0a02fea7e8d810cfca3d7614120450a26330379141ef210f0a330ea58c1",
+        "captureSha256": "d2cfad7e1549b6df9ce9e6a4595c90df92465e7fff7800f2cc9356b5ae8ddf71",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1441,7 +1425,7 @@
                 ]
             }
         ],
-        "previewSha256": "6b23fcd92a71e3eec59c350f284152068e43f573b7828c70383f265bf0590a0d",
+        "previewSha256": "b8305794461561be83816c686f3c89b767998d306bdc409abaad3366c779cdee",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1598,7 +1582,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
+                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
             },
             {
                 "path": "apps/garden/public/assets/models/WoodlandMushrooms.glb",
@@ -1630,7 +1614,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
+                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
             },
             {
                 "path": "assets/game-assets/WoodlandMushrooms.blend",
@@ -1642,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
+                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1686,7 +1670,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
+                "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
             },
             {
                 "path": "packages/game/src/entities/WoodlandMushrooms.tsx",
@@ -1750,7 +1734,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
+                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -1774,7 +1758,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnCanopy.ts",
-                "sha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
+                "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
             },
             {
                 "path": "packages/game/src/scene/autumnPalette.ts",
@@ -1878,7 +1862,7 @@
             },
             {
                 "path": "packages/game/src/hooks/useSeasonState.ts",
-                "sha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
+                "sha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922"
             },
             {
                 "path": "packages/game/src/scene/atmosphereLighting.ts",
@@ -1886,7 +1870,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameArtStyle.ts",
-                "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
+                "sha256": "10669dd3825ead359de4a3fbfe2450834c9bf8d958e2c7e2c466d9ed23e3b0e6"
             },
             {
                 "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
@@ -1902,7 +1886,7 @@
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-                "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
+                "sha256": "ba79b8bba419f9de3d20f4fa9e6725f467502e56fdbf68ed345a7e8d269e8768"
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
@@ -1946,7 +1930,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
+                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -1954,7 +1938,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "1d9123c28202468d88855300b4989a920e43f3de1e542f4f68eb757df2e16ba2"
+                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -1967,29 +1951,13 @@
             {
                 "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
                 "sha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0"
-            },
-            {
-                "path": "packages/game/src/FoliageDetails.tsx",
-                "sha256": "c1ce76af6ad0754ebe7ff047799ba80271523bd3a1eb753ef879609825706dec"
-            },
-            {
-                "path": "packages/game/src/hooks/useFoliagePreview.ts",
-                "sha256": "92a73b8b606d4ac28caee07f2444d4100fe67be96125f419b00ab5568e01bae8"
-            },
-            {
-                "path": "packages/game/src/scene/foliageClusters.ts",
-                "sha256": "204fba7dfd7aafd5369a0257a07b2bddbd932a0f2e8c0ccc6a66fe6129f09008"
-            },
-            {
-                "path": "packages/game/src/scene/foliagePreview.ts",
-                "sha256": "82e31304efa31b7d2cc8ed6094b945257094234a70d5acbd12dedb552eb5fa90"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "2cd4339bcf417719c533671ec5ddf77013d159d0",
-                "tree": "0d704adcc67ba62ac6455a99905a4652df91d203",
+                "commit": "5c84d0829115ced4e7c04ce123ceb62f83c5630c",
+                "tree": "3476eb49e54ba53ce1d57204fd1f560991fbf00e",
                 "status": ""
             },
             "previousCaptureSha256": "310bc772fa1d4ca4cd49786e6e6b17ad2a7b4eb05c1f65cdf5ab90f9ddc125e9",
@@ -1998,7 +1966,7 @@
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "9d9c5b97398abbc3dc094938efc086b2e4b95dd66761de14c9b8d75fc4f782dd",
+        "captureSha256": "2b37ee9e04b310cb13d58e6e9894c57028c93a4253ed3b639682ae26058be706",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2441,7 +2409,7 @@
                 ]
             }
         ],
-        "previewSha256": "1566674299c5da79b1021b1a50ec20a55cd12bec2a69cc71b83434b9dbfefdc4",
+        "previewSha256": "271ed2adf1ee45cc9d5cca200805f837bd4672d978af126c69557311844c6db9",
         "models": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2603,7 +2571,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
+                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
             },
             {
                 "path": "assets/game-assets/AutumnAsterPot.blend",
@@ -2635,7 +2603,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
+                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -2643,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
+                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2691,7 +2659,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
+                "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
             },
             {
                 "path": "packages/game/src/entities/entityNameMap.ts",
@@ -2751,7 +2719,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
+                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -2775,7 +2743,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnCanopy.ts",
-                "sha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
+                "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
             },
             {
                 "path": "packages/game/src/scene/autumnPalette.ts",
@@ -2883,7 +2851,7 @@
             },
             {
                 "path": "packages/game/src/hooks/useSeasonState.ts",
-                "sha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
+                "sha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922"
             },
             {
                 "path": "packages/game/src/scene/atmosphereLighting.ts",
@@ -2891,7 +2859,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameArtStyle.ts",
-                "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
+                "sha256": "10669dd3825ead359de4a3fbfe2450834c9bf8d958e2c7e2c466d9ed23e3b0e6"
             },
             {
                 "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
@@ -2907,7 +2875,7 @@
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-                "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
+                "sha256": "ba79b8bba419f9de3d20f4fa9e6725f467502e56fdbf68ed345a7e8d269e8768"
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
@@ -2951,7 +2919,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
+                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -2959,7 +2927,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "1d9123c28202468d88855300b4989a920e43f3de1e542f4f68eb757df2e16ba2"
+                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -2972,29 +2940,13 @@
             {
                 "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
                 "sha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0"
-            },
-            {
-                "path": "packages/game/src/FoliageDetails.tsx",
-                "sha256": "c1ce76af6ad0754ebe7ff047799ba80271523bd3a1eb753ef879609825706dec"
-            },
-            {
-                "path": "packages/game/src/hooks/useFoliagePreview.ts",
-                "sha256": "92a73b8b606d4ac28caee07f2444d4100fe67be96125f419b00ab5568e01bae8"
-            },
-            {
-                "path": "packages/game/src/scene/foliageClusters.ts",
-                "sha256": "204fba7dfd7aafd5369a0257a07b2bddbd932a0f2e8c0ccc6a66fe6129f09008"
-            },
-            {
-                "path": "packages/game/src/scene/foliagePreview.ts",
-                "sha256": "82e31304efa31b7d2cc8ed6094b945257094234a70d5acbd12dedb552eb5fa90"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "2cd4339bcf417719c533671ec5ddf77013d159d0",
-                "tree": "0d704adcc67ba62ac6455a99905a4652df91d203",
+                "commit": "5c84d0829115ced4e7c04ce123ceb62f83c5630c",
+                "tree": "3476eb49e54ba53ce1d57204fd1f560991fbf00e",
                 "status": ""
             },
             "previousCaptureSha256": "d50ae1fa9b0e8346a1051a2bcca4ce0ed6aa172bd8119b8c9d3106309d84c394",

@@ -34,31 +34,10 @@ for (const tier of ['low', 'high'] as const) {
                         ?.renderLeaseOwners,
             ),
         ).not.toContain('fauna:squirrels');
-        // The squirrel can render while the other Suspense boundaries still
-        // show null, even after loading ends. Wait for all four models to
-        // mount (Squirrel, Tree, Stool and BlockSand, used by both ground
-        // types) and for the tree to populate the autumn layer.
-        await expect
-            .poll(
-                () =>
-                    page.evaluate(() => {
-                        const profile = window.__grediceGameProfile;
-                        return (
-                            (profile?.sceneResourceCache?.referenced ?? 0) >=
-                                4 &&
-                            (profile?.autumnGroundLeafClusters ?? 0) > 0
-                        );
-                    }),
-                {
-                    message:
-                        'All four models and autumn ground leaves should mount',
-                },
-            )
-            .toBe(true);
+        active = await settledSample(page, sample, 'squirrel');
         await page.locator('canvas').screenshot({
             path: test.info().outputPath(`squirrel-carry-${tier}.png`),
         });
-        active = await settledSample(page, sample);
         await fixture.update(
             <RainRippleFixture
                 squirrels
@@ -71,7 +50,7 @@ for (const tier of ['low', 'high'] as const) {
         await expect
             .poll(async () => (await sample()).squirrel?.nut?.visible)
             .toBe(false);
-        const baseline = await settledSample(page, sample);
+        const baseline = await settledSample(page, sample, 'squirrel');
         expect(active.calls - baseline.calls).toBe(1);
         expect(active.triangles - baseline.triangles).toBe(180);
         await fixture.update(

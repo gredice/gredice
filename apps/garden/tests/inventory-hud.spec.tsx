@@ -271,6 +271,7 @@ test('backpack help medallion sits in the corner of the phone bottom sheet', asy
     const dialog = page.getByRole('dialog', { name: 'Inventar' });
     const help = dialog.getByRole('button', { name: 'O ruksaku' });
     await expect(help).toBeVisible();
+    await settleMotion(dialog);
     const [helpBox, dialogBox] = await Promise.all([
         help.boundingBox(),
         dialog.boundingBox(),

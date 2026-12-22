@@ -59,7 +59,9 @@ same garden and date, captured on 2026-11-22 before any change.
 
 The same garden, cropped: 22:30 with `mode=night` and 20:15 on 2026-06-15,
 midday on 2026-10-20, and midday with `mode=snow` on 2026-01-15. In the snow
-view the debug profile puts a pine where the tree stands.
+view the debug profile puts a pine where the tree stands. The night image
+was recaptured on 2026-12-21 with the
+[night grade](#night-grade-and-shadow-hue).
 
 What changed in the renderer:
 
@@ -76,7 +78,10 @@ What changed in the renderer:
 - **Times of day.** Every time of day is light and colourful. The night key
   is about half the midday key (3.8 against 7.5), so tops sit at about 0.8 of
   their midday value and grass stays green: the night grass top measured
-  `#6aa942` (value 0.66), against `#1d4d1b` in an earlier night capture. Dawn and sunrise have a
+  `#6aa942` (value 0.66), against `#1d4d1b` in an earlier night capture.
+  Since 2026-12-21 the shade veil grades those tops cooler too, and the
+  grass top measures `#61a762`; see
+  [Night grade and shadow hue](#night-grade-and-shadow-hue). Dawn and sunrise have a
   pink-coral sky over a peach-lit garden, sunset is warm gold and dusk is
   lilac. Late-autumn and winter dusks and nights are as light as summer ones.
 - **Weather.** Cloud and fog take most of the key away and brighten the fill
@@ -144,7 +149,8 @@ What changed in the renderer:
   cast shadows read blue-violet while lit tops keep their colour. It switches
   off under even weather light. `scene/skyRimShaderChunk.ts` adds a soft
   sky-coloured edge to rounded surfaces that fades just before the
-  silhouette.
+  silhouette. The veil was retuned on 2026-12-21, see
+  [Night grade and shadow hue](#night-grade-and-shadow-hue).
 - **Contact shadows.** Every standing static entity gets a soft, cool-tinted
   blob (`entities/helpers/StaticContactShadows.tsx`, with its layout,
   profiles and `scene/contactShadowStyle.ts`). All blobs draw as one instanced
@@ -157,8 +163,10 @@ What changed in the renderer:
   (`entities/waterBlockMaterial.ts`, colours in `scene/waterColorState.ts`),
   with a rounded lip on every exposed top edge (`entities/waterBlockRim.ts`)
   and a soft glint that freezes under reduced motion. It is clearly blue at
-  every time of day: a lone tile in the dense garden measures `#39aef6` at
-  midday and `#309af4` at night. The pale holes had two causes, both older
+  every time of day: a lone tile in the dense garden measured `#39aef6` at
+  midday and `#309af4` at night. Since 2026-12-21 it is dimmed at night and
+  measures `#1c6bb0` there, see
+  [Night grade and shadow hue](#night-grade-and-shadow-hue). The pale holes had two causes, both older
   than this branch. Water was an unlit, see-through shader material (pale aqua
   `#8eddd3`, near-white foam `#fbfffb`, no depth write). A water block replaces
   the ground block, so a lone tile is a bank on every side and its top turned
@@ -393,6 +401,93 @@ What did not change, on purpose:
   `assets/apply-bridge-wood-palette.py` and enforced by
   `timberAssetPalette.unit.ts`, so the raised bed and fence match the bird
   house, bench and the rest. They change as a whole, not per prop.
+
+## Night grade and shadow hue
+
+Retuned on 2026-12-21 (#5918, open decisions 7 and 8). All of it is in the
+shade veil (`gameShadeVeil` in `scene/gameArtStyle.ts`, applied by
+`scene/surfaceGradientShaderChunk.ts`) and the water block material. The
+light frames did not change, so the light rig's hue checks still hold.
+
+- **Day shadows.** The day veil now depends on which way a face points. A
+  shaded side or underside takes a lighter veil than before (tint
+  `0.92, 0.88, 1.3`, added periwinkle 0.015, was `0.9, 0.87, 1.5` and 0.03),
+  so warm sides stay warm. A cast shadow on an up-facing face takes a
+  stronger blue tint (`0.72, 0.84, 2.1`) on its fill and on the key light
+  left in it, and no added periwinkle.
+- **Night tops.** At night the veil also grades the faces the key reaches
+  (`gameShadeVeil.night.lit`): tint `0.8, 0.96, 1.1` at 0.96 of the
+  luminance, plus a periwinkle of 0.026 of the sky light that is screened
+  against the light already there. Shaded night sides are unchanged. A
+  night cast shadow keeps part of the key, so it takes a little of the
+  grade.
+- **Night water.** Pond and stream water keeps 0.42 to 0.44 of its diffuse
+  light at night and gets a small warm lift back (`waterNightLight` in
+  `scene/waterColorState.ts`). Swamp water is unchanged.
+- **Lambert surfaces.** The veil now covers Lambert materials too (meadow
+  blades, ground decorations, terrain marks and details, plant sprites), so
+  they match the graded ground. Before, they took no veil.
+
+Measured in the garden app at 1280×800 with the debug profile
+(`/debug/profile/game?legend=0&date=2026-06-15&quality=high`), as the median
+of a small patch. Hue is in degrees; saturation and value are HSV.
+
+Midday, clear:
+
+| Surface | Profile | Before | After |
+| --- | --- | --- | --- |
+| Cast shadow on sand | `dense` | `#9b8d98`, hue 313, saturation 0.09 | `#8c88a3`, hue 249, saturation 0.17 |
+| Cast shadow on path | `dense` | `#906e76`, hue 346, saturation 0.24 | `#816877`, hue 324, saturation 0.19 |
+| Cast shadow on grass | `default` | `#4f895d`, hue 134, saturation 0.42 | `#408450`, hue 134, saturation 0.52 |
+| Cast shadow on a cream tile | `terrain` | `#9a8d8b`, hue 8, saturation 0.10 | `#8f8ccf`, hue 243, saturation 0.32 |
+| Soil side, shaded | `default` | `#904c5d`, hue 345 | `#914a48`, hue 2 |
+| Path side, shaded | `default` | `#90636c`, hue 348 | `#906159`, hue 9 |
+| Trunk, shaded side | `default` | `#673158`, hue 317 | `#662d43`, hue 337 |
+| Green canopy underside | `default` | `#287657`, hue 156 | `#257541`, hue 141 |
+| Gold canopy underside, 2026-10-20 | `default` | `#a57e4d`, hue 33, saturation 0.53 | `#a67d34`, hue 38, saturation 0.69 |
+
+Sunlit tops are unchanged: grass `#8ace54`, sand `#edce97`, path `#e4a974`,
+water `#3dadf6`.
+
+Night, `mode=night` (22:30):
+
+| Surface | Profile | Before | After |
+| --- | --- | --- | --- |
+| Grass top | `dense` | `#68a742`, hue 97, value 0.65 | `#61a762`, hue 121, value 0.65 |
+| Sand top | `dense` | `#c2ab85`, hue 37, saturation 0.31, value 0.76 | `#b2ab98`, hue 44, saturation 0.15, value 0.70 |
+| Path top | `dense` | `#b58762`, hue 27, saturation 0.46, value 0.71 | `#a6887a`, hue 19, saturation 0.27, value 0.65 |
+| Stone top | `dense` | `#8d97ce`, value 0.81 | `#8398db`, value 0.86 |
+| Boulder top | `terrain` | `#939dd3`, value 0.83 | `#889ee1`, value 0.88 |
+| Tree canopy, lit | `dense` | `#66ad6d`, hue 126 | `#65ad81`, hue 143 |
+| Water, lone tile | `dense` | `#2099f0`, value 0.94 | `#1c6bb0`, value 0.69 |
+| Water, pond | `terrain` | `#2c9cf2`, value 0.95 | `#2470b5`, value 0.71 |
+| Swamp water | `terrain` | `#2e908f`, value 0.56 | `#2d91a1`, value 0.63 |
+| Soil side, lit | `default` | `#95583b`, hue 19 | `#895c5e`, hue 357 |
+| Soil side, shaded | `default` | `#7d4e6f` | `#7d4e6f` |
+| Cast shadow on sand | `dense` | `#a89799`, hue 353 | `#a5979e`, hue 330 |
+
+What the numbers say:
+
+- Cast shadows on sand reach the target (hue 230 to 260, saturation 0.15 to
+  0.25). On the orange path they move from pink toward mauve but stop at
+  hue 324: the path reflects almost no blue, and the added blue light that
+  would get it there turned shadows on the lawn teal (hue 159).
+- The midday soil side is red-brown instead of raspberry (`#8f4c5d` on the
+  terrain profile before, `#904948` now), and the gold canopy's underside
+  is a more saturated amber, not olive.
+- At night, water is no longer the brightest surface. It sits about level
+  with moonlit sand, above the lawn and under stone and boulders (0.86 to
+  0.88).
+- Pale surfaces take the day tint most. A cast shadow on a cream tile is a
+  clear periwinkle, and on frosted lawn it went from `#77a0e7` to `#6894f3`
+  (saturation 0.48 to 0.57, `mode=frost`). Snow under cloud is unchanged,
+  because the day veil is off in even light.
+- The low quality tier has no cast shadows, so only the night grade and the
+  night water change there; both measure the same as on the high tier.
+- The native WebGPU renderer (`renderer=webgpu-native`) measures the same
+  values on standard materials and water. Its Lambert node materials still
+  take no veil, as before, so with the meadow flag its lawn blades stay the
+  ungraded yellow-green at night.
 
 ## Animal redesign
 
@@ -1324,7 +1419,8 @@ improvements below to follow-ups under #5933.
 - 3: new assets follow the shape rules in [GAME_ART.md](../GAME_ART.md).
 - 2 and 5, timber and shared wood, settled in #5919. See [Timber](../GAME_ART.md#timber).
 - 6, oversized props: resolved in #5920.
-- 7 and 8, night grade, night water and day shadow hue: #5918.
+- 7 and 8, night grade, night water and day shadow hue: done in #5918. See
+  [Night grade and shadow hue](#night-grade-and-shadow-hue).
 - 9, spring blossom, resolved in #5916.
 - 10, advent pine snow: done in #5917. Its snow caps, baubles and light
   string were redone on 2026-12-18, see
@@ -1353,17 +1449,23 @@ improvements below to follow-ups under #5933.
    tree and pine each reach at most 0.434 units, including the lobes.
    The round tree's autumn crowns and limbs narrow together, and the Advent
    decorations follow the narrower pine tiers.
-7. Night grade: where tops fill the frame, as in the dense garden, night
+7. ~~Night grade: where tops fill the frame, as in the dense garden, night
    reads as midday at about 0.8 of its value, with blue-violet only on shaded
    sides and in the sky. A stronger grade on the tops would conflict with
    grass staying green. Separately, water at night is the brightest surface in
    the scene (value 0.96 against about 0.71 for grass) and reads as if it
-   glows. Keep both, or grade them further?
-8. Day shadow hue: cast shadows on sand and path are a lilac grey
+   glows. Keep both, or grade them further?~~ Retuned 2026-12-21 (#5918):
+   the veil grades moonlit tops cooler with grass still green, and night
+   water is dimmed below stone. See
+   [Night grade and shadow hue](#night-grade-and-shadow-hue).
+8. ~~Day shadow hue: cast shadows on sand and path are a lilac grey
    (saturation 0.05 to 0.10), not the bluer target of hue 230 to 260 at 0.15
    to 0.25. Pushing further turns gold canopy undersides olive and soil sides
    pink. With the day shade veil, the midday soil side of the terrain reads
-   raspberry (`#8e4a5c`). Accept these, or retune?
+   raspberry (`#8e4a5c`). Accept these, or retune?~~ Retuned 2026-12-21
+   (#5918): shadows on sand reach the target, shadows on the path stop at
+   mauve, and the soil side is red-brown. See
+   [Night grade and shadow hue](#night-grade-and-shadow-hue).
 9. Spring blossom (#5916) uses Blender flower meshes on both smooth and
    detailed deciduous crowns. See [Time of day and seasons](../GAME_ART.md#time-of-day-and-seasons).
 10. ~~Advent pine: it is snowed over in every season and weather, so it reads

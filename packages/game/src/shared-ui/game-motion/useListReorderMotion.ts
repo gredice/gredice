@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { readReducedMotion } from '../../../hooks/usePrefersReducedMotion';
+import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
 
 function readDurationMs(value: string, fallback: number) {
     const amount = Number.parseFloat(value);
@@ -94,8 +94,13 @@ export function useListReorderMotion<TElement extends HTMLElement>(
             slides.current.get(row)?.cancel();
             slides.current.delete(row);
             if (Math.abs(seenAt - top) < 0.5) continue;
+            // The promoted row passes in front of those moving down.
+            const zIndex = seenAt > top ? 1 : 0;
             const slide = row.animate(
-                [{ translate: `0 ${seenAt - top}px` }, { translate: '0 0' }],
+                [
+                    { translate: `0 ${seenAt - top}px`, zIndex },
+                    { translate: '0 0', zIndex },
+                ],
                 { duration, easing },
             );
             slides.current.set(row, slide);

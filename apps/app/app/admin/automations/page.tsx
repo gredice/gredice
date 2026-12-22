@@ -12,6 +12,7 @@ import { IconButton } from '@gredice/ui/IconButton';
 import { Add } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { AdminPageHeader } from '../../../components/admin/navigation';
 import { auth } from '../../../lib/auth/auth';
@@ -63,7 +64,9 @@ function appendSearchParam(
     }
 }
 
-function legacyFailedOnlyRedirectUrl(params: AutomationsSearchParams) {
+function legacyFailedOnlyRedirectUrl(
+    params: AutomationsSearchParams,
+): Route | null {
     if (firstParam(params.failedOnly) !== '1') {
         return null;
     }
@@ -78,8 +81,7 @@ function legacyFailedOnlyRedirectUrl(params: AutomationsSearchParams) {
     });
     searchParams.set('runStatus', 'failed');
 
-    const query = searchParams.toString();
-    return `/admin/automations${query ? `?${query}` : ''}`;
+    return `${KnownPages.Automations}?${searchParams.toString()}`;
 }
 
 function parseDefinitionStatusFilter(

@@ -151,7 +151,6 @@ for (const viewport of [
             page.getByRole('dialog', { name: 'AI analiza fotografije' }),
         ).toHaveCount(0);
         await expect(page.locator('[data-suncokret-placement]')).toHaveCount(1);
-        expect((await chat.boundingBox())?.width).toBeLessThanOrEqual(440);
         await expect(
             chat.locator('[data-chat-message-scroller] img').first(),
         ).toBeVisible();
@@ -159,6 +158,7 @@ for (const viewport of [
         // The panel pops open and a new message rises in: three boxes read
         // one after another only agree once that is over.
         await settleMotion(page.locator('body'));
+        expect((await chat.boundingBox())?.width).toBeLessThanOrEqual(440);
         const answer = chat
             .locator('[data-chat-message][data-align="start"]')
             .first();

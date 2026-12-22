@@ -13,8 +13,9 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { WeatherChartsRange } from '@gredice/ui/WeatherCharts';
 import dynamic from 'next/dynamic';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { KnownPages } from '../../../src/KnownPages';
 
 const WeatherCharts = dynamic(
     () =>
@@ -98,7 +99,6 @@ export function WeatherAdminClient({
     range: initialRange,
 }: WeatherAdminClientProps) {
     const router = useRouter();
-    const pathname = usePathname();
 
     const [range, setRange] = useState<WeatherChartsRange>(() => ({
         from: new Date(initialRange.from),
@@ -112,7 +112,7 @@ export function WeatherAdminClient({
         const params = new URLSearchParams();
         params.set('from', next.from.toISOString());
         params.set('to', next.to.toISOString());
-        router.replace(`${pathname}?${params.toString()}`);
+        router.replace(`${KnownPages.Weather}?${params.toString()}`);
     };
 
     const temperature =

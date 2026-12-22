@@ -200,6 +200,8 @@ tokens in `@gredice/ui/utilities.css`.
 | Moment | Use |
 | --- | --- |
 | A piece appears: a medallion, sticker, tile art, icon button | `gamePopClassName`; a row with `gamePopEachClassName` on the parent |
+| A piece joins a row after its data loads | `GameArrivalSlot` pops the piece in if the slot started empty |
+| A vertical list changes order | `useListReorderMotion` takes the row IDs in order and returns a ref for their parent. Give each row an opaque background and a stable key. Adding or removing rows stops the slide. |
 | A card, bubble or toast with a tail or trigger appears | `gamePopCardClassName`, with `--motion-origin` at the tail |
 | A bar that is measured or must work at once | `gameRiseClassName`: no scale, never transparent |
 | Rows, messages, notices, loaded content | `gameRiseInClassName`; a list with `gameRiseEachClassName` |
@@ -210,6 +212,7 @@ tokens in `@gredice/ui/utilities.css`.
 | A value changed, something landed, an action failed or succeeded | `useGameMotionReplay` or `GameBump` with `bump`, `hop`, `wiggle`, `swing`, `shake`, `spin` or `stamp` |
 | Artwork inside a control | One `gameHover…ClassName` detail: it plays once on hover or keyboard focus, never on touch |
 | A progress bar or ring fills | A transition on its width or dash offset, 420 ms `var(--motion-ease-out)` |
+| Checkout and email sign-in steps of different heights | Apply the ref, class and style from `useStepFrameHeight(step)` to the stable frame around the keyed `gameSwapClassName` content. A quick reversal starts from the last visible height. |
 | Height changes | Ease it: grid rows, `height` to `auto`, or `Collapse` |
 
 - Stagger the first paint of a row by 45 ms a piece

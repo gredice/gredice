@@ -22,6 +22,7 @@ import {
     readBlockOptionsProbe,
     waitForBlockOptionsFixture,
 } from './blockOptionsTestSupport';
+import { settleMotion } from './motionTestSupport';
 import { expect as baseExpect, test } from './webglComponentTest';
 
 // Block options pop-up, Okreni, Recikliraj/Obriši and Pomakni (spec §14.3
@@ -413,6 +414,29 @@ test('unavailable tiles explain themselves and send nothing', async ({
     expect(backend.unhandledGets).toEqual([]);
 });
 
+async function expectRemovalExit(page: Page) {
+    // The optimistic write can finish before the first rendered frame.
+    // Wait for the scene to draw the whole exit, even on a slow GPU.
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window.__blockOptionsProbe?.readExits().removal.at(-1),
+            ),
+        )
+        .toBe(0);
+    const frames = await page.evaluate(
+        () => window.__blockOptionsProbe?.readExits().removal,
+    );
+    expect(frames?.some((scale) => scale > 0 && scale < 1)).toBe(true);
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window.__blockOptionsProbe?.countObjects('BlockRemoval:Exit'),
+            ),
+        )
+        .toBe(0);
+}
+
 test('Recikliraj confirms first, shows the refund, stays put while saving and reports a failure', async ({
     mount,
     page,
@@ -475,6 +499,8 @@ test('Recikliraj confirms first, shows the refund, stays put while saving and re
     // Potvrdi: one stack patch; the dialog cannot be dismissed while it runs.
     await openBlockOptions(page, bush);
     await tile(page, 'remove').click();
+    await settleMotion(dialog);
+    await page.evaluate(() => window.__blockOptionsProbe?.recordExits());
     await dialog
         .getByRole('button', { name: blockRemoveCopy.recycle.confirm })
         .click();
@@ -505,6 +531,7 @@ test('Recikliraj confirms first, shows the refund, stays put while saving and re
     await captureBlockOptionsReview(page, {
         path: test.info().outputPath('remove-dialog-pending.png'),
     });
+    await expectRemovalExit(page);
     saved.resolve();
     // The save refetches the garden before the dialog closes.
     await expect(dialog).toHaveCount(0, { timeout: 20_000 });
@@ -522,12 +549,27 @@ test('Recikliraj confirms first, shows the refund, stays put while saving and re
         )
         .toBe(true);
     failNext = true;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openBlockOptions(page, bush);
     await tile(page, 'remove').click();
+    await settleMotion(dialog);
+    await page.evaluate(() => window.__blockOptionsProbe?.recordExits());
     await dialog
         .getByRole('button', { name: blockRemoveCopy.recycle.confirm })
         .click();
     await expect(dialog.getByRole('alert')).toHaveText(blockRemoveCopy.error);
+    await expect
+        .poll(async () =>
+            (await readBlockOptionsProbe(page))?.garden?.blocks.some(
+                (block) => block.id === bush,
+            ),
+        )
+        .toBe(true);
+    expect(
+        await page.evaluate(
+            () => window.__blockOptionsProbe?.readExits().removal,
+        ),
+    ).toEqual([]);
     await expect(dialog).toBeVisible();
     expect((await readBlockOptionsProbe(page))?.blockEditing).toMatchObject({
         mode: 'confirm-remove',
@@ -592,6 +634,34 @@ test('removing a block with things on it deletes them all, bottom first', async 
 
     expect(errors).toEqual([]);
     expect(backend.unhandledGets).toEqual([]);
+});
+
+test('a local sandbox deletion finishes shrinking its stack after the dialog closes', async ({
+    mount,
+    page,
+}) => {
+    const errors = await setUp(page);
+    const backend = await installBlockOptionsBackend(page);
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await mount(<BlockOptionsFixture localSandbox sandbox />);
+    const ground = blockOptionsFixtureGroundId(0, 0);
+    await waitForBlockOptionsFixture(page, { blockId: ground });
+    await openBlockOptions(page, ground);
+    await tile(page, 'remove').click();
+    const dialog = page.getByRole('dialog');
+    await settleMotion(dialog);
+    await page.evaluate(() => window.__blockOptionsProbe?.recordExits());
+    await dialog
+        .getByRole('button', { name: blockRemoveCopy.delete.confirm })
+        .click();
+    await expect.poll(() => readEditingMode(page)).toBeNull();
+    await expectRemovalExit(page);
+    const blocks = (await readBlockOptionsProbe(page))?.garden?.blocks;
+    expect(blocks?.some(({ id }) => id === ground || id === beachBall)).toBe(
+        false,
+    );
+    expect(backend.writes).toEqual([]);
+    expect(errors).toEqual([]);
 });
 
 test('sandbox gardens offer Obriši and delete without a refund line', async ({

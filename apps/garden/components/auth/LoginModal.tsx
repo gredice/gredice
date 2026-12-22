@@ -2,6 +2,7 @@
 
 import { clientPublic, getBrowserGrediceAppOrigin } from '@gredice/client';
 import { GameModal } from '@gredice/game/game-modal';
+import { useStepFrameHeight } from '@gredice/game/game-motion';
 import {
     GameCandyButton,
     gameCardRuleClassName,
@@ -39,7 +40,6 @@ import {
     LoginProviderButton,
     providerArtClassName,
 } from './LoginProviderButton';
-import { useStepFrameHeight } from './useStepFrameHeight';
 
 const fetchLastLogin = () =>
     clientPublic().api.auth['last-login'].$get(
@@ -295,7 +295,7 @@ export default function LoginModal({
     // The step eases to its next height while the hero folds, so the card
     // changes height in one ease. The form is taller than the providers,
     // and a centred card that grew at once would jump up.
-    const stepFrame = useStepFrameHeight(authContent, styles.stepFrameResizing);
+    const stepFrame = useStepFrameHeight(authContent);
     // With a guest button this is the start of the game, so it greets the
     // player. A caller's own title always shows as it is.
     const isStartScreen = Boolean(onContinueWithoutLogin);
@@ -394,9 +394,12 @@ export default function LoginModal({
                         </Stack>
                         <div
                             ref={stepFrame.ref}
-                            className={cx('w-full', stepFrame.className)}
+                            className={cx(
+                                'w-full',
+                                styles.stepFrame,
+                                stepFrame.className,
+                            )}
                             style={stepFrame.style}
-                            onAnimationEnd={stepFrame.onAnimationEnd}
                         >
                             <div
                                 key={authContent}

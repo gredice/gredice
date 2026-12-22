@@ -213,7 +213,8 @@ export function OperationsDurationCard({
                                             return (
                                                 <text
                                                     x={x}
-                                                    y={y + 12}
+                                                    y={y}
+                                                    dy={12}
                                                     textAnchor="middle"
                                                     className="fill-muted-foreground text-xs"
                                                 >

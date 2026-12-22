@@ -1629,16 +1629,63 @@ test('the flyout tail opens out of the card rim above its socket', async ({
     );
 });
 
-test('the item details card points its tail at the socket it opened from', async ({
+for (const [width, name, side] of [
+    [1440, 'Block_Stone', 'right'],
+    [820, 'Block_Stone_Stairs_Corner', 'left'],
+] as const) {
+    test(`flyout details keep Kamen visible with the card on the ${side}`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await mount(<ItemsHudAlignmentStory />);
+        await page
+            .getByRole('button', { name: 'Blokovi', exact: true })
+            .click();
+        await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+        const socket = page.locator(`[data-items-hud-entity="${name}"]`);
+        await socket.click();
+        const tail = page.locator('[data-items-details-tail]');
+        await expect(tail).toHaveAttribute('data-side', side);
+        const card = page.locator(
+            '[data-items-hud-surface]:has(> [data-items-details-tail])',
+        );
+        await settleMotion(card);
+        const [box, back, tip, target] = await Promise.all([
+            card.boundingBox(),
+            page.getByRole('button', { name: 'Natrag' }).boundingBox(),
+            tail.boundingBox(),
+            socket.boundingBox(),
+        ]);
+        if (!box || !back || !tip || !target) {
+            throw new Error('Expected the card, heading, tail and item');
+        }
+        expect(box.y).toBeGreaterThan(back.y + back.height);
+        expect(box.x).toBeGreaterThanOrEqual(8);
+        expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+        expect(
+            Math.abs(tip.y + tip.height / 2 - (target.y + target.height / 2)),
+        ).toBeLessThanOrEqual(1.5);
+        if (side === 'right') {
+            expect(tip.x).toBeGreaterThan(target.x + target.width);
+        } else {
+            expect(tip.x + tip.width).toBeLessThan(target.x);
+        }
+    });
+}
+
+test('the item details card points its tail at a socket in the lower rows of the sheet', async ({
     mount,
     page,
 }) => {
+    await page.setViewportSize(MOBILE_VIEWPORT);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mount(<ItemsHudAlignmentStory />);
-
-    await page.getByRole('button', { name: 'Dekoracija' }).click();
-    await page.getByRole('button', { name: 'Namještaj' }).click();
-    const socket = page.getByRole('button', { name: 'Stool' });
+    await page.getByRole('button', { name: 'Jesen' }).click();
+    await page.getByRole('button', { name: 'Topla večer' }).click();
+    const socket = page.locator(
+        '[data-items-hud-entity="WickerGardenLantern"]',
+    );
     await socket.click();
     const tail = page.locator('[data-items-details-tail]');
     await expect(tail).toBeVisible();

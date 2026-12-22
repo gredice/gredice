@@ -90,7 +90,7 @@ export function useCmsPreviewViewportSupport(
 
         updateAvailableWidth();
 
-        if (!('ResizeObserver' in window)) {
+        if (typeof ResizeObserver === 'undefined') {
             window.addEventListener('resize', updateAvailableWidth);
             return () =>
                 window.removeEventListener('resize', updateAvailableWidth);

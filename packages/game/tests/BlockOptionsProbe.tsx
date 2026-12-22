@@ -11,7 +11,10 @@ import { resolveBlockExpandStart } from '../src/blockOptions/expand/expansionPla
 import { instancedBlockNames } from '../src/entities/EntityInstances';
 import { useBlockData } from '../src/hooks/useBlockData';
 import { useCurrentGarden } from '../src/hooks/useCurrentGarden';
-import { useSceneRenderRequest } from '../src/scene/SceneTime';
+import {
+    useSceneAfterRenderSubscription,
+    useSceneRenderRequest,
+} from '../src/scene/SceneTime';
 import { useGameStateStore } from '../src/useGameState';
 import {
     getBlockDataByName,
@@ -58,6 +61,7 @@ export function BlockOptionsProbe({
     const getThree = useThree((state) => state.get);
     const gl = useThree((state) => state.gl);
     const requestRender = useSceneRenderRequest();
+    const afterRender = useSceneAfterRenderSubscription();
     const { data: garden } = useCurrentGarden();
     const { data: blockData } = useBlockData();
     const latestRef = useRef({ blockData, camera, garden });
@@ -310,7 +314,26 @@ export function BlockOptionsProbe({
             return store.getState().blockEditing;
         }
 
+        let stopRecording: (() => void) | undefined;
+        const removal: number[] = [];
+        const outline: number[] = [];
         const api: BlockOptionsProbeApi = {
+            recordExits() {
+                stopRecording?.();
+                removal.length = 0;
+                outline.length = 0;
+                stopRecording = afterRender(() => {
+                    const leaving = scene.getObjectByName('BlockRemoval:Exit');
+                    if (leaving) removal.push(leaving.scale.x);
+                    const edge = scene.getObjectByName('BlockExpand:Outline');
+                    if (edge instanceof Mesh && !Array.isArray(edge.material)) {
+                        outline.push(edge.material.opacity);
+                    }
+                });
+            },
+            readExits() {
+                return { removal, outline };
+            },
             get ready() {
                 return isReady();
             },
@@ -471,11 +494,13 @@ export function BlockOptionsProbe({
 
         window.__blockOptionsProbe = api;
         return () => {
+            stopRecording?.();
             if (window.__blockOptionsProbe === api) {
                 delete window.__blockOptionsProbe;
             }
         };
     }, [
+        afterRender,
         entitiesRootName,
         gardenQueryKey,
         getThree,

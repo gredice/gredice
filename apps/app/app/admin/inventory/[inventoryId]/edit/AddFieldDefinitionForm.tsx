@@ -3,6 +3,7 @@
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
+import { Row } from '@gredice/ui/Row';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -34,7 +35,7 @@ export function AddFieldDefinitionForm({
                     <Typography level="body2" secondary>
                         Brze akcije za najčešća polja:
                     </Typography>
-                    <Stack direction="row" spacing={2}>
+                    <Row spacing={2} className="flex-wrap">
                         <form action={onSubmit}>
                             <input type="hidden" name="name" value="status" />
                             <input type="hidden" name="label" value="Status" />
@@ -88,7 +89,7 @@ export function AddFieldDefinitionForm({
                                 Dodaj amount atribut
                             </Button>
                         </form>
-                    </Stack>
+                    </Row>
                 </Stack>
                 <form action={onSubmit}>
                     <Stack spacing={6}>

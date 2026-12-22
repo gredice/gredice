@@ -10,6 +10,7 @@ import { useIsLocalHudPreview } from '../localPreview';
 import { isRaisedBedAbandoned } from '../raisedBedConstants';
 import { GameModal } from '../shared-ui/game-modal';
 import {
+    GameArrivalSlot,
     gameHoverHopClassName,
     gameMotionIndex,
     gamePopCardClassName,
@@ -30,7 +31,6 @@ import {
     raisedBedFieldSectionCount,
 } from '../utils/raisedBedBlocks';
 import { RaisedBed2DPlaceholder } from './raisedBed/RaisedBed2DPlaceholder';
-import { RaisedBedArrivalSlot } from './raisedBed/RaisedBedArrivalSlot';
 import { RaisedBedField } from './raisedBed/RaisedBedField';
 import { RaisedBedFieldSuggestions } from './raisedBed/RaisedBedFieldSuggestions';
 import { RaisedBedGreenhouseSuggestion } from './raisedBed/RaisedBedGreenhouseSuggestion';
@@ -343,18 +343,14 @@ export function RaisedBedFieldHud({
                     {currentGarden && raisedBed && (
                         <div className="flex min-w-0 flex-1 items-center">
                             {showGardenBedDetails && (
-                                // The photo takes the medallion's place when
-                                // the history loads; it pops in there.
-                                <RaisedBedArrivalSlot>
-                                    <RaisedBedPhotosModal
-                                        gardenId={currentGarden.id}
-                                        raisedBedId={raisedBed.id}
-                                        subjectName={raisedBed.name}
-                                        triggerPlacement="hud"
-                                        hideWhenEmpty={!isLocalHudPreview}
-                                        className="rounded-full ring-2 ring-[#7bd03a] !shadow-none focus-visible:!ring-2 focus-visible:!ring-[#4c9a1d] focus-visible:!ring-offset-2"
-                                    />
-                                </RaisedBedArrivalSlot>
+                                <RaisedBedPhotosModal
+                                    gardenId={currentGarden.id}
+                                    raisedBedId={raisedBed.id}
+                                    subjectName={raisedBed.name}
+                                    triggerPlacement="hud"
+                                    hideWhenEmpty={!isLocalHudPreview}
+                                    className="rounded-full ring-2 ring-[#7bd03a] !shadow-none focus-visible:!ring-2 focus-visible:!ring-[#4c9a1d] focus-visible:!ring-offset-2"
+                                />
                             )}
                             <GameModal
                                 open={isInfoOpen || showLinkedDiary}
@@ -379,11 +375,16 @@ export function RaisedBedFieldHud({
                                 trigger={
                                     <button
                                         type="button"
-                                        className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 pl-0.5 text-left text-inherit transition-colors hover:bg-tertiary/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2 group-has-[[data-raised-bed-photo-trigger=hud]]/title:pl-2.5"
+                                        className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left text-inherit transition-colors hover:bg-tertiary/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2"
                                         data-raised-bed-details-trigger
                                     >
-                                        {/* A photo of the bed stands in for its medallion. */}
-                                        <span className="flex shrink-0 group-has-[[data-raised-bed-photo-trigger=hud]]/title:hidden">
+                                        {/* The new photo button occupies this same 44 px
+                                            slot. Keep the name still and the medallion
+                                            visible until the image itself has loaded. */}
+                                        <span
+                                            className="pointer-events-none grid size-11 shrink-0 place-items-center transition-opacity duration-[var(--motion-duration-enter)] ease-[var(--motion-ease-out)] group-has-[[data-raised-bed-photo-trigger=hud]]/title:-ml-11 group-has-[[data-raised-bed-photo-ready]]/title:opacity-0"
+                                            data-raised-bed-title-medallion
+                                        >
                                             <GameMedallion
                                                 size="sm"
                                                 tone="grass"
@@ -505,18 +506,18 @@ export function RaisedBedFieldHud({
                             gardenId={currentGarden.id}
                             raisedBedId={raisedBed.id}
                         />
-                        <RaisedBedArrivalSlot>
+                        <GameArrivalSlot>
                             <RaisedBedGreenhouseSuggestion
                                 gardenId={currentGarden.id}
                                 raisedBedId={raisedBed.id}
                             />
-                        </RaisedBedArrivalSlot>
-                        <RaisedBedArrivalSlot>
+                        </GameArrivalSlot>
+                        <GameArrivalSlot>
                             <RaisedBedSensorInfo
                                 gardenId={currentGarden.id}
                                 raisedBedId={raisedBed.id}
                             />
-                        </RaisedBedArrivalSlot>
+                        </GameArrivalSlot>
                         {compact && suncokretTrigger?.()}
                     </div>
                 </>
