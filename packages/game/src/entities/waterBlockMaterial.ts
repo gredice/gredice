@@ -7,11 +7,13 @@ import {
     Vector3,
     type Vector4,
 } from 'three';
+import { gameShadeVeil } from '../scene/gameArtStyle';
 import {
     type LinearRgb,
     litWaterSurfaceRoughness,
     waterAlbedoPalette,
     waterGlintStrength,
+    waterNightLight,
     waterSurfaceSheenCap,
 } from '../scene/waterColorState';
 import { snowPresets } from '../snow/snowPresets';
@@ -288,6 +290,8 @@ uniform vec3 uWaterDeep;
 uniform vec3 uWaterSide;
 uniform vec3 uWaterFoam;
 uniform vec3 uWaterAlgae;
+uniform vec3 uWaterNightKeep;
+uniform vec3 uWaterNightLift;
 uniform float uAlgaeStrength;
 uniform vec4 uFoamEdges;
 uniform vec4 uFoamCorners;
@@ -580,12 +584,31 @@ ${waterfallExtrasAlbedo}
  * Keeps the wet roughness but turns a sun or moon at the mirror angle into a
  * soft sheen. Under the orthographic camera every water top shares one
  * normal, so an uncapped highlight would flash the whole pond white at once.
+ *
+ * At night it also dims the water (`waterNightLight`), which would
+ * otherwise be the brightest surface on the board. Night is read from the
+ * hemisphere ground colour, as the shade veil reads it.
  */
 const waterFragmentSheen = /* glsl */ `
 reflectedLight.directSpecular = min(
     reflectedLight.directSpecular,
     vec3( ${waterSurfaceSheenCap.toFixed(4)} )
 );
+#if NUM_HEMI_LIGHTS > 0
+{
+    vec3 waterNightGround = hemisphereLights[ 0 ].groundColor;
+    float waterNight = smoothstep(
+        ${gameShadeVeil.blueStart.toFixed(4)},
+        ${gameShadeVeil.blueEnd.toFixed(4)},
+        ( waterNightGround.b - max( waterNightGround.r, waterNightGround.g ) ) /
+            max( waterNightGround.b, 0.0001 )
+    );
+    vec3 waterNightKeep = mix( vec3( 1.0 ), uWaterNightKeep, waterNight );
+    reflectedLight.directDiffuse *= waterNightKeep;
+    reflectedLight.indirectDiffuse *= waterNightKeep;
+    reflectedLight.indirectDiffuse += uWaterNightLift * waterNight;
+}
+#endif
 `;
 
 /**
@@ -670,6 +693,7 @@ export function createWaterSurfaceUniforms({
     | 'waterfallSnowUniform'
 >) {
     const albedo = resolveWaterAlbedo(style);
+    const nightLight = waterNightLight[style];
     return {
         spillSettle: new Vector3(
             lipSnowGrowsFrom,
@@ -682,6 +706,8 @@ export function createWaterSurfaceUniforms({
         uWaterSide: { value: linearColor(albedo.side) },
         uWaterFoam: { value: linearColor(albedo.foam) },
         uWaterAlgae: { value: linearColor(albedo.algae) },
+        uWaterNightKeep: { value: new Vector3(...nightLight.keep) },
+        uWaterNightLift: { value: new Vector3(...nightLight.lift) },
         uAlgaeStrength: { value: albedo.algaeStrength },
         uFoamEdges: { value: foamEdges.clone() },
         uFoamCorners: { value: foamCorners.clone() },
@@ -763,7 +789,7 @@ export function createWaterBlockMaterial({
     };
     waterMaterial.onBeforeCompile = (shader) =>
         injectWaterBlockShader(shader, uniforms);
-    waterMaterial.customProgramCacheKey = () => 'gredice-water-block-v8';
+    waterMaterial.customProgramCacheKey = () => 'gredice-water-block-v9';
     return waterMaterial;
 }
 

@@ -538,6 +538,17 @@ archive byte for byte. Only Git provenance differed in the six capture records.
 The evidence and pilot selection now track the updated source hashes for
 `SnowOverlay.tsx`, `snowPresets.ts` and `weatherSurfaceMaterial.ts`.
 
+The [night grade recapture](autumn-starter-pack-review-2026/night-grade-recapture-2026-12-21.json)
+captures the three arrangements again from clean `5c84d0829`, with the retuned
+night grade and day shadow hue (#5918). By day and at dusk, cast shadows on the
+lawn and the path are bluer. At night the lawn, the path and the props take a
+cool grade. The 54 day, dusk and night scenes and the three public previews
+changed. The 18 overcast scenes matched the archive byte for byte, and in the
+six capture records only the Git source changed. The evidence, the recipe
+previews and the pilot selection track the new hashes, with the new hashes of
+`gameArtStyle.ts` and `surfaceGradientShaderChunk.ts`. The layouts are
+unchanged. The new images await owner review and the promotions remain retired.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

@@ -396,14 +396,20 @@ export const gameSurfaceGradient = {
  * Shade veil of the toy surface shader (`surfaceGradientShaderChunk.ts`).
  * Light alone cannot turn a green, gold or orange surface blue-violet
  * without darkening it, so faces the key does not reach (shaded sides and
- * cast shadows) get their fill cooled and lifted, plus a little periwinkle
- * light added on top of their colour. Sunlit tops keep their own colour, and
- * emissive glow is untouched.
+ * cast shadows) get their fill cooled and lifted. Emissive glow is
+ * untouched.
  *
- * By day the veil is light: the fill of shaded faces leans periwinkle with a
- * little less green, so shadows on sand and path read lilac instead of olive
- * and a gold canopy's underside leans amber instead of olive. At night it is
- * stronger, like a party board at night.
+ * By day the veil depends on which way the face points, and sunlit faces
+ * keep their own colour. Shaded sides and undersides take a light veil that
+ * keeps warm colours warm: a soil side stays red-brown and a gold canopy's
+ * underside amber. A cast shadow on an up-facing face (sand, path, lawn)
+ * takes a stronger blue tint on all the light left in it and no added
+ * periwinkle, so it reads blue-violet on pale ground and stays green on
+ * grass.
+ *
+ * At night the veil is stronger, like a party board at night, and the faces
+ * the key reaches are graded too (`night.lit`), so a moonlit top does not
+ * read as a dimmer midday.
  *
  * Night follows the rig through the hemisphere ground colour, with no extra
  * uniform: only the night fill's ground bounce is clearly blue (blue leads
@@ -429,19 +435,33 @@ export const gameShadeVeil = {
     keyShareEnd: 1,
     /** Periwinkle the veil adds, as on-screen sRGB. */
     color: '#6f78ff',
+    /** World-normal y over which a face goes from a side to up-facing. */
+    upStart: 0.6,
+    upEnd: 0.9,
     day: {
         /**
-         * Fill tint of shaded faces, kept at the same luminance before
-         * `lift` scales it: a little less green and more blue.
+         * Fill tint of shaded sides and undersides, kept at the same
+         * luminance before `lift` scales it: a little less green and more
+         * blue. More blue turned the midday soil side raspberry (`#8e4a5c`)
+         * and a gold canopy's underside olive.
          */
-        tint: [0.9, 0.87, 1.5],
+        tint: [0.92, 0.88, 1.3],
         /** Lifts shaded faces toward 0.4 of the top (GAME_ART.md). */
         lift: 1.1,
         /**
          * Added periwinkle, as a share of the hemisphere sky light. Kept low
          * by day: more turned the soil sides of the terrain pink.
          */
-        strength: 0.03,
+        strength: 0.015,
+        /**
+         * Cast shadows on up-facing faces. The tint scales the fill and the
+         * key light left in the shadow, and no periwinkle is added: added
+         * light turned shadows on the lawn teal.
+         */
+        top: {
+            tint: [0.72, 0.84, 2.1],
+            lift: 1.08,
+        },
     },
     night: {
         /** A little bluer, so cast shadows on pale sand do not stay beige. */
@@ -452,5 +472,17 @@ export const gameShadeVeil = {
          */
         lift: 1.25,
         strength: 0.045,
+        /**
+         * Grade of the faces the key reaches. The tint takes out red and
+         * adds a little blue, so sand and path lose their midday warmth and
+         * grass turns a cooler green. Less red turned moonlit sand green,
+         * and more blue clipped stone and water. The periwinkle is
+         * screened: a light surface takes less of it than a dark one.
+         */
+        lit: {
+            tint: [0.8, 0.96, 1.1],
+            lift: 0.96,
+            strength: 0.026,
+        },
     },
 } as const;
