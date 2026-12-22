@@ -6,7 +6,7 @@ import { withAuth } from '../../../../lib/auth/auth';
 import { farmOperationCompletionSyncModeFlag } from '../../../flags';
 
 export async function GET() {
-    return await withAuth(
+    const response = await withAuth(
         ['farmer', 'admin'],
         async ({ accountId, sessionIncarnation, user }) => {
             const [[operationCompletionSyncMode], profile] = await Promise.all([
@@ -32,4 +32,6 @@ export async function GET() {
             });
         },
     );
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
 }

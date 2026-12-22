@@ -1,7 +1,7 @@
 import { withAuth } from '../../../../lib/auth/auth';
 
 export async function GET() {
-    return await withAuth(
+    const response = await withAuth(
         ['user', 'farmer', 'driver', 'admin'],
         async ({ user }) =>
             Response.json({
@@ -11,4 +11,6 @@ export async function GET() {
                 accounts: user.accountIds.map((accountId) => ({ accountId })),
             }),
     );
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
 }

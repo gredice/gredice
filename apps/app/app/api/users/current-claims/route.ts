@@ -2,7 +2,7 @@ import { getUser } from '@gredice/storage';
 import { withAuth } from '../../../../lib/auth/auth';
 
 export async function GET() {
-    return await withAuth(['admin'], async ({ user }) => {
+    const response = await withAuth(['admin'], async ({ user }) => {
         const profile = await getUser(user.id);
         return Response.json({
             id: user.id,
@@ -14,4 +14,6 @@ export async function GET() {
             accounts: user.accountIds.map((accountId) => ({ accountId })),
         });
     });
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
 }
