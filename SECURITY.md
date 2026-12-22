@@ -23,6 +23,19 @@ unmarked sessions remain valid, but unmarked account-bound deletion links are
 rejected by access verification. OAuth callbacks accept their dedicated purpose
 and existing unmarked state tokens while rejecting deletion tokens.
 
+## Admin page access logs
+
+In PostHog Logs, filter on `service.name = gredice-app` and
+`posthog.log_type = admin_access`. Each record identifies the page template
+(`http.route`), `request.format` (`html` or `rsc`), and `request.id` (the opaque
+Vercel request ID when available, otherwise a random UUID). Keep raw paths,
+parameters, queries, headers, identities, and error messages out of these records.
+
+Use `auth.outcome` to distinguish `allowed`, `unauthenticated` (401),
+`forbidden` (403), and unexpected auth failures (`error`). A streamed denial may
+have HTTP status 200. An allowed check alone cannot establish that the client
+received data. Prefetches can trigger checks, and log delivery is best effort.
+
 ## Secrets and environment variables
 
 - Never hardcode secrets, tokens, connection strings, webhook secrets, or private keys.

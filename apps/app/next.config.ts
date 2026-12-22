@@ -1,3 +1,5 @@
+import { globSync } from 'node:fs';
+import { sep } from 'node:path';
 import type { NextConfig } from 'next';
 import {
     getAppAllowedDevOrigins,
@@ -6,11 +8,23 @@ import {
 import { getOperationCoverAssets } from '../../scripts/operation-cover-assets.ts';
 
 const app = getAppByName('app');
+// Static segments must win over dynamic siblings (e.g. /items/create).
+const adminPages = globSync('**/page.tsx', {
+    cwd: new URL('./app/admin/', import.meta.url),
+})
+    .map((file) => ['/admin', ...file.split(sep).slice(0, -1)].join('/'))
+    .sort((a, b) => a.split('[').length - b.split('[').length);
+
 const nextConfig: NextConfig = {
+    // Preserve the RSC header in Proxy. Next hides it from Server Components.
+    skipProxyUrlNormalize: true,
     reactStrictMode: true,
     typedRoutes: true,
     reactCompiler: true,
-    env: getOperationCoverAssets().env,
+    env: {
+        ...getOperationCoverAssets().env,
+        ADMIN_PAGE_TEMPLATES: adminPages.join(','),
+    },
     logging: {
         browserToTerminal: true,
     },
