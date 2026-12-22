@@ -129,7 +129,7 @@ async function proxyRequest(request: NextRequest, params: { path: string[] }) {
         const options: {
             httpOnly?: boolean;
             secure?: boolean;
-            sameSite?: 'Strict' | 'Lax' | 'None';
+            sameSite?: 'strict' | 'lax' | 'none';
             maxAge?: number;
             expires?: Date;
             path?: string;
@@ -152,7 +152,14 @@ async function proxyRequest(request: NextRequest, params: { path: string[] }) {
             } else if (lowerKey === 'secure') {
                 options.secure = true;
             } else if (lowerKey === 'samesite' && val) {
-                options.sameSite = val as 'Strict' | 'Lax' | 'None';
+                const sameSite = val.toLowerCase();
+                if (
+                    sameSite === 'strict' ||
+                    sameSite === 'lax' ||
+                    sameSite === 'none'
+                ) {
+                    options.sameSite = sameSite;
+                }
             } else if (lowerKey === 'max-age' && val) {
                 options.maxAge = Number.parseInt(val, 10);
             } else if (lowerKey === 'expires' && val) {

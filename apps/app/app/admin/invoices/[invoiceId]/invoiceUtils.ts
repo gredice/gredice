@@ -1,10 +1,11 @@
-// Client-safe invoice utility functions
-export type InvoiceStatus = 'draft' | 'pending' | 'sent' | 'paid' | 'cancelled';
+import type { InvoiceStatus } from '@gredice/storage';
+
+export type { InvoiceStatus };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function isValidStatusTransition(
-    currentStatus: InvoiceStatus | string,
+    currentStatus: InvoiceStatus,
     newStatus: InvoiceStatus,
 ): boolean {
     const validTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {

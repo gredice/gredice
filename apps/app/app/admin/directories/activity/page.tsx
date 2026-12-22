@@ -3,10 +3,7 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
-import {
-    AdminPageHeader,
-    AdminPageTitle,
-} from '../../../../components/admin/navigation';
+import { AdminPageTitle } from '../../../../components/admin/navigation';
 import { KnownPages } from '../../../../src/KnownPages';
 
 const actionLabels: Record<string, string> = {
@@ -40,9 +37,7 @@ export default async function DirectoryActivityPage() {
 
     return (
         <Stack spacing={8}>
-            <AdminPageHeader>
-                <AdminPageTitle title="Aktivnosti" />
-            </AdminPageHeader>
+            <AdminPageTitle title="Aktivnosti" />
 
             <Stack spacing={4}>
                 {revisions.length === 0 ? (
@@ -65,7 +60,7 @@ export default async function DirectoryActivityPage() {
                                             {formatAction(revision.action)}
                                         </Typography>
                                         <Typography
-                                            level="label"
+                                            level="body3"
                                             className="text-muted-foreground"
                                         >
                                             {formatDateTime(revision.createdAt)}{' '}
@@ -76,7 +71,7 @@ export default async function DirectoryActivityPage() {
                                     </Stack>
                                     {isDeleted ? (
                                         <Typography
-                                            level="label"
+                                            level="body3"
                                             className="text-muted-foreground"
                                         >
                                             Obrisani zapis #{revision.entityId}
