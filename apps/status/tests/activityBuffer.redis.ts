@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import {
+    acknowledgeActivityScript,
     createActivityBuffer,
     enqueueActivityScript,
 } from '../lib/live/activityBuffer';
 import {
     activityDelivery,
     activityDeliveryChunks,
+    FLUSH_BATCH_SIZE,
 } from '../lib/live/activityDelivery';
 
-test('durable buffer scripts preserve concurrent replay, capacity, age, and worker ownership', async (t) => {
+async function bufferFixture(t: TestContext, prefix: string) {
     const container = execFileSync(
         'docker',
         ['run', '--rm', '--detach', 'redis:7-alpine'],
@@ -22,20 +24,23 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
             stdio: 'ignore',
         }),
     );
-    const redis = (command: (string | number)[]): unknown =>
-        JSON.parse(
-            execFileSync(
-                'docker',
-                [
-                    'exec',
-                    container,
-                    'redis-cli',
-                    '--json',
-                    ...command.map(String),
-                ],
-                { encoding: 'utf8' },
-            ),
+    const cli = (...args: (string | number)[]) =>
+        execFileSync(
+            'docker',
+            ['exec', container, 'redis-cli', ...args.map(String)],
+            { encoding: 'utf8' },
         );
+    const redis = (command: (string | number)[]): unknown =>
+        JSON.parse(cli('--json', ...command));
+    function commandCounts() {
+        const stats = cli('--raw', 'INFO', 'commandstats');
+        const counts = new Map<string, number>();
+        for (const [, name, calls] of stats.matchAll(
+            /^cmdstat_(\w+):calls=(\d+)/gm,
+        ))
+            counts.set(name, Number(calls));
+        return (name: string) => counts.get(name) ?? 0;
+    }
     for (let attempt = 0; ; attempt += 1) {
         try {
             assert.equal(redis(['PING']), 'PONG');
@@ -46,7 +51,7 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
         }
     }
     const buffer = createActivityBuffer(
-        { url: 'https://local-buffer.invalid', token: 'test', prefix: 'test' },
+        { url: 'https://local-buffer.invalid', token: 'test', prefix },
         async (_input, init) => {
             assert.equal(typeof init?.body, 'string');
             const command: unknown = JSON.parse(String(init?.body));
@@ -61,6 +66,11 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
             return Response.json({ result: redis(command) });
         },
     );
+    return { buffer, redis, commandCounts };
+}
+
+test('durable buffer scripts preserve concurrent replay, capacity, age, and worker ownership', async (t) => {
+    const { buffer, redis } = await bufferFixture(t, 'test');
     const event = {
         source: 'vercel',
         type: 'vercel.function',
@@ -163,47 +173,82 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
     assert.deepEqual((await buffer.read('replacement')).deliveries, [queued]);
 });
 
-test('admission cursors let large retries progress after a flushed prefix under bounded capacity', async (t) => {
-    const container = execFileSync(
-        'docker',
-        ['run', '--rm', '--detach', 'redis:7-alpine'],
-        { encoding: 'utf8' },
-    ).trim();
-    t.after(() =>
-        execFileSync('docker', ['rm', '--force', container], {
-            stdio: 'ignore',
-        }),
+test('full batches preserve order, lease ownership and all replay markers with bounded Redis calls', async (t) => {
+    const { buffer, redis, commandCounts } = await bufferFixture(t, 'batch');
+    const start = Date.now();
+    const queued = Array.from({ length: FLUSH_BATCH_SIZE + 1 }, (_, i) =>
+        activityDelivery('vercel', String(i), [], new Date(start + i)),
     );
-    const redis = (command: (string | number)[]): unknown =>
-        JSON.parse(
-            execFileSync(
-                'docker',
-                [
-                    'exec',
-                    container,
-                    'redis-cli',
-                    '--json',
-                    ...command.map(String),
-                ],
-                { encoding: 'utf8' },
-            ),
-        );
-    for (let attempt = 0; ; attempt++) {
-        try {
-            assert.equal(redis(['PING']), 'PONG');
-            break;
-        } catch {
-            assert.ok(attempt < 10);
-            await setTimeout(100);
-        }
+    const alternate = activityDelivery('vercel', 'sha1=0', []);
+    for (const [i, delivery] of queued.entries()) {
+        const variant = activityDelivery('vercel', `sha1=${i}`, []);
+        assert.equal(await buffer.enqueue(delivery, variant.id), 'buffered');
     }
-    const buffer = createActivityBuffer(
-        { url: 'https://buffer.invalid', token: 'test', prefix: 'cursor' },
-        async (_input, init) => {
-            const command = JSON.parse(String(init?.body));
-            return Response.json({ result: redis(command) });
-        },
+    const admission = commandCounts();
+    assert.equal(admission('hmget'), queued.length);
+    assert.equal(admission('exists'), queued.length);
+
+    const batch = queued.slice(0, FLUSH_BATCH_SIZE);
+    const ids = batch.map(({ id }) => id);
+    const markers = ids.map((id) => `batch:live-seen:${id}`);
+    // Pending deliveries must still block both signature forms without markers.
+    redis(['DEL', ...markers]);
+    assert.equal(await buffer.enqueue(alternate, ids[0]), 'duplicate');
+    assert.equal(await buffer.enqueue(batch[0], alternate.id), 'duplicate');
+
+    // A missing middle payload must fail the whole read, never truncate it.
+    const missing = batch[1];
+    redis(['HDEL', 'batch:pending', missing.id]);
+    await assert.rejects(buffer.read('original'));
+    redis(['HSET', 'batch:pending', missing.id, JSON.stringify(missing)]);
+    assert.deepEqual((await buffer.read('original')).deliveries, batch);
+    // Omit the second marker key to force an error after the first SET.
+    // Lua does not roll back earlier writes. Both deliveries must survive.
+    assert.throws(() =>
+        redis([
+            'EVAL',
+            acknowledgeActivityScript,
+            4,
+            'batch:pending',
+            'batch:order',
+            'batch:flush',
+            markers[0],
+            'original',
+            ids[0],
+            ids[1],
+        ]),
     );
+    assert.equal(redis(['EXISTS', markers[0]]), 1);
+    redis(['DEL', 'batch:flush']);
+
+    const before = commandCounts();
+    assert.deepEqual((await buffer.read('replacement')).deliveries, batch);
+    await assert.rejects(buffer.acknowledge('original', ids), /lease expired/);
+    assert.equal(redis(['HLEN', 'batch:pending']), queued.length);
+    await buffer.acknowledge('replacement', ids);
+    const after = commandCounts();
+    assert.equal(after('hget'), before('hget'));
+    for (const name of ['hmget', 'hdel', 'zrem'])
+        assert.equal(after(name) - before(name), 1, name);
+
+    const next = queued[FLUSH_BATCH_SIZE];
+    assert.deepEqual(redis(['HKEYS', 'batch:pending']), [next.id]);
+    assert.deepEqual(redis(['ZRANGE', 'batch:order', 0, -1]), [next.id]);
+    assert.deepEqual((await buffer.read('replacement')).deliveries, [next]);
+    const ttls = redis([
+        'EVAL',
+        "local t={} for i,k in ipairs(KEYS) do t[i]=redis.call('TTL',k) end return t",
+        markers.length,
+        ...markers,
+    ]);
+    assert.ok(Array.isArray(ttls) && ttls.length === batch.length);
+    for (const ttl of ttls) assert.ok(ttl > 604740 && ttl <= 604800);
+    assert.equal(await buffer.enqueue(alternate, ids[0]), 'duplicate');
+    assert.equal(await buffer.enqueue(batch[0], alternate.id), 'duplicate');
+});
+
+test('admission cursors let large retries progress after a flushed prefix under bounded capacity', async (t) => {
+    const { buffer, redis } = await bufferFixture(t, 'cursor');
     const events: Parameters<typeof activityDelivery>[2] = Array.from(
         { length: 500 },
         (_, i) => ({

@@ -149,6 +149,13 @@ polling behavior and emits sanitized diagnostics for transport errors; it does
 not provide idle database savings. Missing producer credentials instead fall
 back to hourly recovery, so configure every producer before rollout.
 
+Disabled delivery workers still read the signal and return their rollout
+response without querying the queue. After a successful check they skip the
+Redis acknowledgement only when the signal is empty and already checked in
+the current UTC hour. Workers still acknowledge the observed generation
+on hourly recovery and forced runs, when a hint is pending or scheduled for
+later, or when the last check is ahead of the worker clock.
+
 ## Social publishing confirmation
 
 The Admin worker saves the provider receipt and signals `social-confirmation`.

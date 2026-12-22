@@ -29,19 +29,18 @@ if cursor then
         return redis.error_reply('Activity admission cursor is out of order')
     end
 end
--- The optional last key and argument identify the alternate Vercel signature form.
-if ARGV[8] and (redis.call('HEXISTS', KEYS[1], ARGV[8]) == 1 or redis.call('EXISTS', KEYS[#KEYS]) == 1) then
-    remember()
-    return 'duplicate'
-end
-if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1 then
-    remember()
-    return 'duplicate'
-end
--- Pending is checked first. A remaining view marker after ACK also covers
--- a replay first committed by the other store during a rolling cutover.
+-- Check pending deliveries and post-ACK replay markers for both Vercel
+-- signature spellings. The optional alternate marker is always the last key.
 local offset = cursor and 3 or 2
-if #KEYS > offset and redis.call('EXISTS', KEYS[offset+1]) == 1 then
+local duplicate
+if ARGV[8] then
+    local pending = redis.call('HMGET', KEYS[1], ARGV[1], ARGV[8])
+    duplicate = pending[1] or pending[2] or redis.call('EXISTS', KEYS[offset+1], KEYS[#KEYS]) > 0
+else
+    duplicate = redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1
+        or (#KEYS > offset and redis.call('EXISTS', KEYS[offset+1]) == 1)
+end
+if duplicate then
     remember()
     return 'duplicate'
 end
@@ -77,21 +76,24 @@ if #ids == 0 then return {'empty'} end
 local owner = redis.call('GET', KEYS[3])
 if owner and owner ~= ARGV[1] then return {'busy'} end
 redis.call('SET', KEYS[3], ARGV[1], 'PX', 60000)
-local result = {'ready'}
-for _, id in ipairs(ids) do
-    local payload = redis.call('HGET', KEYS[1], id)
-    if not payload then return redis.error_reply('Invalid activity buffer index') end
-    table.insert(result, payload)
+local payloads = redis.call('HMGET', KEYS[1], unpack(ids))
+for i = 1, #ids do
+    if not payloads[i] then return redis.error_reply('Invalid activity buffer index') end
 end
-return result
+table.insert(payloads, 1, 'ready')
+return payloads
 `;
 
 export const acknowledgeActivityScript = `
 if redis.call('GET', KEYS[3]) ~= ARGV[1] then return 0 end
+-- A script error does not roll back earlier writes. Keep the whole batch
+-- pending until every replay marker has been refreshed.
 for i = 2, #ARGV do
-    redis.call('HDEL', KEYS[1], ARGV[i])
-    redis.call('ZREM', KEYS[2], ARGV[i])
     redis.call('SET', KEYS[i + 2], '1', 'EX', 604800)
+end
+if #ARGV > 1 then
+    redis.call('HDEL', KEYS[1], unpack(ARGV, 2))
+    redis.call('ZREM', KEYS[2], unpack(ARGV, 2))
 end
 return 1
 `;
