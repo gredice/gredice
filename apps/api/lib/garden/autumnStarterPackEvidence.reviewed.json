@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "9048ae60c24d846dc0c4f248b18077dd250971ae694b7277f06b04a0de6272e7",
+        "captureSha256": "cc1fb761d022e1182c3f4cf5471a03918ffa6d56e1dae440979f73e977663b2c",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -440,7 +440,7 @@
                 ]
             }
         ],
-        "previewSha256": "47ad53e5747836331f2dfcc7a6619527d61f383a34cc84b5135cc33cf390832c",
+        "previewSha256": "219f6736c6d874bcfbdec9c14abca88e2b46b43549a7671762c24ec5de881980",
         "models": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -942,7 +942,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
+                "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -950,7 +950,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
+                "sha256": "1d9123c28202468d88855300b4989a920e43f3de1e542f4f68eb757df2e16ba2"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -967,22 +967,38 @@
             {
                 "path": "packages/game/src/scene/autumnPropWind.ts",
                 "sha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71"
+            },
+            {
+                "path": "packages/game/src/FoliageDetails.tsx",
+                "sha256": "c1ce76af6ad0754ebe7ff047799ba80271523bd3a1eb753ef879609825706dec"
+            },
+            {
+                "path": "packages/game/src/hooks/useFoliagePreview.ts",
+                "sha256": "92a73b8b606d4ac28caee07f2444d4100fe67be96125f419b00ab5568e01bae8"
+            },
+            {
+                "path": "packages/game/src/scene/foliageClusters.ts",
+                "sha256": "204fba7dfd7aafd5369a0257a07b2bddbd932a0f2e8c0ccc6a66fe6129f09008"
+            },
+            {
+                "path": "packages/game/src/scene/foliagePreview.ts",
+                "sha256": "82e31304efa31b7d2cc8ed6094b945257094234a70d5acbd12dedb552eb5fa90"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
-                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
+                "commit": "2cd4339bcf417719c533671ec5ddf77013d159d0",
+                "tree": "0d704adcc67ba62ac6455a99905a4652df91d203",
                 "status": ""
             },
-            "previousCaptureSha256": "993b45ec3f5d74923a9557be60a2af163f401a7e16c2c113b89324eb98bb2e50",
-            "previousPreviewSha256": "4b8c54dc5cb484707d315a3491a2ab6940e07925680a0fec51659187b734b7bd"
+            "previousCaptureSha256": "9048ae60c24d846dc0c4f248b18077dd250971ae694b7277f06b04a0de6272e7",
+            "previousPreviewSha256": "47ad53e5747836331f2dfcc7a6619527d61f383a34cc84b5135cc33cf390832c"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "310bc772fa1d4ca4cd49786e6e6b17ad2a7b4eb05c1f65cdf5ab90f9ddc125e9",
+        "captureSha256": "91ede0a02fea7e8d810cfca3d7614120450a26330379141ef210f0a330ea58c1",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1425,7 +1441,7 @@
                 ]
             }
         ],
-        "previewSha256": "74980883c9d7b770089324a5be9054e27fcebc1732d04ea4d46100073ebe8c54",
+        "previewSha256": "6b23fcd92a71e3eec59c350f284152068e43f573b7828c70383f265bf0590a0d",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1930,7 +1946,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
+                "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -1938,7 +1954,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
+                "sha256": "1d9123c28202468d88855300b4989a920e43f3de1e542f4f68eb757df2e16ba2"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -1951,22 +1967,38 @@
             {
                 "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
                 "sha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0"
+            },
+            {
+                "path": "packages/game/src/FoliageDetails.tsx",
+                "sha256": "c1ce76af6ad0754ebe7ff047799ba80271523bd3a1eb753ef879609825706dec"
+            },
+            {
+                "path": "packages/game/src/hooks/useFoliagePreview.ts",
+                "sha256": "92a73b8b606d4ac28caee07f2444d4100fe67be96125f419b00ab5568e01bae8"
+            },
+            {
+                "path": "packages/game/src/scene/foliageClusters.ts",
+                "sha256": "204fba7dfd7aafd5369a0257a07b2bddbd932a0f2e8c0ccc6a66fe6129f09008"
+            },
+            {
+                "path": "packages/game/src/scene/foliagePreview.ts",
+                "sha256": "82e31304efa31b7d2cc8ed6094b945257094234a70d5acbd12dedb552eb5fa90"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
-                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
+                "commit": "2cd4339bcf417719c533671ec5ddf77013d159d0",
+                "tree": "0d704adcc67ba62ac6455a99905a4652df91d203",
                 "status": ""
             },
-            "previousCaptureSha256": "a53ca82476387b85e2450032c5fe7ccebff1ad51a4c7dd845f34639136d7b85f",
-            "previousPreviewSha256": "cc68375e6fa7c3661055fd920f164dc0d2ca2e5162edd8f541e06ceb0b7349f1"
+            "previousCaptureSha256": "310bc772fa1d4ca4cd49786e6e6b17ad2a7b4eb05c1f65cdf5ab90f9ddc125e9",
+            "previousPreviewSha256": "74980883c9d7b770089324a5be9054e27fcebc1732d04ea4d46100073ebe8c54"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "d50ae1fa9b0e8346a1051a2bcca4ce0ed6aa172bd8119b8c9d3106309d84c394",
+        "captureSha256": "9d9c5b97398abbc3dc094938efc086b2e4b95dd66761de14c9b8d75fc4f782dd",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2409,7 +2441,7 @@
                 ]
             }
         ],
-        "previewSha256": "ae3cf7d5eda25cfe5555aa06d48c3390c9f8a8cb9aa2184049ea6e198c8c2d1b",
+        "previewSha256": "1566674299c5da79b1021b1a50ec20a55cd12bec2a69cc71b83434b9dbfefdc4",
         "models": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2919,7 +2951,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
+                "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -2927,7 +2959,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
+                "sha256": "1d9123c28202468d88855300b4989a920e43f3de1e542f4f68eb757df2e16ba2"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -2940,17 +2972,33 @@
             {
                 "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
                 "sha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0"
+            },
+            {
+                "path": "packages/game/src/FoliageDetails.tsx",
+                "sha256": "c1ce76af6ad0754ebe7ff047799ba80271523bd3a1eb753ef879609825706dec"
+            },
+            {
+                "path": "packages/game/src/hooks/useFoliagePreview.ts",
+                "sha256": "92a73b8b606d4ac28caee07f2444d4100fe67be96125f419b00ab5568e01bae8"
+            },
+            {
+                "path": "packages/game/src/scene/foliageClusters.ts",
+                "sha256": "204fba7dfd7aafd5369a0257a07b2bddbd932a0f2e8c0ccc6a66fe6129f09008"
+            },
+            {
+                "path": "packages/game/src/scene/foliagePreview.ts",
+                "sha256": "82e31304efa31b7d2cc8ed6094b945257094234a70d5acbd12dedb552eb5fa90"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
-                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
+                "commit": "2cd4339bcf417719c533671ec5ddf77013d159d0",
+                "tree": "0d704adcc67ba62ac6455a99905a4652df91d203",
                 "status": ""
             },
-            "previousCaptureSha256": "6cb0b6855805cde1518484c5cd36d5e1d613566010de5d9c301673a00cd6469b",
-            "previousPreviewSha256": "d40e8f10a945976efeb5bdbdd6516c3a3daa37412cff10b4f6107de233be988b"
+            "previousCaptureSha256": "d50ae1fa9b0e8346a1051a2bcca4ce0ed6aa172bd8119b8c9d3106309d84c394",
+            "previousPreviewSha256": "ae3cf7d5eda25cfe5555aa06d48c3390c9f8a8cb9aa2184049ea6e198c8c2d1b"
         }
     }
 }
