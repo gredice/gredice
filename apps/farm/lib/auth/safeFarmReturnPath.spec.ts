@@ -12,6 +12,7 @@ test('keeps supported Farm routes with their query and hash intact', () => {
         '/raised-beds/42#operations',
         '/operations/7?source=notification',
         '/plants/337',
+        '/garden?farmId=42',
         '/greenhouse',
         '/more',
         '/payouts',

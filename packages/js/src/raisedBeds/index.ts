@@ -22,3 +22,11 @@ export function getFieldPhysicalPositionIndex(
         .findIndex((bed) => bed.id === field.raisedBedId);
     return field.positionIndex + 1 + Math.max(blockIndex, 0) * 9;
 }
+
+/** One-based column from the left and zero-based row from the bottom. */
+export function physicalBedSlot(identifier: number) {
+    return {
+        column: 3 - ((identifier - 1) % 3),
+        rowFromBottom: Math.floor((identifier - 1) / 3),
+    };
+}

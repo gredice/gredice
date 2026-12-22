@@ -93,6 +93,7 @@ export * from './repositories/entitySearchRepo';
 export * from './repositories/entityTypeCategoriesRepo';
 export * from './repositories/entityTypesRepo';
 export * from './repositories/eventsRepo';
+export * from './repositories/farmLayoutRepo';
 export * from './repositories/farmsRepo';
 export * from './repositories/feedbacksRepo';
 export * from './repositories/fiscalizationRepo';

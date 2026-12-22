@@ -13,7 +13,7 @@ import {
 } from 'react';
 import * as THREE from 'three';
 import { useHoveredBlockStore } from '../../controls/useHoveredBlockStore';
-import { useGameSceneDetails } from '../../GameSceneDetailContext';
+import { usePlantSceneDetails } from '../../GameSceneDetailContext';
 import type { GeneratedPlantTaskPriority } from '../../generators/plant/hooks/generatedPlantTaskScheduler';
 import { usePlantStyle } from '../../generators/plant/hooks/usePlantStyle';
 import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
@@ -801,8 +801,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
     blocks: RaisedBedGeneratedPlantFieldBatchBlock[];
     quality: GameQualityProfile;
 }) {
-    const { includePendingCartPlants, renderDetails } = useGameSceneDetails();
-    const { data: currentGarden } = useCurrentGarden();
+    const { data: garden } = useCurrentGarden();
+    const { currentGarden, includePendingCartPlants, renderDetails, visuals } =
+        usePlantSceneDetails(garden);
     const operationsQuery = useOperations();
     const { data: operations } = operationsQuery;
     const isMock = useGameState((state) => state.isMock);
@@ -846,12 +847,12 @@ export function RaisedBedGeneratedPlantFieldBatches({
             ),
     );
     const sortQuery = useRaisedBedPlantSortVisuals(
-        currentGarden,
+        visuals ? null : garden,
         cart,
-        !isMock && renderDetails && blocks.length > 0,
+        !visuals && !isMock && renderDetails && blocks.length > 0,
     );
     useGardenInitialQuery(sortQuery);
-    const { data: sortData } = sortQuery;
+    const sortData = visuals ?? sortQuery.data;
     const generatedFields = useMemo(() => {
         const fields: GeneratedPlantField[] = [];
 

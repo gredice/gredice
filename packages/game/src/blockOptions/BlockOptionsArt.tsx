@@ -10,6 +10,7 @@ import {
     gameChipClassName,
     gameToneClassName,
 } from '../shared-ui/game-pieces/GamePieces';
+import { useOptionalGameState } from '../useGameState';
 import styles from './BlockOptionsArt.module.css';
 import {
     type BlockOptionsArt,
@@ -80,6 +81,7 @@ export function BlockOptionsMedallion({
     size?: keyof typeof medallionSizes;
     tone?: BlockOptionsTone;
 }) {
+    const appBaseUrl = useOptionalGameState((state) => state.appBaseUrl, '');
     const dimensions = medallionSizes[size];
     return (
         <GameMedallion
@@ -95,7 +97,7 @@ export function BlockOptionsMedallion({
                 draggable={false}
                 height={dimensions.pixels}
                 loading="eager"
-                src={blockOptionsArtSrc[art]}
+                src={appBaseUrl + blockOptionsArtSrc[art]}
                 unoptimized
                 width={dimensions.pixels}
             />

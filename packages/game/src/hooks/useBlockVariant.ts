@@ -1,7 +1,7 @@
 import { clientAuthenticated } from '@gredice/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSaveSandbox } from '../controlledSandbox';
 import { handleOptimisticUpdate } from '../helpers/queryHelpers';
-import { persistLocalSandboxGarden } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { updateBlockVariantInStacks } from './optimisticStackUpdates';
 import { type CurrentGarden, currentGardenKeys } from './useCurrentGarden';
@@ -9,6 +9,7 @@ import { type CurrentGarden, currentGardenKeys } from './useCurrentGarden';
 const mutationKey = ['gardens', 'current', 'blockVariant'];
 
 export function useBlockVariant(garden: CurrentGarden | null | undefined) {
+    const saveSandbox = useSaveSandbox();
     const queryClient = useQueryClient();
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
@@ -72,7 +73,7 @@ export function useBlockVariant(garden: CurrentGarden | null | undefined) {
             );
 
             if (localSandboxStorageKey) {
-                persistLocalSandboxGarden(localSandboxStorageKey, {
+                saveSandbox(localSandboxStorageKey, {
                     ...currentGarden,
                     stacks: updatedStacks,
                 });

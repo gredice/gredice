@@ -2,10 +2,8 @@
  * Where the number plate of a raised bed hangs: the grey plate with the
  * bed's physical id, as on the real beds at the farm.
  *
- * The plate sits in the upper right corner of the wall that faces the lower
- * right of the screen. On a bed that runs away from the camera that is its
- * short end, on a bed turned a quarter it is the long side. The plate moves
- * with the camera's quarter turns, so the number is readable from every view.
+ * Garden uses the wall facing the lower right of the screen. Farm layouts
+ * use the short end facing the camera, on either side of the screen.
  *
  * Measures are in units of one bed segment (`build_raised_bed` in
  * `assets/scripts/generate-party-core.py`), whose local origin is one unit
@@ -34,26 +32,12 @@ const plateBottom = 0.035;
 const plateWidths = [0.38, 0.38, 0.5, 0.58] as const;
 
 export type RaisedBedNumberPlateFace = 'end' | 'side';
+export type RaisedBedNumberPlatePlacement = 'lower-right' | 'short-end';
 
 export type RaisedBedNumberPlateTransform = {
     position: [number, number, number];
     rotationY: number;
 };
-
-const quarterTurnCos = [1, 0, -1, 0] as const;
-const quarterTurnSin = [0, 1, 0, -1] as const;
-
-/**
- * World direction of the wall that faces the lower right of the screen, by
- * camera quarter turn (`worldRotation` in the game state). The camera of
- * quarter turn 0 stands toward -x and -z of the garden.
- */
-const frontWallDirections = [
-    { x: -1, z: 0 },
-    { x: 0, z: 1 },
-    { x: 1, z: 0 },
-    { x: 0, z: -1 },
-] as const;
 
 function normalizeQuarterTurns(quarterTurns: number) {
     const rounded = Number.isFinite(quarterTurns)
@@ -76,28 +60,24 @@ export function getRaisedBedNumberPlateWidth(label: string) {
 }
 
 /**
- * The wall of a bed segment that carries the plate, or null when the plate
- * hangs on the bed's other segment. `shapeRotation` is the segment's quarter
- * turn (`getRaisedBedFootprintSegments`). For each camera quarter turn
- * exactly one of a bed's two segments carries it: on its short end, or on
- * the half of a long side that ends at that side's right-hand post.
+ * Each bed has two segments facing opposite ways. Relative to the camera,
+ * the closed end at turn 0 faces lower right and turn 3 faces lower left.
+ * Only one of the two ends faces the camera, even after a quarter turn.
  */
 export function resolveRaisedBedNumberPlateFace(
     shapeRotation: number,
     worldRotation: number,
+    placement: RaisedBedNumberPlatePlacement = 'lower-right',
 ): RaisedBedNumberPlateFace | null {
-    const front = frontWallDirections[normalizeQuarterTurns(worldRotation)];
-    if (!front) return null;
-
-    const turn = normalizeQuarterTurns(shapeRotation);
-    const cos = quarterTurnCos[turn] ?? 1;
-    const sin = quarterTurnSin[turn] ?? 0;
-    // The segment's closed end looks along its local -x.
-    if (-cos === front.x && sin === front.z) return 'end';
-    // Seen from outside, the right-hand end of the local -z wall is the
-    // segment's own corner post; the +z wall ends at the other segment's.
-    if (-sin === front.x && -cos === front.z) return 'side';
-    return null;
+    const turn =
+        (normalizeQuarterTurns(shapeRotation) -
+            normalizeQuarterTurns(worldRotation) +
+            4) %
+        4;
+    if (turn === 0) return 'end';
+    if (placement === 'short-end') return turn === 3 ? 'end' : null;
+    // At turn 1 the long wall ends at the lower-right corner post.
+    return turn === 1 ? 'side' : null;
 }
 
 /** Centre and turn of the plate in the space of the segment that carries it. */

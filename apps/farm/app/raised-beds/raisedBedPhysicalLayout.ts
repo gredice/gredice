@@ -1,3 +1,5 @@
+import { physicalBedSlot } from '@gredice/js/raisedBeds';
+
 /** Physical identifiers count from the bottom-right, including missing beds. */
 export function getRaisedBedPhysicalLayout<
     T extends { id: number; physicalId: string | null },
@@ -33,8 +35,11 @@ export function getRaisedBedPhysicalLayout<
             .sort(([a], [b]) => b - a)
             .map(([position, beds]) => ({
                 key: `position-${position}`,
-                row: extraRows + rowCount - Math.floor((position - 1) / 3),
-                column: 3 - ((position - 1) % 3),
+                row:
+                    extraRows +
+                    rowCount -
+                    physicalBedSlot(position).rowFromBottom,
+                column: physicalBedSlot(position).column,
                 beds: beds.toSorted((a, b) => b.id - a.id),
             })),
     ];

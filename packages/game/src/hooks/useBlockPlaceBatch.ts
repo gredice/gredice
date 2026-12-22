@@ -21,10 +21,8 @@ import {
     type PendingBlockExpand,
     savePendingBlockExpand,
 } from '../blockOptions/expand/pendingBlockExpand';
-import {
-    createLocalSandboxBlockId,
-    persistLocalSandboxGarden,
-} from '../localSandboxGarden';
+import { useSaveSandbox } from '../controlledSandbox';
+import { createLocalSandboxBlockId } from '../localSandboxGarden';
 import { useGameState, useGameStateStore } from '../useGameState';
 import {
     applyOptimisticBatchPlacement,
@@ -119,6 +117,7 @@ function createLocalSandboxReceipt(
  * sandbox never calls the server.
  */
 export function useBlockPlaceBatch() {
+    const saveSandbox = useSaveSandbox();
     const queryClient = useQueryClient();
     const store = useGameStateStore();
     const { data: garden } = useCurrentGarden();
@@ -246,10 +245,7 @@ export function useBlockPlaceBatch() {
                         nextGarden,
                     );
                     if (localSandboxStorageKey) {
-                        persistLocalSandboxGarden(
-                            localSandboxStorageKey,
-                            nextGarden,
-                        );
+                        saveSandbox(localSandboxStorageKey, nextGarden);
                     }
                     if (sunflowerAmount > 0) {
                         queryClient.setQueryData<CachedAccount>(
@@ -338,10 +334,7 @@ export function useBlockPlaceBatch() {
                             context.blockIds,
                         );
                         if (localSandboxStorageKey) {
-                            persistLocalSandboxGarden(
-                                localSandboxStorageKey,
-                                restored,
-                            );
+                            saveSandbox(localSandboxStorageKey, restored);
                         }
                         return restored;
                     },

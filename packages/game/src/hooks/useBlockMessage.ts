@@ -1,8 +1,8 @@
 import { clientAuthenticated } from '@gredice/client';
 import { normalizeWoodenSignMessage } from '@gredice/js/woodenSign';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSaveSandbox } from '../controlledSandbox';
 import { handleOptimisticUpdate } from '../helpers/queryHelpers';
-import { persistLocalSandboxGarden } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { updateBlockMessageInStacks } from './optimisticStackUpdates';
 import { currentGardenKeys, useCurrentGarden } from './useCurrentGarden';
@@ -22,6 +22,7 @@ function getErrorMessage(payload: unknown) {
 }
 
 export function useBlockMessage() {
+    const saveSandbox = useSaveSandbox();
     const queryClient = useQueryClient();
     const { data: garden } = useCurrentGarden();
     const localSandboxStorageKey = useGameState(
@@ -90,7 +91,7 @@ export function useBlockMessage() {
             );
 
             if (localSandboxStorageKey) {
-                persistLocalSandboxGarden(localSandboxStorageKey, {
+                saveSandbox(localSandboxStorageKey, {
                     ...currentGarden,
                     stacks: updatedStacks,
                 });

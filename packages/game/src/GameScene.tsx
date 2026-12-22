@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { type Group, Vector3 } from 'three';
 import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
+import { useControlledSandbox } from './controlledSandbox';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
 import { useCameraSnapshots } from './controls/cameraSnapshots';
@@ -157,6 +158,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     zoom?: 'far' | 'normal';
     /** Debug: initial camera zoom in pixels per world unit (overrides `zoom`). */
     cameraZoom?: number;
+    cameraTarget?: [number, number, number];
+    onSceneContextLost?: () => void;
     cameraPosition?: [x: number, y: number, z: number];
 
     // Demo purposes only
@@ -392,6 +395,8 @@ const GameSceneContent = memo(function GameSceneContent({
     gardenError,
     setWoodenSignParam,
     cameraPosition = defaultGameCameraPosition,
+    cameraTarget,
+    onSceneContextLost,
     zoom = 'normal',
     cameraZoom,
     noControls,
@@ -463,9 +468,16 @@ const GameSceneContent = memo(function GameSceneContent({
         deferDetails && !coordinateInitialReveal,
     );
     const renderDetails = renderDetailsOverride ?? deferredRenderDetails;
+    const layout = useControlledSandbox();
     const sceneDetails = useMemo(
-        () => ({ includePendingCartPlants: true, renderDetails }),
-        [renderDetails],
+        () => ({
+            includePendingCartPlants: !layout,
+            renderDetails,
+            layoutFarm: layout?.farm,
+            renderOnlyPlants: layout?.plants,
+            renderOnlyBedNumbers: layout?.bedNumbers,
+        }),
+        [renderDetails, layout],
     );
     const sceneDetailsRendered = renderDetails && zoom !== 'far';
     const shouldRenderGardenAvatar =
@@ -705,8 +717,10 @@ const GameSceneContent = memo(function GameSceneContent({
         () =>
             gardenHomeCamera
                 ? new Vector3(...gardenHomeCamera.target)
-                : undefined,
-        [gardenHomeCamera],
+                : cameraTarget
+                  ? new Vector3(...cameraTarget)
+                  : undefined,
+        [gardenHomeCamera, cameraTarget],
     );
     const sceneCameraZoom =
         cameraZoom ??
@@ -716,7 +730,10 @@ const GameSceneContent = memo(function GameSceneContent({
     useClearSandboxEnvironmentOverrides(garden);
     useSyncGardenBackgroundPalette(gardenBackgroundPalette);
     const initialWeather = useWeatherNow(
-        !isLocalSandbox && !weatherDisabled && !weather && garden !== undefined,
+        (!isLocalSandbox || !!layout) &&
+            !weatherDisabled &&
+            !weather &&
+            garden !== undefined,
         garden?.farmId,
     );
     useEffect(() => {
@@ -842,6 +859,7 @@ const GameSceneContent = memo(function GameSceneContent({
         >
             <GameSceneDetailContext.Provider value={sceneDetails}>
                 <SceneWithActivity
+                    onContextLost={onSceneContextLost}
                     adaptiveAmbientEnabled={
                         autoQuality &&
                         qualityProfile.tier === 'medium' &&

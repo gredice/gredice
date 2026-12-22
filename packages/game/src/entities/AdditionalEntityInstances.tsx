@@ -10,6 +10,7 @@ import {
 import type { BufferGeometry } from 'three/src/Three.Core.js';
 import { useHoveredBlockStore } from '../controls/useHoveredBlockStore';
 import type { GameAssetName } from '../data/models';
+import { useGameSceneDetails } from '../GameSceneDetailContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useOperations } from '../hooks/useOperations';
@@ -1150,6 +1151,7 @@ function RaisedBedInstances({
     ...commonSnowProps
 }: { stacks: Stack[] | undefined } & CommonWeatherProps) {
     const { nodes, materials } = useGameGLTF('RaisedBed');
+    const { renderOnlyBedNumbers } = useGameSceneDetails();
     const { data: currentGarden } = useCurrentGarden();
     const { data: operations } = useOperations();
     const currentTime = useSnapshotTime();
@@ -1379,7 +1381,11 @@ function RaisedBedInstances({
                     <RaisedBedSegmentNumberPlate
                         physicalId={
                             raisedBedContextByBlockId.get(instance.block.id)
-                                ?.raisedBed.physicalId
+                                ?.raisedBed.physicalId ??
+                            renderOnlyBedNumbers?.get(instance.block.id)
+                        }
+                        placement={
+                            renderOnlyBedNumbers ? 'short-end' : 'lower-right'
                         }
                         shapeRotation={instance.rotation}
                     />

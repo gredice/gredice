@@ -6,6 +6,7 @@ import {
     useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
+import { useControlledSandbox } from '../controlledSandbox';
 import { createAllAnimalDebugStacks } from '../entities/animals/allAnimalDebugStacks';
 import { useIsLocalHudPreview } from '../localPreview';
 import {
@@ -1415,6 +1416,7 @@ export type GardenBlockMutationTarget = {
 };
 
 export function useCurrentGardenQuery() {
+    const controlled = useControlledSandbox();
     const authenticatedGardenQueriesEnabled = useGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
     );
@@ -1540,6 +1542,7 @@ export function useCurrentGardenQuery() {
         retry: false,
         staleTime: 1000 * 60, // 1m
         enabled:
+            !controlled &&
             queryPolicy.currentGardenQueryEnabled &&
             (isLocalSandbox ||
                 isMock ||

@@ -205,3 +205,53 @@ test('crop visual projection removes bed names, private notes/photos and authore
         1,
     );
 });
+
+test('a farm photo keeps the crops attached without exposing farm or bed identifiers', () => {
+    const capture = createGardenPhotoScene(
+        {
+            ...garden,
+            stacks: [
+                {
+                    position: { x: 0, y: 0, z: 0 },
+                    blocks: [
+                        { id: 'bed-278', name: 'Raised_Bed', rotation: 0 },
+                    ],
+                },
+            ],
+        },
+        camera,
+        { width: 800, height: 600 },
+        {
+            visuals: [],
+            garden: {
+                id: 728,
+                raisedBeds: [
+                    {
+                        id: 987,
+                        status: 'active',
+                        blockId: 'bed-278',
+                        orientation: 'vertical',
+                        fields: [
+                            {
+                                id: 568,
+                                active: true,
+                                positionIndex: 5,
+                                plantSortId: 8,
+                                plantStatus: 'ready',
+                                plantSowDate: undefined,
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+    );
+    const plants = capture.renderOnlyPlants?.garden;
+    assert.equal(plants?.id, 0);
+    const bed = plants?.raisedBeds[0];
+    assert.equal(bed?.id, 1);
+    assert.equal(bed?.blockId, capture.garden.stacks[0][0][0].id);
+    assert.equal(bed?.fields[0].plantSortId, 8);
+    assert.equal(bed?.fields[0].id, 1);
+    assert.ok(!JSON.stringify(capture).includes('bed-278'));
+});

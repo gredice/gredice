@@ -2,6 +2,7 @@ import { GameMailboxIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
 import { Stack } from '@gredice/ui/Stack';
 import { cx } from '@gredice/ui/utils';
+import type { Route } from 'next';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -159,7 +160,7 @@ export function OverviewModal({
             (item) => item.value === value,
         );
         if (selectedItem?.href) {
-            router.push(selectedItem.href);
+            router.push(selectedItem.href as Route);
             return;
         }
 

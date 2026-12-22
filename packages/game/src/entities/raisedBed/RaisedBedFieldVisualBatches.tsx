@@ -21,7 +21,10 @@ import {
     Object3D,
     PlaneGeometry,
 } from 'three';
-import { useGameSceneDetails } from '../../GameSceneDetailContext';
+import {
+    type PlantGarden,
+    usePlantSceneDetails,
+} from '../../GameSceneDetailContext';
 import { resolveInGamePlantPreset } from '../../generators/plant/lib/inGamePlantPresets';
 import { highTargetMockPlantRenderAttributesBySortId } from '../../hooks/mockGardenProfileFixtures';
 import type { CurrentGarden } from '../../hooks/useCurrentGarden';
@@ -337,7 +340,7 @@ export function compileRaisedBedFieldVisualBatches({
 }: {
     blocks: readonly RaisedBedFieldVisualBatchBlock[];
     cart: ShoppingCartData | null | undefined;
-    currentGarden: CurrentGarden | null | undefined;
+    currentGarden: PlantGarden | null | undefined;
     highTargetProfile: boolean;
     isMock: boolean;
     isSandbox: boolean;
@@ -740,7 +743,12 @@ export function RaisedBedFieldVisualBatches({
     currentGarden: CurrentGarden | null | undefined;
     blocks: RaisedBedFieldVisualBatchBlock[];
 }) {
-    const { includePendingCartPlants, renderDetails } = useGameSceneDetails();
+    const {
+        currentGarden: plantGarden,
+        includePendingCartPlants,
+        renderDetails,
+        visuals,
+    } = usePlantSceneDetails(currentGarden);
     const { data: operations } = useOperations();
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
@@ -751,11 +759,12 @@ export function RaisedBedFieldVisualBatches({
     const { data: cart } = useShoppingCart(
         includePendingCartPlants && renderDetails && !isLocalSandbox && !isMock,
     );
-    const { data: sortData } = useRaisedBedPlantSortVisuals(
-        currentGarden,
+    const { data: sorts } = useRaisedBedPlantSortVisuals(
+        visuals ? null : currentGarden,
         cart,
-        !isMock && renderDetails && blocks.length > 0,
+        !visuals && !isMock && renderDetails && blocks.length > 0,
     );
+    const sortData = visuals ?? sorts;
     const materials = useMemo(createFieldVisualMaterials, []);
     const geometries = useMemo(createFieldVisualGeometries, []);
     const previousBatchesRef = useRef<readonly RaisedBedFieldVisualBatch[]>([]);
@@ -765,7 +774,7 @@ export function RaisedBedFieldVisualBatches({
                 ? compileRaisedBedFieldVisualBatches({
                       blocks,
                       cart,
-                      currentGarden,
+                      currentGarden: plantGarden,
                       highTargetProfile: mockGardenProfile === 'high-target',
                       isMock,
                       isSandbox,
@@ -776,7 +785,7 @@ export function RaisedBedFieldVisualBatches({
         [
             blocks,
             cart,
-            currentGarden,
+            plantGarden,
             isMock,
             isSandbox,
             mockGardenProfile,

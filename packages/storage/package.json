@@ -7,6 +7,7 @@
     "license": "MIT",
     "exports": {
         ".": "./src/index.ts",
+        "./farmLayout": "./src/farmLayout.ts",
         "./gardenPackPlacementContract": "./src/gardenPackPlacementContract.ts",
         "./gardenPackContract": "./src/gardenPackContract.ts",
         "./cmsPageContent": "./src/cmsPageContent.ts",

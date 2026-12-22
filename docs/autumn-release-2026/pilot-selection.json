@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "40d0803cae483305d46c554c2e555743893610255326bc77e28a1dfb928e26dd"
+      "sha256": "731c73dcc378a1f1f7ebebea462334c41892e7d9f6aba41d3e6cd9ccfba98521"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -350,7 +350,7 @@
     },
     {
       "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-      "sha256": "112850d387d287f29dbb38e9033c0955665d618207bb688cf75efd08f71a60b8"
+      "sha256": "0edccdf625ca3e4a6f3f5782672a6a43add908e78180418562ee086d8f9d912c"
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
@@ -454,7 +454,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "ac8ff5177ae811b020816bede66d4c0befef7210f56efec7da5a7e9e2b6b501f"
+      "sha256": "8161af2a01b08ea88efe4cf00e5f5e06f6995d238a7e48d599853b5ca640c2e4"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -462,7 +462,11 @@
     },
     {
       "path": "packages/game/src/localSandboxBlockData.ts",
-      "sha256": "0f481f261a2775e1b8f2451da827b390a464fa4dc203d6c7ea6a5a19e36cc4e9"
+      "sha256": "bbe4b6b20fddcb4c9057330e8ea91e4aa91d867265dbe9046ec036717f346df4"
+    },
+    {
+      "path": "packages/js/src/sandboxBlocks/index.ts",
+      "sha256": "db4ef67a639a12f523a740c4e2bbe9f2bc5bb17fa4c8bb5340a13027cba6a0fb"
     },
     {
       "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -478,7 +482,7 @@
     },
     {
       "path": "packages/game/src/scene/Environment.tsx",
-      "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
+      "sha256": "1f3304eec07e29266970f58fd42302c0eec79a4f5664ef56a5cc987fdfdafc64"
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",

@@ -1700,6 +1700,36 @@ export function LocalSandboxItemsHudStory({
     );
 }
 
+export function LayoutItemsHudStory({
+    onPick,
+}: {
+    onPick: (value: string) => void;
+}) {
+    return (
+        <ItemsHudTestProviders
+            isSandbox
+            localSandboxStorageKey={`${defaultLocalSandboxStorageKey}.layout-test`}
+        >
+            <HudPlacementDragStateProbe finishDrop />
+            <div className="absolute inset-x-0 bottom-0 flex justify-center">
+                <ItemsHud
+                    editor={{
+                        beds: [
+                            { value: '1', label: 'Gredica 1', empty: false },
+                            {
+                                value: '2',
+                                label: 'Gredica 2 · prazna',
+                                empty: true,
+                            },
+                        ],
+                        onSelectBed: onPick,
+                    }}
+                />
+            </div>
+        </ItemsHudTestProviders>
+    );
+}
+
 export function ItemsHudDropTargetStory() {
     return (
         <ItemsHudTestProviders pickupBlock>

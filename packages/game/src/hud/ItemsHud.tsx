@@ -40,7 +40,6 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import {
-    type DragEvent as ReactDragEvent,
     type MouseEvent as ReactMouseEvent,
     type PointerEvent as ReactPointerEvent,
     type RefObject,
@@ -58,7 +57,7 @@ import {
     blockOptionsDropZoneClassName,
 } from '../blockOptions/BlockOptionsArt';
 import { getBlockOptionsArtTone } from '../blockOptions/blockOptionsArtwork';
-import { getPickupPointerMoveCancelDistance } from '../controls/instancedBlockInteractionCore';
+import { useControlledSandbox } from '../controlledSandbox';
 import { isUserPlaceableEntityName } from '../entities/ladybugs/environmentAnimalPolicy';
 import { arrowSignNames } from '../entities/signageConfig';
 import { useBlockData } from '../hooks/useBlockData';
@@ -83,10 +82,9 @@ import {
     gameChipTabClassName,
     gameSocketClassName,
 } from '../shared-ui/game-pieces/GamePieces';
-import { useGameState, useGameStateStore } from '../useGameState';
+import { useGameState } from '../useGameState';
 import { AutumnArrangementPreview } from './AutumnArrangementPreview';
 import { getAutumnItemCollections } from './autumnItemCollections';
-import { createHudDragSession, prepareHudTouchDrag } from './hudDragSession';
 import {
     getHudEntityPriceText,
     type HudEntityPlacementState,
@@ -98,6 +96,7 @@ import {
     scheduleHudImagePreload,
 } from './hudImagePreload';
 import styles from './ItemsHud.module.css';
+import { LayoutBedPicker, type LayoutEditor } from './LayoutItems';
 import { PendingPlacementHud } from './PendingPlacementHud';
 import {
     type PendingHudPlacementStart,
@@ -105,6 +104,11 @@ import {
     usePendingHudPlacementSupported,
 } from './pendingHudPlacement';
 import { useBeginPendingHudPlacement } from './useBeginPendingHudPlacement';
+import {
+    type HudDragOptions,
+    releasePointerCapture,
+    useHudEntityDragPlacement,
+} from './useHudEntityDragPlacement';
 import {
     getWinterItemCollections,
     isWinterTrayMonth,
@@ -553,327 +557,6 @@ const sandboxHiddenEntityNames = new Set(['GardenBox']);
 const sandboxPickerImageSrcByLabel = new Map([
     ['Alat', getBlockImageUrl('WateringCan')],
 ]);
-const hudDragClickSuppressionDuration = 300;
-
-type HudDragOptions = {
-    onHudDragEnd?: (sessionId: symbol) => void;
-    onHudDragStart?: (sessionId: symbol) => void;
-    pickerCloseSignal?: AbortSignal;
-    pickerScrollRef?: RefObject<HTMLDivElement | null>;
-};
-
-type HudDragSession = {
-    activated: boolean;
-    element: HTMLElement;
-    listeners: AbortController;
-    onHudDragEnd: HudDragOptions['onHudDragEnd'];
-    placement: ReturnType<typeof createHudDragSession>;
-    pointerId: number;
-    pointerType: string;
-    startClientX: number;
-    startClientY: number;
-    touch: ReturnType<typeof prepareHudTouchDrag> | null;
-};
-
-type HudDragClickSuppression = {
-    button: number;
-    expiresAt: number;
-    pointerId: number;
-};
-
-function releasePointerCapture(element: HTMLElement, pointerId: number) {
-    try {
-        if (element.hasPointerCapture(pointerId)) {
-            element.releasePointerCapture(pointerId);
-        }
-    } catch {
-        // Synthetic test events do not always create a browser pointer capture.
-    }
-}
-
-function useHudEntityDragPlacement({
-    blockName,
-    enabled,
-    onHudDragEnd,
-    onHudDragStart,
-    pickerCloseSignal,
-    pickerScrollRef,
-    variant,
-}: HudDragOptions & {
-    blockName: string;
-    enabled: boolean;
-    variant?: number;
-}) {
-    const sessionRef = useRef<HudDragSession | null>(null);
-    const suppressedClickRef = useRef<HudDragClickSuppression | null>(null);
-    const store = useGameStateStore();
-
-    const cleanupSession = useCallback(() => {
-        const session = sessionRef.current;
-        sessionRef.current = null;
-        if (session) {
-            session.listeners.abort();
-            releasePointerCapture(session.element, session.pointerId);
-        }
-        return session;
-    }, []);
-
-    const cancelSession = useCallback(() => {
-        const session = cleanupSession();
-        if (!session?.activated) {
-            return;
-        }
-
-        session.placement.cancel();
-        session.onHudDragEnd?.(session.placement.id);
-    }, [cleanupSession]);
-
-    const attachSocket = useCallback(
-        (element: HTMLButtonElement | null) => {
-            if (!element) {
-                return;
-            }
-
-            // Register before touchstart so the first move after a hold can
-            // stop native scrolling, even before crossing the drag threshold.
-            const handleTouchMove = (event: TouchEvent) => {
-                if (sessionRef.current?.touch?.ready && event.cancelable) {
-                    event.preventDefault();
-                }
-            };
-            element.addEventListener('touchmove', handleTouchMove, {
-                passive: false,
-            });
-            return () => {
-                element.removeEventListener('touchmove', handleTouchMove);
-                if (sessionRef.current?.element === element) {
-                    cancelSession();
-                }
-                suppressedClickRef.current = null;
-            };
-        },
-        [cancelSession],
-    );
-
-    const handlePointerMove = useCallback(
-        (event: PointerEvent) => {
-            const session = sessionRef.current;
-            if (!session || event.pointerId !== session.pointerId) {
-                return;
-            }
-
-            const pointer = {
-                clientX: event.clientX,
-                clientY: event.clientY,
-                pointerId: event.pointerId,
-            };
-
-            if (!session.activated) {
-                const distance = Math.hypot(
-                    event.clientX - session.startClientX,
-                    event.clientY - session.startClientY,
-                );
-                if (
-                    distance <=
-                    getPickupPointerMoveCancelDistance(session.pointerType)
-                ) {
-                    return;
-                }
-                // Moving before the hold finishes gives the whole swipe to
-                // the grid, even if the finger pauses or changes direction.
-                if (session.touch && !session.touch.ready) {
-                    cancelSession();
-                    return;
-                }
-
-                session.activated = true;
-                session.placement.begin({
-                    blockName,
-                    pointerType: session.pointerType,
-                    variant,
-                    ...pointer,
-                });
-                onHudDragStart?.(session.placement.id);
-            } else if (!session.placement.update(pointer)) {
-                return;
-            }
-
-            event.preventDefault();
-        },
-        [blockName, cancelSession, onHudDragStart, variant],
-    );
-
-    const handlePointerUp = useCallback(
-        (event: PointerEvent) => {
-            const session = sessionRef.current;
-            if (!session || event.pointerId !== session.pointerId) {
-                return;
-            }
-
-            cleanupSession();
-            if (!session.activated) {
-                return;
-            }
-
-            const didRequestDrop = session.placement.drop({
-                clientX: event.clientX,
-                clientY: event.clientY,
-                pointerId: event.pointerId,
-            });
-            if (didRequestDrop) {
-                suppressedClickRef.current = {
-                    button: event.button,
-                    expiresAt:
-                        performance.now() + hudDragClickSuppressionDuration,
-                    pointerId: event.pointerId,
-                };
-                event.preventDefault();
-            }
-            session.onHudDragEnd?.(session.placement.id);
-        },
-        [cleanupSession],
-    );
-
-    const handlePointerCancel = useCallback(
-        (event: PointerEvent) => {
-            if (sessionRef.current?.pointerId === event.pointerId) {
-                cancelSession();
-            }
-        },
-        [cancelSession],
-    );
-
-    const handlePointerDown = useCallback(
-        (event: ReactPointerEvent<HTMLButtonElement>) => {
-            if (
-                event.button !== 0 ||
-                event.isPrimary === false ||
-                sessionRef.current
-            ) {
-                return;
-            }
-
-            const suppressedClick = suppressedClickRef.current;
-            if (
-                suppressedClick?.pointerId === event.pointerId &&
-                suppressedClick.button === event.button
-            ) {
-                suppressedClickRef.current = null;
-            }
-            if (!enabled || pickerCloseSignal?.aborted) {
-                return;
-            }
-
-            const element = event.currentTarget;
-            try {
-                element.setPointerCapture(event.pointerId);
-            } catch {
-                // Pointer capture is best-effort for browser-driven drags.
-            }
-
-            const listeners = new AbortController();
-            const { signal } = listeners;
-            const session = {
-                activated: false,
-                element,
-                listeners,
-                onHudDragEnd,
-                placement: createHudDragSession(store),
-                pointerId: event.pointerId,
-                pointerType: event.pointerType,
-                startClientX: event.clientX,
-                startClientY: event.clientY,
-                touch:
-                    event.pointerType === 'touch'
-                        ? prepareHudTouchDrag(
-                              element,
-                              pickerScrollRef?.current,
-                              signal,
-                          )
-                        : null,
-            };
-            sessionRef.current = session;
-            window.addEventListener('pointermove', handlePointerMove, {
-                passive: false,
-                signal,
-            });
-            window.addEventListener('pointerup', handlePointerUp, { signal });
-            window.addEventListener('pointercancel', handlePointerCancel, {
-                signal,
-            });
-            element.addEventListener(
-                'lostpointercapture',
-                handlePointerCancel,
-                {
-                    signal,
-                },
-            );
-            pickerCloseSignal?.addEventListener('abort', cancelSession, {
-                signal,
-            });
-        },
-        [
-            cancelSession,
-            enabled,
-            handlePointerCancel,
-            handlePointerMove,
-            handlePointerUp,
-            onHudDragEnd,
-            pickerCloseSignal,
-            pickerScrollRef,
-            store,
-        ],
-    );
-
-    const handleClickCapture = useCallback(
-        (event: ReactMouseEvent<HTMLElement>) => {
-            const suppressedClick = suppressedClickRef.current;
-            if (!suppressedClick) {
-                return;
-            }
-            if (performance.now() >= suppressedClick.expiresAt) {
-                suppressedClickRef.current = null;
-                return;
-            }
-            if (
-                event.detail === 0 ||
-                event.button !== suppressedClick.button ||
-                !('pointerId' in event.nativeEvent) ||
-                event.nativeEvent.pointerId !== suppressedClick.pointerId
-            ) {
-                return;
-            }
-
-            // Pointer capture can deliver a click to the socket after a drop.
-            // Intercept it before the popover trigger handles the click.
-            suppressedClickRef.current = null;
-            event.preventDefault();
-            event.stopPropagation();
-        },
-        [],
-    );
-
-    const handleNativeDragStart = useCallback(
-        (event: ReactDragEvent<HTMLElement>) => {
-            event.preventDefault();
-        },
-        [],
-    );
-
-    return {
-        className: enabled
-            ? cx(
-                  'cursor-grab select-none active:cursor-grabbing',
-                  pickerScrollRef ? 'touch-pan-y' : 'touch-none',
-              )
-            : '',
-        onClickCapture: handleClickCapture,
-        onDragStart: handleNativeDragStart,
-        onPointerDown: handlePointerDown,
-        ref: attachSocket,
-    };
-}
-
 function collectEntityNames(hudItems: HudItem[], names = new Set<string>()) {
     for (const item of hudItems) {
         if (item.type === 'entity') {
@@ -1301,6 +984,7 @@ function PlaceEntityButton({
     onPlacementRequested,
     variant,
 }: Omit<HudEntityPlacementActionOptions, 'onSelectionRequired'>) {
+    const layout = useControlledSandbox();
     const { availability, isSandbox } = entityPlacement;
     const { placeEntity, requiresVariantSelection } =
         useHudEntityPlacementAction({
@@ -1334,16 +1018,18 @@ function PlaceEntityButton({
                     (requiresVariantSelection && variant === undefined)
                 }
                 endDecorator={
-                    <Row
-                        className={cx(
-                            'rounded-full p-1 gap border border-primary/15 bg-primary/15 text-primary w-fit pr-2',
-                            !isSandbox && !sunflowerPrice && 'pl-2',
-                        )}
-                    >
-                        <SunflowerText>
-                            {getHudEntityPriceText(availability, isSandbox)}
-                        </SunflowerText>
-                    </Row>
+                    layout ? undefined : (
+                        <Row
+                            className={cx(
+                                'rounded-full p-1 gap border border-primary/15 bg-primary/15 text-primary w-fit pr-2',
+                                !isSandbox && !sunflowerPrice && 'pl-2',
+                            )}
+                        >
+                            <SunflowerText>
+                                {getHudEntityPriceText(availability, isSandbox)}
+                            </SunflowerText>
+                        </Row>
+                    )
                 }
             >
                 <span className="self-center">Postavi</span>
@@ -1379,6 +1065,7 @@ function PlaceEntityPriceChip({
     onSelectionRequired,
     variant,
 }: HudEntityPlacementActionOptions) {
+    const layout = useControlledSandbox();
     const { availability, isSandbox } = entityPlacement;
     const { placeEntity, requiresVariantSelection } =
         useHudEntityPlacementAction({
@@ -1390,7 +1077,7 @@ function PlaceEntityPriceChip({
             variant,
         });
 
-    if (!availability.isPlaceable) return null;
+    if (layout || !availability.isPlaceable) return null;
 
     return (
         <button
@@ -1957,7 +1644,8 @@ type ItemsHudAnchor = {
 };
 
 type PickerItemProps = HudItemPicker & {
-    beginPendingPlacement: ReturnType<typeof useBeginPendingHudPlacement>;
+    editor?: LayoutEditor;
+    beginPendingPlacement?: ReturnType<typeof useBeginPendingHudPlacement>;
     tapPlacementSupported: boolean;
     layout: ItemsHudLayout;
     /** The dock, which the bottom sheet sits on. */
@@ -1969,6 +1657,7 @@ const flyoutMaxColumns = 6;
 const medallionIconStyle = { width: '55%', height: '55%' };
 
 function PickerItem({
+    editor,
     beginPendingPlacement,
     tapPlacementSupported,
     label,
@@ -2123,7 +1812,7 @@ function PickerItem({
     // closes but keeps its group, and Odustani brings it back as it was.
     const handleTapPlacement = useCallback(
         (start: HudTapPlacementStart) => {
-            const started = beginPendingPlacement({
+            const started = beginPendingPlacement?.({
                 ...start,
                 onCancel: () => {
                     resetSubPickerAfterCloseRef.current = false;
@@ -2166,6 +1855,17 @@ function PickerItem({
         target?.focus();
     }, [subPickerPath, open]);
 
+    const layoutDragOptions: HudDragOptions = {
+        onHudDragStart: handleHudDragStart,
+        onHudDragEnd: (sessionId) => {
+            handleHudDragEnd(sessionId);
+            closePicker();
+        },
+        pickerCloseSignal: pickerCloseController.signal,
+        pickerScrollRef: scrollRef,
+    };
+
+    // A newly picked group starts at the top of its list.
     const showSubPicker = (path: HudItemPicker[]) => {
         const trigger = document.activeElement;
         if (trigger?.matches(':focus-visible')) {
@@ -2367,68 +2067,83 @@ function PickerItem({
                     ))}
                 </div>
             ) : null}
-            <div
-                key={`items:${currentLabel}`}
-                ref={scrollRef}
-                data-items-picker-scroll
-                className={cx(
-                    // Keep raised price chips below the details popover.
-                    'isolate grid min-h-0 flex-1 content-start justify-items-center overflow-y-auto overflow-x-hidden overscroll-contain',
-                    isSheet
-                        ? // Rows leave room for the price chips hanging off the sockets.
-                          'grid-cols-4 gap-y-2.5 px-1 pb-2 pt-1.5'
-                        : // A classic scrollbar must not eat into the fixed columns.
-                          'gap-x-2 gap-y-2.5 px-1.5 pb-1.5 pt-1.5 [scrollbar-gutter:stable]',
-                )}
-                style={
-                    isSheet
-                        ? undefined
-                        : {
-                              gridTemplateColumns: `repeat(${flyoutColumns.toString()}, 4.5rem)`,
-                          }
-                }
-            >
-                {activeSubPicker?.autumnCollectionId && (
-                    <AutumnArrangementPreview
-                        collectionId={activeSubPicker.autumnCollectionId}
-                    />
-                )}
-                {gridItems.map((item) => {
-                    if (item.type === 'entity') {
-                        return (
-                            <EntityItem
-                                key={`entity:${item.name}`}
-                                {...item}
-                                onHudDragEnd={handleHudDragEnd}
-                                onHudDragStart={handleHudDragStart}
-                                onPlacementRequested={handlePlacementRequested}
-                                onTapPlacement={
-                                    isSheet && tapPlacementSupported
-                                        ? handleTapPlacement
-                                        : undefined
-                                }
-                                pickerCloseSignal={pickerCloseController.signal}
-                                pickerLayout={layout}
-                                pickerScrollRef={scrollRef}
-                            />
-                        );
+            {editor &&
+            items.some(
+                (item) => item.type === 'entity' && item.name === 'Raised_Bed',
+            ) ? (
+                <LayoutBedPicker
+                    editor={editor}
+                    onClose={closePicker}
+                    dragOptions={layoutDragOptions}
+                />
+            ) : (
+                <div
+                    key={`items:${currentLabel}`}
+                    ref={scrollRef}
+                    data-items-picker-scroll
+                    className={cx(
+                        // Keep raised price chips below the details popover.
+                        'isolate grid min-h-0 flex-1 content-start justify-items-center overflow-y-auto overflow-x-hidden overscroll-contain',
+                        isSheet
+                            ? // Rows leave room for the price chips hanging off the sockets.
+                              'grid-cols-4 gap-y-2.5 px-1 pb-2 pt-1.5'
+                            : // A classic scrollbar must not eat into the fixed columns.
+                              'gap-x-2 gap-y-2.5 px-1.5 pb-1.5 pt-1.5 [scrollbar-gutter:stable]',
+                    )}
+                    style={
+                        isSheet
+                            ? undefined
+                            : {
+                                  gridTemplateColumns: `repeat(${flyoutColumns.toString()}, 4.5rem)`,
+                              }
                     }
+                >
+                    {activeSubPicker?.autumnCollectionId && (
+                        <AutumnArrangementPreview
+                            collectionId={activeSubPicker.autumnCollectionId}
+                        />
+                    )}
+                    {gridItems.map((item) => {
+                        if (item.type === 'entity') {
+                            return (
+                                <EntityItem
+                                    key={`entity:${item.name}`}
+                                    {...item}
+                                    onHudDragEnd={handleHudDragEnd}
+                                    onHudDragStart={handleHudDragStart}
+                                    onPlacementRequested={
+                                        handlePlacementRequested
+                                    }
+                                    onTapPlacement={
+                                        isSheet && tapPlacementSupported
+                                            ? handleTapPlacement
+                                            : undefined
+                                    }
+                                    pickerCloseSignal={
+                                        pickerCloseController.signal
+                                    }
+                                    pickerLayout={layout}
+                                    pickerScrollRef={scrollRef}
+                                />
+                            );
+                        }
 
-                    if (item.type === 'picker') {
-                        return (
-                            <SubPickerSocket
-                                key={`picker:${item.label}`}
-                                picker={item}
-                                onOpen={() =>
-                                    showSubPicker([...subPickerPath, item])
-                                }
-                            />
-                        );
-                    }
+                        if (item.type === 'picker') {
+                            return (
+                                <SubPickerSocket
+                                    key={`picker:${item.label}`}
+                                    picker={item}
+                                    onOpen={() =>
+                                        showSubPicker([...subPickerPath, item])
+                                    }
+                                />
+                            );
+                        }
 
-                    return null;
-                })}
-            </div>
+                        return null;
+                    })}
+                </div>
+            )}
             {isSheet ? null : <ItemsFlyoutTail />}
         </Popper>
     );
@@ -2436,7 +2151,9 @@ function PickerItem({
 
 export function ItemsHud({
     preloadOnIdle = true,
+    editor,
 }: {
+    editor?: LayoutEditor;
     preloadOnIdle?: boolean;
 } = {}) {
     const { data: blockData } = useBlockData();
@@ -2451,6 +2168,57 @@ export function ItemsHud({
     });
     const tapPlacementSupported = usePendingHudPlacementSupported();
     const isSandbox = Boolean(garden?.isSandbox);
+    const winterTray = useGameState((state) =>
+        isWinterTrayMonth(state.freezeTime ?? new Date()),
+    );
+    const hudItems = useMemo(
+        () => getHudItems({ blockData, isSandbox, winterTray }),
+        [blockData, isSandbox, winterTray],
+    );
+    return (
+        <ItemsTray
+            hudItems={
+                editor
+                    ? hudItems.map((item) =>
+                          item.type === 'picker' &&
+                          item.items.some(
+                              (child) =>
+                                  child.type === 'entity' &&
+                                  child.name === 'Raised_Bed',
+                          )
+                              ? {
+                                    ...item,
+                                    label: 'Gredice',
+                                    shortLabel: 'Gredice',
+                                }
+                              : item,
+                      )
+                    : hudItems
+            }
+            editor={editor}
+            isSandbox={isSandbox}
+            beginPendingPlacement={beginPendingPlacement}
+            tapPlacementSupported={tapPlacementSupported}
+            preloadOnIdle={preloadOnIdle}
+        />
+    );
+}
+
+function ItemsTray({
+    hudItems,
+    editor,
+    isSandbox,
+    beginPendingPlacement,
+    tapPlacementSupported,
+    preloadOnIdle,
+}: Pick<
+    PickerItemProps,
+    'editor' | 'beginPendingPlacement' | 'tapPlacementSupported'
+> & {
+    hudItems: HudItem[];
+    isSandbox: boolean;
+    preloadOnIdle: boolean;
+}) {
     const layout = useItemsHudLayout();
     const trayRef = useRef<HTMLDivElement>(null);
     const sheetAnchorRef = useRef<ItemsHudAnchor>({
@@ -2461,13 +2229,6 @@ export function ItemsHud({
     const dropTargetActive = useGameState(
         (state) => state.itemsHudDropTargetActive,
     );
-    const winterTray = useGameState((state) =>
-        isWinterTrayMonth(state.freezeTime ?? new Date()),
-    );
-    const hudItems = useMemo(
-        () => getHudItems({ blockData, isSandbox, winterTray }),
-        [blockData, isSandbox, winterTray],
-    );
     const initialImagePreloads = useMemo(
         () => getNextLevelHudImagePreloads(hudItems),
         [hudItems],
@@ -2475,7 +2236,8 @@ export function ItemsHud({
     // While a tapped item waits for "Postavi", its bars stand in for the dock.
     // The dock stays mounted, so Odustani can bring back the open category.
     const pendingPlacementActive = usePendingHudPlacementActive();
-    const dropTargetVisible = Boolean(pickupBlock);
+    const dropTargetVisible =
+        Boolean(pickupBlock) && !(editor && pickupBlock?.name === 'Raised_Bed');
     const dropBadge = useGamePresence(dropTargetVisible);
     const dropTargetLabel = isSandbox ? 'Obriši' : 'Recikliranje';
     // Sandbox gardens delete with no refund: the red bin, not the crate.
@@ -2515,6 +2277,7 @@ export function ItemsHud({
                     // tablets its slots keep a phone's spacing instead of
                     // spreading out.
                     'pointer-events-auto relative mx-3 mb-3 min-w-0 max-w-[26rem] flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
+                    editor && 'max-[360px]:mx-1',
                     dropTargetVisible &&
                         blockOptionsDropZoneClassName(dropTargetActive),
                     pendingPlacementActive && 'hidden',
@@ -2568,6 +2331,7 @@ export function ItemsHud({
                         if (item.type === 'picker') {
                             return (
                                 <PickerItem
+                                    editor={editor}
                                     beginPendingPlacement={
                                         beginPendingPlacement
                                     }

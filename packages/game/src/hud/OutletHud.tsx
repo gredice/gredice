@@ -39,7 +39,7 @@ export function OutletHud({
                 className={railStyles.medallionLink}
                 data-outlet-hud-shell="true"
                 draggable={false}
-                href="/outlet"
+                href={{ pathname: '/outlet' }}
                 title="Outlet sadnica"
                 onClick={() =>
                     track('game_outlet_garden_entry_clicked', {

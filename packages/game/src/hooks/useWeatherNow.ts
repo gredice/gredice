@@ -1,5 +1,6 @@
 import { clientPublic } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
+import { useControlledSandbox } from '../controlledSandbox';
 import { useIsLocalHudPreview } from '../localPreview';
 import { isDeterministicEmptyMockGardenProfile } from '../mockGardenProfilePolicy';
 import { useGameState } from '../useGameState';
@@ -9,7 +10,9 @@ export function useWeatherNow(enabled = true, farmId?: number | null) {
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
-    const useSandboxWeather = isLocalSandbox && !isLocalHudPreview;
+    const controlled = useControlledSandbox();
+    const useSandboxWeather =
+        isLocalSandbox && !isLocalHudPreview && !controlled;
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
     const isDeterministicEmptyMock =

@@ -1,5 +1,7 @@
 import { jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
+import type { FarmLayout } from '../farmLayout';
+
 export const DEFAULT_ADMIN_TIME_ZONE = 'Europe/Zagreb';
 
 export const SettingsKeys = {
@@ -10,7 +12,9 @@ export const SettingsKeys = {
     GoogleCalendar: 'integrations.google_calendar',
 } as const;
 
-export type SettingKey = (typeof SettingsKeys)[keyof typeof SettingsKeys];
+export type SettingKey =
+    | (typeof SettingsKeys)[keyof typeof SettingsKeys]
+    | `farm.layout.v1.${number}`;
 
 export type DashboardQuickActionConfigItem = {
     type: 'builtin' | 'entity';
@@ -32,6 +36,7 @@ export type GoogleCalendarSettingValue = {
 };
 
 export type SettingValue =
+    | FarmLayout
     | { publicReadCacheEpoch: string }
     | { hour: string }
     | AdminGeneralSettingValue

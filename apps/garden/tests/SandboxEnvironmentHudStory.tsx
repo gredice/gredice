@@ -52,7 +52,11 @@ function SandboxEnvironmentHudStatus() {
     );
 }
 
-export function SandboxEnvironmentHudStory() {
+export function SandboxEnvironmentHudStory({
+    allowLiveWeather,
+}: {
+    allowLiveWeather?: boolean;
+}) {
     const gameStore = useMemo(
         () =>
             createGameState({
@@ -68,7 +72,9 @@ export function SandboxEnvironmentHudStory() {
         <GameStateContext.Provider value={gameStore}>
             <div className="relative h-screen w-screen overflow-hidden">
                 <div className="absolute right-2 top-2">
-                    <SandboxEnvironmentHud />
+                    <SandboxEnvironmentHud
+                        allowLiveWeather={allowLiveWeather}
+                    />
                 </div>
                 <SandboxEnvironmentHudStatus />
             </div>

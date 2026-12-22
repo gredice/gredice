@@ -8,7 +8,11 @@ import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { gamePopCardClassName } from '../shared-ui/game-motion';
-import { useGameState } from '../useGameState';
+import {
+    GameStateContext,
+    useGameState,
+    useGameStateStore,
+} from '../useGameState';
 import { getBlockMoveCarryMessage } from './BlockMoveCarryAnnouncer';
 import {
     BlockOptionsMedallion,
@@ -38,6 +42,7 @@ const tailShiftProperty = '--block-move-carry-tail';
  * grows out of its tail (only fades under reduced motion).
  */
 export function BlockMoveCarryBubble() {
+    const store = useGameStateStore();
     const carry = useGameState((state) =>
         state.blockEditing?.mode === 'carry' ? state.blockEditing : null,
     );
@@ -169,7 +174,9 @@ export function BlockMoveCarryBubble() {
                         blockOptionsBubblePopClassName,
                     )}
                 >
-                    <BlockOptionsMedallion art="move" size="sm" />
+                    <GameStateContext.Provider value={store}>
+                        <BlockOptionsMedallion art="move" size="sm" />
+                    </GameStateContext.Provider>
                     {getBlockMoveCarryMessage(carry.pointerType)}
                 </div>
                 {/* Its side corners sit in the card's 4 px bottom rim, 1.8 px

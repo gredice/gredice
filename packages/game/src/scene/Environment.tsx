@@ -16,6 +16,7 @@ import { AutumnRustle } from '../audio/AutumnRustle';
 import { WeatherAmbience } from '../audio/WeatherAmbience';
 import { WindAmbience } from '../audio/WindAmbience';
 import { StandaloneMagicSnowfall } from '../entities/StandaloneMagicSnowfall';
+import { useGameSceneDetails } from '../GameSceneDetailContext';
 import { PlantShaderPrewarm } from '../generators/plant/PlantShaderPrewarm';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
@@ -722,12 +723,18 @@ export function Environment({
 
     const { data: garden } = useCurrentGarden();
     const sceneGarden = useSceneCurrentGarden(garden);
+    const { layoutFarm } = useGameSceneDetails();
     const location = useMemo(
         () => ({
-            lat: garden?.location.lat ?? defaultLocation.lat,
-            lon: garden?.location.lon ?? defaultLocation.lon,
+            lat: layoutFarm?.lat ?? garden?.location.lat ?? defaultLocation.lat,
+            lon: layoutFarm?.lon ?? garden?.location.lon ?? defaultLocation.lon,
         }),
-        [garden?.location.lat, garden?.location.lon],
+        [
+            garden?.location.lat,
+            garden?.location.lon,
+            layoutFarm?.lat,
+            layoutFarm?.lon,
+        ],
     );
     const currentTime = useSyncGameTime(location);
     const solarEclipse = useMemo(
@@ -756,8 +763,10 @@ export function Environment({
     const gameWeather = useGameState((state) => state.weather);
     const hasWeatherOverride = Boolean(gameWeather ?? weather);
     const { data: weatherNow } = useWeatherNow(
-        !weatherDisabled && !hasWeatherOverride && garden !== undefined,
-        garden?.farmId,
+        !weatherDisabled &&
+            !hasWeatherOverride &&
+            (garden !== undefined || !!layoutFarm),
+        layoutFarm?.id ?? garden?.farmId,
     );
     const overrideWeather = weatherDisabled
         ? undefined

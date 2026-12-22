@@ -4,6 +4,7 @@ import { Warning } from '@gredice/ui/icons';
 import { Popper } from '@gredice/ui/Popper';
 import { cx } from '@gredice/ui/utils';
 import { useEffect, useState } from 'react';
+import { useGameSceneDetails } from '../GameSceneDetailContext';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useWeatherForecast } from '../hooks/useWeatherForecast';
 import { useWeatherNow } from '../hooks/useWeatherNow';
@@ -44,7 +45,8 @@ function isWeatherPopoverView(value: unknown): value is WeatherPopoverView {
 export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
     const weatherEnabled = !noWeather;
     const { data: currentGarden } = useCurrentGarden();
-    const farmId = currentGarden?.farmId;
+    const { layoutFarm } = useGameSceneDetails();
+    const farmId = layoutFarm?.id ?? currentGarden?.farmId;
     const { data: weatherData } = useWeatherNow(weatherEnabled, farmId);
     const { data: forecastData } = useWeatherForecast(weatherEnabled);
     const [open, setOpen] = useState(false);

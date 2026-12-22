@@ -1,4 +1,5 @@
 import type { GameCameraSnapshot } from './controls/GameCameraRigApi';
+import type { RenderOnlyPlants } from './GameSceneDetailContext';
 import type { CurrentGarden } from './hooks/useCurrentGarden';
 import type { PublicGardenDetail } from './viewers/PublicGardenViewer';
 
@@ -21,6 +22,7 @@ export function createGardenPhotoScene(
     garden: CurrentGarden,
     camera: GameCameraSnapshot,
     viewport: { width: number; height: number },
+    plants?: RenderOnlyPlants,
 ) {
     if (
         ![
@@ -170,5 +172,46 @@ export function createGardenPhotoScene(
         stacks,
         raisedBeds,
     };
-    return { garden: scene, width, height };
+    // Farm crops are a separate render layer. Remap them to the same anonymous
+    // blocks as the photo and leave physical number plates out of the export.
+    if (!plants) return { garden: scene, width, height };
+    const renderOnlyPlants: RenderOnlyPlants = {
+        visuals: plants.visuals,
+        garden: {
+            id: 0,
+            raisedBeds: plants.garden.raisedBeds.map((bed, i) => ({
+                id: i + 1,
+                status: bed.status,
+                orientation: bed.orientation,
+                blockId: bed.blockId
+                    ? (blockIds.get(bed.blockId) ?? null)
+                    : null,
+                fields: bed.fields.map(
+                    (
+                        {
+                            active,
+                            positionIndex,
+                            plantSortId,
+                            plantStatus,
+                            plantSowDate,
+                        },
+                        j,
+                    ) => ({
+                        id: j + 1,
+                        active,
+                        positionIndex,
+                        plantSortId,
+                        plantStatus,
+                        plantSowDate,
+                    }),
+                ),
+                plantings: bed.plantings?.map((planting, j) => ({
+                    ...planting,
+                    id: j + 1,
+                    lifecycleVersionEventId: null,
+                })),
+            })),
+        },
+    };
+    return { garden: scene, width, height, renderOnlyPlants };
 }

@@ -76,6 +76,7 @@ export function getBlockOptionsActions({
     blockId,
     garden,
     isLocalSandbox,
+    physicalBed = false,
     rotatePending,
 }: {
     batchPending: boolean;
@@ -83,6 +84,7 @@ export function getBlockOptionsActions({
     blockId: string;
     garden: BlockRemovalGarden | null | undefined;
     isLocalSandbox: boolean;
+    physicalBed?: boolean;
     rotatePending: boolean;
 }): BlockOptionsAction[] | null {
     const target = findBlockEditingTarget(garden, blockId);
@@ -96,15 +98,20 @@ export function getBlockOptionsActions({
         : batchPending
           ? disabledReasons.expandPending
           : null;
-    const rotateBlocker = !canRotatePlacedBlock(target.block.name)
-        ? disabledReasons.notRotatable
-        : rotatePending
-          ? disabledReasons.rotatePending
-          : null;
+    const rotateBlocker =
+        !physicalBed && !canRotatePlacedBlock(target.block.name)
+            ? disabledReasons.notRotatable
+            : rotatePending
+              ? disabledReasons.rotatePending
+              : null;
     const blockers: Record<BlockOptionsActionId, string | null> = {
-        expand: getExpandBlocker(blockData, target.block),
+        expand: physicalBed
+            ? disabledReasons.notExpandable
+            : getExpandBlocker(blockData, target.block),
         rotate: rotateBlocker,
-        remove: getBlockRemovalBlocker({ blockId, garden, isLocalSandbox }),
+        remove: physicalBed
+            ? disabledReasons.notRemovable
+            : getBlockRemovalBlocker({ blockId, garden, isLocalSandbox }),
         move: null,
     };
     const labels: Record<BlockOptionsActionId, string> = {

@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
 import {
     CanvasTexture,
@@ -17,6 +18,7 @@ import {
     getRaisedBedNumberPlateTransform,
     getRaisedBedNumberPlateWidth,
     type RaisedBedNumberPlateFace,
+    type RaisedBedNumberPlatePlacement,
     raisedBedNumberPlateDepth,
     raisedBedNumberPlateHeight,
     resolveRaisedBedNumberPlateFace,
@@ -47,10 +49,9 @@ const minimumFontSize = 0.3;
 const underlineGap = 0.09;
 const underlineThickness = 0.1;
 
-/** The garden's Montserrat when the page provides it, as on every Garden route. */
-function resolveNumberPlateFontFamily() {
-    if (typeof document === 'undefined') return fallbackFontFamily;
-    const family = getComputedStyle(document.body)
+/** Read the font inherited by this scene, including route-scoped embeds. */
+function resolveNumberPlateFontFamily(element: HTMLCanvasElement) {
+    const family = getComputedStyle(element)
         .getPropertyValue('--font-montserrat')
         .trim();
     return family ? `${family}, ${fallbackFontFamily}` : fallbackFontFamily;
@@ -197,7 +198,11 @@ function createNumberPlateFaceTexture(
  * loaded shows the fallback font and is redrawn once the font is there.
  */
 function useNumberPlateFaceTexture(label: string, aspect: number) {
-    const fontFamily = useMemo(resolveNumberPlateFontFamily, []);
+    const element = useThree((state) => state.gl.domElement);
+    const fontFamily = useMemo(
+        () => resolveNumberPlateFontFamily(element),
+        [element],
+    );
     const requestRender = useSceneRenderRequest();
     const { canvas, pendingFont, texture } = useMemo(
         () => createNumberPlateFaceTexture(label, aspect, fontFamily),
@@ -242,20 +247,25 @@ function useNumberPlateFaceTexture(label: string, aspect: number) {
 /**
  * The grey plate with the bed's physical id on the outside of the frame, as
  * on the real beds at the farm. Mount it once in each of the bed's segments, in
- * that segment's own space: it draws on the one segment whose wall faces the
- * lower right of the screen (see `raisedBedNumberPlatePlacement.ts`), and
- * nothing for a bed without a physical id.
+ * that segment's own space. Only the segment carrying the visible plate
+ * renders it, and beds without a physical id have no plate.
  */
 export function RaisedBedSegmentNumberPlate({
     physicalId,
+    placement,
     shapeRotation,
 }: {
     physicalId: string | null | undefined;
+    placement?: RaisedBedNumberPlatePlacement;
     shapeRotation: number;
 }) {
     const worldRotation = useGameState((state) => state.worldRotation);
     const label = resolveRaisedBedNumberPlateLabel(physicalId);
-    const face = resolveRaisedBedNumberPlateFace(shapeRotation, worldRotation);
+    const face = resolveRaisedBedNumberPlateFace(
+        shapeRotation,
+        worldRotation,
+        placement,
+    );
 
     if (!label || !face) return null;
 

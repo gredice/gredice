@@ -11,7 +11,11 @@ import {
 } from '../schema';
 
 export function isSettingKey(value: unknown): value is SettingKey {
-    return Object.values(SettingsKeys).includes(value as SettingKey);
+    return (
+        typeof value === 'string' &&
+        (Object.values(SettingsKeys).some((key) => key === value) ||
+            /^farm\.layout\.v1\.[1-9]\d*$/.test(value))
+    );
 }
 
 export async function getSetting(

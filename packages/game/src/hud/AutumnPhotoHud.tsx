@@ -7,6 +7,7 @@ import { cx } from '@gredice/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useControlledSandbox } from '../controlledSandbox';
 import { useCameraSnapshot } from '../controls/cameraSnapshots';
 import { createGardenPhotoScene } from '../gardenPhotoScene';
 import { resolveExplicitGarden } from '../hooks/gardenSelection';
@@ -42,6 +43,7 @@ export function AutumnPhotoHud() {
     const [error, setError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
     const { data: garden } = useCurrentGarden();
+    const layout = useControlledSandbox();
     const localSandbox = useGameState((state) => state.localSandboxStorageKey);
     const authenticated = useGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
@@ -201,7 +203,12 @@ export function AutumnPhotoHud() {
             return;
         }
         try {
-            const scene = createGardenPhotoScene(garden, camera, viewport);
+            const scene = createGardenPhotoScene(
+                garden,
+                camera,
+                viewport,
+                layout?.plants,
+            );
             const date = new Date((current.freezeTime ?? new Date()).getTime());
             if (!Number.isFinite(date.getTime()))
                 throw new Error('Invalid scene date');

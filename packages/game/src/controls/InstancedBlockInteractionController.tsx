@@ -17,6 +17,7 @@ import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { BlockMovePointer } from '../blockOptions/blockEditingState';
+import { useControlledSandbox } from '../controlledSandbox';
 import {
     type ActiveDragPreviewTarget,
     activeDragPreviewTargetMatches,
@@ -373,6 +374,7 @@ export function InstancedBlockInteractionController({
     const [pickupOutlineVisible, setPickupOutlineVisible] = useState(false);
     const [visualTarget, setVisualTarget] =
         useState<BlockInteractionLayerTarget | null>(null);
+    const layout = useControlledSandbox();
     const deleteBlocks = useBlockDelete();
     const moveBlock = useBlockMove();
     const recycleBlock = useBlockRecycle();
@@ -1105,6 +1107,14 @@ export function InstancedBlockInteractionController({
         const blockIdsToDelete =
             hudDropAction?.type === 'delete' ? hudDropAction.blockIds : [];
 
+        if (
+            layout &&
+            blockIdsToDelete.some((id) => layout.bedNumbers.has(id))
+        ) {
+            resetPickupVisualState();
+            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            return;
+        }
         if (blockIdsToDelete.length > 0) {
             resetPickupVisualState();
             dragSpringsApi.start({
@@ -1322,9 +1332,16 @@ export function InstancedBlockInteractionController({
                 pointerDistance(session, event.clientX, event.clientY) >
                 getPickupPointerMoveCancelDistance(session.pointerType)
             ) {
-                cancelPointerSession(session.hintVisible);
+                if (
+                    layout &&
+                    event.pointerType === 'mouse' &&
+                    session.target.blockIndex > 0
+                ) {
+                    activatePickup();
+                    session.hasDraggedAfterPickup = true;
+                } else cancelPointerSession(session.hintVisible);
             }
-            return;
+            if (!session.activated) return;
         }
 
         event.preventDefault();
@@ -1362,6 +1379,16 @@ export function InstancedBlockInteractionController({
             return;
         }
 
+        if (
+            layout &&
+            session.activated &&
+            !isPointOverItemsHudDropTarget(event.clientX, event.clientY) &&
+            document.elementFromPoint(event.clientX, event.clientY) !==
+                domElement
+        ) {
+            handleWindowPointerCancel(event);
+            return;
+        }
         clearPointerSessionTimers(session);
         stopDragAutopan(session);
 
@@ -1458,7 +1485,7 @@ export function InstancedBlockInteractionController({
         event: ThreeEvent<PointerEvent>,
     ) {
         if (
-            target.blockIndex < 0 ||
+            target.blockIndex < (layout ? 1 : 0) ||
             !event.nativeEvent.shiftKey ||
             !gameStateStore
         ) {
@@ -1489,6 +1516,8 @@ export function InstancedBlockInteractionController({
         target: BlockInteractionLayerTarget,
         event: ThreeEvent<PointerEvent>,
     ) {
+        // The farm plot is fixed. Keep its base tiles available for camera pans.
+        if (layout && target.blockIndex === 0) return;
         if (event.button === 0 && handlePickupPointerEnter(target, event)) {
             return;
         }
@@ -1571,13 +1600,33 @@ export function InstancedBlockInteractionController({
     }
 
     function addPointerSessionListeners() {
+        const cancel = () => {
+            if (!pointerSession.current) return;
+            resetPickupVisualState();
+            cancelPointerSession(true);
+            gameStateStore?.getState().closeBlockEditing();
+        };
+        const keyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') cancel();
+        };
+        if (layout) {
+            window.addEventListener('blur', cancel);
+            window.addEventListener('keydown', keyDown);
+        }
         window.addEventListener('pointermove', handleWindowPointerMove, {
             passive: false,
+            capture: !!layout,
         });
         window.addEventListener('pointerup', handleWindowPointerUp);
         window.addEventListener('pointercancel', handleWindowPointerCancel);
         pointerSessionCleanup.current = () => {
-            window.removeEventListener('pointermove', handleWindowPointerMove);
+            window.removeEventListener('blur', cancel);
+            window.removeEventListener('keydown', keyDown);
+            window.removeEventListener(
+                'pointermove',
+                handleWindowPointerMove,
+                !!layout,
+            );
             window.removeEventListener('pointerup', handleWindowPointerUp);
             window.removeEventListener(
                 'pointercancel',
@@ -1823,6 +1872,14 @@ export function InstancedBlockInteractionController({
             return;
         }
 
+        if (layout?.bedNumbers.has(target.block.id)) {
+            gameStateStore?.getState().openBlockOptions({
+                blockId: target.block.id,
+                blockName: target.block.name,
+                pointerType: 'mouse',
+            });
+            return;
+        }
         if (target.block.name === 'GardenBox') {
             if (!getCurrentGarden()?.isSandbox) {
                 setOpenGardenBoxBlockId(target.block.id);
