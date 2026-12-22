@@ -28,16 +28,20 @@ One source registers with `AutumnSources` while mounted and enabled, and unregis
 
 Reproduce browser captures with `GREDICE_GARDEN_CT_PORT=3197 pnpm --dir apps/garden exec playwright test --config playwright.seasonal-maple.config.ts`. Add `--update-snapshots` only when intentionally reviewing new visual baselines. Review images are in `docs/seasonal-maple-2026/`. The release manifest records the model, source, overview index table and public image hashes.
 
-## 21 December 2026 verification with smooth crowns
+## 22 December 2026 verification with leafy crowns
 
-The dense mixed grove now runs in full spring as well as autumn. Both seasons ran twice per quality tier in local headless Chromium with SwiftShader on macOS arm64. Each run recorded 20 frames at device scale 1, including the first shadow pass. The table shows the range of spring peaks. Both tiers stayed below the current limits of 155,000 triangles and 400 draws per frame.
+The dense mixed grove uses the default folded leaf clusters on both quality tiers. Each combination of season and quality ran twice in local headless Chromium with SwiftShader on macOS arm64. Each run recorded 20 frames at device scale 1, including the first shadow pass. Both runs stayed below 155,000 triangles and 400 draws per frame.
 
-| Spring quality and canvas | Peak triangles | Peak draws |
-| --- | ---: | ---: |
-| High, 680 × 520 at zoom 90 | 113,347–113,787 | 214–215 |
-| Low, 390 × 440 at zoom 57 | 59,265–63,793 | 97–99 |
+| Season | Quality and canvas | Peak triangles | Peak draws |
+| --- | --- | ---: | ---: |
+| Full spring | High, 680 × 520 at zoom 90 | 140,311 | 201 |
+| Full spring | Low, 390 × 440 at zoom 57 | 69,017–70,689 | 90–91 |
+| Autumn | High, 680 × 520 at zoom 90 | 110,297–112,009 | 218 |
+| Autumn | Low, 390 × 440 at zoom 57 | 57,701–59,557 | 96 |
 
-These are fixture render counts. The spring review images for both the maple and the shrub were captured with Chromium and SwiftShader in the Playwright 1.62.1 Ubuntu 26.04 image.
+The leaf counter tracks falling leaves. It reached 160 on High and 24 on Low in autumn and stayed at zero during spring bloom. The render counts include the leaves attached to each crown. Device frame times remain unmeasured.
+
+All 38 maple and shrub review images were captured with Chromium and SwiftShader in the Playwright 1.62.1 Ubuntu 26.04 image.
 
 ## 12 December 2026 verification
 
