@@ -1,4 +1,5 @@
 import { gameBackgroundPaletteKeys } from '@gredice/js/gameBackground';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import {
     canStackBlockOnBlock,
     type GardenBlockGridPosition,
@@ -16,6 +17,7 @@ import { normalizeWoodenSignMessage } from '@gredice/js/woodenSign';
 import { z } from 'zod';
 
 export const farmSurroundings = {
+    MulchCoconut: 'Kokosov malč',
     Fence: 'Ograda',
     FenceGate: 'Vrata',
     WhiteFence: 'Bijela ograda',
@@ -83,7 +85,11 @@ export const farmGround = {
 
 // Bound the amount of terrain a single mistyped or sparse identifier can create.
 const maxBeds = 1000;
-const maxSurroundings = 1000;
+// Leave room for both side runs and the bottom fence on the longest plot.
+const maxSurroundings = 1000 + 2 * maxBeds + 32;
+const maxTerrainLayers = 16000;
+const side = 5;
+const bottom = 4;
 const cell = {
     x: z.int(),
     y: z.int(),
@@ -101,19 +107,22 @@ for (const name of localSandboxBlockNames) {
     catalogue.set(name, getSandboxPlacementAttributes(name));
 }
 
-type Surface = `Block_${string}`;
+type Surface = `Block_${string}` | 'MulchCoconut';
 type Surrounding = Exclude<
     LocalSandboxBlockName,
-    Surface | 'Raised_Bed' | 'GardenBox'
+    `Block_${string}` | 'Raised_Bed' | 'GardenBox'
 >;
 
 export function isFarmGround(name: string): name is Surface {
-    return name.startsWith('Block_') && catalogue.has(name);
+    return (
+        name === 'MulchCoconut' ||
+        (name.startsWith('Block_') && catalogue.has(name))
+    );
 }
 export function isFarmProp(name: string): name is Surrounding {
     return (
         catalogue.has(name) &&
-        !isFarmGround(name) &&
+        !name.startsWith('Block_') &&
         name !== 'Raised_Bed' &&
         name !== 'GardenBox'
     );
@@ -162,7 +171,7 @@ export const farmLayoutSchema = z.strictObject({
             }),
         )
         .max(maxBeds),
-    // Only painted tiles are stored. Older layouts are entirely grass.
+    // Grass is implicit. Coconut mulch is an editable cover above a base tile.
     terrain: z
         .array(
             z.strictObject({
@@ -191,15 +200,15 @@ export function farmBounds(
     // When the existing plot was full, keep the extra row used by new beds.
     const top = 1 - 3 * Math.max(2, Math.ceil(bedCount / 3));
     return {
-        minX: -4,
-        maxX: 4,
+        minX: -side,
+        maxX: side,
         minY: Math.min(
             top,
             ...beds.map((bed) => bed.y),
             ...surroundings.map((prop) => prop.y),
             ...(terrain ?? []).map((tile) => tile.y),
         ),
-        maxY: 3,
+        maxY: bottom,
     };
 }
 
@@ -260,7 +269,8 @@ export function isFarmPlacementValid(
         const layers = [...(tile.under ?? []), tile];
         for (const [index, layer] of layers.entries()) {
             if (
-                ++layerCount > 10000 ||
+                ++layerCount > maxTerrainLayers ||
+                (index === 0 && layer.name === 'MulchCoconut') ||
                 Boolean(layer.id) !== index > 0 ||
                 (layer.id && blockIds.has(layer.id))
             )
@@ -277,7 +287,8 @@ export function isFarmPlacementValid(
             )
                 return false;
             height += getEffectiveGardenStackBlockHeight({
-                blockHeight: 1,
+                // Farm treats the coconut cover as flush for multi-cell moves.
+                blockHeight: layer.name === 'MulchCoconut' ? 0 : 1,
                 blockName: layer.name,
                 supportBlockName,
             });
@@ -334,6 +345,70 @@ function defaultBed(physicalId: string, slot: number): FarmBed {
     };
 }
 
+type TerrainTile = NonNullable<FarmLayout['terrain']>[number];
+
+function isDefaultMulch(tile: TerrainTile) {
+    return (
+        tile.name === 'MulchCoconut' &&
+        tile.id === `mulch-${farmCellKey(tile)}` &&
+        tile.under?.length === 1 &&
+        tile.under[0].name === 'Block_Ground'
+    );
+}
+
+/** Give both halves of each new bed dirt and leave one shared ring of
+ * coconut mulch around them. Preserve painted terrain and placed objects. */
+function landscapeBeds(
+    added: FarmBed[],
+    terrain: FarmLayout['terrain'],
+    occupied: Set<string>,
+    bounds: ReturnType<typeof farmBounds>,
+) {
+    if (!added.length) return terrain;
+    const tiles = new Map(terrain?.map((tile) => [farmCellKey(tile), tile]));
+    // A moved cover keeps its game ID. Leave its old location alone.
+    const existingIds = new Set(
+        terrain?.flatMap((tile) =>
+            [...(tile.under ?? []), tile].map((layer) => layer.id),
+        ),
+    );
+    for (const cell of added.flatMap(farmPieceCells)) {
+        const key = farmCellKey(cell);
+        const tile = tiles.get(key);
+        if (!tile || isDefaultMulch(tile)) {
+            tiles.set(key, { ...cell, name: 'Block_Ground' });
+        }
+        for (
+            let y = Math.max(bounds.minY, cell.y - 1);
+            y <= Math.min(bounds.maxY, cell.y + 1);
+            y++
+        ) {
+            for (
+                let x = Math.max(bounds.minX, cell.x - 1);
+                x <= Math.min(bounds.maxX, cell.x + 1);
+                x++
+            ) {
+                const neighbor = farmCellKey({ x, y });
+                const id = `mulch-${neighbor}`;
+                if (
+                    occupied.has(neighbor) ||
+                    tiles.has(neighbor) ||
+                    existingIds.has(id)
+                )
+                    continue;
+                tiles.set(neighbor, {
+                    x,
+                    y,
+                    name: 'MulchCoconut',
+                    id,
+                    under: [{ name: 'Block_Ground' }],
+                });
+            }
+        }
+    }
+    return [...tiles.values()];
+}
+
 /** Saved slots belong to the farm, independent of changes in tenancy or logical bed IDs. */
 export function resolveFarmLayout(
     records: { physicalId: string | null; status: string }[],
@@ -349,14 +424,10 @@ export function resolveFarmLayout(
     }
     const beds = saved?.beds.slice() ?? [];
     const surroundings =
-        saved?.surroundings ??
+        saved?.surroundings.slice() ??
         ([
             { name: 'Pine', x: -4, y: 1, rotation: 0 },
             { name: 'WaterWell', x: 4, y: 1, rotation: 0 },
-            { name: 'Fence', x: -4, y: 3, rotation: 0 },
-            { name: 'Fence', x: -3, y: 3, rotation: 0 },
-            { name: 'Fence', x: 3, y: 3, rotation: 0 },
-            { name: 'Fence', x: 4, y: 3, rotation: 0 },
         ] satisfies FarmProp[]);
     const placed = new Set(beds.map((bed) => bed.physicalId));
     for (const id of placed) ids.add(id);
@@ -376,16 +447,22 @@ export function resolveFarmLayout(
     );
     const terrain = saved?.terrain;
     const bounds = farmBounds({ beds, surroundings, terrain }, slots.length);
+    const previousTop = saved ? farmBounds(saved).minY : undefined;
     const occupied = new Set(
         [...beds, ...surroundings].flatMap(farmPieceCells).map(farmCellKey),
     );
     for (const tile of terrain ?? []) {
-        if (isWaterBlockName(tile.name) || tile.under?.length)
+        if (
+            isWaterBlockName(tile.name) ||
+            (tile.under?.length && !isDefaultMulch(tile))
+        )
             occupied.add(farmCellKey(tile));
     }
     const blocked: FarmBed[] = [];
+    const added: FarmBed[] = [];
     function add(bed: FarmBed) {
         beds.push(bed);
+        added.push(bed);
         for (const cell of farmPieceCells(bed)) occupied.add(farmCellKey(cell));
     }
     for (const [index, id] of slots.entries()) {
@@ -417,6 +494,37 @@ export function resolveFarmLayout(
         }
         add(alternative);
     }
+    // Extend only the newly opened edge. Never reconstruct deleted fence
+    // segments or fill openings a farmer made in an existing layout.
+    function fence(x: number, y: number) {
+        const key = farmCellKey({ x, y });
+        if (occupied.has(key)) return;
+        surroundings.push({
+            name: 'Fence',
+            x,
+            y,
+            rotation: getDefaultGardenBlockRotation('Fence'),
+        });
+        occupied.add(key);
+    }
+    if (!saved) {
+        for (let x = bounds.minX; x <= bounds.maxX; x++) fence(x, bounds.maxY);
+    }
+    for (const x of [bounds.minX, bounds.maxX]) {
+        if (
+            previousTop !== undefined &&
+            !surroundings.some(
+                (item) =>
+                    item.name === 'Fence' &&
+                    item.x === x &&
+                    item.y === previousTop,
+            )
+        )
+            continue;
+        for (let y = bounds.minY; y < (previousTop ?? bounds.maxY); y++)
+            fence(x, y);
+    }
+    const newTerrain = landscapeBeds(added, terrain, occupied, bounds);
     return {
         layout: {
             revision: saved?.revision ?? 0,
@@ -425,7 +533,7 @@ export function resolveFarmLayout(
             }),
             beds,
             surroundings,
-            ...(terrain && { terrain }),
+            ...(newTerrain && { terrain: newTerrain }),
         },
         activeIds: [...active],
     };

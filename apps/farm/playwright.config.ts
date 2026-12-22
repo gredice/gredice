@@ -45,6 +45,17 @@ export const config: PlaywrightTestConfig = {
                     enforce: 'pre',
                     resolveId(source, importer) {
                         if (
+                            source === '@gredice/game/layout-viewer' &&
+                            importer?.endsWith('/app/garden/FarmGarden.tsx')
+                        ) {
+                            return fileURLToPath(
+                                new URL(
+                                    './playwright/GardenLayoutViewerMock.tsx',
+                                    import.meta.url,
+                                ),
+                            );
+                        }
+                        if (
                             source === './observationActions' &&
                             importer?.includes(
                                 '/app/raised-beds/[raisedBedId]/',

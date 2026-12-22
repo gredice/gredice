@@ -27,6 +27,7 @@ export type GameRuntimeProviderProps = PropsWithChildren<
         | 'flags'
         | 'freezeTime'
         | 'initialQualitySetting'
+        | 'initialWorldRotation'
         | 'localHudPreview'
         | 'localSandboxInitialStacks'
         | 'localSandboxStorageKey'
@@ -48,6 +49,7 @@ export function GameRuntimeProvider({
     flags,
     freezeTime,
     initialQualitySetting,
+    initialWorldRotation,
     localHudPreview,
     localSandboxInitialStacks,
     localSandboxStorageKey,
@@ -78,6 +80,9 @@ export function GameRuntimeProvider({
             visualPlacementEffectsEnabled,
             winterMode: winterMode ?? 'summer',
         });
+        if (initialWorldRotation !== undefined) {
+            storeRef.current.getState().setWorldRotation(initialWorldRotation);
+        }
         if (localSandboxStorageKey) {
             keepLocalPreviewPreferencesInMemory(
                 storeRef.current,
