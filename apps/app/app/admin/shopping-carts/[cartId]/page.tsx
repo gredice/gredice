@@ -39,12 +39,12 @@ export default async function ShoppingCartDetailsPage({
     params,
     searchParams,
 }: PageProps<'/admin/shopping-carts/[cartId]'>) {
+    await auth(['admin']);
     const { cartId } = await params;
     const cartIdNumber = Number(cartId);
     if (Number.isNaN(cartIdNumber)) {
         notFound();
     }
-    await auth(['admin']);
     const cart = await getShoppingCart(cartIdNumber);
     if (!cart) {
         notFound();

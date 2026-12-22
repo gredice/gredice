@@ -33,8 +33,7 @@ import { SocialPublishingProvider } from './social-publishing/SocialPublishingPr
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: PropsWithChildren) {
-    const authAdmin = auth.bind(null, ['admin']);
-    const { userId } = await authAdmin();
+    const { userId } = await auth(['admin']);
 
     const [
         { categorizedTypes, uncategorizedTypes, shadowTypes },

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { auth } from '../../../lib/auth/auth';
 import { SurveyAdminWorkspace } from './SurveyAdminWorkspace';
 import {
     buildLegacySurveyWorkspaceRedirect,
@@ -12,6 +13,7 @@ export default async function SurveysPage({
 }: {
     searchParams: Promise<LegacySurveyWorkspaceSearchParams>;
 }) {
+    await auth(['admin']);
     const params = await searchParams;
     const legacyRedirect = buildLegacySurveyWorkspaceRedirect(params);
     if (legacyRedirect) {

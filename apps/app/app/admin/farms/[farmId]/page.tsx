@@ -40,8 +40,8 @@ export default async function FarmPage({
     searchParams: Promise<ListSearchParams>;
     params: Promise<{ farmId: number }>;
 }) {
-    const { farmId } = await params;
     await auth(['admin']);
+    const { farmId } = await params;
     const from = listValue((await searchParams).from);
 
     const farm = await getFarm(farmId);

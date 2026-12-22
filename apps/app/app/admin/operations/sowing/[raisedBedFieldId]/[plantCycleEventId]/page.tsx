@@ -70,6 +70,7 @@ export default async function SowingTaskDetailsPage({
         plantCycleEventId: string;
     }>;
 }) {
+    await auth(['admin']);
     const [resolvedParams, query] = await Promise.all([params, searchParams]);
     const raisedBedFieldId = parsePositiveInteger(
         resolvedParams.raisedBedFieldId,
@@ -81,7 +82,6 @@ export default async function SowingTaskDetailsPage({
         notFound();
     }
 
-    await auth(['admin']);
     const context = await getOperationsListContext();
     const task = findSowingTaskDetails({
         context,

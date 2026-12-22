@@ -162,6 +162,7 @@ export default async function OperationDetailsPage({
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
     params: Promise<{ operationId: string }>;
 }) {
+    await auth(['admin']);
     const { operationId } = await params;
     const query = await searchParams;
     const scheduleHref = getScheduleReturnHref(query);
@@ -169,8 +170,6 @@ export default async function OperationDetailsPage({
     if (Number.isNaN(operationIdNumber)) {
         return notFound();
     }
-
-    await auth(['admin']);
 
     let operation: Awaited<ReturnType<typeof getOperationById>>;
     try {

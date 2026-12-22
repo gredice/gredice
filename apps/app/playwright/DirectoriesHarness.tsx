@@ -1,5 +1,5 @@
 import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
-import DirectoriesPage from '../app/admin/directories/page';
+import { DirectoriesClient } from '../app/admin/directories/DirectoriesClient';
 import { NavContext } from '../components/admin/navigation/NavContext';
 import { NavItem } from '../components/admin/navigation/NavItem';
 import { KnownPages } from '../src/KnownPages';
@@ -64,7 +64,7 @@ export function DirectoriesHarness() {
                     icon={null}
                     badge={5}
                 />
-                <DirectoriesPage />
+                <DirectoriesClient />
             </NavContext.Provider>
         </PathnameContext.Provider>
     );

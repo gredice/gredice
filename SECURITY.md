@@ -8,6 +8,10 @@ Use this guide for auth, secrets, validation, payments, private data, and unsafe
 - Enforce authorization on the server for pages, route handlers, and Server Actions.
 - Do not rely on hidden UI, disabled buttons, or client checks for access control.
 - Admin workflows must require the appropriate role before reading or mutating data.
+- In `apps/app/app/admin`, start each page and layout with `await auth(['admin'])`.
+  Next.js can render them concurrently. A layout can return a login screen while
+  page data is still serialized in HTML or the React Server Component stream.
+  Keep client UI in child components and check Server Actions separately.
 - Preserve impersonation and session handling patterns where they already exist.
 
 Use `verifyAccessJwt` for session cookies, bearer authentication, session refresh,

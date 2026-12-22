@@ -116,6 +116,7 @@ function entityIdFromReferenceValue(value: string) {
 export default async function EntityDetailsPage(props: {
     params: Promise<{ entityType: string; entityId: string }>;
 }) {
+    await auth(['admin']);
     const params = await props.params;
     const entityId = parseInt(params.entityId, 10);
     const [

@@ -58,13 +58,14 @@ import { SectionSettings } from './SectionSettings';
 export async function KnowledgeWorkspace({
     query,
     id,
-    admin = false,
+    adminActor,
 }: {
     query: KnowledgeQuery;
     id?: string;
-    admin?: boolean;
+    adminActor?: { userId: string; admin: true };
 }) {
-    const actor = await knowledgeActor();
+    const admin = adminActor !== undefined;
+    const actor = adminActor ?? (await knowledgeActor());
     // Shared links use the member route so the same URL works for both roles.
     if (!admin && actor.admin) {
         const target = adminKnowledgePath(query, id);

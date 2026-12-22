@@ -44,10 +44,10 @@ export default async function UserPage({
     searchParams: Promise<ListSearchParams>;
     params: Promise<{ userId: string }>;
 }) {
+    await auth(['admin']);
     const [{ userId }, filters] = await Promise.all([params, searchParams]);
     const query = memberQuery(filters);
     const fromAccounts = filters.list === 'accounts';
-    await auth(['admin']);
     const user = await getUser(userId);
     if (!user) {
         return notFound();
