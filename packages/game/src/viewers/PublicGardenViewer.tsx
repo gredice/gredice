@@ -56,7 +56,10 @@ import { RaisedBedMulchOverlays } from '../entities/raisedBed/RaisedBedMulchOver
 import { Slugs } from '../entities/slugs/Slugs';
 import { Squirrels } from '../entities/squirrels/Squirrels';
 import { WinterVisitors } from '../entities/WinterVisitors';
-import { GameSceneDetailContext } from '../GameSceneDetailContext';
+import {
+    GameSceneDetailContext,
+    type RenderOnlyPlants,
+} from '../GameSceneDetailContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { currentGardenKeys } from '../hooks/useCurrentGarden';
 import { queryKey as currentUserQueryKey } from '../hooks/useCurrentUser';
@@ -154,6 +157,7 @@ export type PublicGardenCaptureViewport = {
 export type PublicGardenCapturePhase = 'morning' | 'day' | 'evening' | 'night';
 
 export type PublicGardenCapture = {
+    renderOnlyPlants?: RenderOnlyPlants;
     fitGarden?: boolean;
     fitGardenPadding?: number;
     key: string;
@@ -1162,13 +1166,18 @@ export function PublicGardenViewer({
     const clientRef = useRef<QueryClient>(null);
     if (!clientRef.current) {
         clientRef.current = new QueryClient();
-        if (!garden && renderOnlyBlockData) {
+        if (renderOnlyBlockData) {
             // The display snapshot remains local even after a long-lived tab becomes stale.
-            clientRef.current.setQueryDefaults(['blocks'], { enabled: false });
+            clientRef.current.setQueryDefaults(['blocks'], {
+                enabled: false,
+                // Strict Mode can clear the cache before the capture mounts.
+                initialData: renderOnlyBlockData,
+            });
             clientRef.current.setQueryData(['blocks'], renderOnlyBlockData);
             clientRef.current.setQueryData(['sorts'], []);
             clientRef.current.setQueryDefaults(['operations'], {
                 enabled: false,
+                initialData: [],
             });
             clientRef.current.setQueryData(['operations'], []);
         }
@@ -1238,10 +1247,9 @@ export function PublicGardenViewer({
     ]);
     const deferredRenderDetails = useDeferredSceneDetails(deferDetails);
     const renderDetails = renderDetailsOverride ?? deferredRenderDetails;
-    const loadPlantSorts =
-        !garden && renderOnlyBlockData
-            ? false
-            : renderDetailsOverride !== false || Boolean(capture);
+    const loadPlantSorts = renderOnlyBlockData
+        ? false
+        : renderDetailsOverride !== false || Boolean(capture);
     const cacheKey = getPublicGardenCacheKey(garden);
     const [selectedRaisedBedId, setSelectedRaisedBedId] = useState<
         number | null
@@ -1367,6 +1375,7 @@ export function PublicGardenViewer({
                     value={{
                         includePendingCartPlants: false,
                         renderDetails,
+                        renderOnlyPlants: capture?.renderOnlyPlants,
                     }}
                 >
                     <SeedPublicGardenQueryCache

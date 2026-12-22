@@ -101,9 +101,11 @@ export function resolveHudPlacementPreview({
     const blockEntity = blockData.find(
         (block) => block.information.name === blockName,
     );
-    const turns = canRotatePlacedBlock(blockName)
-        ? (rotation ?? getDefaultGardenBlockRotation(blockName))
-        : 0;
+    const turns =
+        canRotatePlacedBlock(blockName) ||
+        (blockName === 'Raised_Bed' && rotation !== undefined)
+            ? (rotation ?? getDefaultGardenBlockRotation(blockName))
+            : 0;
     const placement = resolveExactBlockPlacement(
         garden,
         blockData,

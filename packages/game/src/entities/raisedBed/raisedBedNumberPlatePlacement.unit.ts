@@ -4,17 +4,23 @@ import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
 import {
     getRaisedBedNumberPlateTransform,
     getRaisedBedNumberPlateWidth,
+    type RaisedBedNumberPlatePlacement,
     raisedBedNumberPlateDepth,
     raisedBedNumberPlateHeight,
     resolveRaisedBedNumberPlateFace,
     resolveRaisedBedNumberPlateLabel,
 } from './raisedBedNumberPlatePlacement';
 
-function platesOfBed(blockRotation: number, worldRotation: number) {
+function platesOfBed(
+    blockRotation: number,
+    worldRotation: number,
+    placement?: RaisedBedNumberPlatePlacement,
+) {
     return getRaisedBedFootprintSegments(blockRotation).flatMap((segment) => {
         const face = resolveRaisedBedNumberPlateFace(
             segment.shapeRotation,
             worldRotation,
+            placement,
         );
         return face ? [{ blockIndex: segment.blockIndex, face }] : [];
     });
@@ -27,6 +33,25 @@ test('a raised bed carries exactly one number plate in every view', () => {
                 platesOfBed(blockRotation, worldRotation).length,
                 1,
                 `bed turn ${blockRotation}, camera turn ${worldRotation}`,
+            );
+        }
+    }
+});
+
+test('Farm places one plate on the nearer short end through every bed and camera turn', () => {
+    // At home the camera looks from -x, -z. Turn it through the four corners.
+    for (const [worldRotation, camera] of [
+        { x: -1, z: -1 },
+        { x: -1, z: 1 },
+        { x: 1, z: 1 },
+        { x: 1, z: -1 },
+    ].entries()) {
+        for (const blockRotation of [0, 1, 2, 3]) {
+            const nearBlock =
+                blockRotation % 2 ? Number(camera.x < 0) : Number(camera.z > 0);
+            assert.deepEqual(
+                platesOfBed(blockRotation, worldRotation, 'short-end'),
+                [{ blockIndex: nearBlock, face: 'end' }],
             );
         }
     }

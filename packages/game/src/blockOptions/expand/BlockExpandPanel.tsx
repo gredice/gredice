@@ -2,6 +2,7 @@ import { Button } from '@gredice/ui/Button';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import { type MouseEvent, useLayoutEffect, useRef } from 'react';
+import { useControlledSandbox } from '../../controlledSandbox';
 import {
     GameCount,
     gameFadeInClassName,
@@ -241,6 +242,7 @@ export function BlockExpandPanel({
     title,
     total,
 }: BlockExpandPanelProps) {
+    const layout = useControlledSandbox();
     const sectionRef = useRef<HTMLElement>(null);
     // The total rolls to its new value and its sunflower swells once when
     // it grows.
@@ -363,7 +365,7 @@ export function BlockExpandPanel({
                             {blockExpandCopy.count(count)}
                         </p>
                     )}
-                    {total !== null ? (
+                    {!layout && total !== null ? (
                         <p className="flex shrink-0 items-center gap-1.5">
                             <span className="text-muted-foreground text-xs">
                                 {blockExpandCopy.totalLabel}
@@ -392,7 +394,7 @@ export function BlockExpandPanel({
                     ) : null}
                 </div>
             ) : null}
-            {!receipt && typeof balance === 'number' ? (
+            {!layout && !receipt && typeof balance === 'number' ? (
                 <p
                     data-block-expand-balance={balance}
                     className="text-right text-muted-foreground text-xs tabular-nums"

@@ -61,6 +61,24 @@ test('sandbox environment HUD applies weather presets', async ({
     await expect(fold.locator('input[type="range"]')).toHaveCount(0);
 });
 
+test('farm weather starts live and clearing a preview restores live conditions', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SandboxEnvironmentHudStory allowLiveWeather />);
+    const weather = page.getByTestId('sandbox-weather-value');
+    await page.getByTitle('Prikaz vremena').click();
+    const live = page.getByRole('button', { name: 'Uživo' });
+    await expect(live).toHaveAttribute('aria-pressed', 'true');
+    await expect(weather).toHaveText('null');
+    await page.getByRole('button', { name: 'Kiša', exact: true }).click();
+    await expect(weather).toContainText('"rainy":0.8');
+    await expect(live).toHaveAttribute('aria-pressed', 'false');
+    await live.click();
+    await expect(weather).toHaveText('null');
+    await expect(live).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('sandbox environment HUD can scrub time and change date', async ({
     mount,
     page,

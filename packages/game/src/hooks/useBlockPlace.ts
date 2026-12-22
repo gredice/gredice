@@ -12,10 +12,8 @@ import {
     useMutation,
     useQueryClient,
 } from '@tanstack/react-query';
-import {
-    createLocalSandboxBlockId,
-    persistLocalSandboxGarden,
-} from '../localSandboxGarden';
+import { useSaveSandbox } from '../controlledSandbox';
+import { createLocalSandboxBlockId } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { ensureBlockPlaceOperationId } from './blockPlaceOperation';
 import { withGardenOptimisticMutationLock } from './gardenOptimisticMutationLock';
@@ -213,6 +211,7 @@ export function queueBlockPlacementRefresh(
 }
 
 export function useBlockPlace() {
+    const saveSandbox = useSaveSandbox();
     const queryClient = useQueryClient();
     const { data: garden } = useCurrentGarden();
     const { data: blockData } = useBlockData();
@@ -433,7 +432,7 @@ export function useBlockPlace() {
                         nextGarden,
                     );
                     if (storageKey) {
-                        persistLocalSandboxGarden(storageKey, nextGarden);
+                        saveSandbox(storageKey, nextGarden);
                         return {
                             optimisticBlockId,
                             queryKey,

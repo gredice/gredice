@@ -963,6 +963,30 @@
         "note": "Pin refresh for #6393. The desktop details card opens beside its socket and keyboard focus follows group changes. The picker contents and ordering are unchanged. AutumnArrangementFixture renders the scene without the HUD."
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "ac8ff5177ae811b020816bede66d4c0befef7210f56efec7da5a7e9e2b6b501f",
+        "currentSha256": "8161af2a01b08ea88efe4cf00e5f5e06f6995d238a7e48d599853b5ca640c2e4",
+        "note": "Farm uses the sandbox tray with a physical bed picker and hidden prices. The HUD is outside arrangement captures."
+      },
+      {
+        "path": "packages/game/src/localSandboxBlockData.ts",
+        "previousSha256": "0f481f261a2775e1b8f2451da827b390a464fa4dc203d6c7ea6a5a19e36cc4e9",
+        "currentSha256": "bbe4b6b20fddcb4c9057330e8ea91e4aa91d867265dbe9046ec036717f346df4",
+        "note": "Farm shares the sandbox block catalogue and footprints with Garden."
+      },
+      {
+        "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
+        "previousSha256": "112850d387d287f29dbb38e9033c0955665d618207bb688cf75efd08f71a60b8",
+        "currentSha256": "0edccdf625ca3e4a6f3f5782672a6a43add908e78180418562ee086d8f9d912c",
+        "note": "Farm supplies a read-only crop snapshot to the plant renderer. Arrangement captures use their original data source."
+      },
+      {
+        "path": "packages/game/src/scene/Environment.tsx",
+        "previousSha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3",
+        "currentSha256": "a5a2a650fc97b34dc89d2d7261851177ac20fd4c70f4ec804c4106815fa099fb",
+        "note": "Farm supplies its location and farm ID for weather and daylight. Arrangement captures use their existing environment."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"

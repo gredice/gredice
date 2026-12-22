@@ -18,6 +18,7 @@ import {
     useState,
 } from 'react';
 import { blockOptionsArtSrc } from '../blockOptions/blockOptionsArtwork';
+import { useControlledSandbox } from '../controlledSandbox';
 import { canRotatePlacedBlock } from '../controls/blockRotation';
 import { usePendingHudPlacementPreview } from '../controls/usePendingHudPlacementPreview';
 import {
@@ -126,6 +127,8 @@ function PendingPlacementBarsFrame({ bars }: { bars: ReactNode }) {
  * spot turns blocked, the item's medallion shakes once.
  */
 export function PendingPlacementHud() {
+    const layout = useControlledSandbox();
+    const appBaseUrl = useGameState((state) => state.appBaseUrl);
     const pendingStore = usePendingHudPlacementStore();
     const gameStore = useGameStateStore();
     const { availability, canConfirm, isSpotBlocked, placement } =
@@ -574,7 +577,7 @@ export function PendingPlacementHud() {
                             className={gamePopClassName}
                             draggable={false}
                             height={40}
-                            src={blockOptionsArtSrc.cancel}
+                            src={appBaseUrl + blockOptionsArtSrc.cancel}
                             style={placementMotionIndex(1)}
                             unoptimized
                             width={40}
@@ -633,20 +636,22 @@ export function PendingPlacementHud() {
                     )}
                     disabled={!canSubmit}
                     endDecorator={
-                        <span
-                            className={cx(
-                                gameChipClassName,
-                                'inline-flex items-center gap-0.5 px-1.5 py-px text-xs leading-4',
-                            )}
-                        >
-                            <SunflowerText>{priceText}</SunflowerText>
-                        </span>
+                        layout ? undefined : (
+                            <span
+                                className={cx(
+                                    gameChipClassName,
+                                    'inline-flex items-center gap-0.5 px-1.5 py-px text-xs leading-4',
+                                )}
+                            >
+                                <SunflowerText>{priceText}</SunflowerText>
+                            </span>
+                        )
                     }
                     onClick={confirm}
                     tone="grass"
                 >
                     <span>{pendingHudPlacementCopy.confirm}</span>
-                    <span aria-hidden="true">·</span>
+                    {!layout && <span aria-hidden="true">·</span>}
                 </GameCandyButton>
             </fieldset>
         </>

@@ -1,8 +1,8 @@
 import { clientAuthenticated } from '@gredice/client';
 import type { GameBackgroundPaletteKey } from '@gredice/js/gameBackground';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSaveSandbox } from '../controlledSandbox';
 import { handleOptimisticUpdate } from '../helpers/queryHelpers';
-import { persistLocalSandboxGarden } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { currentGardenKeys, useCurrentGarden } from './useCurrentGarden';
 
@@ -18,6 +18,7 @@ type BackgroundPaletteVariables = {
 };
 
 export function useCycleGardenBackgroundPalette() {
+    const saveSandbox = useSaveSandbox();
     const queryClient = useQueryClient();
     const { data: garden } = useCurrentGarden();
     const localSandboxStorageKey = useGameState(
@@ -79,7 +80,7 @@ export function useCycleGardenBackgroundPalette() {
                 queryClient.getQueryData<CurrentGardenData>(gardenQueryKey) ??
                 garden;
             if (localSandboxStorageKey && currentGarden) {
-                persistLocalSandboxGarden(localSandboxStorageKey, {
+                saveSandbox(localSandboxStorageKey, {
                     ...currentGarden,
                     backgroundPalette,
                 });

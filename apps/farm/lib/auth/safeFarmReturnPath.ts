@@ -2,6 +2,7 @@ const MAX_FARM_RETURN_PATH_LENGTH = 2048;
 
 const FARM_RETURN_EXACT_PATHS = new Set([
     '/',
+    '/garden',
     '/greenhouse',
     '/more',
     '/notifications',

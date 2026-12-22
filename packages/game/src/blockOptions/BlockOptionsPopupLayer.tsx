@@ -15,12 +15,17 @@ import {
 } from 'react';
 import { type Camera, type Object3D, Vector3 } from 'three';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import { useControlledSandbox } from '../controlledSandbox';
 import { instancedBlockNames } from '../entities/EntityInstances';
 import { useBlockData } from '../hooks/useBlockData';
 import { useBlockRotate } from '../hooks/useBlockRotate';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneRenderRequest } from '../scene/SceneTime';
-import { useGameState, useGameStateStore } from '../useGameState';
+import {
+    GameStateContext,
+    useGameState,
+    useGameStateStore,
+} from '../useGameState';
 import { getStackHeight } from '../utils/stackHeightCore';
 import {
     BlockOptionsToolbar,
@@ -96,7 +101,7 @@ function projectToCanvas(
  * `BlockOptionsScene` inside the Canvas while the pop-up is open or a move it
  * started is running (then hidden). It reads the store and the garden here,
  * because the drei `Html` content renders in a separate React root without
- * this tree's context, and passes plain props to `BlockOptionsToolbar`.
+ * this tree's context. Bridge the store for the HUD artwork's asset URL.
  *
  * Placement runs in `Html`'s own frame callback (no extra frame loop): each
  * rendered frame projects the block, and `resolveBlockOptionsPopupPlacement`
@@ -172,10 +177,14 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
             bottomY: getStackHeight(blockData, target.stack, target.block),
         };
     }, [blockData, target, visualAnchor]);
+    const physicalNumber = useControlledSandbox()?.bedNumbers.get(
+        blockId ?? '',
+    );
     const actions = useMemo(
         () =>
             blockId
                 ? getBlockOptionsActions({
+                      physicalBed: physicalNumber !== undefined,
                       batchPending,
                       blockData,
                       blockId,
@@ -185,6 +194,7 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
                   })
                 : null,
         [
+            physicalNumber,
             batchPending,
             blockData,
             blockId,
@@ -194,7 +204,9 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
         ],
     );
     const blockName = target?.block.name ?? editing?.blockName ?? '';
-    const label = getBlockOptionsBlockLabel(blockData, blockName);
+    const label = physicalNumber
+        ? `Gredica ${physicalNumber}`
+        : getBlockOptionsBlockLabel(blockData, blockName);
     const toolbarStatus = status?.sequence === sequence ? status : null;
     const hidden = editing?.mode === 'moving';
 
@@ -559,17 +571,19 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
                 data-block-options-popup-layer
                 data-placed="false"
             >
-                <BlockOptionsToolbar
-                    ref={handleBubble}
-                    actions={view.actions}
-                    exiting={!editing}
-                    hidden={view.hidden}
-                    label={view.label}
-                    nudges={nudges}
-                    onAction={handleAction}
-                    onMovePointerDown={handleMovePointerDown}
-                    status={view.status}
-                />
+                <GameStateContext.Provider value={store}>
+                    <BlockOptionsToolbar
+                        ref={handleBubble}
+                        actions={view.actions}
+                        exiting={!editing}
+                        hidden={view.hidden}
+                        label={view.label}
+                        nudges={nudges}
+                        onAction={handleAction}
+                        onMovePointerDown={handleMovePointerDown}
+                        status={view.status}
+                    />
+                </GameStateContext.Provider>
             </div>
         </Html>
     );

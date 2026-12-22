@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { BlockOptionsHud } from './blockOptions/BlockOptionsHud';
+import { useControlledSandbox } from './controlledSandbox';
 import styles from './GameHud.module.css';
 import type { GardenViewMode } from './gardenViewMode';
 import { useCurrentGarden } from './hooks/useCurrentGarden';
@@ -155,6 +156,7 @@ export function GameHud({
         (state) => state.localSandboxStorageKey !== null,
     );
     const isLocalHudPreview = useIsLocalHudPreview();
+    const layout = useControlledSandbox();
     const showGameHud = !isLocalSandbox || isLocalHudPreview;
     const chatEnabled = Boolean(currentGarden) && !isSandbox && !isLocalSandbox;
     const showAccountEconomy =
@@ -302,7 +304,12 @@ export function GameHud({
                 )}
             >
                 <div className={closeupHiddenHudClassName}>
-                    {isSandbox && !isLocalHudPreview ? (
+                    {layout ? (
+                        <div className="flex items-start gap-1.5 md:gap-3">
+                            <WeatherHud noWeather={noWeather} />
+                            <SandboxEnvironmentHud allowLiveWeather />
+                        </div>
+                    ) : isSandbox && !isLocalHudPreview ? (
                         <SandboxEnvironmentHud />
                     ) : (
                         <WeatherHud noWeather={noWeather} />
@@ -396,6 +403,7 @@ export function GameHud({
                         )}
                     >
                         <ItemsHud
+                            editor={layout?.editor}
                             preloadOnIdle={
                                 !suppressOpeningHud &&
                                 !isCloseup &&

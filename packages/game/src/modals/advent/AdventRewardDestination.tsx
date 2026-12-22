@@ -1,6 +1,7 @@
 'use client';
 
 import { Typography } from '@gredice/ui/Typography';
+import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { gardenOverview2DPath } from '../../gardenViewMode';
 import type { AdventReward } from '../../hooks/adventCampaignRequests';
@@ -41,7 +42,7 @@ export function AdventRewardDestination({
                 }
                 const destination =
                     pathname === '/' ? '/' : gardenOverview2DPath;
-                router.replace(`${destination}?${next}`);
+                router.replace(`${destination}?${next}` as Route);
             }}
         >
             {kind === 'sunflowers' ? 'Pregled suncokreta' : 'Otvori ruksak'}

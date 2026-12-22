@@ -3,6 +3,7 @@
 @import "./farm.css";
 @config "../tailwind.config.ts";
 @source "../../../packages/ui/src";
+@source "../../../packages/game/src";
 
 @layer base {
     :root {

@@ -1,3 +1,7 @@
+import { arrowSignNames } from '@gredice/js/sandboxBlocks';
+
+export { arrowSignNames };
+
 import { defaultGameWoodColor } from './woodPalette';
 
 export const arrowSignDirections = ['Left', 'Right', 'Up', 'Down'] as const;
@@ -60,29 +64,6 @@ const arrowSignPostTop = {
 
 // Height of `ArrowSign_Post` in ArrowSign.glb.
 export const arrowSignPostModelHeight = 0.8;
-
-export const arrowSignNames = [
-    'ArrowSignWhiteLeft',
-    'ArrowSignRedLeft',
-    'ArrowSignBlueLeft',
-    'ArrowSignGreenLeft',
-    'ArrowSignWoodLeft',
-    'ArrowSignWhiteRight',
-    'ArrowSignRedRight',
-    'ArrowSignBlueRight',
-    'ArrowSignGreenRight',
-    'ArrowSignWoodRight',
-    'ArrowSignWhiteUp',
-    'ArrowSignRedUp',
-    'ArrowSignBlueUp',
-    'ArrowSignGreenUp',
-    'ArrowSignWoodUp',
-    'ArrowSignWhiteDown',
-    'ArrowSignRedDown',
-    'ArrowSignBlueDown',
-    'ArrowSignGreenDown',
-    'ArrowSignWoodDown',
-] as const;
 
 export type ArrowSignName = (typeof arrowSignNames)[number];
 

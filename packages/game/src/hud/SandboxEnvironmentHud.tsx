@@ -21,6 +21,8 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useCallback, useEffect, useState } from 'react';
+import { useControlledSandbox } from '../controlledSandbox';
+import { useGameSceneDetails } from '../GameSceneDetailContext';
 import { useLiveTime } from '../hooks/useLiveTime';
 import { useGamePresence } from '../shared-ui/game-motion';
 import {
@@ -276,8 +278,14 @@ function WeatherSliderLabel({
 
 const customWeatherFoldMs = 200;
 
-export function SandboxEnvironmentHud() {
+export function SandboxEnvironmentHud({
+    allowLiveWeather = false,
+}: {
+    allowLiveWeather?: boolean;
+} = {}) {
     const currentTime = useLiveTime();
+    const details = useGameSceneDetails();
+    const layoutFarm = useControlledSandbox()?.farm ?? details.layoutFarm;
     const [customWeatherControlsOpen, setCustomWeatherControlsOpen] =
         useState(false);
     const weatherOverride = useGameState((state) => state.weather);
@@ -292,6 +300,7 @@ export function SandboxEnvironmentHud() {
         (state) => state.setDayNightCycleDisabled,
     );
 
+    const live = allowLiveWeather && !weatherOverride;
     const weather = {
         ...sandboxWeatherDefaults,
         ...(weatherOverride ?? {}),
@@ -309,13 +318,18 @@ export function SandboxEnvironmentHud() {
     );
 
     useEffect(() => {
-        if (weatherOverride) {
+        if (allowLiveWeather || weatherOverride) {
             return;
         }
 
         setWeatherVisualizationDisabled(false);
         setWeather(sandboxWeatherDefaults);
-    }, [setWeather, setWeatherVisualizationDisabled, weatherOverride]);
+    }, [
+        allowLiveWeather,
+        setWeather,
+        setWeatherVisualizationDisabled,
+        weatherOverride,
+    ]);
 
     const updateWeather = (nextWeather: Partial<SandboxWeather>) => {
         setWeatherVisualizationDisabled(false);
@@ -330,10 +344,14 @@ export function SandboxEnvironmentHud() {
         (nextTimeOfDay: number) => {
             setDayNightCycleDisabled(false);
             setFreezeTime(
-                createDateForGameTimeOfDay(currentTime, nextTimeOfDay),
+                createDateForGameTimeOfDay(
+                    currentTime,
+                    nextTimeOfDay,
+                    layoutFarm,
+                ),
             );
         },
-        [currentTime, setDayNightCycleDisabled, setFreezeTime],
+        [currentTime, layoutFarm, setDayNightCycleDisabled, setFreezeTime],
     );
 
     const updateDate = (dateValue: string) => {
@@ -363,11 +381,26 @@ export function SandboxEnvironmentHud() {
             <Popper
                 side="bottom"
                 sideOffset={12}
-                className={popperClassName}
+                className={cx(
+                    popperClassName,
+                    allowLiveWeather &&
+                        'max-h-[min(70dvh,var(--available-height))] overflow-y-auto! overscroll-contain',
+                )}
                 trigger={
                     <button
                         type="button"
-                        title="Uvjeti u vrtu"
+                        title={
+                            allowLiveWeather
+                                ? 'Prikaz vremena'
+                                : 'Uvjeti u vrtu'
+                        }
+                        aria-label={
+                            allowLiveWeather
+                                ? live
+                                    ? 'Prikaz vremena'
+                                    : `Prikaz vremena · ${weatherLabel(weather)}`
+                                : undefined
+                        }
                         className={cx(
                             styles.segment,
                             'flex p-0.5 md:p-1 md:pr-3',
@@ -377,10 +410,19 @@ export function SandboxEnvironmentHud() {
                             tone="water"
                             className={styles.medallion}
                         >
-                            <WeatherArtwork symbol={currentWeatherSymbol} />
+                            {live ? (
+                                <Custom className="size-6" />
+                            ) : (
+                                <WeatherArtwork symbol={currentWeatherSymbol} />
+                            )}
                         </GameMedallion>
                         <span className="hidden text-base font-extrabold leading-5 md:inline">
-                            {weatherLabel(weather)}
+                            {live ? 'Prikaz' : weatherLabel(weather)}
+                            {allowLiveWeather && !live && (
+                                <span className="block text-xs font-semibold leading-4 text-muted-foreground">
+                                    Pregled
+                                </span>
+                            )}
                         </span>
                     </button>
                 }
@@ -388,13 +430,31 @@ export function SandboxEnvironmentHud() {
                 <Stack>
                     <div className="px-4 pt-3 pb-2">
                         <span className="text-[0.9375rem] font-extrabold">
-                            Uvjeti
+                            {allowLiveWeather
+                                ? 'Prikaz vremena na farmi'
+                                : 'Uvjeti'}
                         </span>
                     </div>
                     <div className="px-4 pt-1 pb-4">
                         <div className="flex flex-wrap gap-1.5">
+                            {allowLiveWeather && (
+                                <button
+                                    type="button"
+                                    className={gameChipTabClassName}
+                                    aria-pressed={
+                                        live && !customWeatherSelected
+                                    }
+                                    onClick={() => {
+                                        setCustomWeatherControlsOpen(false);
+                                        setWeather(undefined);
+                                    }}
+                                >
+                                    <Reset className="size-4" /> Uživo
+                                </button>
+                            )}
                             {weatherPresets.map((preset) => {
                                 const active =
+                                    !live &&
                                     !customWeatherSelected &&
                                     activeWeatherPreset?.label === preset.label;
                                 return (
@@ -428,6 +488,12 @@ export function SandboxEnvironmentHud() {
                                 Prilagođeno
                             </button>
                         </div>
+                        {allowLiveWeather && (
+                            <p className="text-sm text-muted-foreground">
+                                Promjene vrijede samo za ovaj prikaz. Prognoza
+                                ostaje stvarna.
+                            </p>
+                        )}
                         {/* The sliders unfold under the chips. The pop-up
                             hangs from its chip, so while its height eases
                             it keeps its place. */}
@@ -633,7 +699,11 @@ export function SandboxEnvironmentHud() {
             <Popper
                 side="bottom"
                 sideOffset={12}
-                className={popperClassName}
+                className={cx(
+                    popperClassName,
+                    allowLiveWeather &&
+                        'max-h-[min(70dvh,var(--available-height))] overflow-y-auto! overscroll-contain',
+                )}
                 trigger={
                     <button
                         type="button"

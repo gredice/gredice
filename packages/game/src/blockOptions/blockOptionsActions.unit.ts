@@ -46,6 +46,7 @@ function actionsFor(
     options: {
         batchPending?: boolean;
         isLocalSandbox?: boolean;
+        physicalBed?: boolean;
         rotatePending?: boolean;
     } = {},
 ) {
@@ -55,6 +56,7 @@ function actionsFor(
         blockId,
         garden: target,
         isLocalSandbox: options.isLocalSandbox ?? false,
+        physicalBed: options.physicalBed,
         rotatePending: options.rotatePending ?? false,
     });
     assert.ok(actions, `no actions for ${blockId}`);
@@ -79,6 +81,32 @@ function onGrass(name: string, id = name.toLowerCase()) {
 }
 
 describe('getBlockOptionsActions', () => {
+    it('can turn and move physical beds but cannot expand or delete them', () => {
+        const farm = garden(
+            [
+                stack(0, 0, [
+                    block('grass', 'Block_Grass'),
+                    block('bed-2', 'Raised_Bed'),
+                ]),
+            ],
+            { isSandbox: true },
+        );
+        assert.deepEqual(
+            reasons(
+                actionsFor('bed-2', farm, {
+                    isLocalSandbox: true,
+                    physicalBed: true,
+                }),
+            ),
+            {
+                expand: disabledReasons.notExpandable,
+                rotate: null,
+                remove: disabledReasons.notRemovable,
+                move: null,
+            },
+        );
+    });
+
     it('offers the four actions in toolbar order with Croatian labels', () => {
         const actions = actionsFor('bush', onGrass('Bush'));
 

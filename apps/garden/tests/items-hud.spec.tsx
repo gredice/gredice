@@ -37,6 +37,7 @@ import {
     ItemsHudDragStateStory,
     ItemsHudDropTargetStory,
     ItemsHudTapPlacementStory,
+    LayoutItemsHudStory,
     LocalSandboxItemsHudStory,
     LowSunflowerBalanceItemsHudDragStateStory,
     LowSunflowerBalanceItemsHudStory,
@@ -49,6 +50,62 @@ import { settleMotion } from './motionTestSupport';
 const TABLET_VIEWPORT = { width: 820, height: 1180 };
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const SHORT_MOBILE_VIEWPORT = { width: 414, height: 420 };
+test('farm layout offers physical beds and permitted items without opening the shop', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const picks: string[] = [];
+    await mount(<LayoutItemsHudStory onPick={(value) => picks.push(value)} />);
+    const button = (name: string) =>
+        page.getByRole('button', { name, exact: true });
+    await button('Gredice').click();
+    await page.getByPlaceholder('Traži oznaku').fill('2');
+    await expect(button('Gredica 1')).toHaveCount(0);
+    await button('Gredica 2 · prazna').click();
+    await button('Alat').click();
+    await expect(
+        page.locator('[data-items-hud-entity="ShovelSmall"]'),
+    ).toBeVisible();
+    await expect(
+        page.locator('[data-items-hud-entity="GardenBox"]'),
+    ).toHaveCount(0);
+    await expect.poll(() => picks).toEqual(['2']);
+});
+
+test('dragging a physical bed or tool from the farm tray emits one drop and no tap', async ({
+    mount,
+    page,
+}) => {
+    const taps: string[] = [];
+    await mount(<LayoutItemsHudStory onPick={(value) => taps.push(value)} />);
+    const drag = page.getByTestId('hud-placement-drag-state');
+    for (const [category, target, name] of [
+        [
+            'Gredice',
+            page.getByRole('button', {
+                name: 'Gredica 2 · prazna',
+                exact: true,
+            }),
+            'Raised_Bed:2',
+        ],
+        [
+            'Alat',
+            page.locator('[data-items-hud-entity="ShovelSmall"]'),
+            'ShovelSmall',
+        ],
+    ] as const) {
+        await page.getByRole('button', { name: category, exact: true }).click();
+        await dragLocatorByMouse(page, target);
+        await expect(drag).toHaveText(`${name}:drag`);
+        await page.mouse.up();
+        await expect(drag).toHaveText(`${name}:drop`);
+        await page.getByTestId('finish-hud-placement-drop').click();
+        await expect(drag).toHaveText('idle');
+    }
+    expect(taps).toEqual([]);
+});
+
 const newBlockCatalogItems = [
     {
         label: hedgehogShelter.information.label,

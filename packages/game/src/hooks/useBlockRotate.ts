@@ -1,8 +1,8 @@
 import { clientAuthenticated } from '@gredice/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSaveSandbox } from '../controlledSandbox';
 import { canRotateSpanningDecorations } from '../entities/spanningDecorationPlacement';
 import { handleOptimisticUpdate } from '../helpers/queryHelpers';
-import { persistLocalSandboxGarden } from '../localSandboxGarden';
 import { useGameState } from '../useGameState';
 import { rotateBlocksInStacks } from './optimisticStackUpdates';
 import { useBlockData } from './useBlockData';
@@ -15,6 +15,7 @@ import {
 const mutationKey = ['gardens', 'current', 'blockRotate'];
 
 export function useBlockRotate() {
+    const saveSandbox = useSaveSandbox();
     const queryClient = useQueryClient();
     const { data: garden } = useCurrentGarden();
     const { data: blockData } = useBlockData();
@@ -117,7 +118,7 @@ export function useBlockRotate() {
                 },
             );
             if (storageKey) {
-                persistLocalSandboxGarden(storageKey, {
+                saveSandbox(storageKey, {
                     ...currentGarden,
                     stacks: updatedStacks,
                 });

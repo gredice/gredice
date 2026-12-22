@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { useControlledSandbox } from '../controlledSandbox';
 import { withInternalSceneBlockData } from '../internalSceneBlockData';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import { useGameState } from '../useGameState';
 import { blockCatalogQueryOptions } from './blockCatalogQuery';
 
 export function useBlockData() {
+    const controlled = useControlledSandbox();
     const isMock = useGameState((state) => state.isMock);
     const localSandboxStorageKey = useGameState(
         (state) => state.localSandboxStorageKey,
@@ -18,7 +20,31 @@ export function useBlockData() {
                   ...blockCatalogQueryOptions,
                   queryKey: ['blocks', 'local'],
                   queryFn: () =>
-                      withInternalSceneBlockData(getLocalSandboxBlockData()),
+                      withInternalSceneBlockData(
+                          getLocalSandboxBlockData().map((block) => {
+                              if (!controlled) return block;
+                              const name = block.information.name;
+                              if (name === 'Raised_Bed')
+                                  return {
+                                      ...block,
+                                      attributes: {
+                                          ...block.attributes,
+                                          spanWidth: 1,
+                                          spanDepth: 2,
+                                      },
+                                  };
+                              const label = controlled.editor.labels?.[name];
+                              return label
+                                  ? {
+                                        ...block,
+                                        information: {
+                                            ...block.information,
+                                            label,
+                                        },
+                                    }
+                                  : block;
+                          }),
+                      ),
               }
             : blockCatalogQueryOptions,
     );
