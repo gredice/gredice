@@ -4,6 +4,7 @@ import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { GameAssetName } from '../data/models';
 import { usePineModel, usePineVariantsEnabled } from '../hooks/usePineModel';
 import { usePlantModel } from '../hooks/usePlantModel';
+import { useSpringBlossom } from '../hooks/useSeasonState';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
 import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
@@ -463,6 +464,7 @@ export function EntityInstances({
     weather?: GroundDecorationWeather;
     weatherDisabled?: boolean;
 }) {
+    const flowering = useSpringBlossom(weatherDisabled);
     const entityBlockInstanceIndex = useEntityBlockInstanceIndex(stacks);
     const previousTerrain = useRef<{ gardenId: number; stacks: Stack[] }>(
         undefined,
@@ -856,6 +858,7 @@ export function EntityInstances({
                 <EntityBlockPresenceGate names={['Tree']} stacks={stacks}>
                     <GardenInitialAssetBoundary initialRevealOnly>
                         <TreeCanopyInstances
+                            flowering={flowering}
                             stacks={stacks}
                             {...commonSnowProps}
                         />
@@ -886,7 +889,11 @@ export function EntityInstances({
                     </GardenInitialAssetBoundary>
                 </EntityBlockPresenceGate>
                 <EntityBlockPresenceGate names={['Bush']} stacks={stacks}>
-                    <BushCanopyInstances stacks={stacks} {...commonSnowProps} />
+                    <BushCanopyInstances
+                        flowering={flowering}
+                        stacks={stacks}
+                        {...commonSnowProps}
+                    />
                 </EntityBlockPresenceGate>
                 <EntityInstancesAssetBlock
                     assetName="BaleHey"

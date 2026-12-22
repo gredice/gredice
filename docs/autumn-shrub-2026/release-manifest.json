@@ -4,18 +4,19 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/AutumnShrub.blend",
-    "bytes": 144375,
-    "sha256": "a7c83160088fe9a6c49b95c694d4b5222a558cb490193fccf4b1e750f8258a57"
+    "bytes": 146196,
+    "sha256": "c7b73c080b514fbc13e12a3dd2200e18a8faa7eb22b0a7d4c0b60882383d304c"
   },
   "models": [
     {
       "name": "AutumnShrub",
       "path": "apps/garden/public/assets/models/AutumnShrub.glb",
-      "bytes": 60260,
-      "sha256": "d0b5776d208422ef0fe094574d3a77c9cfa2fc46cc8a55a332bc6998d661acfd",
-      "url": "https://vrt.gredice.com/assets/models/AutumnShrub.glb?v=d0b5776d2084",
-      "triangles": 2996,
+      "bytes": 61884,
+      "sha256": "e0d9867836b53c7128d4f0d31b661d961114cda81e170f44af46cbaf6b9efef8",
+      "url": "https://vrt.gredice.com/assets/models/AutumnShrub.glb?v=e0d9867836b5",
+      "triangles": 3012,
       "trianglesByMesh": {
+        "AutumnShrub_Blossom": 16,
         "AutumnShrub_FullGold": 840,
         "AutumnShrub_FullRusset": 624,
         "AutumnShrub_SparseGold": 224,
@@ -24,8 +25,8 @@
         "AutumnShrub_ThinningRusset": 196,
         "AutumnShrub_Wood": 568
       },
-      "meshCount": 7,
-      "materialCount": 3
+      "meshCount": 8,
+      "materialCount": 4
     }
   ],
   "items": [

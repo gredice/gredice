@@ -1811,6 +1811,7 @@ export type GLTFResult = GLTF & {
         AutumnLeafPileCrescent_Leaves: THREE.Mesh;
         AutumnLeafPileMound_Leaves: THREE.Mesh;
         AutumnSeedHeads_Foliage: THREE.Mesh;
+        AutumnShrub_Blossom: THREE.Mesh;
         AutumnShrub_FullGold: THREE.Mesh;
         AutumnShrub_FullRusset: THREE.Mesh;
         AutumnShrub_SparseGold: THREE.Mesh;
@@ -1955,6 +1956,7 @@ export type GLTFResult = GLTF & {
         Bush_AutumnBranches: THREE.Mesh;
         Bush_AutumnSparse: THREE.Mesh;
         Bush_AutumnThinning: THREE.Mesh;
+        Bush_Blossom: THREE.Mesh;
         Cactus_Barrel_Body: THREE.Mesh;
         Cactus_Barrel_Spines: THREE.Mesh;
         Cactus_ColumnCluster_Body: THREE.Mesh;
@@ -2377,6 +2379,7 @@ export type GLTFResult = GLTF & {
         SandcastleSmallA_SandDeep: THREE.Mesh;
         SandcastleSmallA_SandLight: THREE.Mesh;
         SandcastleSmallA_SandMain: THREE.Mesh;
+        SeasonalMaple_Blossom: THREE.Mesh;
         SeasonalMaple_Full: THREE.Mesh;
         SeasonalMaple_Sparse: THREE.Mesh;
         SeasonalMaple_Thinning: THREE.Mesh;
@@ -2471,6 +2474,8 @@ export type GLTFResult = GLTF & {
         Tree_AutumnBranches: THREE.Mesh;
         Tree_AutumnSparse: THREE.Mesh;
         Tree_AutumnThinning: THREE.Mesh;
+        Tree_Blossom: THREE.Mesh;
+        Tree_SpringFull: THREE.Mesh;
         Tulip: THREE.Mesh;
         Tulip_Leaves: THREE.Mesh;
         WateringCan_Body: THREE.Mesh;
@@ -2776,6 +2781,7 @@ export type GLTFResult = GLTF & {
         'Material.AutumnGrasses.Blades': THREE.MeshStandardMaterial;
         'Material.AutumnLeafPileCrescent.Palette': THREE.MeshStandardMaterial;
         'Material.AutumnLeafPileMound.Palette': THREE.MeshStandardMaterial;
+        'Material.AutumnShrub.Blossom': THREE.MeshStandardMaterial;
         'Material.AutumnShrub.Gold': THREE.MeshStandardMaterial;
         'Material.AutumnShrub.Russet': THREE.MeshStandardMaterial;
         'Material.AutumnShrub.Wood': THREE.MeshStandardMaterial;
@@ -2902,6 +2908,7 @@ export type GLTFResult = GLTF & {
         'Material.BumblebeeAvatar.Ruff': THREE.MeshStandardMaterial;
         'Material.BumblebeeAvatar.Wing': THREE.MeshStandardMaterial;
         'Material.BumblebeeAvatar.Yellow': THREE.MeshStandardMaterial;
+        'Material.Bush.Blossom': THREE.MeshStandardMaterial;
         'Material.BushBranches': THREE.MeshStandardMaterial;
         'Material.Butterfly.Body': THREE.MeshStandardMaterial;
         'Material.Butterfly.BodyWarm': THREE.MeshStandardMaterial;
@@ -3428,6 +3435,7 @@ export type GLTFResult = GLTF & {
         'Material.RoofTileLantern.Terracotta': THREE.MeshStandardMaterial;
         'Material.Sand': THREE.MeshStandardMaterial;
         'Material.Sand.001': THREE.MeshStandardMaterial;
+        'Material.SeasonalMaple.Blossom': THREE.MeshStandardMaterial;
         'Material.SeasonalMaple.Leaves': THREE.MeshStandardMaterial;
         'Material.SeasonalMaple.Wood': THREE.MeshStandardMaterial;
         'Material.Seed': THREE.MeshStandardMaterial;
@@ -3488,6 +3496,7 @@ export type GLTFResult = GLTF & {
         'Material.TeenGardenerAvatar.Rosy': THREE.MeshStandardMaterial;
         'Material.TeenGardenerAvatar.Shirt': THREE.MeshStandardMaterial;
         'Material.TeenGardenerAvatar.Skin': THREE.MeshStandardMaterial;
+        'Material.Tree.Blossom': THREE.MeshStandardMaterial;
         'Material.VeggieGreen': THREE.MeshStandardMaterial;
         'Material.VeggieGreenDark': THREE.MeshStandardMaterial;
         'Material.VeggieLeafy': THREE.MeshStandardMaterial;

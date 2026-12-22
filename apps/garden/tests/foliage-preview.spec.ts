@@ -195,7 +195,7 @@ for (const [date, stage] of [
     ['2026-11-09', 'Thinning'],
     ['2026-11-27', 'Sparse'],
 ]) {
-    test(`${stage} autumn crowns switch from plain meshes to leaves, including batched trees and bushes`, async ({
+    test(`${stage} autumn crowns use clusters by default, including batched trees and bushes`, async ({
         page,
     }) => {
         await page.goto(
@@ -203,6 +203,7 @@ for (const [date, stage] of [
             { waitUntil: 'domcontentloaded' },
         );
         const picker = page.getByRole('group', { name: 'Foliage preview' });
+        const option = (name: string) => picker.getByRole('button', { name });
         const crowns = [
             'Tree:canopy:',
             'Bush:canopy:',
@@ -238,13 +239,29 @@ for (const [date, stage] of [
                 timeout: 25_000,
             })
             .toBeGreaterThan(0);
-        const baseline = await vertices();
-        await picker.getByRole('button', { name: 'D · Clusters' }).click();
+        await expect(option('Current')).toHaveAttribute('aria-pressed', 'true');
+        const current = await vertices();
+        await option('A · Sprigs').click();
+        // The sparse shrub is fallen foliage on the ground. Only live crowns
+        // switch geometry when comparing the different leaf styles.
         await expect
-            .poll(async () => (await vertices()).map((n, i) => n > baseline[i]))
-            .toEqual(crowns.map(() => true));
-        await picker.getByRole('button', { name: 'Current' }).click();
-        await expect.poll(vertices).toEqual(baseline);
+            .poll(async () => {
+                const counts = await vertices();
+                if (counts.includes(0)) return [];
+                return crowns.filter((_, i) => counts[i] !== current[i]);
+            })
+            .toEqual(
+                crowns.filter((name) => !name.startsWith('AutumnShrub_Sparse')),
+            );
+        await option('D · Clusters').click();
+        await expect(option('D · Clusters')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        await expect.poll(vertices).toEqual(current);
+        await option('Current').click();
+        await expect(option('Current')).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(vertices).toEqual(current);
     });
 }
 

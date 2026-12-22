@@ -982,8 +982,8 @@
       },
       {
         "path": "packages/game/src/scene/Environment.tsx",
-        "previousSha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3",
-        "currentSha256": "a5a2a650fc97b34dc89d2d7261851177ac20fd4c70f4ec804c4106815fa099fb",
+        "previousSha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff",
+        "currentSha256": "1f3304eec07e29266970f58fd42302c0eec79a4f5664ef56a5cc987fdfdafc64",
         "note": "Farm supplies its location and farm ID for weather and daylight. Arrangement captures use their existing environment."
       },
       {

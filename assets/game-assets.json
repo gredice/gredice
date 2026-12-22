@@ -92,13 +92,14 @@
             "name": "SeasonalMaple",
             "source": "SeasonalMaple.blend",
             "output": "SeasonalMaple.glb",
-            "version": "35460f49e13b",
+            "version": "d45e880f923b",
             "preload": "lazy",
             "objects": [
                 "SeasonalMaple_Wood",
                 "SeasonalMaple_Full",
                 "SeasonalMaple_Thinning",
-                "SeasonalMaple_Sparse"
+                "SeasonalMaple_Sparse",
+                "SeasonalMaple_Blossom"
             ]
         },
         {
@@ -303,7 +304,7 @@
             "name": "AutumnShrub",
             "source": "AutumnShrub.blend",
             "output": "AutumnShrub.glb",
-            "version": "d0b5776d2084",
+            "version": "e0d9867836b5",
             "preload": "lazy",
             "objects": [
                 "AutumnShrub_Wood",
@@ -312,7 +313,8 @@
                 "AutumnShrub_ThinningGold",
                 "AutumnShrub_ThinningRusset",
                 "AutumnShrub_SparseGold",
-                "AutumnShrub_SparseRusset"
+                "AutumnShrub_SparseRusset",
+                "AutumnShrub_Blossom"
             ]
         },
         {
@@ -646,12 +648,14 @@
             "source": "Tree.blend",
             "output": "Tree.glb",
             "preload": "primary",
-            "version": "3a98882321c7",
+            "version": "5956f16a764e",
             "objects": [
                 "Tree 1",
                 "Tree_AutumnThinning",
                 "Tree_AutumnSparse",
-                "Tree_AutumnBranches"
+                "Tree_AutumnBranches",
+                "Tree_SpringFull",
+                "Tree_Blossom"
             ]
         },
         {
@@ -697,13 +701,14 @@
             "name": "Bush",
             "source": "Bush.blend",
             "output": "Bush.glb",
-            "version": "0ea27180fe55",
+            "version": "e2eda428e5ef",
             "preload": "primary",
             "objects": [
                 "Bush 1",
                 "Bush_AutumnThinning",
                 "Bush_AutumnSparse",
-                "Bush_AutumnBranches"
+                "Bush_AutumnBranches",
+                "Bush_Blossom"
             ]
         },
         {

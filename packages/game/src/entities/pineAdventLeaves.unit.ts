@@ -6,7 +6,7 @@ import {
     Float32BufferAttribute,
     SphereGeometry,
 } from 'three';
-import { pineDetail } from '../FoliageDetails';
+import { treeDetail } from '../FoliageDetails';
 import { createFoliagePreview, isPineWood } from '../scene/foliagePreview';
 import { adventPineDesign, layoutAdventPine } from './pineAdventLayout';
 import { createAdventLeafPress } from './pineAdventLeaves';
@@ -43,7 +43,7 @@ const leafVertices = 7;
 
 describe('advent pine leaves under the snow', () => {
     for (const quality of [0.6, 1, 1.4]) {
-        const detail = pineDetail(quality);
+        const detail = treeDetail(quality);
         it(`detail ${detail}: no leaf of a tier sticks out through its own cap`, () => {
             const pine = createFoliagePreview(
                 pineSource(),

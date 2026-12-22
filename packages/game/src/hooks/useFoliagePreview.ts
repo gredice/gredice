@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import type { BufferGeometry } from 'three';
+import type { BufferGeometry, Color } from 'three';
 import {
     type FoliageFeature,
     foliageDetail,
@@ -20,13 +20,14 @@ export function usePlantDetail(feature: FoliageFeature) {
 export function useFoliagePreviewSettings(crown?: Crown) {
     const { foliagePreview: preset } = useGameFlags();
     const { settings } = useFoliageDetails();
-    const { configured, adaptive } = useModelDetailScales();
+    const { configured, adaptive, overview } = useModelDetailScales();
     return resolveFoliagePreview({
         pine: crown === 'pine',
         preset,
         trees: settings.trees,
         configured,
         adaptive,
+        overview,
     });
 }
 
@@ -35,26 +36,51 @@ export function useFoliagePreview(
     crown: Crown,
     seed: string,
     stage: CanopyStage = 'full',
-    enabled = true,
+    {
+        enabled = true,
+        blossom,
+        tint,
+    }: {
+        enabled?: boolean;
+        blossom?: BufferGeometry;
+        tint?: Color;
+    } = {},
 ) {
     const { foliagePreview, detail } = useFoliagePreviewSettings(crown);
+    const flowerTint = blossom ? tint : undefined;
+    const style = detail ? foliagePreview : undefined;
+    // The sparse shrub meshes are fallen leaves resting on the ground.
+    const fallen = crown === 'shrub' && stage === 'sparse';
     const geometry = useMemo(
         () =>
-            enabled && stage !== 'bare' && foliagePreview && detail
+            enabled && stage !== 'bare' && !fallen && (style || blossom)
                 ? createFoliagePreview(
                       source,
                       crown,
-                      foliagePreview,
+                      style,
                       seed,
                       detail,
                       stage,
+                      blossom,
+                      flowerTint,
                   )
                 : null,
-        [source, crown, foliagePreview, seed, stage, enabled, detail],
+        [
+            source,
+            crown,
+            style,
+            seed,
+            stage,
+            fallen,
+            enabled,
+            detail,
+            blossom,
+            flowerTint,
+        ],
     );
     useEffect(() => () => geometry?.dispose(), [geometry]);
     return {
         geometry: geometry ?? source,
-        clustered: geometry !== null && foliagePreview === 'clusters',
+        clustered: geometry !== null && style === 'clusters',
     };
 }

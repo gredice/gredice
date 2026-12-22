@@ -63,6 +63,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import autumn_props  # noqa: E402
 import party_style  # noqa: E402
 import redesign_round2  # noqa: E402
+import spring_blossom  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 
@@ -853,6 +854,7 @@ def turn_to_camera(builder):
 
 
 def restyle_autumn_shrub():
+    spring_blossom.build_blossom("AutumnShrub", 4, 0.068)
     # The runtime recolours the foliage per season (autumnShrubAppearance.ts);
     # the file colours are the peak autumn gold and orange.
     set_material_roles({
@@ -901,6 +903,7 @@ def restyle_autumn_shrub():
 
 # --------------------------------------------------------- seasonal maple
 def restyle_seasonal_maple():
+    spring_blossom.build_blossom("SeasonalMaple", 4, 0.075)
     # The leaf colour is the summer canopy green; the runtime turns it through
     # the autumn canopy stops (scene/autumnPalette.ts), as on the core tree.
     set_material_roles({"Material.SeasonalMaple.Leaves": ("canopy", SATIN)})

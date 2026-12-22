@@ -1,0 +1,89 @@
+{
+  "recordedAt": "2026-12-21T16:23:35.541Z",
+  "scope": "Verify the autumn arrangements after adding spring blossom to deciduous canopies (#5916). The layouts, public previews and publication settings stay unchanged.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/snow-block-edges-input-check-2026-12-21.json"
+    },
+    "candidate": {
+      "commit": "3aa8480719e2e7f873845d57b9eaaa9f4e9f28c8",
+      "tree": "f4cb6fb28d94d3b21e9dfd0efbb3c5a45e6b242f",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32931 GREDICE_TEST_SWIFTSHADER=1 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all --timeout=600000",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Compare each of the 72 rendered scenes and three public previews with the archived PNGs, then compare all six capture records apart from the top-level source field."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only Git provenance changed in the six records. The archive retains the original records.",
+    "manifestSha256": "bfe88db20e7b11c8dcc7a95622e2bbff3379ba3d48a2d3aa51d543d64c0dbd64",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "c5c291c15c41448489eccc4f047834cd5ffe56674aeab3d3d8f9ad32fadea8d2",
+      "currentSha256": "7f1eb8d910926e6563345203d01556d64a70355155bed1b6f30c90a0a73dfa21"
+    },
+    {
+      "path": "apps/garden/public/assets/models/Tree.glb",
+      "previousSha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb",
+      "currentSha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
+    },
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "d691e03f1892ee58fef2e7308b7dfe50c81c7cad5999d576be7ec7bd9e68fb4f",
+      "currentSha256": "f3632b6338b387502d90168336c3a7780ff5b0362f0ba0158f171498418096ef"
+    },
+    {
+      "path": "assets/game-assets/Tree.blend",
+      "previousSha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb",
+      "currentSha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
+    },
+    {
+      "path": "docs/autumn-shrub-2026/release-manifest.json",
+      "previousSha256": "3127577cb69d1f652b54d248dd1da5ca1cbb7f758a8fb67c11790d4b60dcfff5",
+      "currentSha256": "52a2550883e7252c27c6db023657abfd1b85c669b87e5aeb20e75e9ce9fcdae4"
+    },
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc",
+      "currentSha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
+    },
+    {
+      "path": "packages/game/src/entities/AutumnShrub.tsx",
+      "previousSha256": "d07bf4c02c8e918de12ed58a2921fc228e559aaf24e07961aab0303d0c36aadd",
+      "currentSha256": "66c5ad6ec8b8577f8095e8bc5dd54970ae1bb1013e0c9ab970d8e90586799aa4"
+    },
+    {
+      "path": "packages/game/src/entities/Tree.tsx",
+      "previousSha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe",
+      "currentSha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
+    },
+    {
+      "path": "packages/game/src/hooks/useSeasonState.ts",
+      "previousSha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922",
+      "currentSha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
+    },
+    {
+      "path": "packages/game/src/scene/autumnCanopy.ts",
+      "previousSha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475",
+      "currentSha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
+    },
+    {
+      "path": "packages/game/src/scene/Environment.tsx",
+      "previousSha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3",
+      "currentSha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
+    }
+  ]
+}

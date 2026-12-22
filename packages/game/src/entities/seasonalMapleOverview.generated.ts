@@ -1,6 +1,6 @@
 // Generated from SeasonalMaple.glb by scripts/build-seasonal-maple-release.ts.
 export const mapleOverviewSource =
-    '35460f49e13b3e737fd288f4aa9e8ec45f6469441036c8987c5378b7c33e80f5';
+    'd45e880f923b100bf1ea3486b12df642a9d4267e3f436a62dd85eba7f9d9a852';
 export const mapleOverviewIndices = {
     SeasonalMaple_Full: [
         15, 21, 17, 15, 24, 21, 24, 15, 26, 15, 17, 30, 15, 30, 29, 17, 31, 30,

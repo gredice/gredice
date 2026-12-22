@@ -10,7 +10,11 @@ import {
     SphereGeometry,
     Vector3,
 } from 'three';
-import { pineDetail, resolveFoliagePreview } from '../FoliageDetails';
+import {
+    foliageDefaults,
+    resolveFoliagePreview,
+    treeDetail,
+} from '../FoliageDetails';
 import { createAutumnFoliageGeometry } from './autumnFoliageGeometry';
 import {
     adventPineSkirts,
@@ -24,6 +28,42 @@ import {
     getRenderedModelLodLevel,
 } from './modelLodGeometries';
 
+test('deciduous crowns use real leaves on every profile and stay compact at overview zoom', async () => {
+    const { trees } = foliageDefaults({});
+    for (const scale of [0.6, 0.8, 1, 1.4]) {
+        const profile = {
+            pine: false,
+            preset: undefined,
+            trees,
+            configured: scale,
+            adaptive: scale,
+        };
+        const close = resolveFoliagePreview(profile);
+        assert.equal(close.foliagePreview, 'clusters');
+        assert.ok(close.detail > 0);
+        const overview = resolveFoliagePreview({ ...profile, overview: true });
+        assert.equal(overview.foliagePreview, 'clusters');
+        assert.equal(overview.detail, treeDetail(0.6));
+        if (scale >= 1) assert.ok(close.detail > overview.detail);
+    }
+    const source = new SphereGeometry(0.85, 24, 16);
+    const crown = createFoliagePreview(
+        source,
+        'tree',
+        'clusters',
+        'test',
+        treeDetail(0.6),
+    );
+    const [near, middle, far] = await getModelLodGeometries(crown);
+    assert.ok(near.index && middle.index && far.index);
+    assert.ok(near.index.count / 3 <= 500);
+    assert.ok(middle.index.count < near.index.count);
+    assert.ok(far.index.count < middle.index.count);
+    for (const level of [near, middle, far]) visibleLeafColour(level, false);
+    crown.dispose();
+    source.dispose();
+});
+
 test('a pine is always layered leaf sprays; other crowns follow the tree details switch', () => {
     const scales = { configured: 0.6, adaptive: 0.6 };
     for (const trees of [true, false]) {
@@ -35,10 +75,10 @@ test('a pine is always layered leaf sprays; other crowns follow the tree details
                 trees,
                 ...scales,
             }),
-            { foliagePreview: 'clusters', detail: pineDetail(0.6) },
+            { foliagePreview: 'clusters', detail: treeDetail(0.6) },
         );
     }
-    assert.ok(pineDetail(0.6) > 0);
+    assert.ok(treeDetail(0.6) > 0);
     assert.deepEqual(
         resolveFoliagePreview({
             pine: false,
@@ -495,7 +535,7 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
     source.setIndex([0, 1, 2, 3, 4, 5]);
     source.computeVertexNormals();
     let previous = 0;
-    for (const detail of [pineDetail(0.6), pineDetail(1), pineDetail(1.4)]) {
+    for (const detail of [treeDetail(0.6), treeDetail(1), treeDetail(1.4)]) {
         const widths = [];
         let total = 0;
         for (const seed of ['evergreen', 'slender']) {

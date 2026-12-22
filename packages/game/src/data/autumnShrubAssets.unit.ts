@@ -130,8 +130,8 @@ describe('Deciduous autumn shrub release', () => {
             const document = JSON.parse(
                 bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
             );
-            assert.equal(document.meshes.length, 7);
-            assert.equal(document.materials.length, 3);
+            assert.equal(document.meshes.length, 8);
+            assert.equal(document.materials.length, 4);
             assert.equal(document.textures, undefined);
             assert.equal(document.animations, undefined);
             assert.ok(lazyGameAssetNames.includes(asset));
@@ -155,7 +155,7 @@ describe('Deciduous autumn shrub release', () => {
                 }
             });
             // Thinning and sparse are one mound per colour since 2026-11-23.
-            assert.equal(triangles, 2996);
+            assert.equal(triangles, 2996 + 16); // One four-petal blossom template.
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {
                 assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);

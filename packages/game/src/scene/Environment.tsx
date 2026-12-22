@@ -21,6 +21,7 @@ import { PlantShaderPrewarm } from '../generators/plant/PlantShaderPrewarm';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneCurrentGarden } from '../hooks/useSceneCurrentGarden';
+import { useSpringBlossom } from '../hooks/useSeasonState';
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { useSyncGameTime } from '../hooks/useSyncGameTime';
 import { useWeatherNow } from '../hooks/useWeatherNow';
@@ -917,6 +918,7 @@ export function Environment({
         shadowMapSize: qualityProfile.shadowMapSize,
         shadows: qualityProfile.shadows,
     });
+    const flowering = useSpringBlossom(weatherDisabled);
     const canopyRetention = weatherDisabled ? 1 : autumn.leafRetention;
     const canopyShadowKey = useMemo(
         () => getAutumnCanopyShadowKey(garden?.stacks, canopyRetention),
@@ -932,6 +934,7 @@ export function Environment({
         `pickup:${pickupBlockId ?? ''}`,
         `winter:${winterMode}`,
         `canopy:${canopyShadowKey}`,
+        `blossom:${flowering}`,
     ].join('||');
     const shadowMapSize = qualityProfile.shadows
         ? qualityProfile.shadowMapSize

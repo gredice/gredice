@@ -1,4 +1,13 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
+import { autumnShrub } from '@gredice/js/autumnShrub';
+import { seasonalMaple } from '@gredice/js/seasonalMaple';
+import {
+    Box3,
+    BufferGeometry,
+    Color,
+    Float32BufferAttribute,
+    MathUtils,
+    Vector3,
+} from 'three';
 import { treeEntityScale } from '../entities/treeEntityScale';
 import type { GameFeatureFlags } from '../GameFlagsContext';
 import { SeededRNG } from '../generators/plant/lib/rng';
@@ -12,6 +21,7 @@ import {
     registerFoliageLod,
 } from './foliageLod';
 import { inheritModelLodRadius } from './modelLod/modelLod';
+import { addSpringBlossoms } from './springBlossom';
 
 export type FoliageStyle = NonNullable<GameFeatureFlags['foliagePreview']>;
 export type Crown = 'tree' | 'bush' | 'maple' | 'shrub' | 'pine';
@@ -23,6 +33,49 @@ const scales = {
     shrub: new Vector3(1, 1, 1),
     pine: new Vector3(0.09, 1, 0.09),
 };
+
+// Keep a single-tile crown inside its placement box. One uniform scale
+// preserves the folded blades, flower cups and normals. Scale around the
+// trunk axis at crown height, then clear the ground and the top of the box.
+function fitCrown(
+    source: BufferGeometry,
+    positions: number[],
+    crown: 'maple' | 'shrub',
+) {
+    const { hitboxWidth, hitboxHeight, hitboxDepth } = (
+        crown === 'maple' ? seasonalMaple : autumnShrub
+    ).attributes;
+    const box = new Box3(
+        new Vector3(-hitboxWidth / 2, 0, -hitboxDepth / 2),
+        new Vector3(hitboxWidth / 2, hitboxHeight, hitboxDepth / 2),
+    );
+    // The generator can also grow free-standing, wider groups of pads.
+    const authored =
+        source.boundingBox ??
+        new Box3().setFromArray(source.attributes.position.array);
+    if (!box.containsBox(authored)) return;
+    const bounds = new Box3().setFromArray(positions);
+    if (box.containsBox(bounds)) return;
+    const { min, max } = bounds;
+    // Leave room for the Float32 conversion at the edges of the hitbox.
+    box.expandByScalar(-1e-6);
+    const factor = Math.min(
+        1,
+        box.max.x / Math.max(-min.x, max.x),
+        box.max.z / Math.max(-min.z, max.z),
+        (box.max.y - box.min.y) / (max.y - min.y),
+    );
+    const lift = MathUtils.clamp(
+        ((1 - factor) * (min.y + max.y)) / 2,
+        box.min.y - factor * min.y,
+        box.max.y - factor * max.y,
+    );
+    for (let i = 0; i < positions.length; i += 3) {
+        positions[i] *= factor;
+        positions[i + 1] = positions[i + 1] * factor + lift;
+        positions[i + 2] *= factor;
+    }
+}
 
 // A few distinct bouquets, broad overlapping fans, or a finer leaf canopy.
 const styles = {
@@ -59,17 +112,19 @@ export function isPineWood(u: number) {
 export function createFoliagePreview(
     source: BufferGeometry,
     crown: Crown,
-    style: FoliageStyle,
+    style: FoliageStyle | undefined,
     seed: string,
     detail: number,
     stage: LeafyStage = 'full',
+    blossom?: BufferGeometry,
+    tint?: Color,
 ) {
     const rng = new SeededRNG(crown + seed);
     const scale = scales[crown];
     const pine = crown === 'pine';
     const maple = crown === 'maple';
     const clustered = style === 'clusters';
-    const shape = clustered ? styles.layers : styles[style];
+    const shape = clustered || !style ? styles.layers : styles[style];
     const position = source.getAttribute('position');
     const normal = source.getAttribute('normal');
     const color = source.getAttribute('color');
@@ -80,6 +135,8 @@ export function createFoliagePreview(
     const uvs: number[] = [];
     const indices: number[] = [];
     const leaves: LeafKind[] = [];
+    // The far tier drops reverse fans. Never anchor a flower to one.
+    const reverseFans = blossom && clustered ? new Set<number>() : undefined;
     const base = new Color();
     function isWood(i: number) {
         return pine && isPineWood(uv.getX(i));
@@ -94,11 +151,12 @@ export function createFoliagePreview(
         positions.push(position.getX(i), position.getY(i), position.getZ(i));
         normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
         if (uv) uvs.push(uv.getX(i), uv.getY(i));
-        const shade = isWood(i)
-            ? 1
-            : shape.shade *
-              rng.nextRange(0.9, 1.08) *
-              (pine ? pineLight(position.getY(i)) : 1);
+        const shade =
+            !style || isWood(i)
+                ? 1
+                : shape.shade *
+                  rng.nextRange(0.9, 1.08) *
+                  (pine ? pineLight(position.getY(i)) : 1);
         leafColor(i).multiplyScalar(shade).toArray(colors, colors.length);
     }
 
@@ -131,6 +189,7 @@ export function createFoliagePreview(
         across.crossVectors(out, along);
         const first = positions.length / 3;
         const rim = clustered ? leafRimSize(kind) : 6;
+        if (kind === 'reverseFan') reverseFans?.add(first + rim);
         const broad = rim === 8;
         const blade = broad || kind === 'accent' || kind === 'needle';
         const shoulder = fans ? 0.8 : 0.64;
@@ -181,6 +240,23 @@ export function createFoliagePreview(
     }
 
     function finish() {
+        const leafEnd = {
+            vertices: positions.length / 3,
+            indices: indices.length,
+        };
+        if (blossom) {
+            addSpringBlossoms(
+                { positions, normals, colors, uvs, indices, reverseFans },
+                blossom,
+                crown,
+                scale,
+                seed,
+                stage,
+                tint,
+            );
+        }
+        if (clustered && (crown === 'maple' || crown === 'shrub'))
+            fitCrown(source, positions, crown);
         const result = new BufferGeometry();
         result.setAttribute(
             'position',
@@ -190,7 +266,8 @@ export function createFoliagePreview(
         result.setAttribute('color', new Float32BufferAttribute(colors, 3));
         if (uv) result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
         result.setIndex(indices);
-        if (clustered) registerFoliageLod(result, scale, leaves, 'crown');
+        if (clustered)
+            registerFoliageLod(result, scale, leaves, 'crown', leafEnd);
         else inheritModelLodRadius(result, source);
         return result;
     }
@@ -233,6 +310,7 @@ export function createFoliagePreview(
     for (let i = 0; i < position.count; i++) copyVertex(i);
     const count = source.index?.count ?? position.count;
     for (let i = 0; i < count; i++) indices.push(source.index?.getX(i) ?? i);
+    if (!style) return finish();
     const a = new Vector3(),
         ab = new Vector3(),
         ac = new Vector3();
