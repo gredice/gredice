@@ -75,7 +75,13 @@ test('Garden batches console and request errors in lifecycle-bound, serialized e
     console.info('routine info stays in Vercel');
     console.warn('batched warning', { count: 1 });
     console.error('batched error');
-    assert.equal(info.mock.callCount(), 1);
+    assert.deepEqual(
+        info.mock.calls.map((call) => call.arguments),
+        [
+            ['Garden Node.js runtime version:', process.version],
+            ['routine info stays in Vercel'],
+        ],
+    );
     assert.equal(warn.mock.callCount(), 1);
     assert.equal(error.mock.callCount(), 1);
     assert.equal(requests.length, 0);
@@ -113,6 +119,7 @@ test('Garden batches console and request errors in lifecycle-bound, serialized e
         );
         assert.match(request.body, /gredice-garden/);
         assert.doesNotMatch(request.body, /routine info stays in Vercel/);
+        assert.doesNotMatch(request.body, /Node\.js runtime version/);
     }
     assert.match(requests[0].body, /batched warning/);
     assert.match(requests[0].body, /batched error/);
