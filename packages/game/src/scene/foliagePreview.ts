@@ -1,4 +1,13 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
+import { autumnShrub } from '@gredice/js/autumnShrub';
+import { seasonalMaple } from '@gredice/js/seasonalMaple';
+import {
+    Box3,
+    BufferGeometry,
+    Color,
+    Float32BufferAttribute,
+    MathUtils,
+    Vector3,
+} from 'three';
 import { treeEntityScale } from '../entities/treeEntityScale';
 import type { GameFeatureFlags } from '../GameFlagsContext';
 import { SeededRNG } from '../generators/plant/lib/rng';
@@ -24,6 +33,49 @@ const scales = {
     shrub: new Vector3(1, 1, 1),
     pine: new Vector3(0.09, 1, 0.09),
 };
+
+// Keep a single-tile crown inside its placement box. One uniform scale
+// preserves the folded blades, flower cups and normals. Scale around the
+// trunk axis at crown height, then clear the ground and the top of the box.
+function fitCrown(
+    source: BufferGeometry,
+    positions: number[],
+    crown: 'maple' | 'shrub',
+) {
+    const { hitboxWidth, hitboxHeight, hitboxDepth } = (
+        crown === 'maple' ? seasonalMaple : autumnShrub
+    ).attributes;
+    const box = new Box3(
+        new Vector3(-hitboxWidth / 2, 0, -hitboxDepth / 2),
+        new Vector3(hitboxWidth / 2, hitboxHeight, hitboxDepth / 2),
+    );
+    // The generator can also grow free-standing, wider groups of pads.
+    const authored =
+        source.boundingBox ??
+        new Box3().setFromArray(source.attributes.position.array);
+    if (!box.containsBox(authored)) return;
+    const bounds = new Box3().setFromArray(positions);
+    if (box.containsBox(bounds)) return;
+    const { min, max } = bounds;
+    // Leave room for the Float32 conversion at the edges of the hitbox.
+    box.expandByScalar(-1e-6);
+    const factor = Math.min(
+        1,
+        box.max.x / Math.max(-min.x, max.x),
+        box.max.z / Math.max(-min.z, max.z),
+        (box.max.y - box.min.y) / (max.y - min.y),
+    );
+    const lift = MathUtils.clamp(
+        ((1 - factor) * (min.y + max.y)) / 2,
+        box.min.y - factor * min.y,
+        box.max.y - factor * max.y,
+    );
+    for (let i = 0; i < positions.length; i += 3) {
+        positions[i] *= factor;
+        positions[i + 1] = positions[i + 1] * factor + lift;
+        positions[i + 2] *= factor;
+    }
+}
 
 // A few distinct bouquets, broad overlapping fans, or a finer leaf canopy.
 const styles = {
@@ -203,6 +255,8 @@ export function createFoliagePreview(
                 tint,
             );
         }
+        if (clustered && (crown === 'maple' || crown === 'shrub'))
+            fitCrown(source, positions, crown);
         const result = new BufferGeometry();
         result.setAttribute(
             'position',

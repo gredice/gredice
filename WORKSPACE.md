@@ -216,21 +216,22 @@ For all five surfaces select **Teren** in the launcher or open
 The fixed garden includes a pond, a sandy bank, a worn path, dry ground,
 gravel and stone beside a meadow. Omit a parameter to start that layer off.
 
-| Expanded Debug HUD → Performance | Garden flag (default off) | Profiler opt-in |
-| --- | --- | --- |
-| Meadow grass | `enableGardenMeadow` | `meadow=1` |
-| Swamp | `enableGardenSwampDetails` | `swamp=1` |
-| Sand | `enableGardenSandDetails` | `sand=1` |
-| Soil | `enableGardenSoilDetails` | `soil=1` |
-| Stone & gravel | `enableGardenStoneDetails` | `stone=1` |
-| Trees & shrubs | `enableGardenTreeDetails` | `trees=1` |
-| Plant leaves | `enableGardenPlantDetails` | `plants=1` |
+| Expanded Debug HUD → Performance | Garden flag | Default | Profiler override |
+| --- | --- | --- | --- |
+| Meadow grass | `enableGardenMeadow` | Off | `meadow=1` |
+| Swamp | `enableGardenSwampDetails` | Off | `swamp=1` |
+| Sand | `enableGardenSandDetails` | Off | `sand=1` |
+| Soil | `enableGardenSoilDetails` | Off | `soil=1` |
+| Stone & gravel | `enableGardenStoneDetails` | Off | `stone=1` |
+| Trees & shrubs | `enableGardenTreeDetails` | On | `trees=0` |
+| Plant leaves | `enableGardenPlantDetails` | Off | `plants=1` |
 
 For a fixed garden with flowers, trees and a planted bed, open
-`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=125&controls=1&cameraProfile=1&debugHud=1&legend=0&trees=1&plants=1`.
-Use Medium or High to compare trees and plant leaves. Low and constrained
-quality keep their original foliage. Planted sunflowers and collectibles
-always use the layered sunflower head with zoom-based detail.
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=125&controls=1&cameraProfile=1&debugHud=1&legend=0&plants=1`.
+Trees and shrubs use leafy crowns by default at every quality level.
+Set `trees=0` to compare smooth deciduous crowns. Pines keep their layered
+sprays. Use Medium or High to compare plant leaves. Planted sunflowers and
+collectibles always use the layered sunflower head with zoom-based detail.
 Plant leaves affect decorative plants and 3D crops. Distant crop cards stay the same.
 With the art picker visible, **D · Clusters** enables both foliage options by default.
 An explicit `0` or `1` in the URL overrides the preset for that layer.
@@ -262,8 +263,9 @@ Switch between **Current**, **A · Sprigs**,
 Clusters builds the full crowns entirely from leaves, with smaller groups at
 the top and four overlapping tiers on the pine. The selector
 updates the profiler URL. Use `legend=0` to hide it for a clean capture.
-Medium reduces leaf density and Low keeps the original meshes. The styles
-are local previews and do not change the default garden or any remote flags.
+Use **Current** for the default leafy crowns. Leave `trees` out of the URL
+to compare the other styles. The styles are local previews and do not
+change the default garden or any remote flags.
 
 #### Comparing chunky crops
 

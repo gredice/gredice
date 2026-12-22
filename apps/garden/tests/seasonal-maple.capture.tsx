@@ -22,18 +22,7 @@ const stages: Record<AutumnShrubReviewCase, string[]> = {
 };
 
 const meshes = release.models[0].trianglesByMesh;
-const trianglesByStage: Record<string, number> = {
-    full: release.overview.trianglesByMesh.SeasonalMaple_Full,
-    thinning: meshes.SeasonalMaple_Thinning,
-    sparse: meshes.SeasonalMaple_Sparse,
-};
 const mapleSources = ['shrub-ground', 'shrub-table'];
-const springColors: Partial<Record<AutumnShrubReviewCase, string>> = {
-    springBuds: '417930',
-    spring: '417930',
-    springFull: '3c772f',
-};
-
 async function checkShrubs(
     fixture: Locator,
     page: Page,
@@ -50,8 +39,9 @@ async function checkShrubs(
             foliage: {
                 name: string;
                 color: string;
-                colors: number[];
-                firstColor: string;
+                pinkVertices: number;
+                leafShades: number;
+                greenLeaves: number;
                 triangles: number;
                 materialId: string;
             }[];
@@ -83,10 +73,10 @@ async function checkShrubs(
     if (scenario === 'disabled') expect(data.rainDrops).toBe(0);
     expect(data.cached.leafColor).toBe('30712c');
     expect(data.cached.hasVertexColors).toBe(false);
-    // The bush replaces its sprigs with exposed branches while sparse.
+    // The bush exposes branches as its clustered crown thins.
     expect(data.legacyBushColors).toEqual([
         'ffffff',
-        stages[scenario].includes('full') ? 'ffffff' : '6d432d',
+        ...(stages[scenario].includes('full') ? [] : ['6d432d']),
     ]);
     const ownedMaterials = data.shrubs.flatMap((shrub) =>
         shrub.foliage.map((part) => part.materialId),
@@ -106,54 +96,20 @@ async function checkShrubs(
         expect(shrub.width).toBeLessThanOrEqual(0.9);
         expect(shrub.depth).toBeLessThanOrEqual(0.9);
         expect(shrub.foliage).toHaveLength(1);
-        const colors = shrub.foliage[0].colors;
-        expect(colors.length).toBeGreaterThan(0);
-        const flowering = !disabled && scenario.startsWith('spring');
-        const extraTriangles =
-            shrub.foliage[0].triangles - trianglesByStage[shrub.stage];
-        const blossoms = extraTriangles / meshes.SeasonalMaple_Blossom;
-        if (flowering) {
+        // Folded blades have their own tones even on the weather-disabled
+        // control. Each flower contributes one pink rim vertex per triangle.
+        const { leafShades, greenLeaves, pinkVertices } = shrub.foliage[0];
+        expect(leafShades).toBeGreaterThan(10);
+        if (disabled || scenario === 'summer' || scenario.startsWith('spring'))
+            expect(greenLeaves).toBeGreaterThan(0.5);
+        if (!disabled && scenario.startsWith('spring')) {
+            const blossoms = pinkVertices / meshes.SeasonalMaple_Blossom;
             expect(Number.isInteger(blossoms)).toBe(true);
             expect(blossoms).toBeGreaterThan(0);
             expect(blossoms).toBeLessThanOrEqual(14);
         } else {
-            expect(extraTriangles).toBe(0);
+            expect(pinkVertices).toBe(0);
         }
-        if (
-            disabled ||
-            scenario === 'summer' ||
-            scenario.startsWith('spring')
-        ) {
-            expect(shrub.foliage[0].firstColor).toBe(
-                disabled
-                    ? data.cached.leafColor
-                    : (springColors[scenario] ?? data.cached.leafColor),
-            );
-            // Each appended flower is a fan with one centre and one rim
-            // vertex per triangle. All the preceding leaves stay uniform.
-            const leafValues =
-                colors.length -
-                blossoms * (meshes.SeasonalMaple_Blossom + 1) * 3;
-            expect(leafValues).toBeGreaterThan(0);
-            expect(
-                colors
-                    .slice(0, leafValues)
-                    .every((value, index) => value === colors[index % 3]),
-            ).toBe(true);
-            if (flowering)
-                expect(
-                    colors
-                        .slice(leafValues)
-                        .some(
-                            (red, i, rgb) =>
-                                i % 3 === 0 &&
-                                red > rgb[i + 2] &&
-                                rgb[i + 2] > rgb[i + 1],
-                        ),
-                ).toBe(true);
-        }
-        if (scenario === 'autumn' && !disabled)
-            expect(new Set(colors).size).toBeGreaterThan(3);
         expect(shrub.wetOverlays).toBe(0);
         if (disabled) expect(shrub.snow).toBe(0);
         if (scenario === 'snow' && !disabled)
@@ -282,7 +238,13 @@ for (const [scenario, small] of [
         await expect(fixture).toHaveAttribute('data-ready', /.+/);
         const data: {
             sourceIds: string[];
-            shrubs: { foliage: { triangles: number }[] }[];
+            shrubs: {
+                foliage: {
+                    triangles: number;
+                    pinkVertices: number;
+                    leafShades: number;
+                }[];
+            }[];
             leaves: number;
             frameCosts: { draws: number; triangles: number }[];
         } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
@@ -291,11 +253,11 @@ for (const [scenario, small] of [
             expect.arrayContaining(['legacy-bush', ...mapleSources]),
         );
         expect(data.sourceIds).not.toContain('shrub-disabled');
+        const crown = data.shrubs[0].foliage[0];
+        expect(crown.leafShades).toBeGreaterThan(10);
         if (scenario === 'springFull') {
             expect(data.leaves).toBe(0);
-            expect(data.shrubs[0].foliage[0].triangles).toBeGreaterThan(
-                trianglesByStage.full,
-            );
+            expect(crown.pinkVertices).toBeGreaterThan(0);
         } else {
             expect(data.leaves).toBeGreaterThan(0);
             expect(data.leaves).toBeLessThanOrEqual(small ? 24 : 160);

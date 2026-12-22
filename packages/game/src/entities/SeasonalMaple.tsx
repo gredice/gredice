@@ -1,5 +1,4 @@
-import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { Group } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
 import {
@@ -12,6 +11,7 @@ import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import { getAutumnCanopyStage } from '../scene/autumnCanopy';
 import { createAutumnFoliageGeometry } from '../scene/autumnFoliageGeometry';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
+import { useModelDetailScales } from '../scene/modelLod/ModelLodProvider';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
@@ -20,9 +20,7 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
-import { mapleOverviewMesh, usesMapleOverview } from './seasonalMapleOverview';
-
-const subscribeStaticCamera = () => () => {};
+import { mapleOverviewMesh } from './seasonalMapleOverview';
 
 export function SeasonalMaple({
     stack,
@@ -42,12 +40,7 @@ export function SeasonalMaple({
         disabled ? 1 : autumn.leafRetention,
         block.id,
     );
-    const camera = useThree((state) => state.camera);
-    const gameCamera = useGameState((state) => state.gameCamera);
-    const overview = useSyncExternalStore(
-        gameCamera?.subscribe ?? subscribeStaticCamera,
-        () => usesMapleOverview(camera),
-    );
+    const { overview } = useModelDetailScales();
     const reduced = overview && stage === 'full';
     const wood = reduced
         ? mapleOverviewMesh(nodes.SeasonalMaple_Wood)

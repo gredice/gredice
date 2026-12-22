@@ -17,12 +17,10 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import releaseManifest from '../../../../docs/seasonal-maple-2026/release-manifest.json';
-import {
-    mapleOverviewMesh,
-    usesMapleOverview,
-} from '../entities/seasonalMapleOverview';
+import { mapleOverviewMesh } from '../entities/seasonalMapleOverview';
 import { mapleOverviewSource } from '../entities/seasonalMapleOverview.generated';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
+import { usesCrownOverview } from '../scene/modelLod/modelLod';
 import { getBlockHitboxSize } from '../utils/blockHitbox';
 import { getStackHeight } from '../utils/stackHeightCore';
 import {
@@ -66,11 +64,11 @@ describe('Deciduous seasonal maple release', () => {
         const camera = new OrthographicCamera();
         for (const zoom of [57, 75, 90, 100, 120]) {
             camera.zoom = zoom;
-            assert.ok(usesMapleOverview(camera));
+            assert.ok(usesCrownOverview(camera));
         }
         camera.zoom = 121;
-        assert.ok(!usesMapleOverview(camera));
-        assert.ok(!usesMapleOverview(new PerspectiveCamera()));
+        assert.ok(!usesCrownOverview(camera));
+        assert.ok(!usesCrownOverview(new PerspectiveCamera()));
     });
 
     it('keeps the original surfaces, silhouette extents and cache intact in the overview', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useStore } from '@react-three/fiber';
+import { useStore, useThree } from '@react-three/fiber';
 import {
     createContext,
     type ReactNode,
@@ -9,10 +9,11 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
+    useSyncExternalStore,
 } from 'react';
 import {
     foliageDetail,
-    pineDetail,
+    treeDetail,
     useFoliageDetails,
 } from '../../FoliageDetails';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
@@ -23,7 +24,11 @@ import {
     useSceneScheduleDeadlineAfter,
 } from '../SceneTime';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
-import { deferBedFocusModelLod, type ModelDetailScales } from './modelLod';
+import {
+    deferBedFocusModelLod,
+    type ModelDetailScales,
+    usesCrownOverview,
+} from './modelLod';
 import {
     createModelLodDebugMaterials,
     type ModelLodDebugMaterials,
@@ -31,7 +36,11 @@ import {
 import { ModelLodScheduler } from './modelLodScheduler';
 
 const ModelLodFrames = createContext<ModelLodScheduler | null>(null);
-const ModelDetailScale = createContext<ModelDetailScales>({
+const subscribeStaticCamera = () => () => {};
+const ModelDetailScale = createContext<
+    ModelDetailScales & { overview: boolean }
+>({
+    overview: false,
     configured: 1,
     adaptive: 1,
 });
@@ -62,9 +71,21 @@ export function ModelLodProvider({
     configuredDetailScale?: number;
     debugVisible?: boolean;
 }) {
+    // One zoom subscription for the entire grove, including the first
+    // shadow pass before individual mesh LODs have been prepared.
+    const camera = useThree((state) => state.camera);
+    const gameCamera = useOptionalGameState((state) => state.gameCamera, null);
+    const overview = useSyncExternalStore(
+        gameCamera?.subscribe ?? subscribeStaticCamera,
+        () => usesCrownOverview(camera),
+    );
     const scales = useMemo(
-        () => ({ configured: configuredDetailScale, adaptive: detailScale }),
-        [configuredDetailScale, detailScale],
+        () => ({
+            configured: configuredDetailScale,
+            adaptive: detailScale,
+            overview,
+        }),
+        [configuredDetailScale, detailScale, overview],
     );
     const debugMaterials = useMemo(
         () => (debugVisible ? createModelLodDebugMaterials() : undefined),
@@ -100,8 +121,8 @@ export function ModelLodProvider({
     // A live swap at the same camera and LOD still replaces shadow casters.
     const { settings } = useFoliageDetails();
     const foliageKey = [
-        pineDetail(configuredDetailScale),
-        settings.trees ? foliageDetail(detailScale) : 0,
+        treeDetail(configuredDetailScale),
+        settings.trees ? treeDetail(detailScale, overview) : 0,
         settings.plants ? foliageDetail(detailScale) : 0,
     ].join('/');
     const lastFoliage = useRef(foliageKey);

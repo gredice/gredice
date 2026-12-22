@@ -1,4 +1,12 @@
-import { Box3, type BufferGeometry, Mesh, type Object3D, Vector3 } from 'three';
+import {
+    Box3,
+    type BufferGeometry,
+    type Camera,
+    Mesh,
+    type Object3D,
+    OrthographicCamera,
+    Vector3,
+} from 'three';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 
 import type { GameState } from '../../useGameState';
@@ -20,6 +28,12 @@ export function deferBedFocusModelLod(
 }
 
 export type ModelLodLevel = 0 | 1 | 2;
+
+// At 120 CSS pixels per tile, the 0.85-tile crown is just over 100 px
+// across. Close-ups and perspective views retain the authored detail.
+export function usesCrownOverview(camera: Camera) {
+    return camera instanceof OrthographicCamera && camera.zoom <= 120;
+}
 
 const nearPixels = 200;
 const mediumPixels = 80;

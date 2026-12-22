@@ -12,7 +12,7 @@ The GLB stores 3,731 triangles in 82,668 bytes. Wood and the selected foliage me
 
 ### Overview geometry
 
-At orthographic zoom 120 or below, the crown spans about 100 CSS pixels or less. A full maple then uses 300 crown and 299 wood triangles in both visible and shadow passes. Close views, perspective cameras and stages with exposed branches keep the original model as input to the usual detail selection. The maple still casts and receives shadows. In spring, up to 14 flowers of 16 triangles each share the visible foliage mesh. Flowers sit on vertices retained by the current index buffer, so they stay attached when the overview drops loose leaves.
+Each maple pad grows folded leaves by default. Low and constrained profiles use wider leaves and fewer tips to cover the same crown. Orthographic views at zoom 120 or below also use these lighter clusters from the first shadow pass and draw the full tree's wood with 299 triangles. The 300-triangle smooth crown is available for comparison with tree details turned off. In spring, up to 14 flowers of 16 triangles each share the foliage mesh. Each flower sits on a retained leaf so it stays attached when the camera moves.
 
 After an export, run `pnpm --filter @gredice/game exec tsx scripts/build-seasonal-maple-release.ts`. This bakes a second set of triangle indices into `seasonalMapleOverview.generated.ts` and refreshes the release manifest. The simplifier preserves all six bounding extremes per mesh and locks the lower trunk and root vertices below 0.45, under the fork. The new indices reuse the authored positions and normals. Each loaded mesh gets one cached variant, available for the first shadow pass and released with the source geometry.
 
@@ -28,7 +28,7 @@ One source registers with `AutumnSources` while mounted and enabled, and unregis
 
 Reproduce browser captures with `GREDICE_GARDEN_CT_PORT=3197 pnpm --dir apps/garden exec playwright test --config playwright.seasonal-maple.config.ts`. Add `--update-snapshots` only when intentionally reviewing new visual baselines. Review images are in `docs/seasonal-maple-2026/`. The release manifest records the model, source, overview index table and public image hashes.
 
-## 21 December 2026 spring blossom verification
+## 21 December 2026 verification with smooth crowns
 
 The dense mixed grove now runs in full spring as well as autumn. Both seasons ran twice per quality tier in local headless Chromium with SwiftShader on macOS arm64. Each run recorded 20 frames at device scale 1, including the first shadow pass. The table shows the range of spring peaks. Both tiers stayed below the current limits of 155,000 triangles and 400 draws per frame.
 

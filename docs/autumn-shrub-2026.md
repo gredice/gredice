@@ -74,8 +74,11 @@ a light snow layer.
 
 The lazy GLB is **61,884 bytes**, with eight stored meshes, four material roles
 and **3,012 stored triangles**. The renderer mounts the wood and up to one
-foliage pair. The table gives the smooth canopy cost before blossom. In
-spring each lobe adds up to four flowers when thinning and five when full.
+foliage pair. Each live lobe grows folded leaves by default, with wider blades
+at overview zoom and on constrained profiles. Sparse lobes are fallen leaves
+on the ground. The table gives the authored mesh costs with tree details
+turned off. In spring each live lobe adds up to four flowers when thinning
+and five when full.
 Each flower uses 16 triangles and shares the lobe's draw.
 
 | Stage | Rendered triangles | Base-pass draws |

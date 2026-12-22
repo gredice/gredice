@@ -28,7 +28,7 @@ import {
 import { AutumnSceneProbe } from './AutumnSceneProbe';
 
 const vegetationModels = { Tree, Bush, AutumnShrub, SeasonalMaple };
-const treeDetails = { enableGardenTreeDetailsFlag: true };
+const smoothCrowns = { enableGardenTreeDetailsFlag: false };
 
 function MovingAutumnBench({ targetX }: { targetX: number }) {
     const stack = useMemo(
@@ -55,7 +55,8 @@ function MovingAutumnBench({ targetX }: { targetX: number }) {
 export function AutumnVisualFixture({
     stage = 'midAutumn',
     vegetation = 'Tree',
-    detailedTrees = false,
+    smoothCanopies = false,
+    sceneTier = 'low',
     weatherDisabled = false,
     calendarDate,
     disabled = false,
@@ -81,7 +82,9 @@ export function AutumnVisualFixture({
     cameraHeight = 4,
 }: {
     vegetation?: keyof typeof vegetationModels;
-    detailedTrees?: boolean;
+    smoothCanopies?: boolean;
+    /** The seasonal baselines use a Low scene with independent leaf and ground budgets. */
+    sceneTier?: GameQualityTier;
     weatherDisabled?: boolean;
     stage?: keyof ReturnType<typeof getSeasonDebugDates>;
     calendarDate?: readonly [year: number, month: number, day: number];
@@ -238,8 +241,6 @@ export function AutumnVisualFixture({
     }, [stage, calendarDate, disabled, snow, rain]);
     useDisposeGameStateStore(store);
     const Foliage = vegetationModels[vegetation];
-    // The existing seasonal baselines use the smooth low-tier crowns.
-    const sceneTier = detailedTrees ? tier : 'low';
     const fixture = (
         <QueryClientProvider client={client}>
             <GameStateContext.Provider value={store}>
@@ -495,9 +496,9 @@ export function AutumnVisualFixture({
             </GameStateContext.Provider>
         </QueryClientProvider>
     );
-    if (!detailedTrees) return fixture;
+    if (!smoothCanopies) return fixture;
     return (
-        <GameFlagsContext.Provider value={treeDetails}>
+        <GameFlagsContext.Provider value={smoothCrowns}>
             {fixture}
         </GameFlagsContext.Provider>
     );

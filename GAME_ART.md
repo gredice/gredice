@@ -715,6 +715,11 @@ look. Nothing is a muted exception.
 - Seasons change hue, not brightness or saturation. Autumn is clear orange,
   red and gold. Winter is clean blue-white snow with warm accents. Spring is
   fresh light green with blossom pinks. Summer is the base palette.
+- Trees and shrubs use folded leaves by default on every quality tier.
+  Low and constrained devices use fewer, broader leaves. At orthographic
+  zoom 120 or below, every deciduous crown uses this lighter geometry from
+  its first shadow pass. Closer views on Medium and High add more blades.
+  The tree detail switch still allows a comparison with smooth models.
 - In spring, the round tree and bush carry five-petal flowers. The seasonal
   maple and autumn shrub carry smaller four-petal flowers. They open on the
   returning foliage and last until summer. Bare branches, the shrub's low
@@ -723,8 +728,9 @@ look. Nothing is a muted exception.
   each model. `scene/springBlossom.ts` places copies on the exposed surface
   of the current crown, with fewer on the smaller stages. Petals share the
   leaves' draw, satin finish, movement and shadows on every quality tier.
-  The spring tree's smooth full dome uses 320 triangles instead of 1,280
-  to leave room for up to 14 flowers of 20 triangles each.
+  The spring tree carries up to 14 flowers of 20 triangles each. Its
+  320-triangle dome defines the shape for the leaf clusters and doubles
+  as the visible crown when tree detail is explicitly disabled.
 - Wildflower clusters on grass thin out during early autumn. They are gone by
   the start of mid-autumn and return in spring.
 - In winter the round tree is bare: branches only, no crown ball, and lying

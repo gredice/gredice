@@ -92,6 +92,7 @@ export function Bush({
         >
             <mesh
                 name={`Autumn:BushCanopy:${block.id}`}
+                userData={{ canopyStage }}
                 castShadow
                 receiveShadow
                 geometry={leafGeometry}

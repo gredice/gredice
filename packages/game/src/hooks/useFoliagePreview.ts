@@ -20,13 +20,14 @@ export function usePlantDetail(feature: FoliageFeature) {
 export function useFoliagePreviewSettings(crown?: Crown) {
     const { foliagePreview: preset } = useGameFlags();
     const { settings } = useFoliageDetails();
-    const { configured, adaptive } = useModelDetailScales();
+    const { configured, adaptive, overview } = useModelDetailScales();
     return resolveFoliagePreview({
         pine: crown === 'pine',
         preset,
         trees: settings.trees,
         configured,
         adaptive,
+        overview,
     });
 }
 
@@ -48,9 +49,11 @@ export function useFoliagePreview(
     const { foliagePreview, detail } = useFoliagePreviewSettings(crown);
     const flowerTint = blossom ? tint : undefined;
     const style = detail ? foliagePreview : undefined;
+    // The sparse shrub meshes are fallen leaves resting on the ground.
+    const fallen = crown === 'shrub' && stage === 'sparse';
     const geometry = useMemo(
         () =>
-            enabled && stage !== 'bare' && (style || blossom)
+            enabled && stage !== 'bare' && !fallen && (style || blossom)
                 ? createFoliagePreview(
                       source,
                       crown,
@@ -68,6 +71,7 @@ export function useFoliagePreview(
             style,
             seed,
             stage,
+            fallen,
             enabled,
             detail,
             blossom,

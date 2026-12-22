@@ -10,6 +10,7 @@ import {
 } from 'three';
 import { useAutumnSources } from '../src/scene/AutumnSources';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import { seasonalRoles } from '../src/scene/seasonalRoles';
 import { useGameState } from '../src/useGameState';
 import { useGameGLTF } from '../src/utils/useGameGLTF';
 import {
@@ -70,8 +71,9 @@ export function SeasonalMapleProbe({
                 const foliage: {
                     name: string;
                     color: string;
-                    colors: number[];
-                    firstColor: string;
+                    pinkVertices: number;
+                    leafShades: number;
+                    greenLeaves: number;
                     triangles: number;
                     materialId: string;
                 }[] = [];
@@ -81,18 +83,27 @@ export function SeasonalMapleProbe({
                         node.material instanceof MeshStandardMaterial &&
                         node.name !== 'SeasonalMaple_Wood'
                     ) {
+                        const colors = node.geometry.getAttribute('color');
+                        const pink = new Color(
+                            seasonalRoles.blossomPink.albedo,
+                        ).getHex();
+                        const color = new Color();
+                        const shades = new Set<number>();
+                        let pinkVertices = 0;
+                        let greenLeaves = 0;
+                        for (let i = 0; i < colors.count; i++) {
+                            color.fromBufferAttribute(colors, i);
+                            if (color.getHex() === pink) pinkVertices++;
+                            if (color.g > color.r && color.g > color.b)
+                                greenLeaves++;
+                            shades.add(color.getHex());
+                        }
                         foliage.push({
                             name: node.name,
                             color: `#${node.material.color.getHexString()}`,
-                            firstColor: new Color()
-                                .fromBufferAttribute(
-                                    node.geometry.getAttribute('color'),
-                                    0,
-                                )
-                                .getHexString(),
-                            colors: Array.from(
-                                node.geometry.getAttribute('color').array,
-                            ),
+                            pinkVertices,
+                            leafShades: shades.size,
+                            greenLeaves: greenLeaves / colors.count,
                             triangles:
                                 (node.geometry.index?.count ??
                                     node.geometry.getAttribute('position')

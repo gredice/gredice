@@ -57,15 +57,15 @@ async function checkShrubs(
     expect(data.cached.gold).toBe('987f25');
     expect(data.cached.russet).toBe('944523');
     expect(data.cached.goldHasVertexColors).toBe(false);
-    // The reference bush retains a sparse crown in winter. Its white
-    // vertex-coloured sprigs give way to the branch mesh as it thins.
+    // The reference bush retains a sparse crown in winter. Exposed
+    // branches join the clustered leaves as the crown thins.
     const bushStages = stages[scenario].map((stage) =>
         stage === 'bare' ? 'sparse' : stage,
     );
     expect(bushStages).toContain(data.legacyBushStage);
     expect(data.legacyBushColors.sort()).toEqual(
         data.legacyBushStage === 'full'
-            ? ['ffffff', 'ffffff']
+            ? ['ffffff']
             : [data.cached.bushBranches, 'ffffff'],
     );
     const ownedMaterials = data.shrubs.flatMap((shrub) =>

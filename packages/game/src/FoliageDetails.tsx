@@ -15,10 +15,10 @@ export function foliageDetail(scale: number) {
     return scale > 1 ? 1 : scale >= 1 ? 0.65 : 0;
 }
 
-// Even on constrained profiles pines need a pointed, layered silhouette.
-// The sparse budget is specific to conifers, not every tree or crop.
-export function pineDetail(scale: number) {
-    return foliageDetail(scale) || 0.35;
+// A tree always has a leafy silhouette. Use a smaller set of folded
+// leaves for constrained profiles and for distant deciduous crowns.
+export function treeDetail(scale: number, overview = false) {
+    return overview ? 0.35 : foliageDetail(scale) || 0.35;
 }
 
 /**
@@ -33,6 +33,7 @@ export function resolveFoliagePreview({
     trees,
     configured,
     adaptive,
+    overview = false,
 }: {
     pine: boolean;
     preset: GameFeatureFlags['foliagePreview'];
@@ -40,6 +41,7 @@ export function resolveFoliagePreview({
     /** The detail scale of the chosen quality, and the one in use now. */
     configured: number;
     adaptive: number;
+    overview?: boolean;
 }) {
     const compared = preset === 'clusters' ? undefined : preset;
     const layered = pine && (trees || !compared);
@@ -47,14 +49,20 @@ export function resolveFoliagePreview({
         trees || layered ? 'clusters' : compared;
     return {
         foliagePreview,
-        detail: layered ? pineDetail(configured) : foliageDetail(adaptive),
+        detail: layered
+            ? treeDetail(configured)
+            : trees
+              ? treeDetail(adaptive, overview)
+              : foliageDetail(adaptive),
     };
 }
 
 export function foliageDefaults(flags: GameFeatureFlags): FoliageSettings {
     const clusters = flags.foliagePreview === 'clusters';
     return {
-        trees: flags.enableGardenTreeDetailsFlag ?? clusters,
+        trees:
+            flags.enableGardenTreeDetailsFlag ??
+            (flags.foliagePreview === undefined || clusters),
         plants: flags.enableGardenPlantDetailsFlag ?? clusters,
     };
 }

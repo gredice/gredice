@@ -43,6 +43,14 @@ function foliageColors(mesh: Mesh, material: MeshStandardMaterial) {
         .join('-');
 }
 
+// On green crowns a folded leaf starts darker at the root than along the
+// rim. The smooth mesh has one colour across its surface. Sample the first
+// blade so appended spring flowers cannot supply that contrast.
+function hasLeafShading(mesh: Mesh) {
+    const colors = mesh.geometry.getAttribute('color');
+    return colors && colors.getY(1) > colors.getY(0) * 1.5;
+}
+
 export function AutumnSceneProbe({
     onReady,
     onSprigColors,
@@ -214,6 +222,7 @@ export function AutumnSceneProbe({
                 object instanceof Mesh &&
                 object.material instanceof MeshStandardMaterial
             ) {
+                const shading = hasLeafShading(object) ? 'leafy' : 'smooth';
                 for (
                     let index = 0;
                     index <
@@ -221,7 +230,7 @@ export function AutumnSceneProbe({
                     index++
                 )
                     canopies.push(
-                        `${foliageColors(object, object.material)}:${object.geometry.attributes.position.count}`,
+                        `${foliageColors(object, object.material)}:${shading}:${object.geometry.attributes.position.count}`,
                     );
             }
             // A bare winter Tree draws only its branches, no crown
