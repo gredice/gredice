@@ -210,6 +210,25 @@ test('the measured bar stands still while its card rises, even when reduced moti
         Reflect.set(window, '__packBarTops', tops);
         const sampleFrame = () => {
             const bar = document.querySelector('[data-pack-layout-surface]');
+            // A software-rendered frame can outlast the whole rise. Hold
+            // the running animation halfway through on the first frame so
+            // the reduced-motion change below really interrupts it.
+            if (bar && tops.length === 0) {
+                for (const animation of bar.getAnimations({ subtree: true })) {
+                    if (
+                        animation instanceof CSSAnimation &&
+                        animation.playState === 'running' &&
+                        animation.animationName.includes('game-rise') &&
+                        animation.effect
+                    ) {
+                        animation.pause();
+                        animation.currentTime =
+                            Number(
+                                animation.effect.getComputedTiming().duration,
+                            ) / 2;
+                    }
+                }
+            }
             if (bar) tops.push(bar.getBoundingClientRect().top);
             if (tops.length < 90) requestAnimationFrame(sampleFrame);
         };
@@ -224,23 +243,28 @@ test('the measured bar stands still while its card rises, even when reduced moti
         name: 'Pregled rasporeda iz paketa',
     });
     await expect(region).toBeVisible();
-    // The card inside it is rising, not the measured bar itself.
-    expect(
-        await region.evaluate((element) =>
-            element
-                .getAnimations({ subtree: true })
-                .flatMap((animation) =>
-                    animation instanceof CSSAnimation &&
-                    animation.playState === 'running' &&
-                    animation.animationName.includes('game-rise') &&
-                    animation.effect instanceof KeyframeEffect
-                        ? [animation.effect.target === element ? 'bar' : 'card']
-                        : [],
-                ),
-        ),
-    ).toEqual(['card']);
+    const rising = () =>
+        region.evaluate((element) =>
+            element.getAnimations({ subtree: true }).flatMap((animation) =>
+                animation instanceof CSSAnimation &&
+                animation.animationName.includes('game-rise') &&
+                animation.effect instanceof KeyframeEffect
+                    ? [
+                          {
+                              target:
+                                  animation.effect.target === element
+                                      ? 'bar'
+                                      : 'card',
+                              state: animation.playState,
+                          },
+                      ]
+                    : [],
+            ),
+        );
+    await expect.poll(rising).toEqual([{ target: 'card', state: 'paused' }]);
     // Switched on mid-rise, reduced motion drops the card's animation.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(rising).toEqual([]);
     await settleMotion(region);
     await page.waitForTimeout(400);
     const settled = await region.evaluate(

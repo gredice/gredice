@@ -1280,6 +1280,89 @@ test('#31b a request that fails after Expand was closed from outside still says 
     expect(errors).toEqual([]);
 });
 
+test('Odustani releases Expand immediately while the bar, knob and outline leave', async ({
+    mount,
+    page,
+}) => {
+    const errors = collectPageErrors(page);
+    const backend = await installBlockOptionsBackend(page);
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await mount(<BlockOptionsFixture />);
+    await waitForBlockOptionsFixture(page, { blockId: terrainSourceId });
+    const handle = page.locator('[data-block-expand-handle]');
+    for (const reduced of [false, true]) {
+        await page.emulateMedia({
+            reducedMotion: reduced ? 'reduce' : 'no-preference',
+        });
+        await startExpand(page, terrainSourceId, terrainCorner);
+        await expect(handle).toHaveAttribute(
+            'data-block-expand-ghosts',
+            'parts',
+        );
+        const bar = region(page);
+        await settleMotion(bar);
+        // Observe the commit itself. A round trip to a busy software
+        // renderer can take longer than an entire exit.
+        const leaving = await bar
+            .getByRole('button', { name: 'Odustani' })
+            .evaluate(async (button) => {
+                if (!(button instanceof HTMLButtonElement))
+                    throw new Error('Expected Odustani');
+                const bar = button.closest('[data-block-expand-hud]');
+                const knob = document.querySelector(
+                    '[data-block-expand-handle]',
+                )?.parentElement;
+                if (!bar || !knob) throw new Error('Expected the bar and knob');
+                const probe = window.__blockOptionsProbe;
+                probe?.recordExits();
+                const animation = (element: Element) =>
+                    new Promise<string>((resolve) => {
+                        const observer = new MutationObserver(() => {
+                            if (
+                                !element.isConnected ||
+                                element.hasAttribute('inert')
+                            ) {
+                                observer.disconnect();
+                                resolve(
+                                    element.isConnected
+                                        ? getComputedStyle(element)
+                                              .animationName
+                                        : '',
+                                );
+                            }
+                        });
+                        observer.observe(document.body, {
+                            childList: true,
+                            attributes: true,
+                            subtree: true,
+                        });
+                    });
+                const names = Promise.all([animation(bar), animation(knob)]);
+                button.click();
+                return {
+                    mode: probe?.blockEditing?.mode ?? null,
+                    names: await names,
+                };
+            });
+        expect(leaving.mode).toBeNull();
+        expect(leaving.names[0]).toContain(
+            reduced ? 'game-fade-out' : 'game-rise-out',
+        );
+        if (!reduced) expect(leaving.names[1]).toContain('game-pop-out');
+        await expect(handle).toHaveCount(0);
+        await expect(page.locator('[data-block-expand-hud]')).toHaveCount(0);
+        const frames = await page.evaluate(() =>
+            window.__blockOptionsProbe?.readExits(),
+        );
+        expect(
+            frames?.outline.some((value) => value > 0 && value < 1),
+            JSON.stringify(frames),
+        ).toBe(!reduced);
+    }
+    expect(backend.writes).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
 test('#31 closing Expand from outside (the 2D view switch) closes the bar and the preview', async ({
     mount,
     page,

@@ -10,6 +10,7 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Row } from '@gredice/ui/Row';
 import { RaisedBedLabel } from '@gredice/ui/raisedBeds';
 import { Stack } from '@gredice/ui/Stack';
+import { Typography } from '@gredice/ui/Typography';
 import { Suspense } from 'react';
 import { SensorMiniChart } from '../../../components/admin/sensors/SensorMiniChart';
 import { CreateSensorModal } from './CreateSensorModal';

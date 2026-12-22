@@ -95,12 +95,24 @@ function isGenericPhotoOperationName(name: string) {
 function RaisedBedPhotoThumbnail({
     fallback,
     imageUrl,
+    inTitle = false,
 }: {
     fallback?: ReactNode;
     imageUrl: string | undefined;
+    inTitle?: boolean;
 }) {
+    const [loadedImage, setLoadedImage] = useState<string>();
+    const ready = !imageUrl || loadedImage === imageUrl;
     return (
-        <span className="relative flex size-full items-center justify-center overflow-hidden rounded-[inherit]">
+        <span
+            className={cx(
+                'relative flex size-full items-center justify-center overflow-hidden rounded-[inherit]',
+                inTitle &&
+                    'transition-opacity duration-[var(--motion-duration-enter)] ease-[var(--motion-ease-out)]',
+                inTitle && !ready && 'opacity-0',
+            )}
+            data-raised-bed-photo-ready={inTitle && ready ? true : undefined}
+        >
             {imageUrl ? (
                 <>
                     {/** biome-ignore lint/performance/noImgElement: Operation photos come from runtime data and can use external blob hosts. */}
@@ -110,6 +122,9 @@ function RaisedBedPhotoThumbnail({
                         className="size-full object-cover transition-[scale] duration-160 ease-out group-hover:scale-106 group-focus-visible:scale-106 motion-reduce:transition-none"
                         data-raised-bed-photo-media
                         loading="lazy"
+                        onLoad={
+                            inTitle ? () => setLoadedImage(imageUrl) : undefined
+                        }
                     />
                 </>
             ) : (
@@ -315,7 +330,7 @@ export function RaisedBedPhotosModal({
                 data-raised-bed-photo-trigger={triggerPlacement}
                 title={triggerLabel}
             >
-                <RaisedBedPhotoThumbnail imageUrl={latestImageUrl} />
+                <RaisedBedPhotoThumbnail inTitle imageUrl={latestImageUrl} />
             </button>
         ) : (
             // A raised socket the photos stand in, the size of the

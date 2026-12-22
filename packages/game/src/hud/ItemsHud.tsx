@@ -46,6 +46,7 @@ import {
     type RefObject,
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -1464,6 +1465,7 @@ type HudTapPlacementStart = Omit<PendingHudPlacementStart, 'cell' | 'onCancel'>;
 
 type EntityItemProps = HudItemEntity &
     HudDragOptions & {
+        pickerLayout?: ItemsHudLayout;
         /** Called as soon as the item is bought and placed with a tap. */
         onPlacementRequested?: () => void;
         /**
@@ -1491,6 +1493,7 @@ export function EntityItem({
     onHudDragStart,
     onPlacementRequested,
     onTapPlacement,
+    pickerLayout,
     pickerCloseSignal,
     pickerScrollRef,
 }: EntityItemProps) {
@@ -1560,6 +1563,16 @@ export function EntityItem({
             <div className="relative">
                 <Popper
                     open={open}
+                    // Start level with the socket and shift up only to
+                    // clear the bottom edge. A start alignment can flip
+                    // above the row and cover the title and Natrag.
+                    side={pickerLayout === 'flyout' ? 'right' : undefined}
+                    alignOffset={({ side, anchor, positioner }) =>
+                        pickerLayout === 'flyout' &&
+                        (side === 'right' || side === 'left')
+                            ? (positioner.height - anchor.height) / 2
+                            : 0
+                    }
                     // Room for the tail, which points at the socket. The
                     // edge gap stays the 8 px the phone-wide card leaves.
                     sideOffset={24}
@@ -1977,6 +1990,11 @@ function PickerItem({
     const resetSubPickerAfterCloseRef = useRef(false);
     const hudDragRestoreTimeoutRef = useRef<number | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
+    const backRef = useRef<HTMLButtonElement>(null);
+    const groupFocus = useRef<{
+        trigger: Element;
+        previousPath: HudItemPicker[];
+    } | null>(null);
     const currentLabel = activeSubPicker?.label ?? label;
     const currentImageSrc = activeSubPicker?.imageSrc ?? imageSrc;
     const currentItems = activeSubPicker?.items ?? items;
@@ -2122,8 +2140,37 @@ function PickerItem({
         [beginPendingPlacement, handleOpenChange],
     );
 
-    // A newly picked group starts at the top of its list.
+    // A keyboard press can remove its own socket, chip or Back button.
+    // Hand focus on before Base UI restores it to the whole pop-up. Keep
+    // focus on controls that survived, including the filter chips.
+    useLayoutEffect(() => {
+        const request = groupFocus.current;
+        groupFocus.current = null;
+        if (
+            !request ||
+            request.trigger.isConnected ||
+            !open ||
+            document.activeElement !== document.body
+        ) {
+            return;
+        }
+        const grid = scrollRef.current;
+        const returnTo = request.previousPath[subPickerPath.length]?.label;
+        const group = returnTo
+            ? grid?.querySelector<HTMLButtonElement>(
+                  `button[aria-label="${CSS.escape(returnTo)}"]`,
+              )
+            : null;
+        const target =
+            group ?? grid?.querySelector('button') ?? backRef.current;
+        target?.focus();
+    }, [subPickerPath, open]);
+
     const showSubPicker = (path: HudItemPicker[]) => {
+        const trigger = document.activeElement;
+        if (trigger?.matches(':focus-visible')) {
+            groupFocus.current = { trigger, previousPath: subPickerPath };
+        }
         scrollRef.current?.scrollTo({ top: 0 });
         setSubPickerPath(path);
     };
@@ -2245,6 +2292,7 @@ function PickerItem({
                         icon={
                             <Left style={medallionIconStyle} strokeWidth={3} />
                         }
+                        ref={backRef}
                         label="Natrag"
                         size="sm"
                         className={gamePopClassName}
@@ -2360,6 +2408,7 @@ function PickerItem({
                                         : undefined
                                 }
                                 pickerCloseSignal={pickerCloseController.signal}
+                                pickerLayout={layout}
                                 pickerScrollRef={scrollRef}
                             />
                         );

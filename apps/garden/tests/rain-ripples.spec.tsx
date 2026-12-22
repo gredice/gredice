@@ -214,11 +214,11 @@ test('rain and autumn layers add only one ripple draw and 96 triangles', async (
     await expect
         .poll(async () => (await sample()).wetness)
         .toBeGreaterThanOrEqual(0.995);
-    const active = await settledSample(page, sample);
+    const active = await settledSample(page, sample, 'autumn');
     expect(active.count).toBe(48);
     await fixture.update(<RainRippleFixture precipitation mounted={false} />);
     await expect.poll(async () => (await sample()).count).toBe(0);
-    const baseline = await settledSample(page, sample);
+    const baseline = await settledSample(page, sample, 'autumn');
     expect(active.calls - baseline.calls).toBe(1);
     expect(active.triangles - baseline.triangles).toBe(96);
 });
@@ -252,7 +252,7 @@ for (const surface of ['Block_Water', 'Block_Swamp_Water']) {
         await expect
             .poll(async () => (await sample()).wetness)
             .toBeGreaterThanOrEqual(0.39);
-        const active = await settledSample(page, sample);
+        const active = await settledSample(page, sample, 'water');
         expect(active.puddles).toBe(0);
         expect(active.rain).toBe(0.4);
         expect(active.wetness).toBeLessThanOrEqual(0.4);
@@ -273,7 +273,7 @@ for (const surface of ['Block_Water', 'Block_Swamp_Water']) {
         await expect.poll(async () => (await sample()).count).toBe(0);
         // Light rings are too faint to change canvas bytes at this view; the
         // stool's retired wet overlay sheen used to. Check the ring draw.
-        const baseline = await settledSample(page, sample);
+        const baseline = await settledSample(page, sample, 'water');
         expect(active.calls - baseline.calls).toBe(1);
         expect(active.triangles - baseline.triangles).toBe(32);
         for (const props of [
@@ -335,7 +335,7 @@ snapshotTest(
         await expect
             .poll(async () => (await sample()).wetness)
             .toBeGreaterThanOrEqual(0.995);
-        const active = await settledSample(page, sample);
+        const active = await settledSample(page, sample, 'mixed');
         expect(active.count).toBe(48);
         const kinds = active.surfaces.filter(
             (_: number, i: number) => i % 2 === 0,
@@ -352,7 +352,7 @@ snapshotTest(
             <RainRippleFixture mixedSurfaces mounted={false} />,
         );
         await expect.poll(async () => (await sample()).count).toBe(0);
-        const baseline = await settledSample(page, sample);
+        const baseline = await settledSample(page, sample, 'mixed');
         expect(active.calls - baseline.calls).toBe(1);
         expect(active.triangles - baseline.triangles).toBe(96);
         await fixture.update(<RainRippleFixture mixedSurfaces rain={0.4} />);

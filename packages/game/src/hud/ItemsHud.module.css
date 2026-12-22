@@ -427,8 +427,8 @@
  * Back from tap placement. The placement bars sink away over the tray
  * (`data-pending-placement-hud="leaving"`, PendingPlacementHud), and the
  * tray shows and works at once. Its card stays where it is, since the
- * sheet and the HUD's obstacles measure it. Once the bars are gone its
- * sockets pop in, in the grid's quick ripple. It is a transition from a
+ * sheet and the HUD's obstacles measure it. Its sockets start their quick
+ * ripple with the tray so its shell never sits empty. It is a transition from a
  * starting style, and it plays only on this return, never when the tray
  * first mounts (the HUD region rises it in then). The socket's own
  * transition below lists the same properties, so the pop plays to the end
@@ -450,7 +450,6 @@
          * reads `--motion-stagger-step`, which always holds the step.
          */
         transition-delay: calc(
-            var(--motion-duration-exit, 140ms) +
             var(--items-tray-index, 0) *
             var(--motion-stagger-step, 45ms) /
             3

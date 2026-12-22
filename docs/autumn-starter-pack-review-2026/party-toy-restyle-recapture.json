@@ -957,6 +957,12 @@
         "note": "Swipes scroll the item grid. A brief hold highlights an item for dragging when the grid overflows. The arrangement captures omit the picker and are unchanged."
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "d368533acf4a04958416d4fdcc82f1ef88c0af4d8711217646a074f7cea11b5b",
+        "currentSha256": "ac8ff5177ae811b020816bede66d4c0befef7210f56efec7da5a7e9e2b6b501f",
+        "note": "Pin refresh for #6393. The desktop details card opens beside its socket and keyboard focus follows group changes. The picker contents and ordering are unchanged. AutumnArrangementFixture renders the scene without the HUD."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"

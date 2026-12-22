@@ -2,16 +2,13 @@
 
 import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { gamePopEachClassName } from '../../shared-ui/game-motion';
+import { gamePopEachClassName } from './gameMotionClassNames';
 
 /**
- * A place in the close-up HUD for a piece that may come later, once its
- * data has loaded: the greenhouse suggestion and the sensors in the action
- * bar, the bed's photo in the title. A piece that is there when the HUD
- * appears arrives with it; one that joins afterwards pops in. What holds
- * the slot moves over at once (the bar re-centres, the title makes room).
+ * A slot for a piece that may join a row once its data loads. Pieces
+ * already present arrive with the row. Later arrivals pop in.
  */
-export function RaisedBedArrivalSlot({
+export function GameArrivalSlot({
     children,
     className,
 }: {
@@ -35,7 +32,7 @@ export function RaisedBedArrivalSlot({
                 popArrivals && gamePopEachClassName,
                 className,
             )}
-            data-raised-bed-arrival-slot
+            data-game-arrival-slot
             ref={ref}
         >
             {children}

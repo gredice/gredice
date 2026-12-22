@@ -137,6 +137,10 @@ pnpm --filter app test:component tests/social-integrations-overview.spec.tsx -g 
 pnpm --filter garden test:component tests/items-hud.spec.tsx -g 'phone dock'
 ```
 
+For parallel Garden runs in one checkout, give each run its own
+`GREDICE_GARDEN_CT_PORT` and Playwright `--output` directory. Garden stores
+each port's bundle under `apps/garden/playwright/.cache/<port>`.
+
 ### Garden WebGL checks
 
 `pnpm --filter garden test:webgl tests/stars-depth.spec.tsx` runs one Chromium worker without starting Next.js. Routes and block options have their own Playwright projects.

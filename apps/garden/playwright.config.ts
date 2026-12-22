@@ -18,6 +18,7 @@ import { metalArgs, webglLaunchOptions } from './playwright/webgl';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = getAppByName('garden');
+const ctPort = getComponentTestPort(app);
 const reporter: PlaywrightTestConfig['reporter'] = [
     ['list'],
     ['html', { open: 'never' }],
@@ -80,7 +81,8 @@ export const config: PlaywrightTestConfig = {
         },
         baseURL: getPlaywrightBaseUrl(app),
         trace: 'on-first-retry',
-        ctPort: getComponentTestPort(app),
+        ctPort,
+        ctCacheDir: `playwright/.cache/${ctPort}`,
         ctViteConfig: {
             // Playwright CT 1.62 bundles Vite 8, whose CJS interop turns default imports
             // of Next's CJS entry points (e.g. next/image) into module objects.

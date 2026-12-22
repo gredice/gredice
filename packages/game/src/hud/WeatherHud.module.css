@@ -202,29 +202,42 @@
 }
 
 /*
- * The graph needs a wider panel (44 rem against 26 rem). Easing the width
- * would make the pop-up re-measure and re-anchor on every frame, so its box
- * takes the new width at once and re-anchors once; what shows of it widens
- * from the old width to the new, cut by a clip that follows. The clip
- * never changes the box. Narrowing back to the other views stays instant.
+ * The chip lives on the right. Give the positioner its final width once,
+ * then grow the actual card leftwards inside that space. Its rim, corners
+ * and shadow belong to the moving edge. The outer popup keeps the shared
+ * open and close transitions.
  */
-.panel:has([data-weather-widen]) {
-    animation: weather-panel-widen var(--motion-duration-pop, 320ms)
-        var(--motion-ease-out, ease-out);
+.panel.panel {
+    --weather-narrow: min(100%, 26rem);
+
+    width: min(calc(100vw - 2rem), 44rem);
+    pointer-events: none;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.panel[data-open] > [data-weather-details] {
+    pointer-events: auto;
+}
+
+.panel > [data-weather-details]:not([data-weather-view="graph"]) {
+    width: var(--weather-narrow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .panel > [data-weather-widen] {
+        animation: weather-panel-widen var(--motion-duration-pop, 320ms)
+            var(--motion-ease-out, ease-out);
+    }
 }
 
 @keyframes weather-panel-widen {
     from {
-        clip-path: inset(0 max(0px, calc(50% - 13rem)) round 1.375rem);
+        width: var(--weather-narrow);
     }
 
     to {
-        clip-path: inset(0 0 round 1.375rem);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .panel:has([data-weather-widen]) {
-        animation: none;
+        width: 100%;
     }
 }

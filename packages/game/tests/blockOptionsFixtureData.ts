@@ -369,6 +369,9 @@ export type BlockOptionsProbeApi = BlockOptionsProbeSnapshot & {
         blockId: string,
         part?: 'anchor' | 'center' | 'top',
     ) => BlockOptionsProbePoint | null;
+    /** Record actual rendered frames only while a spec observes an exit. */
+    recordExits: () => void;
+    readExits: () => { removal: number[]; outline: number[] };
     /** Objects in the scene whose name starts with `prefix`. */
     countObjects: (prefix: string) => number;
     /**

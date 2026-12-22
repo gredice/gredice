@@ -266,7 +266,7 @@ async function stepHeightEases(content: Locator) {
         (element.parentElement?.getAnimations() ?? []).some(
             (animation) =>
                 animation instanceof CSSAnimation &&
-                animation.animationName.includes('login-step-frame-height'),
+                animation.animationName.includes('game-step-height'),
         ),
     );
 }
@@ -406,6 +406,50 @@ test('the hero fades out whole before its row folds', async ({
     for (const frame of frames) {
         if (frame.shown < 0.85) expect(frame.opacity).toBeLessThan(0.15);
     }
+});
+
+test('going back during the email step resumes from the visible height', async ({
+    mount,
+    page,
+}) => {
+    await mount(<LoginModalStory />);
+    await settleMotion(page.getByRole('dialog'));
+    const content = page.getByTestId('auth-content-transition');
+    const frame = content.locator('..');
+    const start = await frame.evaluate((node) => node.clientHeight);
+    await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+    // Hold the frame mid-fold and wait for ResizeObserver to see that frame.
+    const midway = await frame.evaluate(async (node) => {
+        const height = node
+            .getAnimations()
+            .find(
+                (animation) =>
+                    animation instanceof CSSAnimation &&
+                    animation.animationName.includes('game-step-height'),
+            );
+        if (!height?.effect) throw new Error('No step height animation');
+        height.pause();
+        const { duration, delay } = height.effect.getComputedTiming();
+        height.currentTime = (delay ?? 0) + Number(duration) / 2;
+        await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        return node.clientHeight;
+    });
+    expect(midway).toBeGreaterThan(start + 10);
+    await page
+        .getByRole('button', { name: 'Natrag na druge načine prijave' })
+        .dispatchEvent('click');
+    await expect(content).toHaveAttribute('data-auth-content', 'providers');
+    const reversed = await frame.evaluate((node) => {
+        const height = node.getAnimations()[0];
+        const shown = node.clientHeight;
+        height?.play();
+        return shown;
+    });
+    expect(reversed).toBeCloseTo(midway, 0);
+    await settleMotion(frame);
+    expect(await frame.evaluate((node) => node.clientHeight)).toBe(start);
 });
 
 test("the card takes the next step's height at once under reduced motion", async ({
