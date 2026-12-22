@@ -3,7 +3,10 @@ import type {
     PublicGardenStack,
     RenderOnlyPlants,
 } from '@gredice/game/layout-viewer';
-import type { GardenBlockGridPosition } from '@gredice/js/gardenBlocks';
+import {
+    type GardenBlockGridPosition,
+    normalizeGardenBlockRotation,
+} from '@gredice/js/gardenBlocks';
 import type { FarmCrops } from '@gredice/storage';
 import {
     type FarmLayout,
@@ -129,7 +132,9 @@ export function layoutFromGame(
         const layers = [];
         let hasPiece = false;
         for (const block of blocks) {
-            const { id, rotation, name } = block;
+            const { id, name } = block;
+            // Game counts every turn. Farm saves the equivalent orientation.
+            const rotation = normalizeGardenBlockRotation(block.rotation);
             if (hasPiece) return null;
             if (isFarmGround(name)) {
                 const layer = {

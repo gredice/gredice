@@ -1,5 +1,8 @@
 import type { FarmCrops } from '@gredice/storage';
-import { resolveFarmLayout } from '@gredice/storage/farmLayout';
+import {
+    farmLayoutSchema,
+    resolveFarmLayout,
+} from '@gredice/storage/farmLayout';
 import { expect, test } from '@playwright/experimental-ct-react';
 import {
     farmPlants,
@@ -52,6 +55,18 @@ test('the game snapshot moves the same numbered bed, including after a turn', ()
     expect(gameSnapshot(moved)).toEqual(stacks);
     to.blocks.push(block);
     expect(layoutFromGame(layout, stacks)).toBeNull();
+});
+
+test('a complete turn of a mulched farm is saveable without changing any positions', () => {
+    const scene = resolveFarmLayout([{ physicalId: '3', status: 'active' }]);
+    if (!scene) throw Error('Missing fixture');
+    const original = gameSnapshot(scene.layout);
+    const stacks = gameSnapshot(scene.layout);
+    for (const { blocks } of stacks) {
+        for (const block of blocks) block.rotation += 4;
+    }
+    const next = farmLayoutSchema.parse(layoutFromGame(scene.layout, stacks));
+    expect(gameSnapshot(next)).toEqual(original);
 });
 
 test('native sandbox placements retain variants, sign text, terrain layers and full footprints', () => {
