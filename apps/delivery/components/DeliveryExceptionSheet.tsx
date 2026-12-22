@@ -7,7 +7,7 @@ import { Chip } from '@gredice/ui/Chip';
 import { Mail, Mobile, Reset, Warning } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { Typography } from '@gredice/ui/Typography';
-import { type FormEvent, useState } from 'react';
+import { useActionState, useState } from 'react';
 import type {
     DeliveryExceptionOutcome,
     DeliveryExceptionReason,
@@ -55,7 +55,10 @@ export function DeliveryExceptionSheet({
     const [pendingMutation, setPendingMutation] =
         useState<DeliveryExceptionMutation | null>(null);
     const [terminalConfirmed, setTerminalConfirmed] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
+    const [, submitAction, submitting] = useActionState(
+        submitException,
+        undefined,
+    );
     const [validationMessage, setValidationMessage] = useState<string | null>(
         null,
     );
@@ -102,8 +105,7 @@ export function DeliveryExceptionSheet({
         );
     }
 
-    async function submitException(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function submitException() {
         if (mutationPending) return;
 
         let mutation = pendingMutation;
@@ -132,7 +134,6 @@ export function DeliveryExceptionSheet({
             setPendingMutation(mutation);
         }
 
-        setSubmitting(true);
         setValidationMessage(null);
         try {
             const result = await onSubmit(mutation);
@@ -150,8 +151,6 @@ export function DeliveryExceptionSheet({
             setValidationMessage(
                 'Promjena je možda spremljena. Provjeri vezu i pokušaj ponovno bez izmjene odabira.',
             );
-        } finally {
-            setSubmitting(false);
         }
     }
 
@@ -175,7 +174,14 @@ export function DeliveryExceptionSheet({
                 </Button>
             }
         >
-            <form className="space-y-5" onSubmit={submitException}>
+            <form
+                className="space-y-5"
+                action={submitAction}
+                onSubmit={(event) => {
+                    // A second queued action could create another operation ID.
+                    if (mutationPending) event.preventDefault();
+                }}
+            >
                 <div className="pr-8">
                     <Typography level="h3" semiBold>
                         Problem na trenutačnoj stanici
@@ -468,7 +474,10 @@ export function DeliveryExceptionSheet({
                     </div>
                 ) : null}
 
-                {validationMessage ? (
+                <span role="status" className="sr-only">
+                    {submitting ? 'Spremanje prijave problema…' : ''}
+                </span>
+                {!submitting && validationMessage ? (
                     <Alert
                         color="warning"
                         aria-live="assertive"
@@ -509,6 +518,7 @@ export function DeliveryExceptionSheet({
                                     : 'danger'
                             }
                             loading={submitting}
+                            aria-busy={submitting}
                             disabled={mutationPending}
                         >
                             {effectiveOutcome === 'deferred'

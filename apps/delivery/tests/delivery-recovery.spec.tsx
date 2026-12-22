@@ -228,34 +228,54 @@ test('retries an uncertain response with the exact immutable mutation', async ({
     mount,
     page,
 }) => {
+    const first = Promise.withResolvers<void>();
+    const retry = Promise.withResolvers<void>();
+    const submissions: number[] = [];
     await mount(
         <DeliveryExceptionSheetStory
             responseStatuses={['retryable', 'saved']}
+            waitForResponse={(sequence) => {
+                submissions.push(sequence);
+                return sequence === 0 ? first.promise : retry.promise;
+            }}
         />,
     );
     const dialog = await openExceptionDialog(page);
     await dialog.getByRole('checkbox', { name: /Rajčica Roma/ }).click();
-    await dialog
-        .getByPlaceholder(
-            'Informacije korisne dispečeru (ne prikazuju se korisniku)',
-        )
-        .fill('Portafon nije odgovorio.');
+    const note = dialog.getByLabel(/Operativna napomena/);
+    await note.fill('Portafon nije odgovorio.');
 
     const submit = dialog.getByRole('button', {
         name: 'Spremi i nastavi rutu',
     });
+    const error = dialog.getByRole('alert').filter({
+        hasText: 'Veza s poslužiteljem je prekinuta',
+    });
     await submit.click();
-    await expect(
-        dialog.getByRole('alert').filter({
-            hasText: 'Veza s poslužiteljem je prekinuta',
-        }),
-    ).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await expect(note).toBeDisabled();
+    await expect(dialog.getByRole('status')).toHaveText(
+        'Spremanje prijave problema…',
+    );
+    await dialog
+        .locator('form')
+        .evaluate((form: HTMLFormElement) => form.requestSubmit());
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    first.resolve();
+    await expect(error).toBeVisible();
+    await expect(note).toHaveValue('Portafon nije odgovorio.');
+    expect(submissions).toEqual([0]);
     const firstBody = await submissionBody(page, 0);
 
-    await submit.click();
+    await submit.press('Enter');
+    await expect(submit).toBeDisabled();
+    await expect(error).toHaveCount(0);
+    retry.resolve();
     const secondBody = await submissionBody(page, 1);
     expect(secondBody).toBe(firstBody);
     await expect(dialog).toHaveCount(0);
+    expect(submissions).toEqual([0, 1]);
 });
 
 test('keeps the draft but requires a new operation after a route conflict', async ({

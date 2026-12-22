@@ -239,3 +239,78 @@ test('opening a database leaves the other pages in view until the user expands i
     await page.getByRole('button', { name: 'Podstranice · Baza' }).click();
     await expect(record).toBeVisible();
 });
+
+test('keyboard rename keeps the draft and allows exactly one retry after a failed save', async ({
+    mount,
+    page,
+}) => {
+    const first = Promise.withResolvers<void>();
+    const retry = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    await mount(
+        <KnowledgeTree
+            embedded
+            rows={rows}
+            selected="guide"
+            base="/knowledge"
+            moveAction={async () => ({ ok: true })}
+            commands={{
+                rename: async (id, version, title) => {
+                    calls.push(`${id} ${version} ${title}`);
+                    if (calls.length === 1) {
+                        await first.promise;
+                        return {
+                            ok: false,
+                            error: 'Promjena nije spremljena.',
+                        };
+                    }
+                    await retry.promise;
+                    return { ok: true, item: { id } };
+                },
+                duplicate: async (id) => ({ ok: true, item: { id } }),
+                trash: async (id) => ({ ok: true, item: { id } }),
+            }}
+        />,
+    );
+    await page.getByRole('button', { name: 'Radnje · Priručnik' }).click();
+    await page.getByRole('menuitem', { name: 'Preimenuj' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Preimenuj' });
+    const input = dialog.getByLabel('Naziv stranice');
+    const save = dialog.getByRole('button', { name: 'Preimenuj' });
+    await expect(save).toBeDisabled();
+    await input.fill('  Novi naziv ');
+    await input.press('Enter');
+    await expect(dialog.getByRole('status')).toHaveText('Spremanje promjene…');
+    await expect(input).toBeDisabled();
+    await expect(save).toBeDisabled();
+    await expect(
+        dialog.getByRole('button', { name: 'Odustani' }),
+    ).toBeDisabled();
+    await dialog
+        .locator('form')
+        .evaluate((form: HTMLFormElement) => form.requestSubmit());
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    first.resolve();
+
+    await expect(dialog.getByRole('alert')).toHaveText(
+        'Promjena nije spremljena.',
+    );
+    await expect(input).toHaveAccessibleDescription(
+        'Promjena nije spremljena.',
+    );
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('  Novi naziv ');
+    await expect(
+        dialog.getByRole('button', { name: 'Pokušaj ponovno' }),
+    ).toBeEnabled();
+    expect(calls).toEqual(['guide 7 Novi naziv']);
+
+    await page.keyboard.press('Enter');
+    await expect(input).toBeDisabled();
+    await expect(input).toHaveAccessibleDescription('');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    retry.resolve();
+    await expect(dialog).toHaveCount(0);
+    expect(calls).toEqual(['guide 7 Novi naziv', 'guide 7 Novi naziv']);
+});

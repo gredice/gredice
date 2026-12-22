@@ -1089,6 +1089,7 @@ const app = {
                 'Get current user claims and profile fields from a verified or refreshed session token.',
         }),
         async (context) => {
+            context.header('Cache-Control', 'private, no-store');
             const selectedAccountId = getCookie(context, accountCookieName);
             const claims = await getCurrentClaims(context);
             if (!claims) {
@@ -1118,6 +1119,7 @@ const app = {
             description: 'Get last login for the current user',
         }),
         async (context) => {
+            context.header('Cache-Control', 'private, no-store');
             const refreshToken = getCookie(context, refreshTokenCookieName);
             if (!refreshToken) {
                 return context.json({ provider: null });

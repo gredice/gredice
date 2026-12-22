@@ -11,7 +11,7 @@ import { GameLocationIcon } from '@gredice/ui/GameIcons';
 import { Input } from '@gredice/ui/Input';
 import { Check, MapPin, Search, Warning } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type ReactNode, useActionState, useId, useState } from 'react';
 import { formatPrice } from '../../lib/formatPrice';
 
 type DeliveryAvailabilityResult = {
@@ -22,11 +22,9 @@ type DeliveryAvailabilityResult = {
     price: number;
 };
 
-type CheckerState =
-    | { kind: 'idle' }
-    | { kind: 'checking' }
+type CheckerFeedback =
     | { kind: 'result'; result: DeliveryAvailabilityResult }
-    | { kind: 'error'; message: string };
+    | { kind: 'error'; message: string; invalidAddress: boolean };
 
 const distanceFormatter = new Intl.NumberFormat('hr-HR', {
     maximumFractionDigits: 1,
@@ -139,29 +137,40 @@ export function DeliveryAvailabilityChecker({
     visual?: ReactNode;
 }) {
     const [address, setAddress] = useState('');
-    const [state, setState] = useState<CheckerState>({ kind: 'idle' });
+    const [edited, setEdited] = useState(false);
+    const errorId = useId();
+    const [feedback, submitAction, isPending] =
+        useActionState<CheckerFeedback | null>(checkAddress, null);
+    const current = isPending || edited ? null : feedback;
+    const error = current?.kind === 'error' ? current : null;
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function checkAddress(): Promise<CheckerFeedback> {
+        setEdited(false);
         const normalizedAddress = address.trim();
-        if (normalizedAddress.length < 5) return;
+        if (normalizedAddress.length < 5) {
+            return {
+                kind: 'error',
+                invalidAddress: true,
+                message: 'Upiši ulicu, kućni broj i grad.',
+            };
+        }
 
-        setState({ kind: 'checking' });
         try {
             const result =
                 await calculateDeliveryAvailability(normalizedAddress);
-            setState({ kind: 'result', result });
+            return { kind: 'result', result };
         } catch (error) {
             const errorCode = error instanceof Error ? error.message : '';
-            setState({
+            return {
                 kind: 'error',
+                invalidAddress: errorCode === 'address-not-found',
                 message:
                     errorCode === 'address-not-found'
                         ? 'Nismo pronašli tu adresu u Hrvatskoj. Provjeri ulicu, kućni broj i grad.'
                         : errorCode === 'rate-limited'
                           ? 'Napravio/la si previše provjera u kratkom vremenu. Pokušaj ponovno za minutu.'
                           : 'Trenutno ne možemo izračunati dostavu. Pokušaj ponovno malo kasnije.',
-            });
+            };
         }
     }
 
@@ -189,12 +198,15 @@ export function DeliveryAvailabilityChecker({
             </div>
             <div className="p-5 sm:p-8">
                 <form
+                    action={submitAction}
+                    aria-busy={isPending}
                     className="flex flex-col gap-3 sm:flex-row sm:items-end"
-                    onSubmit={handleSubmit}
                 >
                     <Input
+                        aria-describedby={error ? errorId : undefined}
+                        aria-invalid={error?.invalidAddress}
                         autoComplete="street-address"
-                        disabled={state.kind === 'checking'}
+                        disabled={isPending}
                         fullWidth
                         label="Adresa dostave"
                         maxLength={200}
@@ -202,9 +214,7 @@ export function DeliveryAvailabilityChecker({
                         name="delivery-address"
                         onChange={(event) => {
                             setAddress(event.currentTarget.value);
-                            if (state.kind !== 'idle') {
-                                setState({ kind: 'idle' });
-                            }
+                            setEdited(true);
                         }}
                         placeholder="Ulica i kućni broj, grad"
                         required
@@ -215,23 +225,32 @@ export function DeliveryAvailabilityChecker({
                     />
                     <Button
                         className="sm:shrink-0"
-                        loading={state.kind === 'checking'}
+                        loading={isPending}
                         startDecorator={<Search className="size-4" />}
                         type="submit"
                     >
-                        Izračunaj
+                        {error && !error.invalidAddress
+                            ? 'Pokušaj ponovno'
+                            : 'Izračunaj'}
                     </Button>
                 </form>
                 <p className="mt-2 text-xs text-muted-foreground">
                     Adresa se koristi samo za ovaj izračun i ne sprema se.
                     Konačna cijena potvrđuje se prilikom naručivanja dostave.
                 </p>
-                <div aria-live="polite" className="not-empty:mt-4">
-                    {state.kind === 'result' ? (
-                        <ResultAlert result={state.result} />
+                <div className="not-empty:mt-4">
+                    {isPending ? (
+                        <span role="status" className="sr-only">
+                            Provjeravam dostupnost dostave…
+                        </span>
                     ) : null}
-                    {state.kind === 'error' ? (
-                        <Alert color="danger">{state.message}</Alert>
+                    {current?.kind === 'result' ? (
+                        <ResultAlert result={current.result} />
+                    ) : null}
+                    {error ? (
+                        <Alert id={errorId} color="danger">
+                            {error.message}
+                        </Alert>
                     ) : null}
                 </div>
             </div>

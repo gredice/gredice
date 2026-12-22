@@ -119,7 +119,9 @@ test('removes an avatar, retains edits after a failed save, and retries', async 
         'Profil nije spremljen. Pokušaj ponovno.',
     );
     await expect(page.getByLabel('Ime za prikaz')).toHaveValue('Ana Horvat');
-    await expect(saveButton).toBeEnabled();
+    await expect(
+        page.getByRole('button', { name: 'Pokušaj ponovno' }),
+    ).toBeEnabled();
     await page.getByLabel('Ime za prikaz').fill('Ana Horvat ');
     await expect(page.getByRole('alert')).toHaveCount(0);
     await saveButton.click();
@@ -176,5 +178,105 @@ test('keeps the draft available when the connection fails', async ({
         'Profil nije spremljen. Pokušaj ponovno.',
     );
     await expect(page.getByLabel('Ime za prikaz')).toHaveValue('Ana Horvat');
-    await expect(saveButton).toBeEnabled();
+    await expect(
+        page.getByRole('button', { name: 'Pokušaj ponovno' }),
+    ).toBeEnabled();
+});
+
+for (const edit of [false, true]) {
+    test(`a name retry ${edit ? 'after editing' : 'without editing'} clears the old error while saving`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const retry = Promise.withResolvers<void>();
+        const submissions: string[] = [];
+        const nextName = edit ? 'Ana Kovač' : 'Ana Horvat';
+        await page.route('**/test/farm-profile', async (route) => {
+            submissions.push(route.request().postData() ?? '');
+            if (submissions.length === 1) {
+                await route.fulfill({
+                    status: 503,
+                    json: { success: false, message: 'Profil nije spremljen.' },
+                });
+                return;
+            }
+            await retry.promise;
+            await route.fulfill({
+                json: {
+                    success: true,
+                    displayName: nextName,
+                    avatarUrl: null,
+                    message: 'Profil je spremljen.',
+                },
+            });
+        });
+        await mount(<FarmProfileSettings displayName="Ana" avatarUrl={null} />);
+        const input = page.getByLabel('Ime za prikaz');
+        const avatar = page.getByRole('button', { name: 'Promijeni avatar' });
+        await input.fill('Ana Horvat');
+        await input.press('Enter');
+        await expect(page.getByRole('alert')).toHaveText(
+            'Profil nije spremljen.',
+        );
+        await expect(input).toHaveAccessibleDescription(
+            'Profil nije spremljen.',
+        );
+        await expect(input).toHaveValue('Ana Horvat');
+        await expect(avatar).toHaveAccessibleDescription('');
+        if (edit) {
+            await input.fill(nextName);
+            await expect(page.getByRole('alert')).toHaveCount(0);
+            await input.press('Enter');
+        } else {
+            await page
+                .getByRole('button', { name: 'Pokušaj ponovno' })
+                .press('Enter');
+        }
+        await expect(input).toBeDisabled();
+        await expect(avatar).toBeDisabled();
+        await expect(page.locator('form')).toHaveAttribute('aria-busy', 'true');
+        await expect(page.locator('[aria-live="polite"]')).toHaveText(
+            'Spremanje profila…',
+        );
+        await expect(input).toHaveAccessibleDescription('');
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        await page
+            .locator('form')
+            .evaluate((form: HTMLFormElement) => form.requestSubmit());
+        retry.resolve();
+        await expect(page.getByRole('status')).toHaveText(
+            'Profil je spremljen.',
+        );
+        await expect(input).toHaveValue(nextName);
+        expect(submissions).toHaveLength(2);
+        expect(submissions[0]).toContain('Ana Horvat');
+        expect(submissions[1]).toContain(nextName);
+    });
+}
+
+test('avatar validation describes the avatar control even when the name changed', async ({
+    mount,
+    page,
+}) => {
+    await page.route('**/test/farm-profile', (route) =>
+        route.fulfill({
+            json: {
+                success: false,
+                field: 'avatarUrl',
+                message: 'Odaberi valjan avatar.',
+            },
+        }),
+    );
+    await mount(
+        <FarmProfileSettings displayName="Ana" avatarUrl={farmerAvatar} />,
+    );
+    const avatar = page.getByRole('button', { name: 'Promijeni avatar' });
+    const input = page.getByLabel('Ime za prikaz');
+    await input.fill('Ana Horvat');
+    await avatar.click();
+    await page.getByRole('button', { name: 'Prazno' }).click();
+    await page.getByRole('button', { name: 'Spremi profil' }).click();
+    await expect(avatar).toHaveAccessibleDescription('Odaberi valjan avatar.');
+    await expect(input).toHaveAccessibleDescription('');
 });

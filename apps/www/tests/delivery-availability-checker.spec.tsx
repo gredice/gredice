@@ -78,23 +78,75 @@ test('reports addresses beyond the delivery area', async ({ mount, page }) => {
     await expect(result).toContainText('Dostavljamo do 100 km');
 });
 
-test('explains when address checking is temporarily unavailable', async ({
+test('preserves the address and announces a keyboard retry after an outage', async ({
     mount,
     page,
 }) => {
-    await page.route('**/api/public/delivery-quote', (route) =>
-        route.fulfill({
-            status: 503,
-            json: { error: 'Delivery lookup unavailable.' },
-        }),
-    );
+    const retry = Promise.withResolvers<void>();
+    const addresses: unknown[] = [];
+    await page.route('**/api/public/delivery-quote', async (route) => {
+        addresses.push(route.request().postDataJSON());
+        if (addresses.length === 1) {
+            return route.fulfill({ status: 503, json: {} });
+        }
+        await retry.promise;
+        await route.fulfill({
+            json: {
+                distanceKilometres: 5,
+                formattedAddress: 'Testna ulica 1, Zagreb, Hrvatska',
+                isAvailable: true,
+                isFree: true,
+                price: 0,
+            },
+        });
+    });
     await mount(<DeliveryAvailabilityChecker />);
-    await page.getByLabel('Adresa dostave').fill('Testna ulica 1, Zagreb');
-    await page.getByRole('button', { name: 'Izračunaj' }).click();
+    const address = 'Testna ulica 1, Zagreb';
+    const input = page.getByLabel('Adresa dostave');
+    const alert = page.getByRole('alert');
+    await input.fill(address);
+    await input.press('Enter');
 
-    await expect(page.getByRole('alert')).toContainText(
-        'Trenutno ne možemo izračunati dostavu',
+    await expect(alert).toContainText('Trenutno ne možemo izračunati dostavu');
+    await expect(input).toHaveValue(address);
+    await expect(input).toHaveAccessibleDescription(/Trenutno ne možemo/);
+    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    await page.getByRole('button', { name: 'Pokušaj ponovno' }).press('Enter');
+    try {
+        await expect(page.getByRole('status')).toContainText('Provjeravam');
+        await expect(page.locator('form')).toHaveAttribute('aria-busy', 'true');
+        await expect(input).toBeDisabled();
+        await expect(page.getByRole('button')).toBeDisabled();
+        await expect(alert).toHaveCount(0);
+        await expect(input).toHaveAccessibleDescription('');
+    } finally {
+        retry.resolve();
+    }
+
+    await expect(alert).toContainText('Dostava je dostupna i besplatna.');
+    await expect(input).toBeEnabled();
+    await expect(input).toHaveValue(address);
+    expect(addresses).toEqual([{ address }, { address }]);
+});
+
+test('asks for a usable address before requesting a quote', async ({
+    mount,
+    page,
+}) => {
+    let requests = 0;
+    await page.route('**/api/public/delivery-quote', (route) => {
+        requests++;
+        return route.abort();
+    });
+    await mount(<DeliveryAvailabilityChecker />);
+    const input = page.getByLabel('Adresa dostave');
+    await input.fill('   1   ');
+    await input.press('Enter');
+    await expect(input).toHaveAccessibleDescription(
+        'Upiši ulicu, kućni broj i grad.',
     );
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(requests).toBe(0);
 });
 
 test('asks the user to correct an unknown Croatian address', async ({
@@ -114,4 +166,11 @@ test('asks the user to correct an unknown Croatian address', async ({
     await expect(page.getByRole('alert')).toContainText(
         'Nismo pronašli tu adresu u Hrvatskoj',
     );
+    const input = page.getByLabel('Adresa dostave');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(input).toHaveAccessibleDescription(/Nismo pronašli/);
+    await input.fill('Testna ulica 1, Zagreb');
+    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(input).toHaveAccessibleDescription('');
+    await expect(page.getByRole('alert')).toHaveCount(0);
 });

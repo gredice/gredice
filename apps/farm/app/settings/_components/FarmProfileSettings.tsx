@@ -6,7 +6,7 @@ import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
-import { useActionState, useState } from 'react';
+import { useActionState, useId, useState } from 'react';
 import {
     type FarmProfileActionState,
     updateFarmProfile,
@@ -19,6 +19,7 @@ export function FarmProfileSettings({
     displayName: string;
     avatarUrl: string | null;
 }) {
+    const errorId = useId();
     const [displayName, setDisplayName] = useState(initialDisplayName);
     const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl);
     // A failed result describes the submitted draft, so hide it once edited.
@@ -41,17 +42,37 @@ export function FarmProfileSettings({
         ? state.displayName
         : initialDisplayName;
     const savedAvatarUrl = state?.success ? state.avatarUrl : initialAvatarUrl;
-    const hasChanges =
-        displayName.trim() !== savedDisplayName || avatarUrl !== savedAvatarUrl;
-    const showResult = state?.success ? !hasChanges : !isDraftEditedSinceSubmit;
+    const nameChanged = displayName.trim() !== savedDisplayName;
+    const avatarChanged = avatarUrl !== savedAvatarUrl;
+    const hasChanges = nameChanged || avatarChanged;
+    const canSubmit = !isPending && hasChanges && !!displayName.trim();
+    const showResult =
+        !isPending &&
+        (state?.success ? !hasChanges : !isDraftEditedSinceSubmit);
+    const failure = showResult && state?.success === false ? state : null;
+    // A general save failure only describes a single field for a single edit.
+    const failedField = failure
+        ? (failure.field ??
+          (nameChanged && !avatarChanged
+              ? 'displayName'
+              : avatarChanged && !nameChanged
+                ? 'avatarUrl'
+                : null))
+        : null;
 
     return (
         <section className="min-w-0 space-y-3">
             <h2 className="farm-section-title">Profil</h2>
+            <span className="sr-only" aria-live="polite">
+                {isPending ? 'Spremanje profila…' : ''}
+            </span>
             <form
                 className="farm-panel p-4"
                 action={formAction}
-                onSubmit={() => setIsDraftEditedSinceSubmit(false)}
+                onSubmit={(event) => {
+                    if (!canSubmit) event.preventDefault();
+                    else setIsDraftEditedSinceSubmit(false);
+                }}
                 aria-busy={isPending}
             >
                 <Stack spacing={3}>
@@ -79,6 +100,11 @@ export function FarmProfileSettings({
                                     size="lg"
                                     className="rounded-xl"
                                     type="button"
+                                    aria-describedby={
+                                        failedField === 'avatarUrl'
+                                            ? errorId
+                                            : undefined
+                                    }
                                     variant="outlined"
                                     disabled={isPending}
                                 >
@@ -91,6 +117,11 @@ export function FarmProfileSettings({
                                 label="Ime za prikaz"
                                 className="min-h-11 rounded-xl bg-card [&_input]:text-base"
                                 name="displayName"
+                                aria-describedby={
+                                    failedField === 'displayName'
+                                        ? errorId
+                                        : undefined
+                                }
                                 autoComplete="nickname"
                                 value={displayName}
                                 onChange={(event) => {
@@ -108,15 +139,14 @@ export function FarmProfileSettings({
                             className="w-full rounded-xl"
                             type="submit"
                             loading={isPending}
-                            disabled={
-                                isPending || !hasChanges || !displayName.trim()
-                            }
+                            disabled={!canSubmit}
                         >
-                            Spremi profil
+                            {failure ? 'Pokušaj ponovno' : 'Spremi profil'}
                         </Button>
                     </div>
                     {state?.message && showResult && (
                         <Alert
+                            id={failure ? errorId : undefined}
                             color={state.success ? 'success' : 'danger'}
                             role={state.success ? 'status' : 'alert'}
                         >

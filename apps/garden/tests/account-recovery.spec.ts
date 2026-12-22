@@ -9,6 +9,7 @@ type RecoveryApiBehavior = {
     abort?: boolean;
     endpoint: string;
     status: number;
+    waitForResponse?: () => Promise<void>;
 };
 
 async function mockRecoveryApi(page: Page, behavior: RecoveryApiBehavior) {
@@ -28,6 +29,7 @@ async function mockRecoveryApi(page: Page, behavior: RecoveryApiBehavior) {
 
         if (pathname.endsWith(behavior.endpoint)) {
             requests.push(route.request().postDataJSON());
+            await behavior.waitForResponse?.();
             if (behavior.abort) {
                 await route.abort('failed');
                 return;
@@ -125,7 +127,7 @@ test.describe('Garden account recovery', () => {
         await resendButton.click();
 
         await expect(
-            page.getByText(errorMessages.verificationEmail),
+            page.getByText(errorMessages.verificationEmail, { exact: true }),
         ).toBeVisible();
         await expect(page.getByText(rawUpstreamError)).toHaveCount(0);
         await expect(page).toHaveURL(/\/prijava\/potvrda-emaila\/posalji/u);
@@ -151,7 +153,7 @@ test.describe('Garden account recovery', () => {
         await resendButton.click();
 
         await expect(
-            page.getByText(errorMessages.verificationEmail),
+            page.getByText(errorMessages.verificationEmail, { exact: true }),
         ).toBeVisible();
         await expect(resendButton).toBeEnabled();
     });
@@ -196,10 +198,11 @@ test.describe('Garden account recovery', () => {
     test('shows a bounded password recovery error without leaking response details', async ({
         page,
     }) => {
-        await mockRecoveryApi(page, {
+        const behavior: RecoveryApiBehavior = {
             endpoint: passwordResetEndpoint,
             status: 404,
-        });
+        };
+        const requests = await mockRecoveryApi(page, behavior);
 
         await page.goto(
             '/prijava/zaboravljena-zaporka?email=farmer%40example.com',
@@ -218,5 +221,73 @@ test.describe('Garden account recovery', () => {
         await expect(page).toHaveURL(/\/prijava\/zaboravljena-zaporka/u);
         await expect(submitButton).toBeEnabled();
         await expectNoHorizontalOverflow(page);
+        const email = page.getByLabel('Email');
+        await expect(email).toHaveAccessibleDescription(
+            errorMessages.forgotPasswordEmail,
+        );
+        await expect(email).toHaveValue('farmer@example.com');
+
+        const retry = Promise.withResolvers<void>();
+        behavior.status = 200;
+        behavior.waitForResponse = () => retry.promise;
+        await email.press('Enter');
+        await expect(email).toBeDisabled();
+        await expect(
+            page.getByRole('button', { name: /Slanje emaila/ }),
+        ).toBeDisabled();
+        await expect(page.locator('form').getByRole('alert')).toHaveCount(0);
+        retry.resolve();
+        await expect(page).toHaveURL('/prijava/zaboravljena-zaporka/poslano');
+        expect(requests).toEqual([
+            { email: 'farmer@example.com' },
+            { email: 'farmer@example.com' },
+        ]);
+    });
+
+    test('validates matching passwords and recovers from transport failures', async ({
+        page,
+    }) => {
+        const behavior: RecoveryApiBehavior = {
+            endpoint: '/api/auth/change-password',
+            abort: true,
+            status: 200,
+        };
+        const requests = await mockRecoveryApi(page, behavior);
+        await page.goto('/prijava/promjena-zaporke?token=fixture');
+        const password = page.getByLabel('Nova zaporka');
+        const confirmation = page.getByLabel('Potvrda nove zaporke');
+        const save = page.getByRole('button', { name: 'Spremi' });
+        const alert = page.locator('form').getByRole('alert');
+        await password.fill('example one');
+        await confirmation.fill('example two');
+        await save.click();
+        await expect(alert).toHaveText(errorMessages.passwordsDontMatch);
+        await expect(confirmation).toHaveAccessibleDescription(
+            errorMessages.passwordsDontMatch,
+        );
+        expect(requests).toHaveLength(0);
+
+        await confirmation.fill('example one');
+        await expect(alert).toHaveCount(0);
+        await save.click();
+        await expect(alert).toHaveText(errorMessages.changePassword);
+        await expect(password).toHaveValue('example one');
+        await expect(confirmation).toHaveValue('example one');
+        const retry = Promise.withResolvers<void>();
+        behavior.abort = false;
+        behavior.waitForResponse = () => retry.promise;
+        await confirmation.press('Enter');
+        await expect(password).toBeDisabled();
+        await expect(confirmation).toBeDisabled();
+        await expect(
+            page.getByRole('button', { name: /Spremanje zaporke/ }),
+        ).toBeDisabled();
+        await expect(alert).toHaveCount(0);
+        retry.resolve();
+        await expect(page).toHaveURL('/prijava/promjena-zaporke/uspijeh');
+        expect(requests).toEqual([
+            { password: 'example one', token: 'fixture' },
+            { password: 'example one', token: 'fixture' },
+        ]);
     });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useActionState, useId, useMemo, useState } from 'react';
 
 export type McpConsoleRequest = {
     key: string;
@@ -38,9 +38,12 @@ export function McpTestConsole({
     );
     const [bearerToken, setBearerToken] = useState('');
     const [accountId, setAccountId] = useState('');
-    const [result, setResult] = useState<ConsoleResult | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [isRunning, setIsRunning] = useState(false);
+    const errorId = useId();
+    const [edited, setEdited] = useState(false);
+    const [outcome, run, isRunning] = useActionState(runRequest, null);
+    const current = isRunning || edited ? null : outcome;
+    const result = current?.result;
+    const error = current?.error;
 
     const selectedRequest = useMemo(
         () =>
@@ -52,21 +55,24 @@ export function McpTestConsole({
     function selectRequest(request: McpConsoleRequest) {
         setSelectedKey(request.key);
         setRequestBody(formatJson(request.payload));
-        setError(null);
-        setResult(null);
+        setEdited(true);
     }
 
     async function runRequest() {
-        setIsRunning(true);
-        setError(null);
-        setResult(null);
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(requestBody);
+        } catch {
+            return { error: 'Enter valid JSON.', invalidBody: true };
+        }
+        if (!isJsonObject(parsed)) {
+            return {
+                error: 'Request body must be a JSON object.',
+                invalidBody: true,
+            };
+        }
 
         try {
-            const parsed: unknown = JSON.parse(requestBody);
-            if (!isJsonObject(parsed)) {
-                throw new Error('Request body must be a JSON object.');
-            }
-
             const headers = new Headers();
             headers.set('content-type', 'application/json');
 
@@ -98,21 +104,23 @@ export function McpTestConsole({
                 }
             }
 
-            setResult({
+            const result: ConsoleResult = {
                 status: response.status,
                 statusText: response.statusText,
                 authenticateHeader: response.headers.get('www-authenticate'),
                 body,
                 elapsedMs,
-            });
-        } catch (requestError) {
-            setError(
-                requestError instanceof Error
-                    ? requestError.message
-                    : 'Request failed.',
-            );
-        } finally {
-            setIsRunning(false);
+            };
+            return {
+                result,
+                error: response.ok
+                    ? null
+                    : `Request failed (HTTP ${response.status}).`,
+            };
+        } catch {
+            return {
+                error: 'No response received. Check your connection and retry.',
+            };
         }
     }
 
@@ -128,6 +136,7 @@ export function McpTestConsole({
                                     : 'border-border bg-background hover:bg-secondary'
                             }`}
                             key={request.key}
+                            disabled={isRunning}
                             onClick={() => selectRequest(request)}
                             type="button"
                         >
@@ -148,11 +157,15 @@ export function McpTestConsole({
             </div>
 
             <div className="rounded-md border border-border bg-card p-4">
-                <div className="grid gap-3 md:grid-cols-2">
+                <div
+                    className="grid gap-3 md:grid-cols-2"
+                    onChange={() => setEdited(true)}
+                >
                     <label className="grid gap-1 text-sm font-medium">
                         Bearer token
                         <input
                             autoComplete="off"
+                            disabled={isRunning}
                             className="rounded-md border border-input bg-background px-3 py-2 font-mono text-sm font-normal outline-hidden focus:ring-2 focus:ring-ring"
                             onChange={(event) =>
                                 setBearerToken(event.currentTarget.value)
@@ -166,6 +179,7 @@ export function McpTestConsole({
                         Account ID
                         <input
                             autoComplete="off"
+                            disabled={isRunning}
                             className="rounded-md border border-input bg-background px-3 py-2 font-mono text-sm font-normal outline-hidden focus:ring-2 focus:ring-ring"
                             onChange={(event) =>
                                 setAccountId(event.currentTarget.value)
@@ -177,7 +191,16 @@ export function McpTestConsole({
                     </label>
                 </div>
 
-                <div className="mt-4 grid gap-2">
+                <form
+                    action={run}
+                    aria-busy={isRunning}
+                    aria-label="Run MCP request"
+                    className="mt-4 grid gap-2"
+                    onSubmit={(event) => {
+                        if (isRunning) event.preventDefault();
+                        else setEdited(false);
+                    }}
+                >
                     <div className="flex items-center justify-between gap-3">
                         <div>
                             <h2 className="text-base font-semibold">
@@ -192,24 +215,40 @@ export function McpTestConsole({
                         <button
                             className="rounded-md bg-primary px-3 py-2 text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                             disabled={isRunning}
-                            onClick={runRequest}
-                            type="button"
+                            type="submit"
                         >
-                            {isRunning ? 'Running' : 'Run'}
+                            {isRunning ? 'Running' : error ? 'Retry' : 'Run'}
                         </button>
                     </div>
                     <textarea
-                        className="min-h-[260px] resize-y rounded-md border border-input bg-background p-3 font-mono text-sm outline-hidden focus:ring-2 focus:ring-ring"
-                        onChange={(event) =>
-                            setRequestBody(event.currentTarget.value)
+                        aria-label="JSON request body"
+                        aria-invalid={current?.invalidBody || undefined}
+                        aria-describedby={
+                            current?.invalidBody ? errorId : undefined
                         }
+                        disabled={isRunning}
+                        className="min-h-[260px] resize-y rounded-md border border-input bg-background p-3 font-mono text-sm outline-hidden focus:ring-2 focus:ring-ring"
+                        onChange={(event) => {
+                            setEdited(true);
+                            setRequestBody(event.currentTarget.value);
+                        }}
                         spellCheck={false}
                         value={requestBody}
                     />
-                </div>
-
+                </form>
+                <span className="sr-only" role="status">
+                    {isRunning
+                        ? 'Running request'
+                        : result && !error
+                          ? `Received HTTP ${result.status}`
+                          : null}
+                </span>
                 {error ? (
-                    <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100">
+                    <div
+                        id={errorId}
+                        role="alert"
+                        className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"
+                    >
                         {error}
                     </div>
                 ) : null}

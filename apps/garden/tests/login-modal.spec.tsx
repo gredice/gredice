@@ -565,6 +565,44 @@ test('preserves login submission and error feedback', async ({
     ]);
 });
 
+test('allows an email login retry after a network error', async ({
+    mount,
+    page,
+}) => {
+    const retry = Promise.withResolvers<void>();
+    let attempts = 0;
+    await page.route('**/api/auth/login', async (route) => {
+        attempts++;
+        if (attempts === 1) return route.abort('failed');
+        await retry.promise;
+        await fulfillJson(route, {
+            body: { errorCode: 'invalid_credentials', leftAttempts: 2 },
+            status: 401,
+        });
+    });
+    await mount(<LoginModalStory />);
+    await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+    const email = page.getByLabel('Email');
+    const password = page.getByLabel('Zaporka');
+    const submit = page.getByRole('button', { name: /Prijava/ });
+    const alert = page.getByRole('tabpanel').getByRole('alert');
+    await email.fill('vrtlar@example.com');
+    await password.fill('pogresna-zaporka');
+    await submit.click();
+    await expect(alert).toContainText('Prijava nije uspjela. Pokušaj ponovno.');
+    await expect(submit).toBeEnabled();
+    await expect(password).toHaveValue('pogresna-zaporka');
+
+    await password.press('Enter');
+    await expect(submit).toBeDisabled();
+    await expect(email).toBeDisabled();
+    await expect(password).toBeDisabled();
+    await expect(alert).toHaveCount(0);
+    retry.resolve();
+    await expect(alert).toContainText('Preostalo pokušaja: 2.');
+    expect(attempts).toBe(2);
+});
+
 test('preserves registration submission and error feedback', async ({
     mount,
     page,
