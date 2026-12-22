@@ -21,11 +21,18 @@ packageExtensions:
 overrides:
   # The accessibility suites use the legacy CT runner; align Axe's broad core peer with it.
   '@axe-core/playwright>playwright-core': '1.62.1'
+  # node-gyp 13 handles tar 8's streaming API when downloading Electron headers.
+  '@electron/rebuild@4.2.1>node-gyp': '13.2.0'
+  'app-builder-lib@26.18.0>tar': '8.1.12'
+  # Electron's packaging tools still request plist 3. Use the desktop app's version.
+  'plist@3': '5.1.2'
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
   '@hono/node-server': '2.1.11'
   # Storage and its Drizzle consumers must share Neon's peer version to keep SQL types compatible.
   '@neondatabase/serverless': '1.2.2'
+  # Earlier CLI config releases bundle Zod 4.1.11 in addition to declaring it.
+  '@vercel/cli-config@<0.4.0': '0.4.0'
   # Next's unused experimental test-mode peer splits nominal NextRequest types when test runners differ.
   'next>@playwright/test': '-'
   '@xmldom/xmldom': '0.9.12'
@@ -46,8 +53,6 @@ patchedDependencies:
   'web-push@4.0.0': patches/web-push@4.0.0.patch
   # xml-crypto still uses xmldom's old parser API; remove after upstream supports 0.9.
   xml-crypto@6.4.0: patches/xml-crypto@6.4.0.patch
-  # Electron's plist 3.x parser also omits the MIME type required by xmldom 0.9.
-  plist@3.1.0: patches/plist@3.1.0.patch
   # Drei 11 imports detect-gpu as ESM, including in Node.
   detect-gpu@5.0.70: patches/detect-gpu@5.0.70.patch
 minimumReleaseAgeExclude:
