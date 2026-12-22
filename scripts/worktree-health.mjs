@@ -15,6 +15,7 @@ import {
   getWorktreeProxyHttpsPort,
   getWorktreeSlug,
 } from './app-registry.ts';
+import { isSupportedNode, minimumNode } from './node-version.mjs';
 
 const mode = process.argv[2] === 'setup' ? 'setup' : 'doctor';
 const rootDir = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -96,8 +97,7 @@ function readConfiguredPnpm() {
 }
 
 function checkNode() {
-  const major = Number(process.versions.node.split('.')[0]);
-  addCheck('Node.js 26.x', true, major === 26, `Detected ${process.versions.node}.`, 'Install Node.js 26.x and retry.');
+  addCheck(`Node.js ^${minimumNode}`, true, isSupportedNode(process.versions.node), `Detected ${process.versions.node}.`, 'Run nvm install and nvm use in the repository root.');
 }
 
 function checkPnpm() {

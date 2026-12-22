@@ -35,6 +35,8 @@ overrides:
   'openapi-typescript@7.13.0>typescript': '-'
   'postcss': '8.5.34'
   'qs': '6.17.1'
+  # socket.io-adapter 2.5.8 pins ws to the affected 8.21.x line.
+  'socket.io-adapter@2.5.8>ws': '8.23.1'
   # Keep a single React runtime across workspace packages.
   'react': '19.3.1'
   'react-dom': '19.3.1'

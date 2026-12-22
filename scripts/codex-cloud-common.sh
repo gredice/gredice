@@ -5,8 +5,8 @@
 
 GREDICE_CODEX_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GREDICE_REPO_ROOT="$(cd "${GREDICE_CODEX_SCRIPT_DIR}/.." && pwd)"
-GREDICE_CODEX_REQUIRED_NODE_MAJOR="${GREDICE_CODEX_REQUIRED_NODE_MAJOR:-26}"
-GREDICE_CODEX_NODE_VERSION="${GREDICE_CODEX_NODE_VERSION:-${GREDICE_CODEX_REQUIRED_NODE_MAJOR}}"
+GREDICE_CODEX_MINIMUM_NODE="$(<"${GREDICE_REPO_ROOT}/.nvmrc")"
+GREDICE_CODEX_NODE_VERSION="${GREDICE_CODEX_NODE_VERSION:-${GREDICE_CODEX_MINIMUM_NODE}}"
 GREDICE_CODEX_CACHE_DIR="${GREDICE_CODEX_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/gredice-codex}"
 
 codex_log() {
@@ -18,15 +18,9 @@ codex_die() {
   exit 1
 }
 
-codex_node_major() {
-  command -v node >/dev/null 2>&1 || return 1
-  node -p "process.versions.node.split('.')[0]" 2>/dev/null
-}
-
 codex_node_is_supported() {
-  local major
-  major="$(codex_node_major || true)"
-  [[ "${major}" =~ ^[0-9]+$ ]] && (( major == GREDICE_CODEX_REQUIRED_NODE_MAJOR ))
+  command -v node >/dev/null 2>&1 || return 1
+  node "${GREDICE_CODEX_SCRIPT_DIR}/node-version.mjs" 2>/dev/null
 }
 
 codex_load_nvm() {
@@ -229,7 +223,7 @@ codex_ensure_node() {
     detected="$(node --version)"
   fi
 
-  codex_log "Node.js ${GREDICE_CODEX_REQUIRED_NODE_MAJOR}.x is required; detected ${detected}."
+  codex_log "Node.js ^${GREDICE_CODEX_MINIMUM_NODE} is required; detected ${detected}."
   codex_try_nvm_node && return
   codex_try_fnm_node && return
   codex_try_mise_node && return
