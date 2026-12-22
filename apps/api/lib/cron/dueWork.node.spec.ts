@@ -146,29 +146,70 @@ test('projection failure or raced CAS keeps committed worker responses successfu
     assert.equal(raced.status, 200);
 });
 
-test('disabled rollout workers do not query a due projection; maintenance can force a scan', async () => {
+test('disabled workers keep their response and skip empty acknowledgements until the next UTC hour', async (t) => {
+    const records = attribution(t);
     const f = fixture();
-    await runDueWork(
-        'delivery-lifecycle-emails',
-        f.run,
-        { enabled: false },
-        f.deps,
+    const job = 'delivery-lifecycle-emails';
+    const poll = () => runDueWork(job, f.run, { enabled: false }, f.deps);
+    f.now.setUTCMinutes(59, 59, 999);
+    const response = await poll();
+    assert.deepEqual(await response.json(), { success: true });
+    assert.deepEqual(f.calls, { read: 1, run: 1, next: 0, acknowledge: 0 });
+    assert.equal(records[0]?.reason, 'disabled');
+    assert.equal(records[0]?.acknowledgement, 'not-attempted');
+
+    f.now.setTime(f.now.getTime() + 1);
+    await poll();
+    assert.deepEqual(f.calls, { read: 2, run: 2, next: 0, acknowledge: 1 });
+    assert.deepEqual(f.acknowledgements, [[job, 9, null, f.now]]);
+});
+
+test('disabled workers still acknowledge hints, forced checks and clock skew without querying PostgreSQL', async () => {
+    const job = 'delivery-lifecycle-reconciliation';
+    const f = fixture();
+    for (const { dueAt, force, checkedAt } of [
+        { dueAt: f.now.getTime() },
+        { dueAt: f.retryAt.getTime() },
+        { force: true },
+        { checkedAt: f.now.getTime() + 1 },
+    ]) {
+        f.signal.dueAt = dueAt ?? null;
+        f.signal.checkedAt = checkedAt ?? f.now.getTime();
+        await runDueWork(job, f.run, { enabled: false, force }, f.deps);
+        assert.deepEqual(f.acknowledgements.shift(), [job, 9, null, f.now]);
+    }
+    assert.deepEqual(f.calls, { read: 4, run: 4, next: 0, acknowledge: 4 });
+});
+
+test('disabled workers preserve missing signals and leave failed deliveries unacknowledged', async () => {
+    const f = fixture();
+    const job = 'delivery-lifecycle-emails';
+    const options = { enabled: false };
+    const response = await runDueWork(job, f.run, options, {
+        ...f.deps,
+        read: async () => null,
+    });
+    assert.deepEqual(await response.json(), { success: true });
+
+    f.signal.dueAt = f.now.getTime();
+    const failed = Response.json({ success: false }, { status: 503 });
+    assert.equal(
+        await runDueWork(job, async () => failed, options, f.deps),
+        failed,
     );
-    assert.equal(f.calls.run, 1);
     assert.equal(f.calls.next, 0);
-    assert.deepEqual(f.acknowledgements[0], [
-        'delivery-lifecycle-emails',
-        9,
-        null,
-        f.now,
-    ]);
+    assert.equal(f.calls.acknowledge, 0);
+});
+
+test('maintenance can force a scan with an empty hint', async () => {
+    const f = fixture();
     await runDueWork(
         'stripe-checkout-orphan-recovery',
         f.run,
         { force: true },
         f.deps,
     );
-    assert.equal(f.calls.run, 2);
+    assert.equal(f.calls.run, 1);
     assert.equal(f.calls.next, 1);
 });
 

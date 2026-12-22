@@ -201,7 +201,7 @@ export async function runDueWork(
             attribution.thrownPhase = 'response';
             throw error;
         }
-        attribution.success =
+        const success =
             response.ok &&
             !(
                 typeof body === 'object' &&
@@ -209,12 +209,17 @@ export async function runDueWork(
                 'success' in body &&
                 body.success === false
             );
+        attribution.success = success;
+        if (!success) return response;
+
+        // A disabled worker clears hints and records the first check each UTC
+        // hour. Rewriting an already empty signal would only move checkedAt.
         if (
-            !response.ok ||
-            (typeof body === 'object' &&
-                body !== null &&
-                'success' in body &&
-                body.success === false)
+            options.enabled === false &&
+            !options.force &&
+            signal?.dueAt === null &&
+            !recoveryDue &&
+            signal.checkedAt <= now.getTime()
         )
             return response;
 

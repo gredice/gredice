@@ -137,6 +137,11 @@ Each worker reads up to 50 oldest deliveries per batch, starts no more than 40
 batches (2,000 records) and checks its 40-second time budget before each batch.
 Empty or leased queues return before exchanging an Azure token. A 60-second
 lease coordinates workers. Acknowledge only after Azure commits the batch.
+The worker loads the ordered payloads in one Redis hash read. A missing
+payload fails the whole read. After checking lease ownership, the acknowledgement
+refreshes each replay marker before removing the batch from the pending hash
+and sorted set. If a marker write fails, the whole batch remains available for
+retry and Azure deduplicates the committed deliveries.
 
 Buffered admission also updates Redis counts for recent allowlisted type/minute
 buckets. Separate seven-day delivery markers prevent a retry from adding the
