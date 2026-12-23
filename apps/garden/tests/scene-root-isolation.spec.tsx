@@ -110,6 +110,41 @@ test('offscreen and hidden roots remain suspended through global invalidation an
     ).toEqual(hidden);
 });
 
+test('a root on a page that Next.js hides rests and runs again when the page returns', async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<SceneRootIsolationFixture />);
+    await page.waitForFunction(() => window.sceneRootWitness?.a?.visible());
+    await page.evaluate(() => window.sceneRootWitness?.a?.animate(true));
+    await page.clock.runFor(320);
+    const root = await page.evaluateHandle(() => window.sceneRootWitness?.a);
+
+    // Going to another page and back, twice.
+    for (const goal of [1, 2]) {
+        await fixture.update(<SceneRootIsolationFixture hidden />);
+        await page.waitForFunction(() => !window.sceneRootWitness?.a);
+        const hidden = await root.evaluate((item) => item?.snapshot());
+        await page.clock.runFor(10_000);
+        expect(await root.evaluate((item) => item?.snapshot())).toEqual(hidden);
+
+        await fixture.update(<SceneRootIsolationFixture goal={goal} />);
+        await page.waitForFunction(() => window.sceneRootWitness?.a?.visible());
+        await page.evaluate(() => window.sceneRootWitness?.a?.animate(true));
+        await page.clock.runFor(2000);
+        const returned = await page.evaluate(() =>
+            window.sceneRootWitness?.a?.snapshot(),
+        );
+        expect(returned?.frames).toBeGreaterThan((hidden?.frames ?? 0) + 30);
+        expect(returned?.gpuPasses).toBeGreaterThan(hidden?.gpuPasses ?? 0);
+        expect(returned?.springAdvances).toBeGreaterThan(
+            (hidden?.springAdvances ?? 0) + 30,
+        );
+        expect(returned?.declarativeValue).toBe(goal);
+    }
+    await root.dispose();
+});
+
 test('an offscreen capture completes bounded readback while its sibling animates', async ({
     mount,
     page,

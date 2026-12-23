@@ -275,14 +275,17 @@ export function SceneTimeProvider({
         lifecycleGenerationRef.current = generation;
 
         return () => {
-            const disposalGeneration = lifecycleGenerationRef.current + 1;
-            lifecycleGenerationRef.current = disposalGeneration;
-            // React StrictMode immediately sets the effect up again. Deferring
-            // disposal lets that setup retain the same scheduler while a real
-            // unmount still cancels every pending callback before the next task.
+            const suspensionGeneration = lifecycleGenerationRef.current + 1;
+            lifecycleGenerationRef.current = suspensionGeneration;
+            // Next.js keeps the page a player leaves and only runs its
+            // cleanups. When the player goes back, the same scheduler has to
+            // run again, so this suspends it like a hidden tab instead of
+            // disposing it. That also cancels its pending callback, which is
+            // all a real unmount needs. React StrictMode sets the effect up
+            // again at once, before the microtask, and nothing is suspended.
             globalThis.queueMicrotask(() => {
-                if (lifecycleGenerationRef.current === disposalGeneration) {
-                    scheduler.dispose();
+                if (lifecycleGenerationRef.current === suspensionGeneration) {
+                    scheduler.setDocumentVisible(false);
                 }
             });
         };
