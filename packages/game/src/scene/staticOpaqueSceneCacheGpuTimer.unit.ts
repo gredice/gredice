@@ -209,8 +209,8 @@ describe('static opaque scene cache GPU timer', () => {
         timer.end();
         state.disjoint = true;
         assert.deepEqual(timer.poll(10), []);
-        assert.equal(timer.isAvailable(10), false);
-        assert.equal(timer.isAvailable(2_010), true);
+        assert.equal(timer.isAvailable(509), false);
+        assert.equal(timer.isAvailable(510), true);
     });
 
     it('marks timing unsupported when a result never arrives', () => {

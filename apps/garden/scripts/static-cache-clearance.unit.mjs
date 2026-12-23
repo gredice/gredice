@@ -769,13 +769,19 @@ test('only high draws the dusting, on the ground that wore the full cover', () =
     }
 });
 
-test('an admitted cache keeps the banks that wear no weather, never the weathered tops', () => {
-    for (const index of [0, 1, 4, 6]) {
-        for (const [terrainLayer, accepted] of [
-            ['mixed', true],
-            ['cached', false],
-        ]) {
-            const input = { ...layerFixture(), sample: fixture().sample };
+test('an admitted cache keeps wet and snowy ground, and only the banks of frosted ground', () => {
+    for (const [tier, index, expected] of [
+        ['high', 0, 'cached'],
+        ['high', 1, 'cached'],
+        ['high', 2, 'cached'],
+        ['high', 4, 'cached'],
+        ['high', 6, 'mixed'],
+        ['medium', 6, 'mixed'],
+        // Low draws no frost.
+        ['low', 6, 'cached'],
+    ]) {
+        for (const terrainLayer of ['live', 'cached', 'mixed']) {
+            const input = { ...layerFixture(tier), sample: fixture().sample };
             Object.assign(input.evidence.layers[index].witness, {
                 staticOpaqueSceneCacheAllocatedTargetBytes:
                     measured.staticOpaqueSceneCacheAllocatedTargetBytes,
@@ -787,7 +793,7 @@ test('an admitted cache keeps the banks that wear no weather, never the weathere
             const result = evaluateStaticCacheClearance(input);
             assert.equal(
                 result.pass,
-                accepted,
+                terrainLayer === expected,
                 JSON.stringify(result.checks.filter((check) => !check.pass)),
             );
         }

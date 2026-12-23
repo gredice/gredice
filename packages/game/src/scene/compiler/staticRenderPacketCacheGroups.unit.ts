@@ -82,3 +82,17 @@ test('material eligibility changes move only the affected packet partition', () 
     assert.deepEqual(changed.get('static-props:replay'), [a]);
     assert.deepEqual(changed.get('static-props:live'), [b]);
 });
+
+test('ground that wears weather keeps a cache boundary of its own through frost', () => {
+    const material = new MeshStandardMaterial();
+    material.userData.grediceWeatherSurface = true;
+    const top = packet('top', material, 'base-terrain');
+    const bank = packet('bank', new MeshStandardMaterial(), 'base-terrain');
+    const groups = groupStaticRenderPacketsForCache([top, bank]);
+    assert.deepEqual([...groups.values()], [[top], [bank]]);
+    // Like twinkling frost: the same packet can no longer be replayed.
+    material.onBeforeCompile = () => {};
+    const frosted = groupStaticRenderPacketsForCache([top, bank], groups);
+    assert.deepEqual([...frosted.keys()], [...groups.keys()]);
+    for (const [key, group] of groups) assert.equal(frosted.get(key), group);
+});

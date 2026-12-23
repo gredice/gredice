@@ -23,9 +23,13 @@ import {
     type Texture,
     ZeroFactor,
 } from 'three';
-import { hasStaticGroundPatchMaterialShaderHooks } from '../entities/helpers/groundPatchMaterial';
+import { readStillGroundPatchValues } from '../entities/helpers/groundPatchMaterial';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
 import { hasStaticRenderPacketVisibilityCallbacks } from './compiler/staticRenderPacketVisibility';
+import {
+    type MaterialShaderHooks,
+    readStillMaterialOverlay,
+} from './inactiveMaterialShader';
 import { isStaticOpaqueSceneCacheMaterialEligible } from './staticOpaqueSceneCacheState';
 
 export type StaticOpaqueSceneCacheReplay = {
@@ -41,16 +45,34 @@ function isSupportedSide(side: number): side is Side {
     return side === FrontSide || side === BackSide || side === DoubleSide;
 }
 
-// Ground patches only derive deterministic color from world position; they do
-// not move or discard geometry. Match their exact registered callback
-// identities so unrelated custom shaders still fail closed.
-function hasCacheStableShaderHooks(material: Material) {
-    const hooks = getMaterialShaderHooksWithoutCloudShadowAttenuation(material);
-    return (
-        (hooks.onBeforeCompile === Material.prototype.onBeforeCompile &&
-            hooks.customProgramCacheKey ===
-                Material.prototype.customProgramCacheKey) ||
-        hasStaticGroundPatchMaterialShaderHooks(hooks)
+const noShaderValues: readonly number[] = [];
+
+// Known shaders are matched by the identity of their callbacks, so any other
+// custom shader still fails closed.
+function readStillShaderValues(
+    hooks: MaterialShaderHooks,
+): readonly number[] | undefined {
+    if (
+        hooks.onBeforeCompile === Material.prototype.onBeforeCompile &&
+        hooks.customProgramCacheKey === Material.prototype.customProgramCacheKey
+    ) {
+        return noShaderValues;
+    }
+    const overlay = readStillMaterialOverlay(hooks);
+    if (!overlay) return readStillGroundPatchValues(hooks);
+    const values = readStillShaderValues(overlay.source);
+    return values && [...values, ...overlay.values];
+}
+
+/**
+ * The values the material's shader draws with that can change while the
+ * material keeps its version: the look of a capture depends on them. Undefined
+ * when no capture can hold the material, because its shader is unknown or it
+ * changes from frame to frame.
+ */
+export function readStaticOpaqueSceneCacheShaderValues(material: Material) {
+    return readStillShaderValues(
+        getMaterialShaderHooksWithoutCloudShadowAttenuation(material),
     );
 }
 
@@ -86,7 +108,7 @@ export function isStaticOpaqueSceneCacheReplayMaterialEligible(
         !material.displacementMap &&
         material.wireframe !== true &&
         isSupportedSide(material.side) &&
-        hasCacheStableShaderHooks(material)
+        readStaticOpaqueSceneCacheShaderValues(material) !== undefined
     );
 }
 

@@ -822,23 +822,19 @@ export function evaluateStaticCacheClearance({
         const clearedFrost = layers.at(-1)?.witness?.frostIntensity;
         add('cacheClearanceFrostCleared', clearedFrost, clearedFrost === 0, 0);
         for (const layer of layers) {
-            const terrainWearsWeather =
-                layer.request === 'snow-sparse-to-integrated' ||
-                (layer.request === 'snow-integrated-to-sparse' &&
-                    dustingDrawn) ||
-                layer.request === 'clear-to-rain' ||
-                (layer.request === 'clear-to-frost' && frostEnabled);
             const state = layer.witness?.staticOpaqueSceneCacheBaseTerrainLayer;
-            // Tops that wear the weather are live. The banks below them wear
-            // none, so an admitted cache keeps those: `mixed`.
-            const allowed = terrainWearsWeather
-                ? ['live', 'mixed']
-                : ['live', 'cached', 'mixed'];
+            const admitted =
+                classifyStaticCacheWitness(layer.witness) ===
+                'measured-caching';
+            // Frosted tops are live, because their sparkles twinkle. The banks
+            // below them wear none, so an admitted cache keeps those.
+            const frosted = layer.request === 'clear-to-frost' && frostEnabled;
+            const expected = admitted ? (frosted ? 'mixed' : 'cached') : 'live';
             add(
                 `cacheClearanceTerrainLayer${layer.request}`,
                 state,
-                allowed.includes(state),
-                allowed.join(' or '),
+                state === expected,
+                expected,
             );
         }
     }

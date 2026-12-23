@@ -220,6 +220,42 @@ describe('WeatherSurfaceUniformRegistry', () => {
         assert.equal(registry.rainPuddleStrengthUniform.value, 0);
     });
 
+    it('arrives at its targets once the rest of the way is too small to see', () => {
+        const registry = new WeatherSurfaceUniformRegistry();
+        const rain = registry.getRainEntry({
+            drySpeed: 1.8,
+            intensityMultiplier: 1,
+            wetSpeed: 5,
+        });
+        const snow = registry.getSnowEntry({
+            coverageMultiplier: 1,
+            overrideSnow: undefined,
+        });
+        registry.retain(rain);
+        registry.retain(snow);
+
+        for (const [rainAmount, snowCoverage] of [
+            [0.7, 0.4],
+            [0, 0],
+        ] as const) {
+            const isSettling = () => {
+                const { rainSettling, snowSettling } =
+                    registry.getActivitySnapshot();
+                return rainSettling || snowSettling;
+            };
+            registry.advance({ rainAmount, snowCoverage }, 0);
+            assert.equal(isSettling(), true);
+            for (let step = 0; step < 300 && isSettling(); step++) {
+                registry.advance({ rainAmount, snowCoverage }, 1 / 30);
+            }
+
+            assert.deepEqual(
+                [rain.uniform.value, snow.uniform.value],
+                [rainAmount, snowCoverage],
+            );
+        }
+    });
+
     it('reports weather targets as settling before the first animated step', () => {
         const registry = new WeatherSurfaceUniformRegistry();
         const rain = registry.getRainEntry({

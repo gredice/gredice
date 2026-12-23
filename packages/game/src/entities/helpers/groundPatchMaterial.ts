@@ -7,6 +7,7 @@ import {
     frostSurfaceFragmentPars,
     frostSurfaceRoughnessFragment,
     frostSurfaceSparkleFragment,
+    readStillFrostValues,
 } from '../../scene/cold/frostSurfaceShader';
 import {
     getGardenMaterialInstalledShaderHookSignature,
@@ -170,9 +171,12 @@ const groundPatchPresets = {
 
 export const maxWetPatchCount = 48;
 const emptyWetPatches: readonly GroundPatchWetPatch[] = [];
-const staticGroundPatchShaderHookPairs = new WeakMap<
+const staticGroundPatchShaders = new WeakMap<
     Material['onBeforeCompile'],
-    Material['customProgramCacheKey']
+    {
+        cacheKey: Material['customProgramCacheKey'];
+        frost: FrostSurfaceUniforms | undefined;
+    }
 >();
 
 const groundPatchShaders = new WeakMap<
@@ -203,14 +207,19 @@ export function readGroundPatchShader(hooks: MaterialShaderHooks) {
         : undefined;
 }
 
-export function hasStaticGroundPatchMaterialShaderHooks({
+/**
+ * The values a ground patch draws with that can change after it is made, for a
+ * picture that is kept and drawn again. Undefined for any other shader, and
+ * while the frost on the patch twinkles. The pattern itself only derives a
+ * color from the world position: it does not move or discard geometry.
+ */
+export function readStillGroundPatchValues({
     customProgramCacheKey,
     onBeforeCompile,
-}: Pick<Material, 'customProgramCacheKey' | 'onBeforeCompile'>) {
-    return (
-        staticGroundPatchShaderHookPairs.get(onBeforeCompile) ===
-        customProgramCacheKey
-    );
+}: MaterialShaderHooks): readonly number[] | undefined {
+    const patch = staticGroundPatchShaders.get(onBeforeCompile);
+    if (patch?.cacheKey !== customProgramCacheKey) return undefined;
+    return patch.frost ? readStillFrostValues(patch.frost) : [];
 }
 
 const groundPatchVertexParameters = `
@@ -620,10 +629,10 @@ export function applyGroundPatchMaterial(
         }${vertexPattern ? ':vertex-pattern' : ''}`;
     material.onBeforeCompile = onBeforeCompile;
     material.customProgramCacheKey = customProgramCacheKey;
-    staticGroundPatchShaderHookPairs.set(
-        onBeforeCompile,
-        customProgramCacheKey,
-    );
+    staticGroundPatchShaders.set(onBeforeCompile, {
+        cacheKey: customProgramCacheKey,
+        frost: options.frost,
+    });
     if (stockSource) {
         groundPatchShaders.set(onBeforeCompile, {
             cacheKey: customProgramCacheKey,

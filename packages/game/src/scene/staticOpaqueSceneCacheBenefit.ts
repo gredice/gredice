@@ -3,12 +3,18 @@
  *
  * The cache only stays enabled while it saves more GPU work than it spends on
  * captures and composition. Measured GPU time decides when timer queries are
- * available. Submitted work remains a diagnostic and can reject churn; it
- * never establishes a GPU saving. Missing measured evidence ends the probe
- * and releases its targets for a cooldown that doubles on every consecutive loss.
+ * available. Submitted work remains a diagnostic: it never establishes a GPU
+ * saving, and only names the reason of a loss without GPU evidence. Missing
+ * measured evidence ends the probe and releases its targets for a cooldown that
+ * doubles every time until a window pays again.
  *
  * A window spans camera moves, edits and the light's minute step. Each of them
  * costs a new capture, and the window asks whether the hits between them paid.
+ *
+ * One window can lose by accident: the garden still loads, the clock of the GPU
+ * changes between a probe and its hits, or a timer result is dropped. Only two
+ * losing windows in a row turn the cache off. A window without any result is no
+ * accident: another owner holds the timer, and the next window would get none.
  */
 
 // Hits and captures needed before a window is judged.
@@ -82,6 +88,8 @@ type StaticOpaqueSceneCacheBenefitWindow = {
 export type StaticOpaqueSceneCacheBenefitState = {
     consecutiveLosses: number;
     disabledUntilMs: number;
+    /** The last window lost, so another one turns the cache off. */
+    doubted: boolean;
     evaluations: number;
     framesSinceProbe: number;
     lastNetGpuMsPerFrame: number | null;
@@ -110,6 +118,7 @@ export function createStaticOpaqueSceneCacheBenefitState(): StaticOpaqueSceneCac
     return {
         consecutiveLosses: 0,
         disabledUntilMs: 0,
+        doubted: false,
         evaluations: 0,
         framesSinceProbe: 0,
         lastNetGpuMsPerFrame: null,
@@ -143,6 +152,12 @@ function average(values: readonly number[]) {
         total += value;
     }
     return values.length > 0 ? total / values.length : 0;
+}
+
+function median(values: readonly number[]) {
+    const sorted = [...values].sort((left, right) => left - right);
+    const middle = sorted.length / 2;
+    return average(sorted.slice(Math.ceil(middle) - 1, Math.floor(middle) + 1));
 }
 
 /** Static work one live render would submit, in submission units. */
@@ -337,8 +352,9 @@ function resolveNetGpuMs(window: StaticOpaqueSceneCacheBenefitWindow) {
     ) {
         return null;
     }
+    // One slow frame beside a probe must not outweigh the other probes.
     return (
-        window.gpuHits * average(window.savedGpuMs) -
+        window.gpuHits * median(window.savedGpuMs) -
         window.gpuCaptures * resolveCaptureCostMs(window)
     );
 }
@@ -409,15 +425,27 @@ export function recordStaticOpaqueSceneCacheBenefitFrame(
         return {
             ...evaluated,
             consecutiveLosses: 0,
+            doubted: false,
             reason: 'gpu-savings',
             status: 'enabled',
         };
+    }
+    // A break of the timer leaves no result either, but it takes the frames
+    // before it out of the GPU counts.
+    const timerIsTaken =
+        gpuFrames === frames &&
+        window.captureGpuMs.length === 0 &&
+        window.hitGpuMs.length === 0 &&
+        window.liveGpuMs.length === 0;
+    if (!state.doubted && !timerIsTaken) {
+        return { ...evaluated, doubted: true };
     }
 
     const consecutiveLosses = state.consecutiveLosses + 1;
     return {
         ...evaluated,
         consecutiveLosses,
+        doubted: false,
         disabledUntilMs:
             nowMs +
             Math.min(

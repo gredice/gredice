@@ -4001,6 +4001,113 @@ test('interactive sampling preserves absent scheduler telemetry without changing
     }
 });
 
+test('interactive sampling records how long render requests wait in a drawing scene', async (t) => {
+    const keys = [
+        'document',
+        '__gameProfileInteractiveSample',
+        '__gameProfileLongTasks',
+        '__gameProfileRequestNativeAnimationFrame',
+        '__grediceGameProfile',
+    ];
+    const descriptors = new Map(
+        keys.map((key) => [
+            key,
+            Object.getOwnPropertyDescriptor(globalThis, key),
+        ]),
+    );
+    t.after(() => {
+        for (const key of keys) {
+            const descriptor = descriptors.get(key);
+            if (descriptor) {
+                Object.defineProperty(globalThis, key, descriptor);
+            } else {
+                Reflect.deleteProperty(globalThis, key);
+            }
+        }
+    });
+    const runtimeFrameLoop = {};
+    let nextFrame;
+    const globals = {
+        document: { querySelector: () => null },
+        __gameProfileRequestNativeAnimationFrame: (callback) => {
+            nextFrame = callback;
+        },
+        __grediceGameProfile: { runtimeFrameLoop },
+    };
+    for (const [key, value] of Object.entries(globals)) {
+        Object.defineProperty(globalThis, key, {
+            configurable: true,
+            value,
+            writable: true,
+        });
+    }
+
+    const sampleFrames = async (frames, options) => {
+        beginInteractiveProfileSample(options);
+        const { startedAt } = globalThis.__gameProfileInteractiveSample;
+        for (const [atMs, renderRequestReasons, loopActive = true] of frames) {
+            Object.assign(runtimeFrameLoop, {
+                loopActive,
+                renderRequestReasons,
+            });
+            nextFrame(startedAt + atMs);
+        }
+        return finishInteractiveProfileSample();
+    };
+    const recordRequests = async (frames) => {
+        const sample = await sampleFrames(frames, {
+            recordRenderRequests: true,
+        });
+        return {
+            leadingMs: Math.round(sample.leadingRenderRequestedMs),
+            requestedMs: Math.round(sample.renderRequestedMs),
+            reasons: sample.renderRequestedReasons,
+        };
+    };
+
+    assert.deepEqual(
+        await recordRequests([
+            // A hidden scene keeps its requests and draws nothing for them.
+            [10, ['deferred-shadow-refresh'], false],
+            [20, ['deferred-shadow-refresh']],
+            [30, ['model-lod-fade']],
+            [40, []],
+            [100, []],
+        ]),
+        {
+            leadingMs: 0,
+            requestedMs: 30,
+            reasons: ['deferred-shadow-refresh', 'model-lod-fade'],
+        },
+    );
+    // Only the first of these fades was running when the sample began.
+    assert.deepEqual(
+        await recordRequests([
+            [10, ['model-lod-fade']],
+            [20, []],
+            [30, []],
+            [40, ['model-lod-fade']],
+            [55, []],
+            [60, []],
+        ]),
+        { leadingMs: 20, requestedMs: 45, reasons: ['model-lod-fade'] },
+    );
+    assert.deepEqual(await recordRequests([[10, ['model-lod-fade']]]), {
+        leadingMs: 10,
+        requestedMs: 10,
+        reasons: ['model-lod-fade'],
+    });
+
+    const unrecorded = await sampleFrames([[10, ['model-lod-fade']]]);
+    for (const field of [
+        'leadingRenderRequestedMs',
+        'renderRequestedMs',
+        'renderRequestedReasons',
+    ]) {
+        assert.equal(field in unrecorded, false, field);
+    }
+});
+
 test('garden-switch sampling primes the discarded RAF before switch work', async () => {
     const keys = [
         'document',
@@ -8493,6 +8600,91 @@ test('live lifecycle steady resume keeps owned and R3F cadence strict with no pe
             ).pass,
             false,
             `${phaseName}:total-coalesced-hidden-work`,
+        );
+    }
+});
+
+test('live lifecycle resume allows for render requests while it settles and for a model fade between its windows', () => {
+    const input = createPassingLifecycleLiveAcceptanceInput();
+
+    for (const phaseName of ['offscreen', 'hidden']) {
+        const phaseLabel = phaseName[0].toUpperCase() + phaseName.slice(1);
+        const { resumeTransition, resumeWindow } = input[phaseName];
+        const readLimits = (leadingRenderRequestedMs, renderRequestedMs) => {
+            const evidence = buildLifecycleResumeWindowEvidence({
+                ...resumeWindow,
+                sample: {
+                    ...resumeWindow.sample,
+                    leadingRenderRequestedMs,
+                    renderRequestedMs,
+                },
+            });
+            return [
+                evidence.maximumExpectedOwnedInvalidations,
+                evidence.maximumExpectedR3fFrameCallbacks,
+                evidence.maximumExpectedRenderedFrames,
+            ];
+        };
+
+        // 30 a second for 1.69 seconds and 60 for the other 0.31.
+        assert.deepEqual(readLimits(310, 310), [72, 72, 72]);
+        // A settled garden that asks again and again gets no allowance.
+        assert.deepEqual(readLimits(0, 1_200), [62, 62, 62]);
+        // Requests cannot wait for longer than the window lasts.
+        assert.deepEqual(readLimits(9_000, 9_000), [122, 122, 122]);
+        assert.equal(
+            buildLifecycleResumeTransitionEvidence({
+                ...resumeTransition,
+                sample: {
+                    ...resumeTransition.sample,
+                    leadingRenderRequestedMs: 0,
+                    renderRequestedMs: 300,
+                },
+            }).maximumExpectedOwnedInvalidations,
+            38,
+        );
+
+        const unknown = structuredClone(input);
+        delete unknown[phaseName].resumeTransition.sample.runtimeFrameLoopAtEnd
+            .renderRequestReasons;
+        assert.equal(
+            lifecycleAcceptanceCheck(
+                unknown,
+                `lifecycleLive${phaseLabel}ResumeTransitionRenderRequestsDrained`,
+            ).pass,
+            false,
+            `${phaseName}:unknown-requests`,
+        );
+
+        const fading = structuredClone(input);
+        fading[
+            phaseName
+        ].resumeTransition.sample.runtimeFrameLoopAtEnd.renderRequestReasons = [
+            'model-lod-fade',
+        ];
+        fading[
+            phaseName
+        ].resumeWindow.sample.runtimeFrameLoopAtStart.renderRequestReasons = [
+            'model-lod-fade',
+        ];
+        assert.equal(
+            evaluateLifecycleAcceptance(fading).pass,
+            true,
+            `${phaseName}:fade-between-windows`,
+        );
+
+        fading[
+            phaseName
+        ].resumeWindow.sample.runtimeFrameLoopAtEnd.renderRequestReasons = [
+            'model-lod-fade',
+        ];
+        assert.equal(
+            lifecycleAcceptanceCheck(
+                fading,
+                `lifecycleLive${phaseLabel}ResumeRenderRequestsEmptyAtEnd`,
+            ).pass,
+            false,
+            `${phaseName}:endless-fade`,
         );
     }
 });

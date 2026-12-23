@@ -302,8 +302,8 @@ test('cold, layer and shadow observer timings cannot admit caching or advance th
         true,
     );
     const result = evaluateWindow(state);
-    assert.equal(result.status, 'disabled');
-    assert.equal(result.reason, 'gpu-unavailable');
+    assert.equal(result.doubted, true);
+    assert.equal(result.lastNetGpuMsPerFrame, null);
 });
 
 test('genuine same-scene probes can admit measured savings with the same observer present', () => {
@@ -314,8 +314,8 @@ test('genuine same-scene probes can admit measured savings with the same observe
 
 test('costly observer frames cannot turn genuine measured GPU loss into savings', () => {
     const fixed = evaluateWindow(measuredWindow({ liveMs: 1 }));
-    assert.equal(fixed.status, 'disabled');
-    assert.equal(fixed.reason, 'gpu-cost');
+    assert.equal(fixed.doubted, true);
+    assert.ok((fixed.lastNetGpuMsPerFrame ?? 0) < 0);
     // This recreates the rejected current-window tagging counterexample.
     const contaminated = evaluateWindow(
         measuredWindow({ liveMs: 1, observerWindowId: 0 }),

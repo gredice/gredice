@@ -2,7 +2,9 @@ import type { StaticOpaqueSceneCacheBenefitSampleKind } from './staticOpaqueScen
 
 const maximumPendingQueries = 4;
 const queryTimeoutMs = 2_000;
-const disjointQuarantineMs = 2_000;
+// Half a benefit window at 60 FPS. The gate forgives one window without
+// evidence, so the rest after a break must not reach through two of them.
+const disjointQuarantineMs = 500;
 
 type DisjointTimerQueryWebGl2Extension = {
     GPU_DISJOINT_EXT: number;
