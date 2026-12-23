@@ -921,8 +921,9 @@ Before is `main` at `17ed3e001`, after is this pass. Machine: the Mac mini
 named under "Terrain edges" (Apple M4 Pro, 12 CPU cores, 16 GPU cores,
 24 GB), macOS 27.2, headless Chromium 151.0.7922.34 (Playwright 1.62.1) on
 ANGLE Metal, with no build or test beside a measurement. High is 2560 × 1440.
-The phone is emulated on the same GPU: 390 × 844, mobile and touch. No
-physical phone, no integrated GPU and no Windows computer was measured.
+Automatic quality gives this desktop Medium at 1920 × 1080. The phone is
+emulated on the same GPU: 390 × 844, mobile and touch. No physical phone, no
+integrated GPU and no Windows computer was measured.
 
 A frame's time runs until the GPU is done. These frames are drawn without the
 static cache, as while the camera moves:
@@ -933,6 +934,10 @@ static cache, as while the camera moves:
 | Dense garden, High, 2560 × 1440 | 9.8 → 3.4 | 0.80 → 0.47 | 202 → 144 | 61,822 → 62,202 |
 | Default garden, High, 2560 × 1440 | 2.1 → 1.6 | 0.44 → 0.27 | 139 → 47 | 12,492 → 13,400 |
 | Many animals, High, 2560 × 1440 | 8.8 → 3.5 | 1.77 → 0.80 | 544 → 170 | 99,443 → 102,287 |
+| Large garden, automatic, 1920 × 1080 | 6.7 → 2.6 | 1.05 → 0.61 | 276 → 131 | 54,776 → 59,562 |
+| Dense garden, automatic, 1920 × 1080 | 6.4 → 2.4 | 0.73 → 0.46 | 200 → 143 | 58,970 → 58,920 |
+| Default garden, automatic, 1920 × 1080 | 1.7 → 1.2 | 0.44 → 0.27 | 139 → 47 | 10,674 → 11,682 |
+| Many animals, automatic, 1920 × 1080 | 6.4 → 2.6 | 1.74 → 0.78 | 525 → 168 | 78,832 → 81,520 |
 | Large garden in rain, High, 2560 × 1440 | 12.4 → 5.4 | 1.40 → 1.07 | 195 → 148 | 59,450 → 62,366 |
 | Large garden in snow, High, 2560 × 1440 | 3.7 → 3.4 | 0.88 → 0.73 | 149 → 112 | 56,614 → 59,684 |
 | Dense garden, phone, 390 × 844 | 2.0 → 1.0 | 0.56 → 0.35 | 110 → 91 | 42,308 → 42,344 |
@@ -945,10 +950,14 @@ Under clouds and in fog, light rain and frost the large garden's frame takes
 53 to 57 % less time. On the phone the dense garden's takes 36 to 68 % less in
 fog, light rain and frost.
 
+These frames are timed one at a time. Two other methods show a larger gain:
+with one pixel read after 16 frames, the large garden at High takes
+9.7 → 2.8 ms, and with a `gl.flush()` after each of the 16, 7.7 → 2.0 ms.
+
 With a still camera the static cache holds what stands still. Production High
 drew at a lowered resolution before, because its frames took too long. The rain
-and snow rows are a later build than the other rows, with wet and snowy ground
-in the cache:
+and snow rows here, like the automatic rows above, are a later build, with wet
+and snowy ground in the cache:
 
 | Still camera | Time, ms | Main thread, ms | Draws | Canvas |
 | --- | ---: | ---: | ---: | --- |
@@ -956,6 +965,10 @@ in the cache:
 | Dense garden, High | 8.9 → 2.3 | 1.40 → 0.76 | 238 → 36 | 1920 × 1080 → 2560 × 1440 |
 | Large garden in rain, High | 9.9 → 3.0 | 0.85 → 0.52 | 196 → 50 | 1920 × 1080, 2240 × 1260 → 2560 × 1440 |
 | Large garden in snow, High | 3.1 → 2.6 | 0.57 → 0.44 | 151 → 66 | 2240 × 1260 → 2560 × 1440 |
+
+At automatic quality the cache already held a still garden before, so there is
+less to gain: the large garden takes 3.7 → 2.9 ms with 204 → 56 draws, the
+dense one 2.9 → 2.2 ms with 89 → 32.
 
 Starts, medians of four first and six later visits. "Freeze" is the longest
 task of the main thread:
@@ -1163,7 +1176,9 @@ sample (`scripts/game-profile-fenced-frames.mjs`):
   per fenced frame in a warm burst and 1.9 ms right after a pause of 0.4 s, so
   a lighter build can look slower. Compare two builds of such a view in one
   browser, in turns and without idle gaps, with one fence per batch of about
-  30 frames.
+  30 frames. A frame from the static scene cache is as light: that day the
+  large garden at High took 2.2 ms per fenced frame in some loads of a build
+  and 5.0 ms in others, for the same 56 draws.
 - **Edge probe.** It then draws the plain scene three ways with the same
   fence: everything, only the terrain edge pieces (meshes whose material
   name carries `:TerrainEdge`, the rim lips and grass verges drawn with
