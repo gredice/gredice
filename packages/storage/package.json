@@ -97,7 +97,7 @@
         "@types/pg": "8.23.1",
         "@types/ws": "8.18.2",
         "@upstash/redis": "1.41.1",
-        "@vercel/blob": "2.9.0",
+        "@vercel/blob": "3.0.0",
         "@vercel/oidc": "6.0.0",
         "ai": "7.0.187",
         "csv-parse": "7.0.2",
