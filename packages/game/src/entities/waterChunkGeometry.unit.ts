@@ -5,6 +5,7 @@ import {
     chunkWaterTopInstances,
     createWaterTopChunkGeometry,
     type WaterTopChunkInstance,
+    waterLipsShowThrough,
 } from './waterChunkGeometry';
 
 function waterTopInstance(
@@ -47,6 +48,31 @@ describe('chunkWaterTopInstances', () => {
                 ['0:0', 1],
                 ['1:0', 1],
             ],
+        );
+    });
+});
+
+describe('waterLipsShowThrough', () => {
+    const none = new Vector4(0, 0, 0, 0);
+    const one = new Vector4(0, 0, 1, 0);
+    const deep = { ...waterTopInstance([0, 0, 0]), rimEdges: none };
+    const shallow: WaterTopChunkInstance = {
+        ...waterTopInstance([1, 0, 0]),
+        depthSamples: [0.1, 0.1, 1.1, 1.1],
+    };
+
+    it('needs a shallow end and a rounded lip in the same chunk', () => {
+        assert.equal(waterLipsShowThrough([deep]), false);
+        assert.equal(waterLipsShowThrough([deep, shallow]), false);
+        assert.equal(waterLipsShowThrough([{ ...deep, rimEdges: one }]), false);
+
+        assert.equal(
+            waterLipsShowThrough([{ ...deep, rimEdges: one }, shallow]),
+            true,
+        );
+        assert.equal(
+            waterLipsShowThrough([{ ...shallow, rimCorners: one }]),
+            true,
         );
     });
 });

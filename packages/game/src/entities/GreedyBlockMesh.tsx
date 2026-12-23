@@ -1,4 +1,3 @@
-import { useStore } from '@react-three/fiber';
 import {
     createContext,
     type ReactNode,
@@ -7,18 +6,15 @@ import {
     useEffect,
     useLayoutEffect,
     useMemo,
-    useRef,
     useState,
     useSyncExternalStore,
 } from 'react';
 import {
     type BufferGeometry,
     type Material,
-    type Mesh,
     MeshStandardMaterial,
 } from 'three';
 import { chunkCompilerProfileObserver } from '../scene/compiler/chunkCompilerProfile';
-import { queueGardenTerrainShader } from '../scene/gardenStartupShaderPrewarm';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useStaticOpaqueSceneCacheContent } from '../scene/StaticOpaqueSceneCache';
 import { liftsSnowSurface } from '../scene/weatherSurfaceMaterial';
@@ -219,14 +215,7 @@ export function GreedyBlockMesh({
         [geometry, prepared, strips, uv],
     );
     const result = useMeshedBlockGeometry(chunkKey, plan, solid, prepared);
-    const store = useStore();
-    const meshRef = useRef<Mesh>(null);
     const hasGeometry = result.getAttribute('position').count > 0;
-    // biome-ignore lint/correctness/useExhaustiveDependencies: a newly mounted mesh or a new live material can introduce a shader variant.
-    useLayoutEffect(() => {
-        if (hasGeometry && meshRef.current)
-            queueGardenTerrainShader(store.getState().scene, meshRef.current);
-    }, [hasGeometry, material, store]);
     const requestRender = useSceneRenderRequest();
     useStaticOpaqueSceneCacheContent(result, true);
     // biome-ignore lint/correctness/useExhaustiveDependencies: a changed neighbor can replace just the optimized geometry.
@@ -234,12 +223,5 @@ export function GreedyBlockMesh({
         requestRender('block-surface-geometry', 1);
     }, [result, requestRender]);
     if (!hasGeometry) return null;
-    return (
-        <mesh
-            ref={meshRef}
-            {...meshProps}
-            geometry={result}
-            material={material}
-        />
-    );
+    return <mesh {...meshProps} geometry={result} material={material} />;
 }

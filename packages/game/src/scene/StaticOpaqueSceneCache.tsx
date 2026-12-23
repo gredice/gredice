@@ -15,24 +15,22 @@ import {
     useRef,
 } from 'react';
 import {
-    AlwaysDepth,
     type BufferGeometry,
     type Camera,
     Color,
     DepthFormat,
     DepthTexture,
-    GLSL3,
     type Group,
     InstancedMesh,
+    type Light,
+    type LightShadow,
     type Material,
     Matrix4,
     Mesh,
     NearestFilter,
-    NoBlending,
     type Object3D,
     RGBAFormat,
     type Scene,
-    ShaderMaterial,
     SRGBColorSpace,
     type Texture,
     UnsignedByteType,
@@ -59,11 +57,13 @@ import {
     type StaticOpaqueSceneCacheLayerState,
     updateGameProfileMetadata,
 } from './gameProfileMetadata';
+import { linkMeshesAhead } from './rendererPrograms';
 import { useSceneRenderRequest, useSceneResume } from './SceneTime';
 import {
     createStaticOpaqueSceneCacheBenefitState,
     invalidateStaticOpaqueSceneCacheBenefitGpuSamples,
     isStaticOpaqueSceneCacheBenefitAllowed,
+    isStaticOpaqueSceneCacheHitSampleDue,
     recordStaticOpaqueSceneCacheBenefitFrame,
     recordStaticOpaqueSceneCacheBenefitGpuSample,
     recordStaticOpaqueSceneCacheLiveProbe,
@@ -90,9 +90,10 @@ import {
 } from './staticOpaqueSceneCacheGpuTimer';
 import {
     createStaticOpaqueSceneCacheEligibilityCheck,
+    createStaticOpaqueSceneCacheFinder,
+    createStaticOpaqueSceneCacheMarker,
     createStaticOpaqueSceneCacheReplay,
     type StaticOpaqueSceneCacheReplay,
-    staticOpaqueSceneCacheReplayVertexShader,
 } from './staticOpaqueSceneCacheReplay';
 import {
     createStaticOpaqueSceneCacheRuntime,
@@ -126,7 +127,6 @@ type StaticOpaqueSceneCacheBoundaryEntry = {
 
 type StaticOpaqueSceneCacheRegistrySnapshot = {
     boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[];
-    boundarySignature: string;
     ineligibleBoundaryCount: number;
     instanceCount: number;
     invalidationCount: number;
@@ -148,7 +148,6 @@ export class StaticOpaqueSceneCacheRegistry {
     >();
     private snapshot: StaticOpaqueSceneCacheRegistrySnapshot = {
         boundaries: [],
-        boundarySignature: '',
         ineligibleBoundaryCount: 0,
         instanceCount: 0,
         invalidationCount: 0,
@@ -257,7 +256,6 @@ export class StaticOpaqueSceneCacheRegistry {
         }
         this.snapshot = {
             boundaries,
-            boundarySignature: buildBoundarySignature(boundaries),
             ineligibleBoundaryCount,
             instanceCount,
             invalidationCount: this.snapshot.invalidationCount + 1,
@@ -406,31 +404,20 @@ function isWebGl2Context(
     );
 }
 
-function isRenderable(object: Object3D) {
+function isRenderable(
+    object: Object3D & {
+        isLine?: boolean;
+        isMesh?: boolean;
+        isPoints?: boolean;
+        isSprite?: boolean;
+    },
+) {
     return (
-        Reflect.get(object, 'isMesh') === true ||
-        Reflect.get(object, 'isLine') === true ||
-        Reflect.get(object, 'isPoints') === true ||
-        Reflect.get(object, 'isSprite') === true
+        object.isMesh === true ||
+        object.isLine === true ||
+        object.isPoints === true ||
+        object.isSprite === true
     );
-}
-
-function getMaterials(object: Object3D): Material[] {
-    const material = Reflect.get(object, 'material');
-    if (Array.isArray(material)) {
-        return material.filter(
-            (entry): entry is Material =>
-                typeof entry === 'object' &&
-                entry !== null &&
-                Reflect.get(entry, 'isMaterial') === true,
-        );
-    }
-
-    return typeof material === 'object' &&
-        material !== null &&
-        Reflect.get(material, 'isMaterial') === true
-        ? [material]
-        : [];
 }
 
 function isBoundaryCacheEligible(
@@ -495,11 +482,7 @@ export function resolveLayerState(
     return liveCount === 0 ? 'cached' : 'mixed';
 }
 
-function signatureNumbers(values: readonly number[]) {
-    return values
-        .map((value) => (Number.isFinite(value) ? value.toFixed(6) : '0'))
-        .join(',');
-}
+const emptyRuntimeSignature = 2_166_136_261;
 
 function mixRuntimeSignature(hash: number, value: number) {
     const normalized = Number.isFinite(value)
@@ -508,23 +491,51 @@ function mixRuntimeSignature(hash: number, value: number) {
     return Math.imul(hash ^ normalized, 16_777_619) >>> 0;
 }
 
-function mixOptionalColorSignature(hash: number, value: unknown) {
-    if (typeof value !== 'object' || value === null) {
-        return mixRuntimeSignature(hash, 0);
-    }
-    const getHex = Reflect.get(value, 'getHex');
-    return mixRuntimeSignature(
-        hash,
-        typeof getHex === 'function' ? getHex.call(value) : 0,
-    );
+function mixNumbersSignature(hash: number, values: readonly number[]) {
+    for (const value of values) hash = mixRuntimeSignature(hash, value);
+    return hash;
 }
+
+const materialNumbers = [
+    'aoMapIntensity',
+    'bumpScale',
+    'displacementBias',
+    'displacementScale',
+    'emissiveIntensity',
+    'envMapIntensity',
+    'lightMapIntensity',
+    'metalness',
+    'roughness',
+    'transmission',
+] as const;
+
+const materialTextures = [
+    'alphaMap',
+    'aoMap',
+    'bumpMap',
+    'displacementMap',
+    'emissiveMap',
+    'envMap',
+    'lightMap',
+    'map',
+    'metalnessMap',
+    'normalMap',
+    'roughnessMap',
+] as const;
+
+type SignatureMaterial = Material & {
+    color?: Color;
+    emissive?: Color;
+} & { [name in (typeof materialNumbers)[number]]?: number } & {
+    [name in (typeof materialTextures)[number]]?: Texture | null;
+};
 
 // Always mix the binding, but visit each shared resource's mutable fields
 // just once in a signature. A replacement can have the same version as its
 // predecessor, and editing color or opacity need not increment that version.
 function mixMaterialSignature(
     hash: number,
-    material: Material,
+    material: SignatureMaterial,
     seen: Set<Material>,
 ) {
     hash = mixRuntimeSignature(hash, material.id);
@@ -541,58 +552,35 @@ function mixMaterialSignature(
     hash = mixRuntimeSignature(hash, material.colorWrite ? 1 : 0);
     hash = mixRuntimeSignature(hash, material.stencilWrite ? 1 : 0);
     hash = mixRuntimeSignature(hash, material.toneMapped ? 1 : 0);
-    const transmission = Reflect.get(material, 'transmission');
-    hash = mixRuntimeSignature(
-        hash,
-        typeof transmission === 'number' ? transmission : 0,
-    );
-    hash = mixOptionalColorSignature(hash, Reflect.get(material, 'color'));
-    hash = mixOptionalColorSignature(hash, Reflect.get(material, 'emissive'));
-    for (const property of [
-        'aoMapIntensity',
-        'bumpScale',
-        'displacementBias',
-        'displacementScale',
-        'emissiveIntensity',
-        'envMapIntensity',
-        'lightMapIntensity',
-        'metalness',
-        'roughness',
-    ]) {
-        const value = Reflect.get(material, property);
-        hash = mixRuntimeSignature(hash, typeof value === 'number' ? value : 0);
+    hash = mixRuntimeSignature(hash, material.color?.getHex() ?? 0);
+    hash = mixRuntimeSignature(hash, material.emissive?.getHex() ?? 0);
+    for (const name of materialNumbers) {
+        hash = mixRuntimeSignature(hash, material[name] ?? 0);
     }
-    for (const textureProperty of [
-        'alphaMap',
-        'aoMap',
-        'bumpMap',
-        'displacementMap',
-        'emissiveMap',
-        'envMap',
-        'lightMap',
-        'map',
-        'metalnessMap',
-        'normalMap',
-        'roughnessMap',
-    ]) {
-        const texture = Reflect.get(material, textureProperty);
+    for (const name of materialTextures) {
+        const texture = material[name];
         hash = mixRuntimeSignature(hash, texture?.id ?? 0);
         hash = mixRuntimeSignature(hash, texture?.version ?? 0);
     }
     return hash;
 }
 
-export function buildBoundaryRuntimeSignature(
-    boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[],
-    renderables: readonly Object3D[],
-) {
-    for (const boundary of boundaries) {
-        boundary.root.updateWorldMatrix(true, true);
-    }
+type SignatureRenderable = Object3D & {
+    count?: number;
+    geometry?: BufferGeometry;
+    instanceColor?: { version: number } | null;
+    instanceMatrix?: { version: number };
+    material?: Material | Material[];
+    morphTargetInfluences?: number[];
+};
 
+/** Reads world matrices as they are. */
+export function buildBoundaryRuntimeSignature(
+    renderables: readonly SignatureRenderable[],
+) {
     const seenMaterials = new Set<Material>();
     const seenGeometries = new Set<BufferGeometry>();
-    let hash = 2_166_136_261;
+    let hash = emptyRuntimeSignature;
     for (const object of renderables) {
         hash = mixRuntimeSignature(hash, isEffectivelyVisible(object) ? 1 : 0);
         hash = mixRuntimeSignature(hash, object.layers.mask);
@@ -600,18 +588,15 @@ export function buildBoundaryRuntimeSignature(
         hash = mixRuntimeSignature(hash, object.castShadow ? 1 : 0);
         hash = mixRuntimeSignature(hash, object.receiveShadow ? 1 : 0);
         hash = mixRuntimeSignature(hash, object.frustumCulled ? 1 : 0);
-        for (const value of object.matrixWorld.elements) {
-            hash = mixRuntimeSignature(hash, value);
-        }
+        hash = mixNumbersSignature(hash, object.matrixWorld.elements);
 
-        const geometry = Reflect.get(object, 'geometry');
+        const { geometry } = object;
         // An instant LOD swap can keep the same mesh and attribute versions but use a different index buffer.
         hash = mixRuntimeSignature(hash, geometry?.id ?? 0);
         if (geometry && !seenGeometries.has(geometry)) {
             seenGeometries.add(geometry);
-            hash = mixRuntimeSignature(hash, geometry.version ?? 0);
-            hash = mixRuntimeSignature(hash, geometry.drawRange?.start ?? 0);
-            hash = mixRuntimeSignature(hash, geometry.drawRange?.count ?? 0);
+            hash = mixRuntimeSignature(hash, geometry.drawRange.start);
+            hash = mixRuntimeSignature(hash, geometry.drawRange.count);
             hash = mixRuntimeSignature(hash, geometry.index?.version ?? 0);
             for (const attributeName of [
                 'color',
@@ -621,45 +606,28 @@ export function buildBoundaryRuntimeSignature(
                 'uv',
                 'uv1',
             ]) {
+                const attribute = geometry.getAttribute(attributeName);
                 hash = mixRuntimeSignature(
                     hash,
-                    geometry.getAttribute?.(attributeName)?.version ?? 0,
+                    attribute && 'version' in attribute ? attribute.version : 0,
                 );
             }
         }
 
-        const instanceCount = Reflect.get(object, 'count');
-        hash = mixRuntimeSignature(
-            hash,
-            typeof instanceCount === 'number' ? instanceCount : 0,
-        );
-        hash = mixRuntimeSignature(
-            hash,
-            Reflect.get(object, 'instanceMatrix')?.version ?? 0,
-        );
-        hash = mixRuntimeSignature(
-            hash,
-            Reflect.get(object, 'instanceColor')?.version ?? 0,
-        );
-        const morphTargetInfluences = Reflect.get(
-            object,
-            'morphTargetInfluences',
-        );
-        if (Array.isArray(morphTargetInfluences)) {
-            for (const influence of morphTargetInfluences) {
-                hash = mixRuntimeSignature(hash, influence);
-            }
+        hash = mixRuntimeSignature(hash, object.count ?? 0);
+        hash = mixRuntimeSignature(hash, object.instanceMatrix?.version ?? 0);
+        hash = mixRuntimeSignature(hash, object.instanceColor?.version ?? 0);
+        if (object.morphTargetInfluences) {
+            hash = mixNumbersSignature(hash, object.morphTargetInfluences);
         }
 
-        const material = Reflect.get(object, 'material');
+        const { material } = object;
         if (Array.isArray(material)) {
             hash = mixRuntimeSignature(hash, material.length);
             for (const entry of material) {
-                if (entry?.isMaterial === true) {
-                    hash = mixMaterialSignature(hash, entry, seenMaterials);
-                }
+                hash = mixMaterialSignature(hash, entry, seenMaterials);
             }
-        } else if (material?.isMaterial === true) {
+        } else if (material) {
             hash = mixMaterialSignature(hash, material, seenMaterials);
         }
     }
@@ -668,172 +636,88 @@ export function buildBoundaryRuntimeSignature(
 
 function buildCameraSignature(camera: Camera) {
     camera.updateWorldMatrix(true, false);
-    return [
-        camera.layers.mask,
-        signatureNumbers(camera.matrixWorld.elements),
-        signatureNumbers(camera.projectionMatrix.elements),
-    ].join('|');
+    let hash = mixRuntimeSignature(emptyRuntimeSignature, camera.layers.mask);
+    hash = mixNumbersSignature(hash, camera.matrixWorld.elements);
+    hash = mixNumbersSignature(hash, camera.projectionMatrix.elements);
+    return hash.toString(36);
 }
 
-function buildLightingSignature(scene: Object3D) {
-    const sceneEnvironment = Reflect.get(scene, 'environment');
-    const environmentRotation = Reflect.get(scene, 'environmentRotation');
-    const fog = Reflect.get(scene, 'fog');
-    const parts: string[] = [
-        [
-            'environment',
-            typeof sceneEnvironment?.uuid === 'string'
-                ? sceneEnvironment.uuid
-                : 'none',
-            typeof sceneEnvironment?.version === 'number'
-                ? sceneEnvironment.version
-                : 0,
-            typeof Reflect.get(scene, 'environmentIntensity') === 'number'
-                ? Reflect.get(scene, 'environmentIntensity').toFixed(6)
-                : 'none',
-            typeof environmentRotation?.x === 'number'
-                ? environmentRotation.x.toFixed(6)
-                : 'none',
-            typeof environmentRotation?.y === 'number'
-                ? environmentRotation.y.toFixed(6)
-                : 'none',
-            typeof environmentRotation?.z === 'number'
-                ? environmentRotation.z.toFixed(6)
-                : 'none',
-        ].join(':'),
-        [
-            'fog',
-            typeof fog?.uuid === 'string' ? fog.uuid : 'none',
-            typeof fog?.color?.getHexString === 'function'
-                ? fog.color.getHexString()
-                : 'none',
-            typeof fog?.near === 'number' ? fog.near.toFixed(6) : 'none',
-            typeof fog?.far === 'number' ? fog.far.toFixed(6) : 'none',
-            typeof fog?.density === 'number' ? fog.density.toFixed(6) : 'none',
-        ].join(':'),
-    ];
-    scene.traverse((object) => {
-        if (!('isLight' in object) || object.isLight !== true) {
-            return;
-        }
+type SignatureLight = Light & {
+    groundColor?: Color;
+    shadow?: LightShadow;
+    target?: Object3D;
+};
 
-        object.updateWorldMatrix(true, false);
-        const color = Reflect.get(object, 'color');
-        const groundColor = Reflect.get(object, 'groundColor');
-        const intensity = Reflect.get(object, 'intensity');
-        const shadow = Reflect.get(object, 'shadow');
-        const shadowCamera = shadow ? Reflect.get(shadow, 'camera') : undefined;
-        const shadowMapSize = shadow
-            ? Reflect.get(shadow, 'mapSize')
-            : undefined;
-        const target = Reflect.get(object, 'target');
-        if (target && typeof target.updateWorldMatrix === 'function') {
-            target.updateWorldMatrix(true, false);
-        }
-        parts.push(
-            [
-                object.uuid,
-                object.type,
-                isEffectivelyVisible(object) ? 1 : 0,
-                object.castShadow ? 1 : 0,
-                object.layers.mask,
-                typeof color?.getHexString === 'function'
-                    ? color.getHexString()
-                    : 'none',
-                typeof groundColor?.getHexString === 'function'
-                    ? groundColor.getHexString()
-                    : 'none',
-                typeof intensity === 'number' ? intensity.toFixed(6) : 'none',
-                signatureNumbers(object.matrixWorld.elements),
-                target?.matrixWorld?.elements
-                    ? signatureNumbers(target.matrixWorld.elements)
-                    : 'none',
-                typeof shadow?.intensity === 'number'
-                    ? shadow.intensity.toFixed(6)
-                    : 'none',
-                typeof shadow?.bias === 'number'
-                    ? shadow.bias.toFixed(6)
-                    : 'none',
-                typeof shadow?.normalBias === 'number'
-                    ? shadow.normalBias.toFixed(6)
-                    : 'none',
-                typeof shadow?.radius === 'number'
-                    ? shadow.radius.toFixed(6)
-                    : 'none',
-                typeof shadow?.blurSamples === 'number'
-                    ? shadow.blurSamples
-                    : 'none',
-                typeof shadowMapSize?.x === 'number' ? shadowMapSize.x : 'none',
-                typeof shadowMapSize?.y === 'number' ? shadowMapSize.y : 'none',
-                shadowCamera?.projectionMatrix?.elements
-                    ? signatureNumbers(shadowCamera.projectionMatrix.elements)
-                    : 'none',
-            ].join(':'),
-        );
+function isLight(
+    object: Object3D & { isLight?: boolean },
+): object is SignatureLight {
+    return object.isLight === true;
+}
+
+/** Reads world matrices as they are. */
+export function buildLightingSignature(scene: Scene) {
+    const lights: SignatureLight[] = [];
+    // A hidden light lights nothing.
+    scene.traverseVisible((object) => {
+        if (isLight(object)) lights.push(object);
     });
-    return parts.sort().join('|');
+    // Their order in the scene does not change the picture.
+    lights.sort((a, b) => a.id - b.id);
+    const { environment, environmentRotation, fog } = scene;
+    let hash = mixNumbersSignature(emptyRuntimeSignature, [
+        environment?.id ?? 0,
+        environment?.version ?? 0,
+        scene.environmentIntensity,
+        environmentRotation.x,
+        environmentRotation.y,
+        environmentRotation.z,
+        fog ? fog.color.getHex() : -1,
+        fog && 'near' in fog ? fog.near : 0,
+        fog && 'far' in fog ? fog.far : 0,
+        fog && 'density' in fog ? fog.density : 0,
+    ]);
+    for (const light of lights) {
+        const { shadow, target } = light;
+        hash = mixNumbersSignature(hash, [
+            light.id,
+            light.layers.mask,
+            light.castShadow ? 1 : 0,
+            light.color.getHex(),
+            light.groundColor?.getHex() ?? 0,
+            light.intensity,
+        ]);
+        hash = mixNumbersSignature(hash, light.matrixWorld.elements);
+        if (target) {
+            // It need not be a part of the scene.
+            target.updateWorldMatrix(true, false);
+            hash = mixNumbersSignature(hash, target.matrixWorld.elements);
+        }
+        if (shadow) {
+            hash = mixNumbersSignature(hash, [
+                shadow.intensity,
+                shadow.bias,
+                shadow.normalBias,
+                shadow.radius,
+                shadow.blurSamples,
+                shadow.mapSize.x,
+                shadow.mapSize.y,
+            ]);
+            hash = mixNumbersSignature(
+                hash,
+                shadow.camera.projectionMatrix.elements,
+            );
+        }
+    }
+    return hash.toString(36);
 }
 
 function isEffectivelyVisible(object: Object3D) {
     let current: Object3D | null = object;
     while (current) {
-        if (!current.visible) {
-            return false;
-        }
+        if (!current.visible) return false;
         current = current.parent;
     }
     return true;
-}
-
-function buildBoundarySignature(
-    boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[],
-) {
-    const parts: string[] = [];
-    for (const boundary of boundaries) {
-        boundary.root.updateWorldMatrix(true, true);
-        boundary.root.traverse((object) => {
-            if (!isRenderable(object)) {
-                return;
-            }
-            const geometry = Reflect.get(object, 'geometry');
-            const instanceMatrix = Reflect.get(object, 'instanceMatrix');
-            parts.push(
-                [
-                    object.uuid,
-                    isEffectivelyVisible(object) ? 1 : 0,
-                    object.layers.mask,
-                    object.renderOrder,
-                    typeof geometry?.uuid === 'string' ? geometry.uuid : 'none',
-                    typeof geometry?.version === 'number'
-                        ? geometry.version
-                        : 0,
-                    getMaterials(object)
-                        .map((material) =>
-                            [
-                                material.uuid,
-                                material.version,
-                                material.visible ? 1 : 0,
-                                material.transparent ? 1 : 0,
-                                material.opacity.toFixed(6),
-                                material.alphaTest.toFixed(6),
-                                material.depthTest ? 1 : 0,
-                                material.depthWrite ? 1 : 0,
-                                material.colorWrite ? 1 : 0,
-                            ].join(':'),
-                        )
-                        .join(','),
-                    typeof Reflect.get(object, 'count') === 'number'
-                        ? Reflect.get(object, 'count')
-                        : 'none',
-                    typeof instanceMatrix?.version === 'number'
-                        ? instanceMatrix.version
-                        : 'none',
-                    signatureNumbers(object.matrixWorld.elements),
-                ].join(':'),
-            );
-        });
-    }
-    return parts.sort().join('|');
 }
 
 function createOutputSpaceTarget({
@@ -876,6 +760,7 @@ function createOutputSpaceTarget({
     return target;
 }
 
+/** The garden under full cloud shade. Its alpha holds the finder's work. */
 function createCloudResponseTarget() {
     return createOutputSpaceTarget({
         depthBuffer: false,
@@ -902,94 +787,66 @@ function createCacheTarget(samples: number) {
     };
 }
 
-function createCacheReplayMaterial({
-    baseColorTexture,
-    cloudUniforms,
-    depthTexture,
-    inverseViewProjection,
-    shadowColorTexture,
-}: {
-    baseColorTexture: Texture;
-    cloudUniforms: CloudShadowMaterialUniforms;
-    depthTexture: Texture;
-    inverseViewProjection: Matrix4;
-    shadowColorTexture: Texture;
-}) {
-    return new ShaderMaterial({
-        alphaToCoverage: true,
-        blending: NoBlending,
-        depthFunc: AlwaysDepth,
-        depthTest: true,
-        depthWrite: true,
-        fragmentShader: `
-            out vec4 cacheOutput;
-            #define gl_FragColor cacheOutput
+/** This frame's cloud shade and ground mist on a cached pixel. */
+const cacheReplayColorFunction = `
+    uniform sampler2D cacheShadowColor;
+    uniform mat4 inverseViewProjection;
 
-            uniform sampler2D cacheBaseColor;
-            uniform sampler2D cacheShadowColor;
-            uniform sampler2D cacheDepth;
-            uniform mat4 inverseViewProjection;
-            // WP1 cloud shadows: the analytic ellipses of the lit materials.
-            ${cloudShadowEllipseFunction}
+    // WP1 cloud shadows: the analytic ellipses of the lit materials.
+    ${cloudShadowEllipseFunction}
 
-            // WP4 ground mist and back haze, as in the lit materials.
-            ${groundMistShaderFunctions}
+    // WP4 ground mist and back haze, as in the lit materials.
+    ${groundMistShaderFunctions}
 
-            void main() {
-                ivec2 pixel = ivec2(gl_FragCoord.xy);
-                vec4 baseColor = texelFetch(cacheBaseColor, pixel, 0);
-                if (baseColor.a <= 0.000001) {
-                    discard;
-                }
-
-                float cloudResponse = 0.0;
-                float cachedDepth = texelFetch(cacheDepth, pixel, 0).r;
-                if (
-                    grediceCloudShadowStrength > 0.001 &&
-                    cachedDepth < 0.9999999
-                ) {
-                    vec2 textureSizePixels =
-                        vec2(textureSize(cacheDepth, 0));
-                    vec2 cacheUv =
-                        (vec2(pixel) + vec2(0.5)) / textureSizePixels;
-                    vec4 worldPosition = inverseViewProjection * vec4(
-                        cacheUv * 2.0 - 1.0,
-                        cachedDepth * 2.0 - 1.0,
-                        1.0
-                    );
-                    vec3 world =
-                        worldPosition.xyz / max(worldPosition.w, 0.000001);
-                    cloudResponse = grediceCloudShadowAmount(world.xz, world.y);
-                }
-
-                vec3 normalizedBase =
-                    baseColor.rgb / max(baseColor.a, 0.000001);
-                float response = clamp(cloudResponse, 0.0, 1.0);
-                vec3 cachedColor = normalizedBase;
-                if (response > 0.000001) {
-                    vec4 shadowColor =
-                        texelFetch(cacheShadowColor, pixel, 0);
-                    vec3 normalizedShadow =
-                        shadowColor.rgb /
-                        max(shadowColor.a, 0.000001);
-                    cachedColor = mix(
-                        normalizedBase,
-                        normalizedShadow,
-                        response
-                    );
-                }
-                ${groundMistReplayFragment}
-                float coverage = clamp(baseColor.a, 0.0, 1.0);
-                gl_FragDepth = cachedDepth;
-                gl_FragColor = vec4(cachedColor, coverage);
+    vec3 replayColor(
+        vec3 cachedColor, ivec2 pixel, float cachedDepth, float share
+    ) {
+        if (grediceCloudShadowStrength > 0.001 && cachedDepth < emptyDepth) {
+            vec2 cacheUv =
+                (vec2(pixel) + vec2(0.5)) / vec2(textureSize(cacheDepth, 0));
+            vec4 worldPosition = inverseViewProjection * vec4(
+                cacheUv * 2.0 - 1.0,
+                cachedDepth * 2.0 - 1.0,
+                1.0
+            );
+            vec3 world = worldPosition.xyz / max(worldPosition.w, 0.000001);
+            float response = clamp(
+                grediceCloudShadowAmount(world.xz, world.y),
+                0.0,
+                1.0
+            );
+            if (response > 0.000001) {
+                cachedColor = mix(
+                    cachedColor,
+                    texelFetch(cacheShadowColor, pixel, 0).rgb / share,
+                    response
+                );
             }
-        `,
-        glslVersion: GLSL3,
-        toneMapped: false,
+        }
+        ${groundMistReplayFragment}
+        return cachedColor;
+    }
+`;
+
+function createCacheReplay({
+    cacheTarget: { depthTexture, target },
+    cloudUniforms,
+    inverseViewProjection,
+    responseTexture,
+}: {
+    cacheTarget: ReturnType<typeof createCacheTarget>;
+    cloudUniforms: CloudShadowMaterialUniforms;
+    inverseViewProjection: Matrix4;
+    responseTexture: Texture;
+}) {
+    return createStaticOpaqueSceneCacheReplay({
+        colorFunction: cacheReplayColorFunction,
+        colorTexture: target.texture,
+        depthTexture,
+        finderTexture: responseTexture,
+        samples: target.samples,
         uniforms: {
-            cacheBaseColor: { value: baseColorTexture },
-            cacheShadowColor: { value: shadowColorTexture },
-            cacheDepth: { value: depthTexture },
+            cacheShadowColor: { value: responseTexture },
             grediceCloudShadowAmounts: cloudUniforms.amounts,
             grediceCloudShadowAxis: cloudUniforms.axis,
             grediceCloudShadowCapture: cloudUniforms.capture,
@@ -1000,7 +857,6 @@ function createCacheReplayMaterial({
             inverseViewProjection: { value: inverseViewProjection },
             ...getGroundMistUniforms(),
         },
-        vertexShader: staticOpaqueSceneCacheReplayVertexShader,
     });
 }
 
@@ -1019,12 +875,15 @@ function captureStaticScene({
     boundaries,
     camera,
     gl,
+    outlines,
     scene,
     target,
 }: {
     boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[];
     camera: Parameters<WebGLRenderer['render']>[1];
     gl: WebGLRenderer;
+    /** Prepares the pixels that hold two surfaces for the replay. */
+    outlines?: { finder: Mesh; marker: Mesh; target: WebGLRenderTarget };
     scene: Scene;
     target: WebGLRenderTarget;
 }) {
@@ -1056,8 +915,18 @@ function captureStaticScene({
         target.scissor.set(0, 0, target.width, target.height);
         target.scissorTest = false;
         gl.setRenderTarget(target);
+        // After the draws, the answer would wait for all of them.
+        const context = gl.getContext();
+        if (
+            context.checkFramebufferStatus(context.FRAMEBUFFER) !==
+            context.FRAMEBUFFER_COMPLETE
+        ) {
+            return { captured: false, submissions: 0, triangles: 0 };
+        }
         gl.setClearColor(0x000000, 0);
         gl.clear(true, true, false);
+        const submissionsBefore = gl.info.render.calls;
+        const trianglesBefore = gl.info.render.triangles;
         // WP4: the cache holds the garden without the moving ground mist;
         // the replay adds it on top every frame.
         const resumeGroundMist = suspendGroundMist();
@@ -1066,12 +935,15 @@ function captureStaticScene({
         } finally {
             resumeGroundMist();
         }
+        const submissions = gl.info.render.calls - submissionsBefore;
+        const triangles = gl.info.render.triangles - trianglesBefore;
+        if (outlines) {
+            gl.render(outlines.marker, camera);
+            gl.setRenderTarget(outlines.target);
+            gl.render(outlines.finder, camera);
+        }
 
-        const context = gl.getContext();
-        return (
-            context.checkFramebufferStatus(context.FRAMEBUFFER) ===
-            context.FRAMEBUFFER_COMPLETE
-        );
+        return { captured: true, submissions, triangles };
     } finally {
         gl.setRenderTarget(
             previousRenderTarget,
@@ -1089,7 +961,9 @@ function captureStaticCloudResponse({
     boundaries,
     camera,
     cloudUniforms,
+    finder,
     gl,
+    marker,
     responseTarget,
     scene,
     target,
@@ -1097,7 +971,9 @@ function captureStaticCloudResponse({
     boundaries: readonly StaticOpaqueSceneCacheBoundaryEntry[];
     camera: Parameters<WebGLRenderer['render']>[1];
     cloudUniforms: CloudShadowMaterialUniforms;
+    finder: Mesh;
     gl: WebGLRenderer;
+    marker: Mesh;
     responseTarget: WebGLRenderTarget;
     scene: Scene;
     target: WebGLRenderTarget;
@@ -1111,20 +987,15 @@ function captureStaticCloudResponse({
         if (shadowsActive) {
             cloudUniforms.capture.value = 1;
             cloudUniforms.strength.value = 1;
-            const responseCaptured = captureStaticScene({
+            const response = captureStaticScene({
                 boundaries,
                 camera,
                 gl,
                 scene,
                 target,
             });
-            if (!responseCaptured) {
-                return {
-                    captured: false,
-                    passes: 1,
-                    submissions: 0,
-                    triangles: 0,
-                };
+            if (!response.captured) {
+                return { ...response, passes: 1 };
             }
 
             gl.initRenderTarget(responseTarget);
@@ -1133,24 +1004,39 @@ function captureStaticCloudResponse({
 
         cloudUniforms.capture.value = 0;
         cloudUniforms.strength.value = 0;
-        const submissionsBefore = gl.info.render.calls;
-        const trianglesBefore = gl.info.render.triangles;
         return {
-            captured: captureStaticScene({
+            ...captureStaticScene({
                 boundaries,
                 camera,
                 gl,
+                outlines: { finder, marker, target: responseTarget },
                 scene,
                 target,
             }),
             passes: shadowsActive ? 2 : 1,
-            submissions: gl.info.render.calls - submissionsBefore,
-            triangles: gl.info.render.triangles - trianglesBefore,
         };
     } finally {
         cloudUniforms.capture.value = previousCapture;
         cloudUniforms.strength.value = previousStrength;
     }
+}
+
+/**
+ * The replay leaves the share of its samples in the alpha of an outline, and
+ * the page would shine through there. The color is right as it is. Doing this
+ * within the replay takes a color mask or blending, and then the GPU also
+ * shades everything the replay hides.
+ */
+function makeCanvasOpaque(gl: WebGLRenderer) {
+    const context = gl.getContext();
+    const clearAlpha = gl.getClearAlpha();
+    gl.setClearAlpha(1);
+    // Three skips a mask it believes to be set, so leave it as it knows it.
+    gl.state.buffers.color.setMask(true);
+    context.colorMask(false, false, false, true);
+    gl.clear(true, false, false);
+    context.colorMask(true, true, true, true);
+    gl.setClearAlpha(clearAlpha);
 }
 
 function renderCachedScene({
@@ -1179,11 +1065,24 @@ function renderCachedScene({
         gl.setRenderTarget(null);
         gl.autoClear = true;
         gl.render(scene, camera);
+        makeCanvasOpaque(gl);
         return 'ready';
     } finally {
         scene.remove(replay.scene);
         gl.autoClear = previousAutoClear;
         restoreVisibility(changedVisibility);
+    }
+}
+
+/** A cache frame reads the matrices, then may draw the scene several times. */
+function withUpdatedWorldMatrices(scene: Scene, render: () => void) {
+    const { matrixWorldAutoUpdate } = scene;
+    scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false;
+    try {
+        render();
+    } finally {
+        scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
     }
 }
 
@@ -1255,7 +1154,7 @@ function StaticOpaqueSceneCacheRenderer({
     const cacheTarget = useMemo(() => {
         return createCacheTarget(cacheSampleCount);
     }, [cacheSampleCount]);
-    const { depthTexture, target } = cacheTarget;
+    const { target } = cacheTarget;
     const cloudUniforms = useMemo(
         getCloudShadowAttenuationMaterialUniforms,
         [],
@@ -1266,29 +1165,37 @@ function StaticOpaqueSceneCacheRenderer({
         [target, cloudFullResponseTarget],
     );
     const inverseViewProjection = useMemo(() => new Matrix4(), []);
-    const cacheReplayMaterial = useMemo(() => {
-        const material = createCacheReplayMaterial({
-            baseColorTexture: target.texture,
-            cloudUniforms,
-            depthTexture,
-            inverseViewProjection,
-            shadowColorTexture: cloudFullResponseTarget.texture,
-        });
-        material.name = 'StaticOpaqueSceneCache.ColorReplay';
-        return material;
-    }, [
-        cloudFullResponseTarget.texture,
-        cloudUniforms,
-        depthTexture,
-        inverseViewProjection,
-        target.texture,
-    ]);
+    const cacheMarker = useMemo(
+        () =>
+            createStaticOpaqueSceneCacheMarker({
+                depthTexture: cacheTarget.depthTexture,
+                samples: cacheTarget.target.samples,
+            }),
+        [cacheTarget],
+    );
+    const cacheFinder = useMemo(
+        () =>
+            createStaticOpaqueSceneCacheFinder({
+                colorTexture: cacheTarget.target.texture,
+                depthTexture: cacheTarget.depthTexture,
+                samples: cacheTarget.target.samples,
+            }),
+        [cacheTarget],
+    );
     const cacheReplay = useMemo(
         () =>
-            createStaticOpaqueSceneCacheReplay({
-                material: cacheReplayMaterial,
+            createCacheReplay({
+                cacheTarget,
+                cloudUniforms,
+                inverseViewProjection,
+                responseTexture: cloudFullResponseTarget.texture,
             }),
-        [cacheReplayMaterial],
+        [
+            cacheTarget,
+            cloudFullResponseTarget.texture,
+            cloudUniforms,
+            inverseViewProjection,
+        ],
     );
     const countersRef = useRef(createCounters());
     const runtimeRef = useRef<StaticOpaqueSceneCacheRuntime>(
@@ -1328,6 +1235,8 @@ function StaticOpaqueSceneCacheRenderer({
         gpuTimer.attach(isWebGl2Context(context) ? context : null);
         const handleContextLost = () => {
             gpuTimer.markContextLost();
+            // The restored context could not delete the lost one's textures.
+            releaseStaticOpaqueSceneCacheTargets(cacheTargets);
         };
         const handleContextRestored = () => {
             cachePathSupportedRef.current = true;
@@ -1349,16 +1258,23 @@ function StaticOpaqueSceneCacheRenderer({
             );
             gpuTimer.dispose();
         };
-    }, [gl, gpuTimer, registry]);
+    }, [cacheTargets, gl, gpuTimer, registry]);
 
     useEffect(
         () => () => {
             cloudFullResponseTarget.dispose();
+            cacheFinder.dispose();
+            cacheMarker.dispose();
             cacheReplay.dispose();
-            cacheReplayMaterial.dispose();
             target.dispose();
         },
-        [cloudFullResponseTarget, cacheReplay, cacheReplayMaterial, target],
+        [
+            cacheFinder,
+            cacheMarker,
+            cacheReplay,
+            cloudFullResponseTarget,
+            target,
+        ],
     );
 
     const consumeGpuSamples = (
@@ -1524,12 +1440,8 @@ function StaticOpaqueSceneCacheRenderer({
                         ].join(':'),
                         buildCameraSignature(camera),
                         buildLightingSignature(scene),
-                        [
-                            registrySnapshot.revision,
-                            registrySnapshot.boundarySignature,
-                        ].join(':'),
+                        String(registrySnapshot.revision),
                         buildBoundaryRuntimeSignature(
-                            boundaries,
                             registrySnapshot.renderables,
                         ),
                     ] as const;
@@ -1555,10 +1467,6 @@ function StaticOpaqueSceneCacheRenderer({
         if (transition.invalidated) {
             counters.invalidations += 1;
             counters.lastInvalidationReason = transition.reason;
-            benefitRef.current =
-                invalidateStaticOpaqueSceneCacheBenefitGpuSamples(
-                    benefitRef.current,
-                );
         }
         const renderLive = () => {
             counters.liveFrames += 1;
@@ -1582,16 +1490,17 @@ function StaticOpaqueSceneCacheRenderer({
         // A probe renders one valid hit frame live so the gate can compare
         // measured live and cached GPU time on the same scene. It runs only
         // once its timer query is open, so a timer held by another owner
-        // never turns hits into unmeasured live frames.
+        // never turns hits into unmeasured live frames. Probes, captures and
+        // the hits beside them may interrupt adaptive High's own query.
         const timingAllowed = benefitRef.current.status !== 'disabled';
         const probeLive =
             timingAllowed &&
             transition.action === 'hit' &&
             shouldProbeStaticOpaqueSceneCacheLive(
                 benefitRef.current,
-                gpuTimer.isAvailable(nowMs),
+                gpuTimer.isAvailable(nowMs, true),
             ) &&
-            gpuTimer.begin('live', nowMs, benefitRef.current.windowId);
+            gpuTimer.begin('live', nowMs, benefitRef.current.windowId, true);
         const gpuTimed =
             probeLive ||
             (timingAllowed &&
@@ -1601,6 +1510,10 @@ function StaticOpaqueSceneCacheRenderer({
                     transition.action,
                     nowMs,
                     benefitRef.current.windowId,
+                    transition.action === 'capture' ||
+                        isStaticOpaqueSceneCacheHitSampleDue(
+                            benefitRef.current,
+                        ),
                 )) ||
             (transition.action === 'live' &&
                 gpuTimer.isProfileObserved() &&
@@ -1620,7 +1533,9 @@ function StaticOpaqueSceneCacheRenderer({
                     boundaries,
                     camera,
                     cloudUniforms,
+                    finder: cacheFinder.mesh,
                     gl,
+                    marker: cacheMarker.mesh,
                     responseTarget: cloudFullResponseTarget,
                     scene,
                     target,
@@ -1664,10 +1579,23 @@ function StaticOpaqueSceneCacheRenderer({
                 }
             } else if (transition.action === 'hit' && probeLive) {
                 counters.probeFrames += 1;
+                counters.compositePasses += 1;
                 benefitRef.current = recordStaticOpaqueSceneCacheLiveProbe(
                     benefitRef.current,
                 );
                 renderLive();
+                // A few outline pixels differ between the live and the cached
+                // picture. Cover the measured one, or a still garden would
+                // flash once a second.
+                gpuTimer.end();
+                replayStatusRef.current = renderCachedScene({
+                    boundaries,
+                    camera,
+                    gl,
+                    replay: cacheReplay,
+                    scene,
+                });
+                cachedFrame = true;
             } else if (transition.action === 'hit') {
                 counters.hitFrames += 1;
                 counters.compositePasses += 1;
@@ -1817,17 +1745,29 @@ function StaticOpaqueSceneCacheRenderer({
                     isStaticOpaqueSceneCacheBenefitAllowed(
                         benefitRef.current,
                         nowMs,
+                    ) &&
+                    // The scene holds no pass, so nothing else links them.
+                    linkMeshesAhead(
+                        gl,
+                        [cacheMarker.mesh, cacheFinder.mesh, cacheReplay.mesh],
+                        camera,
+                        scene,
                     ),
                 gpuTimer,
                 nowMs: now,
                 consumeGpuSamples,
-                renderCache: renderCacheFrame,
+                renderCache: (nowMs) =>
+                    withUpdatedWorldMatrices(scene, () =>
+                        renderCacheFrame(nowMs),
+                    ),
                 prepareLive: () => {
                     // Switching back to live releases cache targets without any
                     // registry, lighting, geometry or material traversal.
                     releaseStaticOpaqueSceneCacheTargets(cacheTargets);
                     if (
-                        (!enabled || startupLiveDraw) &&
+                        (!enabled ||
+                            startupLiveDraw ||
+                            gpuTimer.supported === false) &&
                         cacheWasEnabledRef.current
                     ) {
                         runtimeRef.current =

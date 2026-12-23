@@ -1,6 +1,6 @@
 'use client';
 
-import { Html, OrbitControls } from '@react-three/drei';
+import { Html, OrbitControls } from '@react-three/drei/legacy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { GameFlagsContext } from '../GameFlagsContext';

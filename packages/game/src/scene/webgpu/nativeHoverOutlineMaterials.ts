@@ -9,9 +9,10 @@ import {
     wgslFn,
 } from 'three/tsl';
 import { ConvertNode, MeshBasicNodeMaterial } from 'three/webgpu';
-
-export const maxOutlineThickness = 12;
-export const unreachableSquaredDistance = 255;
+import {
+    maxOutlineThickness,
+    unreachableSquaredDistance,
+} from '../../entities/helpers/hoverOutlineDistance';
 
 const clipPosition = wgslFn(`
 fn grediceOutlineClipPosition(coords: vec2f, lower: vec2f, upper: vec2f) -> vec4f {

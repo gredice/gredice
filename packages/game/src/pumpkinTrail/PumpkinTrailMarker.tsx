@@ -1,4 +1,4 @@
-import { Billboard } from '@react-three/drei';
+import { Billboard } from '@react-three/drei/legacy';
 import { useEffect, useMemo } from 'react';
 import { CanvasTexture } from 'three';
 import { seasonalRoles } from '../scene/seasonalRoles';

@@ -6,6 +6,7 @@ import {
 } from '../../../entities/raisedBed/plantShadowProxy';
 import {
     getCloudShadowAttenuationMaterialUniforms,
+    hasCloudShadowAttenuation,
     retainCloudShadowAttenuationMaterial,
 } from '../../../scene/cloudShadowAttenuation';
 import { plantSwayVertexShader } from '../hooks/usePlantSway';
@@ -113,6 +114,8 @@ export interface GeneratedPlantShaderCompiler {
         targetScene: THREE.Scene,
     ) => Promise<unknown>;
     isContextLost: () => boolean;
+    /** False where the next paint waits for every link under way. */
+    linksInParallel?: boolean;
 }
 
 interface GeneratedPlantShaderPrewarmOptions {
@@ -319,7 +322,11 @@ function initializeWarmupMesh(
     return mesh;
 }
 
-export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShaderPrewarmResources {
+export function createGeneratedPlantShaderPrewarmResources({
+    cloudShadows = false,
+}: {
+    cloudShadows?: boolean;
+} = {}): GeneratedPlantShaderPrewarmResources {
     const root = new THREE.Group();
     root.name = 'GeneratedPlantShaderPrewarm';
 
@@ -511,6 +518,32 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
         shadowProxy,
     );
 
+    // The cloud layer patches a close-up plant after its first draws, so it
+    // needs both versions there.
+    const cloudCloseUps = cloudShadows
+        ? [
+              { material: stemMaterial, mesh: stem },
+              { material: leafMaterial, mesh: leaf },
+              { material: flowerMaterial, mesh: flower },
+              { material: standardSwayMaterial, mesh: standardSway },
+              { material: vegetableMaterial, mesh: vegetable },
+          ].map(({ material, mesh }) => {
+              const cloudMaterial: THREE.Material = material.clone();
+              cloudLeases.push(
+                  retainCloudShadowAttenuationMaterial(
+                      cloudMaterial,
+                      getCloudShadowAttenuationMaterialUniforms(),
+                  ),
+              );
+              const cloudMesh = initializeWarmupMesh(
+                  new THREE.InstancedMesh(mesh.geometry, cloudMaterial, 1),
+              );
+              cloudMesh.name = `${mesh.name}-cloud`;
+              root.add(cloudMesh);
+              return cloudMaterial;
+          })
+        : [];
+
     let disposed = false;
     let preparedReactUpdates = false;
     const reactShaderMaterials = [
@@ -562,6 +595,7 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
                 ...midBillboardSingleMaterials,
                 spriteMaterial,
                 cloudSpriteMaterial,
+                ...cloudCloseUps,
             ]) {
                 material.dispose();
             }
@@ -620,7 +654,9 @@ export async function prewarmGeneratedPlantShaders({
 
     let resources: GeneratedPlantShaderPrewarmResources;
     try {
-        resources = createGeneratedPlantShaderPrewarmResources();
+        resources = createGeneratedPlantShaderPrewarmResources({
+            cloudShadows: hasCloudShadowAttenuation(scene),
+        });
     } catch {
         return createResult({
             outcome: {
@@ -633,9 +669,17 @@ export async function prewarmGeneratedPlantShaders({
     }
     resources.root.name = `GeneratedPlantShaderPrewarm:${variantKey}`;
 
+    const compile = async () => {
+        const batches =
+            compiler.linksInParallel === false
+                ? [...resources.root.children]
+                : [resources.root];
+        for (const batch of batches)
+            await compiler.compileAsync(batch, camera, scene);
+    };
     const compileOutcome = Promise.resolve()
         .then(async (): Promise<GeneratedPlantShaderPrewarmOutcome> => {
-            await compiler.compileAsync(resources.root, camera, scene);
+            await compile();
             if (isContextLost(compiler)) {
                 return {
                     reason: 'context-lost',
@@ -644,7 +688,7 @@ export async function prewarmGeneratedPlantShaders({
             }
 
             resources.prepareReactUpdatedMaterials();
-            await compiler.compileAsync(resources.root, camera, scene);
+            await compile();
             return isContextLost(compiler)
                 ? {
                       reason: 'context-lost',

@@ -637,6 +637,12 @@ At a DPR-2 display ceiling, the runtime levels are:
 | `L2` | 1.50 | 30fps | 96ms |
 | `L3` | 1.50 | 20fps | 160ms |
 
+The ambient cadence reaches only leases that name no rate of their own.
+Between #4777 and 2026-12-23 the animals, clouds, fog and meadow asked for
+30 FPS themselves, so a garden with any of them never reached the 20 FPS of
+`L3`. They inherit the rate now. Name a rate only for work that must not
+follow the ambient one, such as the 60 FPS of an interaction.
+
 The same sequence is derived from the current display ceiling, so DPR-1
 displays are never upscaled and monitor or browser-zoom changes reset the
 ceiling safely. Duplicate stages are skipped on constrained displays. Scene

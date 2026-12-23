@@ -602,7 +602,8 @@ const GameSceneContent = memo(function GameSceneContent({
         qualityProfile.shadowMapSize,
     ]);
     const staticOpaqueCacheEnabled = Boolean(
-        staticOpaqueSceneCache && !gardenAvatarActive,
+        // A frame drawn from the cache is opaque, so it needs the sky.
+        staticOpaqueSceneCache && !noBackground && !gardenAvatarActive,
     );
     const [adaptiveHighProfile, setAdaptiveHighProfile] =
         useState<AdaptiveHighQualityLevelProfile>(adaptiveHighQualityLevels.L0);
@@ -898,9 +899,12 @@ const GameSceneContent = memo(function GameSceneContent({
                     zoom={sceneCameraZoom}
                     className={getGardenSceneTransitionClassName(
                         sceneVisible || !initialSceneReady,
+                        // On a switch the surface is still fading out. Hide
+                        // the canvas at once, so nobody sees the new garden
+                        // before all of it is drawn.
                         initialSceneReady
                             ? '!absolute'
-                            : '!absolute !transition-none',
+                            : '!absolute invisible !transition-none',
                     )}
                     data-scene-garden-id={garden?.id}
                     data-scene-visible={sceneVisible}

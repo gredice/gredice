@@ -1,5 +1,13 @@
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type BufferGeometry, type Material, Sphere, Vector3 } from 'three';
+import {
+    type BufferGeometry,
+    InstancedMesh,
+    type Material,
+    type Scene,
+    Sphere,
+    Vector3,
+} from 'three';
 import type {
     MeshInstanceChunk,
     MeshInstanceLocalTransform,
@@ -9,6 +17,11 @@ import type { EntityBlockInstance } from '../../entities/EntityInstancesBlock';
 import { writeModelInstanceMatrices } from '../../entities/modelInstanceParts';
 import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import type { CameraFrame } from '../../spatial/cameraFrame';
+import {
+    getCloudShadowAttenuationMaterialUniforms,
+    hasCloudShadowAttenuation,
+    retainCloudShadowAttenuationMaterial,
+} from '../cloudShadowAttenuation';
 import {
     canGenerateModelLod,
     getModelLodGeometries,
@@ -36,9 +49,11 @@ import {
     selectModelLod,
 } from './modelLod';
 import {
+    createModelLodFadeMaterial,
     modelLodFadeSeconds,
     supportsModelLodFadeMaterial,
 } from './modelLodFade';
+import type { ModelLodFadeLinks } from './modelLodFadeLinks';
 
 type Chunk = MeshInstanceChunk<EntityBlockInstance>;
 export type InstancedModelLodFade = {
@@ -53,6 +68,35 @@ type Draws = {
 };
 
 const origin = new Vector3();
+
+// React creates the fading draws. Hold their programs with a stand-in draw
+// until they are done with them.
+function linkInstancedFade(
+    geometry: BufferGeometry,
+    source: Material,
+    link: ModelLodFadeLinks['add'],
+    scene: Scene,
+) {
+    const materials = [createModelLodFadeMaterial(source, true, { value: 0 })];
+    // The cloud layer can patch a fade before its first draw or during it.
+    if (hasCloudShadowAttenuation(scene)) {
+        const patched = createModelLodFadeMaterial(source, true, { value: 0 });
+        const lease = retainCloudShadowAttenuationMaterial(
+            patched,
+            getCloudShadowAttenuationMaterialUniforms(),
+        );
+        patched.addEventListener('dispose', lease.release);
+        materials.push(patched);
+    }
+    const mesh = new InstancedMesh(geometry, materials, 1);
+    return {
+        read: link(mesh),
+        dispose() {
+            mesh.dispose();
+            for (const material of materials) material.dispose();
+        },
+    };
+}
 
 function createLodDraws(
     partition: ReturnType<typeof partitionModelLodChunks>,
@@ -105,6 +149,7 @@ export function useInstancedModelLod(
         keepAuthoredGeometry,
     }: { castShadow: boolean; enabled: boolean; keepAuthoredGeometry: boolean },
 ) {
+    const scene = useThree((state) => state.scene);
     const debugMaterials = useModelLodDebugMaterials();
     const scheduler = useModelLodScheduler();
     const subscribe = scheduler?.subscribe;
@@ -180,6 +225,11 @@ export function useInstancedModelLod(
         let partSamples = collectPartLodSamples(chunks, current);
         let lastDetail = -1;
         let progress: { value: number } | undefined;
+        let fadeLink: ReturnType<typeof linkInstancedFade> | undefined;
+        const releaseFadeLink = () => {
+            fadeLink?.dispose();
+            fadeLink = undefined;
+        };
 
         const present = (
             { partition, progress: fadeProgress }: InstancedLodPresentation,
@@ -256,6 +306,7 @@ export function useInstancedModelLod(
                     );
                     if (progress.value < 1) return true;
                     progress = undefined;
+                    releaseFadeLink();
                     // Fold completed fades into stable draws without admitting a
                     // new transition during camera motion. The scheduler rechecks
                     // this group against the latest camera after the fold.
@@ -269,6 +320,7 @@ export function useInstancedModelLod(
                     }
                     return false;
                 }
+                if (fadeLink?.read() === 'linking') return true;
                 if (
                     lastFrame === frame &&
                     lastVersion === frame.version &&
@@ -360,11 +412,27 @@ export function useInstancedModelLod(
                     if (!requested && needsChange()) requestLevels();
                     return false;
                 }
-                if (!needsChange()) return false;
+                if (!needsChange()) {
+                    releaseFadeLink();
+                    return false;
+                }
                 if (!pass.admit()) {
                     lastVersion = -1;
                     lastOrthoDiameter = undefined;
                     return false;
+                }
+                const fades = !readReducedMotion() && !pass.covered;
+                if (fades && pass.link && !fadeLink) {
+                    fadeLink = linkInstancedFade(
+                        source,
+                        material,
+                        pass.link,
+                        scene,
+                    );
+                    // Select against the latest camera once this is linked.
+                    lastVersion = -1;
+                    lastOrthoDiameter = undefined;
+                    return true;
                 }
                 const partition = partitionModelLodChunks(
                     chunks,
@@ -374,12 +442,14 @@ export function useInstancedModelLod(
                 present(
                     {
                         partition,
-                        progress: readReducedMotion()
-                            ? undefined
-                            : { value: 0 },
+                        progress:
+                            fades && fadeLink?.read() !== 'late'
+                                ? { value: 0 }
+                                : undefined,
                     },
                     levels,
                 );
+                if (!progress) releaseFadeLink();
                 return Boolean(progress);
             },
         });
@@ -387,6 +457,7 @@ export function useInstancedModelLod(
         return () => {
             active = false;
             subscription.dispose();
+            releaseFadeLink();
         };
     }, [
         chunks,
@@ -396,6 +467,7 @@ export function useInstancedModelLod(
         radius,
         requestRender,
         scale,
+        scene,
         source,
         subscribe,
         transform,

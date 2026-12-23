@@ -26,10 +26,13 @@
  */
 // v2: the edge probe hides objects added after the fenced frames and
 // subtracts what an empty frame draws from the edge counts.
-// v3: the fenced frames step R3F's manual clock in seconds (v2 passed
-// milliseconds, so every frame's `useFrame` delta was about 16.7 s) and run
-// no global effects, as the game's own loop does.
-export const fencedFrameMeasurementMode = 'r3f-advance-readpixels-fence-v3';
+// v3: the fenced frames step R3F 9's manual clock in seconds (v2 passed
+// milliseconds, so every frame's `useFrame` delta was about 16.7 s).
+// v4: R3F 10 has no clock. A root steps on its scheduler's timeline, in
+// milliseconds, and each frame still moves it on by 1/60 s.
+export const fencedFrameMeasurementMode = 'r3f-advance-readpixels-fence-v4';
+/** Where R3F's scheduler keeps its one instance (`Symbol.for` of this). */
+export const fiberSchedulerInstanceKey = '@pmndrs/scheduler';
 export const terrainEdgeMaterialTag = ':TerrainEdge';
 export const defaultFencedFrameCount = 150;
 export const defaultFencedFrameWarmupCount = 30;
@@ -130,6 +133,7 @@ export async function measureFencedFramesInPage({
     edgeMaterialTag,
     edgeProbeFrames,
     frames,
+    schedulerInstanceKey,
     warmupFrames,
 }) {
     // The garden's root is the one with the largest drawing buffer.
@@ -151,6 +155,14 @@ export async function measureFencedFramesInPage({
         return { error: 'No react-three-fiber root was observed.' };
     }
     const state = store.getState();
+    const timeline = globalThis[Symbol.for(schedulerInstanceKey)]?.roots?.get(
+        state.internal?.rootId,
+    );
+    if (!Number.isFinite(timeline?.lastTickTime)) {
+        return {
+            error: 'The react-three-fiber root has no scheduler timeline to step.',
+        };
+    }
     const gl = state.gl;
     const context = gl.getContext();
     const counters = { draws: 0, triangles: 0 };
@@ -288,13 +300,14 @@ export async function measureFencedFramesInPage({
         gl.render(state.scene, state.camera);
     };
     try {
-        // The garden's canvas runs R3F's manual clock (frameloop "never"),
-        // which takes seconds. Step it 1/60 s from wherever it stands, since
-        // the game's own loop also moves it between batches, and leave the
-        // global effects alone, as the game's loop does
-        // (`scene/sceneRootRuntime.ts`).
+        // The garden's canvas is stepped by hand (frameloop "never"), in
+        // milliseconds on the root's own timeline, as the game's loop does
+        // (`scene/sceneRootRuntime.ts`). That loop also draws between batches
+        // and sets the timeline back to its own time, so every frame steps
+        // 1/60 s from wherever the root stands: a time kept here instead
+        // would hand the first frame of a batch everything stepped so far.
         const frame = await timeFrames(frames, warmupFrames, () => {
-            state.advance(state.clock.elapsedTime + 1 / 60, false);
+            state.advance(timeline.lastTickTime + 1000 / 60);
         });
         let edgeProbe = null;
         if (edgeProbeFrames > 0) {
@@ -437,6 +450,7 @@ export async function measureFencedFrames(page, cdp, request) {
             edgeMaterialTag: terrainEdgeMaterialTag,
             edgeProbeFrames: request.edgeProbeFrames,
             frames: request.frames,
+            schedulerInstanceKey: fiberSchedulerInstanceKey,
             warmupFrames: request.warmupFrames,
         });
         return summarizeFencedFrames(raw, request);

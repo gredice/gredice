@@ -18,11 +18,14 @@ import {
 } from '../../FoliageDetails';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useOptionalGameState } from '../../useGameState';
+import { GardenInitialRevealContext } from '../GardenInitialRevealContext';
+import { isMaterialLinked, linkObjectPrograms } from '../rendererPrograms';
 import { useSceneFrame } from '../SceneFrameProvider';
 import {
     useSceneRenderRequest,
     useSceneScheduleDeadlineAfter,
 } from '../SceneTime';
+import { isWebGpuRenderer, type SceneRenderer } from '../sceneRenderer';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
 import {
     deferBedFocusModelLod,
@@ -33,6 +36,7 @@ import {
     createModelLodDebugMaterials,
     type ModelLodDebugMaterials,
 } from './modelLodDebug';
+import { ModelLodFadeLinks } from './modelLodFadeLinks';
 import { ModelLodScheduler } from './modelLodScheduler';
 
 const ModelLodFrames = createContext<ModelLodScheduler | null>(null);
@@ -100,7 +104,28 @@ export function ModelLodProvider({
     const readCamera = useCameraFrame();
     const focusingBed = useOptionalGameState(deferBedFocusModelLod, false);
     const requestRender = useSceneRenderRequest();
-    const runtime = getSceneRootRuntime(useStore());
+    const store = useStore();
+    const runtime = getSceneRootRuntime(store);
+    const renderer = useThree<SceneRenderer>((state) => state.renderer);
+    const initialReveal = useContext(GardenInitialRevealContext);
+    const fadeLinks = useMemo(
+        () =>
+            isWebGpuRenderer(renderer)
+                ? undefined
+                : new ModelLodFadeLinks(
+                      (meshes) => {
+                          const { camera, scene } = store.getState();
+                          linkObjectPrograms(renderer, meshes, camera, scene);
+                      },
+                      (mesh) =>
+                          [mesh.material]
+                              .flat()
+                              .every((material) =>
+                                  isMaterialLinked(renderer, material),
+                              ),
+                  ),
+        [renderer, store],
+    );
     const scheduler = useMemo(
         () =>
             new ModelLodScheduler(undefined, () => {
@@ -143,7 +168,9 @@ export function ModelLodProvider({
             delta,
             focusingBed,
             runtime.lastFrameWorkMs,
+            { covered: initialReveal?.covered, link: fadeLinks?.add },
         );
+        fadeLinks?.flush();
         if (!delay && wake.current) {
             wake.current();
             wake.current = undefined;

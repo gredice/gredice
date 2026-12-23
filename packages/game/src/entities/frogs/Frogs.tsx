@@ -10,7 +10,6 @@ import {
 import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
-    sceneFrameRates,
     useSceneFixedStepWork,
     useSceneRenderRequest,
     useSceneTimeInvalidation,
@@ -334,7 +333,7 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         );
         return { primaryCasterCount, scene };
     }, [gltf.scene]);
-    useFaunaActorCulling(frogModel.scene);
+    useFaunaActorCulling(frogModel.scene, { rigidSource: gltf.scene });
     const { actions } = useFaunaAnimations(gltf.animations, frogModel.scene);
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `frog:${candidate.id}`,
@@ -902,11 +901,7 @@ export function Frogs({
         const candidate = candidatesById.get(id);
         return candidate ? [candidate] : [];
     });
-    useSceneTimeInvalidation(
-        'fauna:frogs',
-        activeCandidates.length > 0,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:frogs', activeCandidates.length > 0);
 
     return (
         <>

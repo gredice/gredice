@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import {
     BoxGeometry,
     type BufferGeometry,
+    DirectionalLight,
+    Fog,
     Group,
     InstancedMesh,
     type Material,
@@ -10,6 +12,7 @@ import {
     MeshStandardMaterial,
     PerspectiveCamera,
     PlaneGeometry,
+    PointLight,
     Scene,
     ShaderMaterial,
     SphereGeometry,
@@ -21,6 +24,7 @@ import { trackModelLodGroup } from './modelLod/modelLodGraph';
 import { getModelLodGeometries } from './modelLodGeometries';
 import {
     buildBoundaryRuntimeSignature,
+    buildLightingSignature,
     countBoundaryLayerChanges,
     resolveLayerState,
     type StaticOpaqueSceneCacheGroup,
@@ -67,9 +71,69 @@ function createLayeredScene() {
         invalidations: () => invalidations,
         props,
         registry,
+        scene,
         terrain,
     };
 }
+
+function createLitScene() {
+    const scene = new Scene();
+    const lamp = new PointLight('#ffdd99', 2);
+    const post = new Group().add(lamp);
+    const sun = new DirectionalLight('#ffffff', 3);
+    scene.add(sun, post);
+    const signature = () => {
+        scene.updateMatrixWorld();
+        return buildLightingSignature(scene);
+    };
+    return { lamp, post, scene, signature, sun };
+}
+
+describe('the light on a captured static scene', () => {
+    it('ends the capture as soon as anything about it changes', () => {
+        const { lamp, post, scene, signature, sun } = createLitScene();
+        const changes = {
+            brightness: () => lamp.intensity++,
+            color: () => lamp.color.set('#ff0000'),
+            direction: () => sun.target.position.setX(1),
+            environment: () => scene.environmentIntensity++,
+            fog: () => {
+                scene.fog = new Fog('#ffffff');
+            },
+            position: () => post.position.setX(1),
+            shadow: () => sun.shadow.bias++,
+            // A light nothing changed must stop counting once it is hidden.
+            hidden: () => {
+                post.visible = false;
+            },
+            shown: () => {
+                post.visible = true;
+            },
+            removed: () => post.removeFromParent(),
+            // A lamp can come without any block that the cache holds.
+            added: () => scene.add(new PointLight()),
+        };
+        for (const [name, change] of Object.entries(changes)) {
+            const before = signature();
+            assert.equal(signature(), before);
+            change();
+            assert.notEqual(signature(), before, name);
+        }
+    });
+
+    it('keeps the capture when lights that are off change, or their order', () => {
+        const { lamp, post, scene, signature } = createLitScene();
+        const original = signature();
+        scene.children.reverse();
+        assert.equal(signature(), original);
+        post.visible = false;
+        const dark = signature();
+        lamp.intensity = 5;
+        assert.equal(signature(), dark);
+        post.removeFromParent();
+        assert.equal(signature(), dark);
+    });
+});
 
 describe('layered static opaque scene cache', () => {
     it('rechecks shared materials on the next pass even when their version stays fixed', () => {
@@ -81,10 +145,7 @@ describe('layered static opaque scene cache', () => {
         const changes = () =>
             countBoundaryLayerChanges(cached.boundaries, cached.liveBoundaries);
         const signature = () =>
-            buildBoundaryRuntimeSignature(
-                cached.boundaries,
-                cached.renderables,
-            );
+            buildBoundaryRuntimeSignature(cached.renderables);
         const version = material.version;
         const original = signature();
         assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
@@ -108,7 +169,7 @@ describe('layered static opaque scene cache', () => {
     });
 
     it('keeps per-mesh bindings, geometry edits and individual transforms in the signature', () => {
-        const { registry, terrain, props } = createLayeredScene();
+        const { registry, scene, terrain, props } = createLayeredScene();
         const geometry = terrain.mesh.geometry;
         props.mesh.geometry = geometry;
         const shared = terrain.mesh.material;
@@ -118,11 +179,10 @@ describe('layered static opaque scene cache', () => {
         props.mesh.material = shared;
         registry.markContentDirty();
         const snapshot = registry.getSnapshot();
-        const signature = () =>
-            buildBoundaryRuntimeSignature(
-                snapshot.boundaries,
-                snapshot.renderables,
-            );
+        const signature = () => {
+            scene.updateMatrixWorld();
+            return buildBoundaryRuntimeSignature(snapshot.renderables);
+        };
         const original = signature();
         extra.material.reverse();
         assert.notEqual(signature(), original);
@@ -187,10 +247,7 @@ describe('layered static opaque scene cache', () => {
         const frame = new CameraFrame().update(camera, viewport);
         const cached = registry.getSnapshot();
         const signature = () =>
-            buildBoundaryRuntimeSignature(
-                cached.boundaries,
-                cached.renderables,
-            );
+            buildBoundaryRuntimeSignature(cached.renderables);
         const changes = () => {
             const { boundaries, liveBoundaries } = registry.getSnapshot();
             return countBoundaryLayerChanges(boundaries, liveBoundaries);

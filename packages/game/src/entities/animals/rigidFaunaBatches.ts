@@ -50,7 +50,8 @@ export function rigidFaunaDetails(
     };
 }
 
-function rigidSource(object: Object3D) {
+/** An opaque standard mesh whose whole geometry is drawn as authored. */
+export function rigidFaunaPart(object: Object3D) {
     if (
         !(object instanceof Mesh) ||
         object.type !== 'Mesh' ||
@@ -79,22 +80,29 @@ function rigidSource(object: Object3D) {
                     geometry.getAttribute('position').count))
     )
         return undefined;
-    const signature = getGardenMaterialSignature(object.material);
+    return { mesh: object, material: object.material };
+}
+
+function rigidSource(object: Object3D) {
+    const part = rigidFaunaPart(object);
+    if (!part) return undefined;
+    const { mesh, material } = part;
+    const signature = getGardenMaterialSignature(material);
     if (!signature) return undefined;
-    object.updateMatrix();
+    mesh.updateMatrix();
     // Keep mirrored primitives on their authored winding/culling path.
-    const determinant = object.matrix.determinant();
+    const determinant = mesh.matrix.determinant();
     if (!Number.isFinite(determinant) || determinant <= 0) return undefined;
     return {
-        mesh: object,
-        material: object.material,
+        mesh,
+        material,
         key: [
             signature,
-            meshGeometryLayoutSignature(geometry),
-            object.castShadow,
-            object.receiveShadow,
-            object.renderOrder,
-            object.layers.mask,
+            meshGeometryLayoutSignature(mesh.geometry),
+            mesh.castShadow,
+            mesh.receiveShadow,
+            mesh.renderOrder,
+            mesh.layers.mask,
         ].join('|'),
     };
 }

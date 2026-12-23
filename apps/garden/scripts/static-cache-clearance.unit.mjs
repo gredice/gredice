@@ -134,7 +134,7 @@ const measured = {
     staticOpaqueSceneCacheBudgetBytes: 80 * 1024 * 1024,
     staticOpaqueSceneCacheAllocatedTargetBytes: 20 * 1024 * 1024,
     staticOpaqueSceneCachePeakTargetBytes: 20 * 1024 * 1024,
-    staticOpaqueSceneCacheReplayEstimatedBytes: 36,
+    staticOpaqueSceneCacheReplayEstimatedBytes: 72,
     staticOpaqueSceneCacheBaseTerrainLayer: 'cached',
     staticOpaqueSceneCacheStaticPropsLayer: 'cached',
     sceneMode: 'details',
@@ -252,6 +252,9 @@ test('every visual pair has five deterministic legacy/cache runs with the same f
         );
         assert.equal(legacy.repeat, 5);
         assert.equal(cache.repeat, 5);
+        // Both wait for the garden, or their pictures show it at two ages.
+        assert.equal(legacy.staticSceneCacheSettledStart, true);
+        assert.equal(cache.staticSceneCacheSettledStart, true);
         assert.equal(cache.fixedTimeSeconds, 43200);
         assert.equal(cache.staticSceneCacheVisualDeterministic, true);
     }
@@ -260,8 +263,10 @@ test('every visual pair has five deterministic legacy/cache runs with the same f
 test('supplement reuses depth/lifecycle fixtures and requires an explicit soak', () => {
     assert.equal(sets['static-cache-depth'].length, 5);
     assert.ok(
-        sets['static-cache-depth'].every((scenario) =>
-            scenario.path.includes('staticSceneCacheOcclusionFixture=1'),
+        sets['static-cache-depth'].every(
+            (scenario) =>
+                scenario.staticSceneCacheSettledStart === true &&
+                scenario.path.includes('staticSceneCacheOcclusionFixture=1'),
         ),
     );
     assert.ok(
@@ -595,17 +600,19 @@ function layerFixture(
         weatherSurfaceAvoidedOverlaySubmissionCount: 5,
         weatherSurfaceAvoidedOverlayTriangleCount: 100,
     });
+    // High keeps the dusting on the same ground, the other tiers draw none.
+    const dusting = tier === 'high' ? 1 : 0;
     Object.assign(layers[1].witness, {
         weatherSurfaceSnowIntegrationTrackedCount: 10,
         weatherSurfaceSnowIntegrationReadyCount: 0,
         weatherSurfaceSnowIntegrationTransitionCount: 20,
-        weatherSurfaceIntegratedInstanceCount: 0,
-        weatherSurfaceIntegratedMaterialCount: 0,
-        weatherSurfacePluginVariantCount: 0,
-        weatherSurfaceAvoidedOverlaySubmissionCount: 0,
-        weatherSurfaceAvoidedOverlayTriangleCount: 0,
-        weatherSurfaceFallbackOverlaySubmissionCount: tier === 'high' ? 5 : 0,
-        weatherSurfaceFallbackOverlayTriangleCount: tier === 'high' ? 100 : 0,
+        weatherSurfaceIntegratedInstanceCount: 100 * dusting,
+        weatherSurfaceIntegratedMaterialCount: 5 * dusting,
+        weatherSurfacePluginVariantCount: dusting,
+        weatherSurfaceAvoidedOverlaySubmissionCount: 5 * dusting,
+        weatherSurfaceAvoidedOverlayTriangleCount: 100 * dusting,
+        weatherSurfaceFallbackOverlaySubmissionCount: 5 * dusting,
+        weatherSurfaceFallbackOverlayTriangleCount: 100 * dusting,
     });
     const initial = {
         ...noOp,
@@ -708,6 +715,85 @@ test('each weather phase rejects stale receipts, absent effects, wrong terrain a
     assert.equal(evaluateStaticCacheClearance(unrecorded).pass, false);
 });
 
+test('only high draws the dusting, on the ground that wore the full cover', () => {
+    const accepts = (tier, patch = {}) => {
+        const input = layerFixture(tier);
+        Object.assign(input.evidence.layers[1].witness, patch);
+        return evaluateStaticCacheClearance(input).checks.find(
+            (check) => check.name === 'cacheClearanceSnowSparsePolicy',
+        ).pass;
+    };
+    for (const tier of ['low', 'medium', 'high']) {
+        assert.equal(accepts(tier), true, tier);
+        for (const patch of [
+            { weatherSurfaceSnowIntegrationReadyCount: 1 },
+            { weatherSurfaceSnowIntegrationTransitionCount: 10 },
+            { weatherSurfaceSnowIntegrationTrackedCount: 0 },
+        ]) {
+            assert.equal(accepts(tier, patch), false, JSON.stringify(patch));
+        }
+    }
+
+    const groundWithShells = {
+        weatherSurfaceIntegratedInstanceCount: 0,
+        weatherSurfaceIntegratedMaterialCount: 0,
+        weatherSurfacePluginVariantCount: 0,
+        weatherSurfaceAvoidedOverlaySubmissionCount: 0,
+        weatherSurfaceAvoidedOverlayTriangleCount: 0,
+        weatherSurfaceFallbackOverlaySubmissionCount: 10,
+        weatherSurfaceFallbackOverlayTriangleCount: 200,
+    };
+    for (const patch of [
+        groundWithShells,
+        // One of the five ground piece sets went back to a shell.
+        {
+            weatherSurfaceIntegratedInstanceCount: 90,
+            weatherSurfaceIntegratedMaterialCount: 4,
+        },
+        { weatherSurfaceAvoidedOverlaySubmissionCount: 4 },
+        { weatherSurfaceAvoidedOverlayTriangleCount: 80 },
+        // The props lost their dusting.
+        {
+            weatherSurfaceFallbackOverlaySubmissionCount: 0,
+            weatherSurfaceFallbackOverlayTriangleCount: 0,
+        },
+    ]) {
+        assert.equal(accepts('high', patch), false, JSON.stringify(patch));
+    }
+    for (const patch of [
+        groundWithShells,
+        { weatherSurfaceIntegratedInstanceCount: 100 },
+        { weatherSurfaceFallbackOverlaySubmissionCount: 1 },
+    ]) {
+        assert.equal(accepts('medium', patch), false, JSON.stringify(patch));
+    }
+});
+
+test('an admitted cache keeps the banks that wear no weather, never the weathered tops', () => {
+    for (const index of [0, 1, 4, 6]) {
+        for (const [terrainLayer, accepted] of [
+            ['mixed', true],
+            ['cached', false],
+        ]) {
+            const input = { ...layerFixture(), sample: fixture().sample };
+            Object.assign(input.evidence.layers[index].witness, {
+                staticOpaqueSceneCacheAllocatedTargetBytes:
+                    measured.staticOpaqueSceneCacheAllocatedTargetBytes,
+                staticOpaqueSceneCacheBaseTerrainLayer: terrainLayer,
+                staticOpaqueSceneCacheBenefitReason: 'gpu-savings',
+                staticOpaqueSceneCacheBenefitStatus: 'enabled',
+                staticOpaqueSceneCacheStaticPropsLayer: 'cached',
+            });
+            const result = evaluateStaticCacheClearance(input);
+            assert.equal(
+                result.pass,
+                accepted,
+                JSON.stringify(result.checks.filter((check) => !check.pass)),
+            );
+        }
+    }
+});
+
 test('current and peak resource bounds and fresh resource receipts are hard gates', () => {
     for (const patch of [
         { staticOpaqueSceneCacheAllocatedTargetBytes: 81 * 1024 * 1024 },
@@ -753,6 +839,18 @@ test('depth keeps canonical leak, match and verified-hit thresholds', () => {
         staticOpaqueSceneCacheOcclusionOccludedBackgroundLeakMaximumRatio: 0.041,
     };
     assert.equal(evaluateStaticCacheClearance(input).pass, false);
+    // A capture among the verified hits fails the fixture.
+    input.evidence.witnesses[1] = {
+        ...depth,
+        staticOpaqueSceneCacheOcclusionFixturePass: false,
+        staticOpaqueSceneCacheOcclusionVerifiedHitFrameCount: 2,
+    };
+    assert.deepEqual(
+        evaluateStaticCacheClearance(input)
+            .checks.filter((check) => !check.pass)
+            .map((check) => check.name),
+        ['cacheClearanceDepthVerifiedHits', 'cacheClearanceDepth'],
+    );
 });
 
 test('soak retains first-use warmup but rejects growth in the following full measured minute', async () => {

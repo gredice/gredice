@@ -7,7 +7,7 @@ import {
     Mesh,
     ShaderMaterial,
 } from 'three';
-import { createNativeRainPuddle } from './nativeRainSurfaces';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { type RainPuddleSite, rainPuddleRules } from './rainPuddleState';
 
 const outlineSegments = 48;
@@ -194,7 +194,7 @@ export function createRainPuddleMesh({
     geometry.instanceCount = sites.length;
 
     const material = native
-        ? createNativeRainPuddle(time, wetness, uniforms)
+        ? nativeGarden().createNativeRainPuddle(time, wetness, uniforms)
         : new ShaderMaterial({
               depthTest: true,
               depthWrite: false,

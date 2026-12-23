@@ -41,7 +41,7 @@ export function AutumnEntityLeaves({
         stacks,
         name: 'GardenBox',
     });
-    const autumn = useAutumnState();
+    const { settledLeafAmount } = useAutumnState();
     const sources = useAutumnSources();
     const registeredParts = useAutumnParts();
     const { data: garden } = useCurrentGarden();
@@ -52,6 +52,7 @@ export function AutumnEntityLeaves({
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
+    const amount = disabled ? 0 : settledLeafAmount;
     const hoveredGardenBoxBlockId = useGameState(
         (state) => state.activeDragPreview?.hoveredGardenBoxBlockId ?? null,
     );
@@ -93,15 +94,44 @@ export function AutumnEntityLeaves({
         openGardenBoxBlockId,
     ]);
     const sampledDensity = useRef<string | null>(null);
+    const sampledInputs = useRef<unknown[]>([]);
     useSceneFrameJob(
         () => {
+            if (amount === 0 || snow === 1) {
+                // No leaf can lie anywhere. The next sample differs from this
+                // one, so it still refreshes matrices that moved meanwhile.
+                sampledDensity.current = '';
+                sampledInputs.current = [];
+                return;
+            }
+            // Counting the leaves of every surface is slow, so it waits until
+            // something it depends on changes.
+            const inputs: unknown[] = [
+                amount,
+                boxCandidates,
+                instances,
+                registeredParts,
+                snow,
+                sources,
+            ];
+            for (const { object } of [...sources, ...registeredParts]) {
+                object.updateWorldMatrix(true, false);
+                const { elements } = object.matrixWorld;
+                inputs.push(elements[12], elements[14]);
+            }
+            const previousInputs = sampledInputs.current;
+            if (
+                inputs.length === previousInputs.length &&
+                inputs.every((input, index) => input === previousInputs[index])
+            )
+                return;
+            sampledInputs.current = inputs;
             const position = new Vector3();
             const trees = sources.map(({ id, object }) => {
                 object.updateWorldMatrix(true, false);
                 object.getWorldPosition(position);
                 return { id, x: position.x, z: position.z };
             });
-            const amount = disabled ? 0 : autumn.settledLeafAmount;
             const signature = [
                 ...(instances ?? []).map((instance) => {
                     const surfaces = autumnLeafSurfaces[instance.block.name];
@@ -172,7 +202,7 @@ export function AutumnEntityLeaves({
             instances: instances ?? [],
             parts: [...liveParts, ...boxCandidates],
             trees,
-            amount: disabled ? 0 : autumn.settledLeafAmount,
+            amount,
             snow,
             tier,
             year,
@@ -183,8 +213,7 @@ export function AutumnEntityLeaves({
         sources,
         liveParts,
         boxCandidates,
-        disabled,
-        autumn.settledLeafAmount,
+        amount,
         snow,
         tier,
         year,
@@ -231,7 +260,7 @@ export function AutumnEntityLeaves({
                     variant={variant}
                     placements={placements}
                     onCount={reportPartCount}
-                    amount={disabled ? 0 : autumn.settledLeafAmount}
+                    amount={amount}
                     snow={snow}
                 />
             ))}

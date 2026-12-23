@@ -22,10 +22,10 @@ export type HoverOutlineMaskCacheTarget = {
 };
 
 type CacheObservedObject = Object3D & {
+    count?: number;
     geometry?: BufferGeometry;
     instanceMatrix?: { version: number };
     isBatchedMesh?: boolean;
-    isInstancedMesh?: boolean;
     isLine?: boolean;
     isLOD?: boolean;
     isMesh?: boolean;
@@ -47,6 +47,8 @@ type HoverOutlineMaskObjectSnapshot = {
     }[];
     index: BufferAttribute | null;
     indexVersion: number | null;
+    instanceCount: number | null;
+    instanceMatrix: object | null;
     instanceMatrixVersion: number | null;
     matrixWorld: Matrix4;
     object: Object3D;
@@ -102,6 +104,8 @@ function readObjectState(object: Object3D) {
         geometry,
         index: geometry?.index ?? null,
         indexVersion: geometry?.index?.version ?? null,
+        instanceCount: observed.count ?? null,
+        instanceMatrix: observed.instanceMatrix ?? null,
         instanceMatrixVersion: observed.instanceMatrix?.version ?? null,
         position,
         positionInterleavedBuffer,
@@ -115,7 +119,6 @@ function hasUnsupportedDynamicGeometry(object: Object3D) {
     object.traverse((child) => {
         const observed = child as CacheObservedObject;
         if (
-            observed.isInstancedMesh === true ||
             observed.isBatchedMesh === true ||
             observed.isLine === true ||
             observed.isLOD === true ||
@@ -183,7 +186,8 @@ function isDescendantOf(object: Object3D, ancestor: Object3D) {
     return false;
 }
 
-function isEffectivelyVisible(object: Object3D, ancestor: Object3D) {
+/** Whether Three would reach and draw `object` in a render of `ancestor`. */
+export function isEffectivelyVisible(object: Object3D, ancestor: Object3D) {
     let current: Object3D | null = object;
     while (current) {
         if (!current.visible) {
@@ -259,6 +263,8 @@ function objectMatchesSnapshot(
         snapshot.drawRangeStart === state.drawRangeStart &&
         snapshot.index === state.index &&
         snapshot.indexVersion === state.indexVersion &&
+        snapshot.instanceCount === state.instanceCount &&
+        snapshot.instanceMatrix === state.instanceMatrix &&
         snapshot.instanceMatrixVersion === state.instanceMatrixVersion &&
         snapshot.position === state.position &&
         snapshot.positionInterleavedBuffer ===

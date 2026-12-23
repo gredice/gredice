@@ -29,6 +29,9 @@ export function TranslucentPackLayoutItem({
                 clone.transparent = true;
                 clone.opacity = 0.35;
                 clone.depthWrite = false;
+                // The body of water hides its own far faces, so it is drawn in
+                // one pass. A faded copy shows them, so they have to go first.
+                if (material.depthWrite) clone.forceSinglePass = false;
                 return clone;
             });
             object.material = Array.isArray(original)

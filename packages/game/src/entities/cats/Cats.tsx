@@ -7,7 +7,6 @@ import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
-    sceneFrameRates,
     useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
@@ -1952,11 +1951,7 @@ export function Cats({
         () => createCatHabitats(stacks, blockData),
         [blockData, stacks],
     );
-    useSceneTimeInvalidation(
-        'fauna:cats',
-        habitats.length > 0,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:cats', habitats.length > 0);
 
     if (habitats.length <= 0) {
         return null;

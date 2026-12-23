@@ -7,7 +7,6 @@ import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
-    sceneFrameRates,
     useSceneDeadline,
     useSceneFixedStepWork,
     useSceneRenderRequest,
@@ -824,11 +823,7 @@ export function Slugs({
                 : 'fauna:slugs:population-empty',
         );
     }, [activeSlugCount, requestRender]);
-    useSceneTimeInvalidation(
-        'fauna:slugs',
-        population.entries.length > 0,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:slugs', population.entries.length > 0);
 
     return (
         <group name="EnvironmentSlugs">

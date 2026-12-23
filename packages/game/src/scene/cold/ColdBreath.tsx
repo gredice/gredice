@@ -19,7 +19,7 @@ import {
     useSceneTimeUniform,
 } from '../SceneTime';
 import { isWebGpuRenderer } from '../sceneRenderer';
-import { createNativeColdBreath } from '../webgpu/nativeVapour';
+import { nativeGarden } from '../webgpu/nativeGarden';
 import { useBreathSources } from './BreathSources';
 import { breathCaps, getBreathCycle } from './coldWeather';
 
@@ -64,7 +64,7 @@ export function ColdBreath({
         const geometry = new PlaneGeometry(1, 1);
         const uniforms = { strength: { value: 0 } };
         const material = native
-            ? createNativeColdBreath(uniforms)
+            ? nativeGarden().createNativeColdBreath(uniforms)
             : new ShaderMaterial({
                   transparent: true,
                   depthWrite: false,

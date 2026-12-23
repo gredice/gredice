@@ -38,10 +38,12 @@ dog.
 
 ## Debug snapshots
 
-`reportDebug` keeps the latest entry per actor. The world publishes
+`reportDebug` keeps the latest entry per actor. While something observes them
+(`observeDebugEntries()`, which the debug HUD calls), the world publishes
 `animalDebugEntries` to the store in one sorted batch at most every
 `faunaDebugPublishIntervalSeconds` (0.5 s), and only when an entry changed
-semantically. A report that changes only the timestamp does not publish.
+semantically. Players without the debug HUD get no store writes. A report that
+changes only the timestamp does not publish.
 Removals during unmounts coalesce into one trailing write. Previously every
 actor copied and sorted the shared array with its own store write.
 
@@ -99,7 +101,10 @@ therefore drawn and re-skinned even when far outside the camera.
 renderer culling for every non-instanced actor mesh. Each mesh gets an
 object-level bounding sphere: its bind-pose geometry bounds scaled by
 `faunaCullingBoundsScale` (1.75), so walking, hopping, and flapping poses stay
-inside the sphere. Shared geometry bounds stay exact for raycasting. Three
+inside the sphere. An actor drawn as one skin has one such sphere around its
+whole rest pose, so an actor at the edge of the view is drawn whole. The
+furthest pose of any animation clip reaches 57% of that radius (the sitting
+squirrel). Shared geometry bounds stay exact for raycasting. Three
 applies the test to every camera and render pass, including outline masks and
 static-cache captures, so there is no second visibility model to keep in sync.
 Actor meshes do not cast shadow-map shadows; projected grounding shadows are
@@ -142,30 +147,79 @@ original clocks, settle period, sample windows and numerical gates.
 
 ## Shared simulation and rendered poses
 
-Bee and Ladybug can batch opaque rigid siblings within explicitly named manual
-rig pivots. Their articulation groups and logical source nodes stay in place;
-each batch inherits its original parent transform. Exact stock material values,
-geometry attribute layout, shadow-receiving state, layer and render order must
-match. Transparent wings, primary shadow-map casters, skinned/morph geometry,
-mirrored children and unsupported primitives retain their authored rendering.
-The separate projected grounding-shadow batch is unchanged.
+### One draw per animal
 
-Batch geometry is acquired in layout effects and shared only between active
-clones of the same source asset and immutable local layout. The final lease
-disposes the owned output; borrowed GLTF geometry and materials keep their
-existing owners. Cleanup restores logical visibility and raycasts before a
-StrictMode replay. The rendered batch marks the existing culling observer, so
-pose sleeping still follows actual submissions. Raycasts use the batched
-geometry once rather than also intersecting hidden logical source meshes.
+An animal model has 15 to 37 rigid parts. On WebGL `acquireRigidFaunaSkin`
+(`animals/rigidFaunaSkin.ts`) draws all its opaque parts as one skinned mesh.
+`useFaunaActorCulling` does this for every species that passes its glTF scene
+as `rigidSource`:
 
-The actual GLB unit controls retain every pivot and reduce potential rigid leaf
-submissions by 17 per Bee and six per Ladybug. This is a source-geometry count,
-not a whole-scene GPU-time claim. The `rigid-fauna-batches.spec.tsx` WebGL control
-compares authored and batched pixels in Low, Medium, High and Automatic through
-articulated poses and day/night lighting, with the production projected-shadow
-policy. Primary-caster geometry remains a tested fallback after its separate
-prototype exceeded the unchanged pixel limit. Full production profiling decides
-the net performance benefit.
+- Every part keeps its node and becomes one bone. The rig code, the animation
+  mixers and lookups by name pose the same nodes as before. The part itself
+  is hidden, and the skin reads its transform when it is drawn. Hiding a
+  pivot still hides the parts below it.
+- Colour, roughness and metalness are stored per vertex. Parts that differ in
+  another material value, in received shadows, render order or layers get a
+  skin of their own. The butterfly has two, because its wings receive no
+  shadow.
+- Transparent wings, mirrored parts, textures, vertex colours, custom
+  shaders, shadow casters, parts with child nodes and parts with their own
+  render or raycast callback keep their own draw.
+- Pivots scale unevenly while an animal breathes. Three transforms skinned
+  normals like directions, so the skin's shader uses the cofactor matrix.
+- The pointer still hits the authored parts. The skin's raycast asks each of
+  them, and the hidden parts do not answer on their own, so every hit is
+  reported once. `Box3.setFromObject` also reads only the parts.
+- The skin joins the detail tiers of its parts and fades as one model. Parts
+  of up to 60 triangles keep their authored shape there, because a glint that
+  is thinned on its own sinks into the eye it sits on.
+- Live actors of one model and colouring share a geometry, and equal surfaces
+  share a material. The last lease disposes both. The glTF stays borrowed.
+  Cleanup restores visibility and raycasts before a StrictMode replay.
+- A drawn skin marks the culling observer, so pose sleeping still follows
+  what was submitted.
+
+Set materials and visibility before the hook's layout effect runs. A part
+that later changes its own material, geometry or visibility must stay out of
+the skin: give it a render or raycast callback, or toggle a pivot above it.
+
+Native WebGPU, the opaque renderer comparison and the previews that copy or
+fade an entity (`EntityPreviewContext`) keep `acquireRigidFaunaBatches`. It
+joins opaque siblings with equal materials below named pivots. The dog, frog
+and bat name none and draw part by part there. Slugs always do, since each
+one fades its own materials.
+
+Measured on 2026-12-23 on an Apple silicon Mac with headless Chromium (ANGLE
+Metal), before → after. Both production builds ran in one browser and rendered
+the main pass in turns, because the time of a light view measured on its own
+depends on the processor clock. Frame is the time per frame while the GPU stays
+busy:
+
+| Scene | Draws | Animal draws | Render on the CPU | Frame |
+| --- | ---: | ---: | ---: | ---: |
+| Default garden, phone view, 390 × 844 | 137 → 47 | 96 → 6 | 0.32 → 0.20 ms | 0.84 → 0.48 ms |
+| `high-target` High, 2560 × 1440 | 274 → 141 | 148 → 15 | 0.91 → 0.63 ms | 8.67 → 8.17 ms |
+| `fauna-heavy` High, 2560 × 1440 | 545 → 167 | 402 → 24 | 1.47 → 0.69 ms | 7.14 → 6.03 ms |
+
+These scenes draw everything (`staticSceneCache=legacy`). A frame that reuses
+the static scene cache goes from 217 to 66 draws in `high-target` High and from
+510 to 132 in `fauna-heavy` High.
+
+Triangles rise by 3 to 10%. An animal at the edge of the view is drawn whole,
+and its smallest parts keep their authored shape at every tier. Three uploads
+the bones between two draws. Uploading them before the pass gave no consistent
+gain.
+
+The unit tests load every animal, pose it with uneven scales and compare each
+drawn corner with the authored part. `rigid-fauna-batches.spec.tsx` compares
+authored and merged pixels in Low, Medium, High and Automatic through
+articulated poses, uneven pivot scales and day and night light. Its four
+animals go from 97 draws to 5 with the same triangles and a largest channel
+difference of 1. A skinned vertex rounds differently, so on CI's software
+renderer one pixel moves where two parts cross. Run it with
+`playwright.webgpu.config.ts` as well to cover the batches.
+
+### Simulation and poses
 
 `FaunaRuntimeProvider` owns one retained dispatcher per Canvas. All current
 species and the beach ball register their existing behavior/path/movement
@@ -376,9 +430,10 @@ changed midpoint targets, altered native action plans, and hidden elapsed-time
 replay. The hidden timer/store replay has the explicitly limited manual-driver
 scope; canonical production lifecycle captures prove real suspension scheduling.
 
-Per-species instanced skinning stays conditional on fauna-heavy profiles still
-showing draw pressure after CPU centralization and actor culling. It changes
-rendering architecture and needs its own measured justification.
+Each actor is one draw on WebGL (see
+[One draw per animal](#one-draw-per-animal)). Instancing the skins of one
+species would only help a scene with many actors of the same species and needs
+its own measured justification.
 
 ## Integrated fauna acceptance, 2026-11-02
 

@@ -3,10 +3,7 @@ import { type Group, MathUtils, Vector3 } from 'three';
 import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import type { GameAssetName } from '../../data/models';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
-import {
-    sceneFrameRates,
-    useSceneTimeInvalidation,
-} from '../../scene/SceneTime';
+import { useSceneTimeInvalidation } from '../../scene/SceneTime';
 import { useGameState } from '../../useGameState';
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
@@ -78,11 +75,7 @@ function GardenVisitorActor({
     targetGroundedRef.current = presence.grounded;
     targetSeatedRef.current = presence.seated ?? false;
 
-    useSceneTimeInvalidation(
-        'visitor-avatar',
-        true,
-        sceneFrameRates.interactive,
-    );
+    useSceneTimeInvalidation('visitor-avatar');
 
     useLayoutEffect(() => {
         const actor = actorRef.current;

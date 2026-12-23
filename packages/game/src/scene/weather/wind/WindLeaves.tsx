@@ -12,10 +12,7 @@ import {
     Vector3,
 } from 'three';
 import { useSeasonState } from '../../../hooks/useSeasonState';
-import {
-    createAutumnLeafMaterial,
-    createNativeAutumnLeafMaterial,
-} from '../../autumnLeafMaterial';
+import { createAutumnLeafMaterial } from '../../autumnLeafMaterial';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import { useSceneFrame } from '../../SceneFrameProvider';
 import {
@@ -25,6 +22,7 @@ import {
     useSceneTimeUniform,
 } from '../../SceneTime';
 import { isWebGpuRenderer } from '../../sceneRenderer';
+import { nativeGarden } from '../../webgpu/nativeGarden';
 import { viewToWorld } from '../skyLayout';
 import type { WeatherFrame } from '../WeatherFrameContext';
 import { resolveWindLeafCount, resolveWindVector } from '../windClass';
@@ -121,7 +119,9 @@ export function WindLeaves({ frame }: { frame: WeatherFrame }) {
         const value = new InstancedMesh(
             createWindLeafGeometry(),
             nativeWebGpu
-                ? createNativeAutumnLeafMaterial({ color: 'white' })
+                ? nativeGarden().createNativeAutumnLeafMaterial({
+                      color: 'white',
+                  })
                 : createAutumnLeafMaterial({ color: 'white' }),
             Math.max(1, capacity),
         );

@@ -31,7 +31,7 @@ import {
     useSceneTimeInvalidation,
 } from './SceneTime';
 import { isWebGpuRenderer } from './sceneRenderer';
-import { createNativeMeteor } from './webgpu/nativeCelestialMaterials';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 const METEOR_SKY_DISTANCE = 42;
 const METEOR_REFERENCE_VERTICAL_FOV_DEGREES = 55;
@@ -185,7 +185,7 @@ export function Perseids({
             uVisibility: { value: 0 },
         };
         return native
-            ? createNativeMeteor(uniforms)
+            ? nativeGarden().createNativeMeteor(uniforms)
             : new ShaderMaterial({
                   blending: AdditiveBlending,
                   depthTest: PERSEIDS_RENDERING.depthTest,

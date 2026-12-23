@@ -75,13 +75,19 @@ export function buildStaticOpaqueSceneCacheRejectedMetadata(
     >[0],
     benefit: StaticOpaqueSceneCacheBenefitState,
 ) {
+    const untimed =
+        diagnostics.staticOpaqueSceneCacheGpuTimingSupported === false;
     return {
         ...buildStaticOpaqueSceneCacheObservedLiveMetadata(diagnostics),
         staticOpaqueSceneCacheEnabled: true,
         staticOpaqueSceneCacheState: 'bypass',
         staticOpaqueSceneCacheReason: 'low-benefit',
-        staticOpaqueSceneCacheBenefitStatus: benefit.status,
-        staticOpaqueSceneCacheBenefitReason: benefit.reason,
+        staticOpaqueSceneCacheBenefitStatus: untimed
+            ? 'disabled'
+            : benefit.status,
+        staticOpaqueSceneCacheBenefitReason: untimed
+            ? 'gpu-unavailable'
+            : benefit.reason,
         staticOpaqueSceneCacheBenefitEvaluationCount: benefit.evaluations,
         staticOpaqueSceneCacheBenefitNetGpuMsPerFrame:
             benefit.lastNetGpuMsPerFrame,
@@ -102,7 +108,11 @@ export function releaseStaticOpaqueSceneCacheTargets(
         if (target.width !== 1 || target.height !== 1) target.setSize(1, 1);
 }
 
-/** Polling stays identical; the disabled observer never enters cache work. */
+/**
+ * Polling stays identical; the disabled observer never enters cache work.
+ * Neither does a renderer without timer queries: a trial there has no way to
+ * prove a saving, so it would only repeat its captures for the whole visit.
+ */
 export function renderStaticOpaqueSceneCacheFrame({
     enabled,
     canRenderCache = () => true,
@@ -118,7 +128,12 @@ export function renderStaticOpaqueSceneCacheFrame({
     canRenderCache?: (nowMs: number) => boolean;
     gpuTimer: Pick<
         StaticOpaqueSceneCacheGpuTimer,
-        'poll' | 'evidenceEpoch' | 'isProfileObserved' | 'begin' | 'end'
+        | 'poll'
+        | 'evidenceEpoch'
+        | 'isProfileObserved'
+        | 'begin'
+        | 'end'
+        | 'supported'
     >;
     nowMs: number;
     consumeGpuSamples: (
@@ -131,7 +146,7 @@ export function renderStaticOpaqueSceneCacheFrame({
     publishLive: () => void;
 }) {
     consumeGpuSamples(gpuTimer.poll(nowMs), gpuTimer.evidenceEpoch);
-    if (enabled && canRenderCache(nowMs)) {
+    if (enabled && gpuTimer.supported !== false && canRenderCache(nowMs)) {
         renderCache(nowMs);
         return;
     }

@@ -2,7 +2,7 @@
 
 import type { BlockData } from '@gredice/client';
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import {
     type CSSProperties,
     type ReactNode,

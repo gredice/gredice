@@ -29,6 +29,36 @@ export const staticContactShadowStrength = {
 export const contactShadowSurfaceLift = 0.006;
 
 /**
+ * In a distant view a single pixel of ground spans more depth than the lift.
+ * Some of its samples then hide the blob, and over the static scene cache,
+ * which replays one depth for the whole pixel, all of them can. So these
+ * functions keep a blob at least half a pixel in front of its ground. Where
+ * the lift is more than that, nothing changes.
+ */
+export const contactShadowDepthGlsl = {
+    fragment: /* glsl */ `
+        varying float vLiftDepth;
+
+        float contactShadowDepth() {
+            float halfPixel = 0.5 * fwidth(gl_FragCoord.z);
+            return gl_FragCoord.z - max(halfPixel - vLiftDepth, 0.0);
+        }
+    `,
+    vertex: /* glsl */ `
+        varying float vLiftDepth;
+
+        // The lift in window-space depth, along the view. Depth is not linear
+        // under a perspective projection, so nothing changes there.
+        float contactShadowLiftDepth() {
+            return projectionMatrix[3][3] > 0.5
+                ? 0.5 * abs(projectionMatrix[2][2] / viewMatrix[1][2]) *
+                    ${contactShadowSurfaceLift.toFixed(4)}
+                : 1.0;
+        }
+    `,
+} as const;
+
+/**
  * Where a blob is cut at a terrain edge, it fades out over this distance
  * before the cut: a share of its spread, so a wide crown pool ends in a long,
  * soft falloff instead of a ruled line along the island rim, while a small

@@ -3,8 +3,6 @@ import {
     MeshStandardMaterial,
     type MeshStandardMaterialParameters,
 } from 'three';
-import { cameraViewMatrix, mix, normalize, normalView, vec4 } from 'three/tsl';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
 
 /**
  * How far a loose leaf's shading normal bends toward world up, 0 to 1.
@@ -13,19 +11,6 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
  * tumbles.
  */
 export const autumnLeafNormalBend = 0.75;
-
-export function createNativeAutumnLeafMaterial(
-    parameters: MeshStandardMaterialParameters = {},
-) {
-    const material = new MeshStandardNodeMaterial({
-        side: DoubleSide,
-        roughness: 0.55,
-        ...parameters,
-    });
-    const up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
-    material.normalNode = normalize(mix(normalView, up, autumnLeafNormalBend));
-    return material;
-}
 
 /**
  * Material for loose leaves in the air: falling leaves, gusts and the leaf

@@ -1,6 +1,5 @@
 import { type Material, type Mesh, MeshStandardMaterial } from 'three';
-import { screenCoordinate, screenSize, uniform, vec2, wgslFn } from 'three/tsl';
-import { ConvertNode, MeshStandardNodeMaterial } from 'three/webgpu';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 
 /** One value per slug, shared by all of its materials: 0 hidden, 1 whole. */
 export type SlugVisibility = { value: number };
@@ -16,13 +15,6 @@ const slugFadeMask = `${slugFadeChunk}
     ivec2 slugFadePixel = ivec2(gl_FragCoord.xy) & 3;
     if ((slugFadeBayer[slugFadePixel.y * 4 + slugFadePixel.x] + 0.5) / 16.0 >= slugVisibility) discard;`;
 const slugFadeProgramKey = 'slug-fade';
-
-const slugNativeMask = wgslFn(`
-fn grediceSlugFade(pixel: vec2f, visibility: f32) -> bool {
-    let bayer = array<f32, 16>(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-    let cell = vec2u(pixel) & vec2u(3);
-    return (bayer[cell.y * 4 + cell.x] + 0.5) / 16.0 < visibility;
-}`);
 
 /**
  * A slug fades in after rain and out when it leaves. Its body is four
@@ -42,24 +34,7 @@ export function createSlugFadeMaterial(
     webgpu = false,
 ) {
     if (webgpu && source instanceof MeshStandardMaterial) {
-        const material = new MeshStandardNodeMaterial();
-        MeshStandardMaterial.prototype.copy.call(material, source);
-        material.transparent = true;
-        material.depthWrite = true;
-        material.opacity = 1;
-        material.maskNode = new ConvertNode<'bool'>(
-            slugNativeMask({
-                pixel: vec2(
-                    screenCoordinate.x,
-                    screenSize.y.sub(screenCoordinate.y),
-                ),
-                visibility: uniform(visibility.value).onRenderUpdate(
-                    () => visibility.value,
-                ),
-            }),
-            'bool',
-        );
-        return material;
+        return nativeGarden().createNativeSlugFade(source, visibility);
     }
     const material = source.clone();
     material.transparent = true;

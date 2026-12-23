@@ -5,11 +5,13 @@ import {
     estimateStaticOpaqueSceneCacheFrameWorkSavings,
     invalidateStaticOpaqueSceneCacheBenefitGpuSamples,
     isStaticOpaqueSceneCacheBenefitAllowed,
+    isStaticOpaqueSceneCacheHitSampleDue,
     recordStaticOpaqueSceneCacheBenefitFrame,
     recordStaticOpaqueSceneCacheBenefitGpuSample,
     recordStaticOpaqueSceneCacheLiveProbe,
     resumeStaticOpaqueSceneCacheBenefit,
     type StaticOpaqueSceneCacheBenefitFrame,
+    type StaticOpaqueSceneCacheBenefitSampleKind,
     type StaticOpaqueSceneCacheBenefitState,
     shouldProbeStaticOpaqueSceneCacheLive,
     staticOpaqueSceneCacheBenefitCooldownMs,
@@ -55,13 +57,13 @@ function withGpuSamples(
     for (let index = 0; index < 3; index += 1) {
         next = recordStaticOpaqueSceneCacheBenefitGpuSample(
             next,
-            'live',
-            samples.live,
+            'hit',
+            samples.hit,
         );
         next = recordStaticOpaqueSceneCacheBenefitGpuSample(
             next,
-            'hit',
-            samples.hit,
+            'live',
+            samples.live,
         );
     }
     if (samples.capture !== undefined) {
@@ -70,6 +72,80 @@ function withGpuSamples(
             'capture',
             samples.capture,
         );
+    }
+    return next;
+}
+
+/**
+ * Plays frames of a camera that rests for `hitsPerStop` cached frames between
+ * moves. Every result arrives three frames after its frame, as from a GPU. With
+ * `dueOnly` another owner times the rest, so only due hits are sampled. With
+ * `risingClock` a moving camera, a capture and a probe each raise the clock of
+ * the GPU threefold for the next four frames.
+ */
+function play({
+    dueOnly = false,
+    frames,
+    gpuMs = { capture: 6, hit: 2, live: 4 },
+    hitsPerStop = Number.POSITIVE_INFINITY,
+    onFrame,
+    risingClock = false,
+    state = createStaticOpaqueSceneCacheBenefitState(),
+}: {
+    dueOnly?: boolean;
+    frames: number;
+    gpuMs?: Record<StaticOpaqueSceneCacheBenefitSampleKind, number>;
+    hitsPerStop?: number;
+    onFrame?: (
+        state: StaticOpaqueSceneCacheBenefitState,
+        frame: { admitted: boolean; index: number; timed: boolean },
+    ) => void;
+    risingClock?: boolean;
+    state?: StaticOpaqueSceneCacheBenefitState;
+}) {
+    const late: [
+        kind: StaticOpaqueSceneCacheBenefitSampleKind,
+        elapsedMs: number,
+        windowId: number,
+    ][][] = [[], [], []];
+    let next = state;
+    let hitsLeft = 0;
+    let raisedFrames = 0;
+    for (let index = 0; index < frames; index += 1) {
+        for (const [kind, elapsedMs, windowId] of late.shift() ?? []) {
+            next = recordStaticOpaqueSceneCacheBenefitGpuSample(
+                next,
+                kind,
+                elapsedMs,
+                windowId,
+            );
+        }
+        const admitted = next.status === 'enabled';
+        const kind =
+            hitsLeft === 0
+                ? 'capture'
+                : shouldProbeStaticOpaqueSceneCacheLive(next, true)
+                  ? 'live'
+                  : 'hit';
+        const timed =
+            kind !== 'hit' ||
+            !dueOnly ||
+            isStaticOpaqueSceneCacheHitSampleDue(next);
+        const clock =
+            risingClock && (kind === 'capture' || raisedFrames > 0) ? 3 : 1;
+        raisedFrames = kind === 'hit' ? raisedFrames - 1 : 4;
+        late.push(timed ? [[kind, gpuMs[kind] / clock, next.windowId]] : []);
+        hitsLeft = kind === 'capture' ? hitsPerStop : hitsLeft - 1;
+        next =
+            kind === 'live'
+                ? recordStaticOpaqueSceneCacheLiveProbe(next)
+                : recordStaticOpaqueSceneCacheBenefitFrame(
+                      next,
+                      kind === 'capture' ? capture : hit,
+                      index,
+                  );
+        onFrame?.(next, { admitted, index, timed });
+        if (next.status === 'disabled') break;
     }
     return next;
 }
@@ -228,19 +304,96 @@ describe('static opaque scene cache benefit gate', () => {
         assert.ok((losing.lastNetWorkPerFrame ?? 0) > 0);
     });
 
+    for (const { name, status, ratio } of [
+        { name: 'keeps a cache that saves', ratio: 1.5, status: 'enabled' },
+        { name: 'drops one that costs', ratio: 0.9, status: 'disabled' },
+    ]) {
+        it(`${name} whatever the clock of the GPU does`, () => {
+            // Every live frame raises the clock threefold for some frames. The
+            // rest of the hits run at the resting clock.
+            const judge = (clocks: readonly number[]) => {
+                let state = createStaticOpaqueSceneCacheBenefitState();
+                const sample = (
+                    kind: StaticOpaqueSceneCacheBenefitSampleKind,
+                    elapsedMs: number,
+                ) => {
+                    state = recordStaticOpaqueSceneCacheBenefitGpuSample(
+                        state,
+                        kind,
+                        elapsedMs,
+                    );
+                };
+                sample('capture', 12);
+                for (const clock of clocks) {
+                    sample('hit', 9 / clock);
+                    sample('hit', 9 / clock);
+                    sample('live', (9 * ratio) / clock);
+                    sample('hit', 3);
+                }
+                for (let index = 0; index < 40; index += 1) sample('hit', 9);
+                return record(state, [capture, ...repeat(hit, 59)]).status;
+            };
+            assert.equal(judge([1, 1, 1, 1]), status);
+            assert.equal(judge([1, 3, 3, 3]), status);
+            assert.equal(judge([3, 3, 3, 3]), status);
+        });
+    }
+
     it('rejects incomplete GPU evidence even with positive modeled savings', () => {
-        const state = record(
-            withGpuSamples(createStaticOpaqueSceneCacheBenefitState(), {
-                hit: 4.5,
-                live: 4,
-            }),
-            [
-                capture,
-                ...repeat(hit, staticOpaqueSceneCacheBenefitWindowFrames - 1),
-            ],
-        );
+        let state = createStaticOpaqueSceneCacheBenefitState();
+        // Three probes, but the first one has no hit since the capture to
+        // compare it with.
+        for (const [kind, elapsedMs] of [
+            ['hit', 2],
+            ['capture', 6],
+            ['live', 4],
+            ['hit', 2],
+            ['live', 4],
+            ['hit', 2],
+            ['live', 4],
+        ] as const) {
+            state = recordStaticOpaqueSceneCacheBenefitGpuSample(
+                state,
+                kind,
+                elapsedMs,
+            );
+        }
+        state = record(state, [
+            capture,
+            ...repeat(hit, staticOpaqueSceneCacheBenefitWindowFrames - 1),
+        ]);
         assert.equal(state.reason, 'gpu-unavailable');
         assert.equal(state.status, 'disabled');
+    });
+
+    it('assumes the most for a capture whose sample is still missing', () => {
+        const judge = (hitMs: number) =>
+            record(
+                withGpuSamples(createStaticOpaqueSceneCacheBenefitState(), {
+                    hit: hitMs,
+                    live: 4,
+                }),
+                [...repeat(capture, 6), ...repeat(hit, 54)],
+            );
+        // 54 hits save 108 ms, 6 captures cost at most 48 ms.
+        assert.equal(judge(2).status, 'enabled');
+        assert.equal(judge(2).lastNetGpuMsPerFrame, 1);
+        assert.equal(judge(3).status, 'disabled');
+        assert.equal(judge(3).reason, 'gpu-cost');
+    });
+
+    it('never counts a capture as a saving', () => {
+        // The clock of the GPU was up from the moving camera.
+        const state = record(
+            withGpuSamples(createStaticOpaqueSceneCacheBenefitState(), {
+                capture: 4,
+                hit: 9,
+                live: 9,
+            }),
+            [...repeat(capture, 7), ...repeat(hit, 53)],
+        );
+        assert.equal(state.status, 'disabled');
+        assert.equal(state.lastNetGpuMsPerFrame, 0);
     });
 
     it('rejects marginal positive GPU savings before retaining large targets', () => {
@@ -307,7 +460,7 @@ describe('static opaque scene cache benefit gate', () => {
         assert.equal(record(state, [hit]).reason, 'gpu-unavailable');
     });
 
-    it('does not amortize a changed scene capture against old scene hits', () => {
+    it('does not amortize a capture against hits from before a disjoint result', () => {
         let state = record(createStaticOpaqueSceneCacheBenefitState(), [
             capture,
             ...repeat(hit, 58),
@@ -375,11 +528,13 @@ describe('static opaque scene cache benefit gate', () => {
         state = record(state, repeat(hit, 26));
         assert.equal(shouldProbeStaticOpaqueSceneCacheLive(state, true), true);
 
-        state = record(state, [capture]);
+        state = record(state, [capture, hit]);
+        assert.equal(shouldProbeStaticOpaqueSceneCacheLive(state, true), false);
+        state = record(state, [hit]);
         assert.equal(
             shouldProbeStaticOpaqueSceneCacheLive(state, true),
-            false,
-            'a capture restarts the hit streak',
+            true,
+            'a capture puts off the next probe by two hits',
         );
     });
 
@@ -427,6 +582,104 @@ describe('static opaque scene cache benefit gate', () => {
         }
     });
 
+    it('is admitted and kept on the few samples it may take from another timer', () => {
+        // Another owner times every frame. The cache times captures, probes and
+        // the hits that are due.
+        let interrupted = 0;
+        let admittedFrames = 0;
+        const state = play({
+            dueOnly: true,
+            frames: 700,
+            onFrame: (_, { admitted, timed }) => {
+                if (!admitted) return;
+                admittedFrames += 1;
+                interrupted += timed ? 1 : 0;
+            },
+        });
+        assert.equal(state.status, 'enabled');
+        assert.ok(state.evaluations >= 5);
+        assert.ok(admittedFrames > 600);
+        assert.ok(interrupted / admittedFrames < 0.11);
+    });
+
+    for (const dueOnly of [false, true]) {
+        for (const hitsPerStop of [3, 8, 20, 100]) {
+            it(`stays on while the camera stops for ${hitsPerStop} hits at a time${dueOnly ? ' beside another timer' : ''}`, () => {
+                const state = play({ dueOnly, frames: 1_500, hitsPerStop });
+                assert.equal(state.status, 'enabled', state.reason);
+                assert.ok(state.evaluations >= 10);
+                assert.ok((state.lastNetGpuMsPerFrame ?? 0) > 0);
+            });
+        }
+    }
+
+    it('stays on wherever a capture falls between two probes', () => {
+        for (let hitsPerStop = 3; hitsPerStop <= 200; hitsPerStop += 1) {
+            for (const dueOnly of [false, true]) {
+                const { reason, status } = play({
+                    dueOnly,
+                    frames: 1_500,
+                    gpuMs: { capture: 12, hit: 6, live: 9 },
+                    hitsPerStop,
+                    risingClock: true,
+                });
+                assert.equal(
+                    status,
+                    'enabled',
+                    `${reason} with ${hitsPerStop} hits per stop`,
+                );
+            }
+        }
+    });
+
+    it('turns off when the captures of a moving camera cost more than its hits save', () => {
+        const gpuMs = { capture: 9, hit: 3, live: 4 };
+        const still = play({ frames: 60, gpuMs });
+        assert.equal(still.status, 'probing');
+        const admitted = play({ frames: 70, gpuMs });
+        assert.equal(admitted.status, 'enabled');
+
+        // Four hits save 4 ms between captures that cost 5 ms more than a draw.
+        const moving = play({
+            frames: 200,
+            gpuMs,
+            hitsPerStop: 4,
+            state: admitted,
+        });
+        assert.equal(moving.status, 'disabled');
+        assert.equal(moving.reason, 'gpu-cost');
+    });
+
+    it('ends the trial of a camera that never rests', () => {
+        let captures = 0;
+        const state = play({
+            frames: 200,
+            hitsPerStop: 1,
+            onFrame: (next) => {
+                captures = Math.max(captures, next.window.captures);
+            },
+        });
+        assert.equal(state.status, 'disabled');
+        assert.equal(state.reason, 'work-cost');
+        assert.equal(captures, staticOpaqueSceneCacheBenefitWindowCaptures - 1);
+    });
+
+    it('waits for the samples of an admitted window, but no longer than the window', () => {
+        const admitted = play({ frames: 70 });
+        assert.equal(admitted.status, 'enabled');
+        const churn = record(
+            admitted,
+            repeat(capture, staticOpaqueSceneCacheBenefitWindowCaptures),
+        );
+        assert.equal(churn.status, 'enabled');
+        const ended = record(
+            churn,
+            repeat(capture, staticOpaqueSceneCacheBenefitEnabledWindowFrames),
+        );
+        assert.equal(ended.status, 'disabled');
+        assert.equal(ended.reason, 'work-cost');
+    });
+
     it('bounds admitted evidence and judges it after enough spaced live probes', () => {
         let state = record(
             withGpuSamples(createStaticOpaqueSceneCacheBenefitState(), {
@@ -442,10 +695,7 @@ describe('static opaque scene cache benefit gate', () => {
                 'hit',
                 2,
             );
-        assert.equal(
-            state.window.hitGpuMs.length,
-            staticOpaqueSceneCacheBenefitEnabledWindowFrames,
-        );
+        assert.equal(state.window.hitGpuMs.length, 2);
         state = withGpuSamples(state, { hit: 2, live: 4 });
         state = record(
             state,

@@ -1,7 +1,7 @@
 'use client';
 
 import { normalizeGardenBlockRotation } from '@gredice/js/gardenBlocks';
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { useIsMutating } from '@tanstack/react-query';
 import {

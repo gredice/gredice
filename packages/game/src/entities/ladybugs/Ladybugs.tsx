@@ -1,10 +1,11 @@
 import type { BlockData } from '@gredice/client';
+import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Group, Material, Object3D } from 'three';
 import {
     DoubleSide,
     MathUtils,
-    type Mesh,
+    Mesh,
     MeshStandardMaterial,
     Vector3,
 } from 'three';
@@ -12,9 +13,14 @@ import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
-    sceneFrameRates,
-    useSceneTimeInvalidation,
-} from '../../scene/SceneTime';
+    linkObjectPrograms,
+    readMaterialsOnceLinked,
+} from '../../scene/rendererPrograms';
+import { useSceneTimeInvalidation } from '../../scene/SceneTime';
+import {
+    isWebGpuRenderer,
+    type SceneRenderer,
+} from '../../scene/sceneRenderer';
 import type { Stack } from '../../types/Stack';
 import {
     type AnimalDebugEntry,
@@ -836,6 +842,9 @@ function LadybugActor({
     targets: RuntimeLadybugTarget[];
 }) {
     const gltf = useGameGLTF('Ladybug');
+    const camera = useThree((state) => state.camera);
+    const garden = useThree((state) => state.scene);
+    const renderer = useThree((state): SceneRenderer => state.renderer);
     const { enableDebugHudFlag = false } = useGameFlags();
     const groupRef = useRef<Group>(null);
     const targetDebugRef = useRef<Group>(null);
@@ -871,6 +880,7 @@ function LadybugActor({
             scene,
             prepareLadybugMesh,
         );
+        const underwing = scene.getObjectByName('Ladybug_Underwing_L');
         return {
             primaryCasterCount,
             rig: {
@@ -889,6 +899,7 @@ function LadybugActor({
                 wingRight: getRigNode(scene, 'Ladybug_WingPivot_R'),
             } satisfies LadybugRig,
             scene,
+            underwing: underwing instanceof Mesh ? underwing : null,
         };
     }, [gltf.scene]);
     useFaunaActorCulling(model.scene, {
@@ -946,6 +957,20 @@ function LadybugActor({
                     group.position.copy(positionOnTarget(target, offset));
                     group.scale.setScalar(ladybugScale);
                     group.visible = true;
+                    // Only the hidden wings are see-through. Link their
+                    // programs now, seconds before they open.
+                    if (model.underwing && !isWebGpuRenderer(renderer)) {
+                        linkObjectPrograms(
+                            renderer,
+                            [model.underwing],
+                            camera,
+                            garden,
+                        );
+                        readMaterialsOnceLinked(
+                            renderer,
+                            [model.underwing.material].flat(),
+                        );
+                    }
                     runtime = createCrawlState({
                         fromOffset: offset,
                         now,
@@ -1408,7 +1433,6 @@ export function Ladybugs({
     useSceneTimeInvalidation(
         'fauna:ladybugs',
         runtimeActiveSlots.size > 0 || (active && assignments.length > 0),
-        sceneFrameRates.ambient,
     );
 
     if (!garden) {

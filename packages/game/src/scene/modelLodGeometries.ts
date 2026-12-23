@@ -34,6 +34,58 @@ const geometryCache = new WeakMap<
     Promise<ModelLodGeometries>
 >();
 let idleQueue = Promise.resolve();
+const mergedSources = new WeakMap<BufferGeometry, readonly BufferGeometry[]>();
+
+/**
+ * A model merged from separate parts, with their vertices in order. It joins
+ * the parts' own tiers instead of being simplified again.
+ */
+export function registerMergedModelLod(
+    merged: BufferGeometry,
+    parts: readonly BufferGeometry[],
+) {
+    mergedSources.set(merged, parts);
+}
+
+/** The triangles of several geometries as one index over their joined vertices. */
+export function joinGeometryIndices(geometries: readonly BufferGeometry[]) {
+    const joined: number[] = [];
+    let vertices = 0;
+    for (const { attributes, index } of geometries) {
+        const { count } = attributes.position;
+        for (let i = 0; i < (index?.count ?? count); i++)
+            joined.push(vertices + (index?.getX(i) ?? i));
+        vertices += count;
+    }
+    return vertices > 65_535
+        ? new Uint32Array(joined)
+        : new Uint16Array(joined);
+}
+
+async function joinTopologies(
+    parts: readonly BufferGeometry[],
+): Promise<ModelLodTopology> {
+    const levels = await Promise.all(
+        parts.map((part): ModelLodGeometries | Promise<ModelLodGeometries> => {
+            const { attributes, index } = part;
+            const triangles = (index?.count ?? attributes.position.count) / 3;
+            // The smallest parts are eyes, glints and feet. Thinned on its
+            // own, a glint sinks into the eye it sits on.
+            return getModelLodRadius(part) && triangles > minTriangleCount
+                ? getModelLodGeometries(part)
+                : [part, part, part];
+        }),
+    );
+    function tier(level: 1 | 2): ModelLodIndex | null {
+        if (levels.every((part) => part[level] === part[level - 1]))
+            return null;
+        return {
+            index: joinGeometryIndices(levels.map((part) => part[level])),
+            counts: [],
+        };
+    }
+    return [tier(1), tier(2)];
+}
 
 function isStaticAttribute(
     attribute: BufferAttribute | InterleavedBufferAttribute,
@@ -54,7 +106,7 @@ export function canGenerateModelLod(source: BufferGeometry) {
         source.drawRange.start === 0 &&
         source.drawRange.count >= count &&
         !('isInstancedBufferGeometry' in source) &&
-        !source.attributes.skinIndex &&
+        (!source.attributes.skinIndex || mergedSources.has(source)) &&
         Object.keys(source.morphAttributes).length === 0 &&
         (!source.index || isStaticAttribute(source.index)) &&
         Object.values(source.attributes).every(isStaticAttribute)
@@ -120,6 +172,15 @@ export function getModelLodGeometries(
     if (procedural) {
         levels = applyTopology(source, procedural());
         const result = Promise.resolve(levels);
+        geometryCache.set(source, result);
+        return result;
+    }
+    const parts = mergedSources.get(source);
+    if (parts) {
+        const result = joinTopologies(parts).then((topology) => {
+            if (!disposed) levels = applyTopology(source, topology);
+            return levels;
+        });
         geometryCache.set(source, result);
         return result;
     }

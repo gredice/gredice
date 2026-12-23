@@ -16,10 +16,7 @@ import {
     UniformsUtils,
     Vector3,
 } from 'three';
-import {
-    createNativeRainRipple,
-    createNativeRainSplash,
-} from './nativeRainSurfaces';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import type { RainRippleAnchor, RainSplashCell } from './rainRippleState';
 
 export function createRainRippleMesh({
@@ -52,7 +49,12 @@ export function createRainRippleMesh({
         new InstancedBufferAttribute(surfaces, 2),
     );
     const material = native
-        ? createNativeRainRipple(time, rain, wetness, puddleStrength)
+        ? nativeGarden().createNativeRainRipple(
+              time,
+              rain,
+              wetness,
+              puddleStrength,
+          )
         : new ShaderMaterial({
               transparent: true,
               fog: true,
@@ -276,7 +278,13 @@ export function createRainSplashMesh({
     geometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 2));
     geometry.instanceCount = 0;
     const material = native
-        ? createNativeRainSplash(cells, lifeSeconds, radius, time, uniforms)
+        ? nativeGarden().createNativeRainSplash(
+              cells,
+              lifeSeconds,
+              radius,
+              time,
+              uniforms,
+          )
         : new ShaderMaterial({
               depthTest: true,
               depthWrite: false,

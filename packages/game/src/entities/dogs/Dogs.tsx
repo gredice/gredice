@@ -7,7 +7,6 @@ import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
-    sceneFrameRates,
     useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
@@ -1515,7 +1514,9 @@ function Dog({
             scene: clone,
         };
     }, [gltf.scene]);
-    const shouldPoseDog = useFaunaActorCulling(dogModel.scene);
+    const shouldPoseDog = useFaunaActorCulling(dogModel.scene, {
+        rigidSource: gltf.scene,
+    });
     const { actions } = useFaunaAnimations(gltf.animations, dogModel.scene);
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `dog:${habitat.id}`,
@@ -2140,11 +2141,7 @@ export function Dogs({
         () => createDogHabitats(stacks, blockData),
         [blockData, stacks],
     );
-    useSceneTimeInvalidation(
-        'fauna:dogs',
-        habitats.length > 0,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:dogs', habitats.length > 0);
 
     if (habitats.length <= 0) {
         return null;

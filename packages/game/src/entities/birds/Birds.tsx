@@ -5,7 +5,6 @@ import type { Group, Material, Object3D } from 'three';
 import { MathUtils, type Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
-    sceneFrameRates,
     useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
@@ -2106,11 +2105,7 @@ export function Birds({ stacks }: { stacks: Stack[] | undefined }) {
         () => createBirdHabitats(stacks, blockData),
         [blockData, stacks],
     );
-    useSceneTimeInvalidation(
-        'fauna:birds',
-        habitats.length > 0,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:birds', habitats.length > 0);
 
     if (habitats.length <= 0) {
         return null;

@@ -12,13 +12,11 @@ import {
 import * as THREE from 'three';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { useSceneFrameJob } from '../../../scene/useSceneFrameJob';
+import { nativeGarden } from '../../../scene/webgpu/nativeGarden';
 import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
-import {
-    createNativePlantCard,
-    type PlantCardUniforms,
-} from '../lib/nativePlantBillboardMaterial';
+import type { PlantCardUniforms } from '../lib/nativePlantBillboardMaterial';
 import {
     type BillboardInstanceItem,
     createPlantBillboardInstances,
@@ -99,8 +97,16 @@ function PlantCardMaterials({
         () =>
             native
                 ? [
-                      createNativePlantCard(uniforms, instanced, false),
-                      createNativePlantCard(uniforms, instanced, true),
+                      nativeGarden().createNativePlantCard(
+                          uniforms,
+                          instanced,
+                          false,
+                      ),
+                      nativeGarden().createNativePlantCard(
+                          uniforms,
+                          instanced,
+                          true,
+                      ),
                   ]
                 : createWebGlPlantCardMaterials(uniforms),
         [instanced, native, uniforms],

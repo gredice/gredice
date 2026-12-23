@@ -425,6 +425,12 @@ export function GameCameraRig({
         isAnimating || isDragging || isKeyboardPanning,
         sceneFrameRates.interactive,
     );
+    // A block follows the pointer as smoothly as the camera moves.
+    useSceneTimeInvalidation(
+        'block-interaction',
+        isBlockPlacementActive,
+        sceneFrameRates.interactive,
+    );
 
     const resolvedInitialView = useMemo(
         () =>

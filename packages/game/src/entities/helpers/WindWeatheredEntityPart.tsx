@@ -7,7 +7,6 @@ import {
     MeshStandardMaterial,
     RGBADepthPacking,
 } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { AutumnPropWindMaterialContext } from '../../scene/AutumnPropWindMaterial';
 import { useAutumnPropWind } from '../../scene/AutumnPropWindProvider';
 import {
@@ -17,6 +16,7 @@ import {
     getAutumnPropWindGeometry,
 } from '../../scene/autumnPropWind';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 import { WeatheredEntityPart } from './WeatheredEntityPart';
 
 export function WindWeatheredEntityPart({
@@ -57,9 +57,7 @@ export function WindWeatheredEntityPart({
         const cloneMaterial = (source: Material) => {
             if (!webgpu || !(source instanceof MeshStandardMaterial))
                 return source.clone();
-            const material = new MeshStandardNodeMaterial();
-            MeshStandardMaterial.prototype.copy.call(material, source);
-            return material;
+            return nativeGarden().createNativeStandardMaterial(source);
         };
         clone.material = Array.isArray(node.material)
             ? node.material.map(cloneMaterial)

@@ -14,7 +14,7 @@ import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
 import { bindIdleBreathingMaterial } from '../scene/idleBreathing';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
-import { createNativeIdleBreathingMaterial } from '../scene/webgpu/nativeIdleBreathing';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import { useLocalSnowCoverCapsAny } from '../snow/useLocalSnowCover';
@@ -84,7 +84,10 @@ export function TreeCanopyBatch({
     const material = useMemo(() => {
         const source = materials['Material.Leaves'];
         const value = webgpu
-            ? createNativeIdleBreathingMaterial(source, breathing)
+            ? nativeGarden().createNativeIdleBreathingMaterial(
+                  source,
+                  breathing,
+              )
             : source.clone();
         value.color.set('white');
         value.vertexColors = true;
@@ -96,7 +99,10 @@ export function TreeCanopyBatch({
         if (stage !== 'full') return null;
         const source = materials['Material.GrassPart'];
         const value = webgpu
-            ? createNativeIdleBreathingMaterial(source, breathing)
+            ? nativeGarden().createNativeIdleBreathingMaterial(
+                  source,
+                  breathing,
+              )
             : source.clone();
         value.color.set('white');
         value.vertexColors = true;

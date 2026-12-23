@@ -18,10 +18,7 @@ import {
 } from '../hooks/useCurrentAccount';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { createAutumnLeafGeometry } from '../scene/autumnLeafGeometry';
-import {
-    createAutumnLeafMaterial,
-    createNativeAutumnLeafMaterial,
-} from '../scene/autumnLeafMaterial';
+import { createAutumnLeafMaterial } from '../scene/autumnLeafMaterial';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneDeadline,
@@ -34,6 +31,7 @@ import {
 } from '../scene/SceneTime';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { autumnCanopyStops, seasonalRoles } from '../scene/seasonalRoles';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { useGameState, useGameStateStore } from '../useGameState';
 import {
     getLeafRakingTargets,
@@ -92,7 +90,7 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
         const leaves = new InstancedMesh(
             createAutumnLeafGeometry(),
             webgpu
-                ? createNativeAutumnLeafMaterial()
+                ? nativeGarden().createNativeAutumnLeafMaterial()
                 : createAutumnLeafMaterial(),
             leafRakingParticleCount,
         );
@@ -203,7 +201,6 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
             disconnect();
             pendingSound.current?.abort();
             pendingSound.current = null;
-            requestRender('cosmetic-leaf-raking-reset');
         };
     }, [
         garden,

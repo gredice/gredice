@@ -1,6 +1,6 @@
 'use client';
 
-import { Shadow } from '@react-three/drei';
+import { Shadow } from '@react-three/drei/legacy';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type ReactNode,

@@ -1,6 +1,6 @@
 'use client';
 
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei/legacy';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Vector3 } from 'three';
 import { groundGameAssetNames } from '../../../data/models';

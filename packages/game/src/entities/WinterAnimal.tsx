@@ -13,7 +13,6 @@ import { useBlockData } from '../hooks/useBlockData';
 import { idleBreathingSeed } from '../scene/idleBreathing';
 import { loadGameGLTF } from '../scene/resources/gameGLTFResources';
 import {
-    sceneFrameRates,
     useSceneFixedTimeSeconds,
     useSceneFrameElapsedTimeReader,
     useSceneRuntimeVisible,
@@ -192,11 +191,7 @@ export function WinterAnimalMesh({
     const heading = (rotation * Math.PI) / 2;
     const lastCommand = useRef(store.getState().animalDebugCommand?.sequence);
     const visiting = useRef(false);
-    useSceneTimeInvalidation(
-        'fauna:winter-animal',
-        animate,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:winter-animal', animate);
     const visitSuspended = Boolean(lifted && flight);
     useLayoutEffect(() => {
         // A replaced route always starts at its first safe point.

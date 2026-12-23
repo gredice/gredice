@@ -9,14 +9,11 @@ import {
     ShaderMaterial,
     Vector3,
 } from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import type { MeshStandardNodeMaterial } from 'three/webgpu';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
 import { registerInactiveMaterialShader } from './inactiveMaterialShader';
 import { getModelLodMaterialSource } from './modelLod/modelLodMaterialOwnership';
-import {
-    createNativeIdleBreathingMaterial,
-    isNativeIdleBreathingMaterial,
-} from './webgpu/nativeIdleBreathing';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 /**
  * Idle breathing for living things (GAME_ART.md, "Motion"): a slow stretch of
@@ -387,6 +384,12 @@ function cloneWithShaderHooks(material: Material) {
     return copy;
 }
 
+function isStandardNodeMaterial(
+    material: Material,
+): material is MeshStandardNodeMaterial {
+    return 'isMeshStandardNodeMaterial' in material;
+}
+
 /**
  * A breathing copy of a shared model material for one instanced batch. The
  * caller owns and disposes it.
@@ -398,8 +401,11 @@ export function createIdleBreathingMaterial(
 ) {
     if (webgpu) {
         return material instanceof MeshStandardMaterial ||
-            material instanceof MeshStandardNodeMaterial
-            ? createNativeIdleBreathingMaterial(material, uniforms)
+            isStandardNodeMaterial(material)
+            ? nativeGarden().createNativeIdleBreathingMaterial(
+                  material,
+                  uniforms,
+              )
             : material.clone();
     }
     const copy = cloneWithShaderHooks(material);
@@ -551,8 +557,8 @@ function bindSubtreeMaterial(
     // already breathes about its instance must not breathe twice.
     if (
         material instanceof ShaderMaterial ||
-        (material instanceof MeshStandardNodeMaterial &&
-            isNativeIdleBreathingMaterial(material)) ||
+        (isStandardNodeMaterial(material) &&
+            nativeGarden().isNativeIdleBreathingMaterial(material)) ||
         instanceBreathingMaterials.has(material)
     )
         return material;
@@ -563,11 +569,14 @@ function bindSubtreeMaterial(
         if (
             !(
                 material instanceof MeshStandardMaterial ||
-                material instanceof MeshStandardNodeMaterial
+                isStandardNodeMaterial(material)
             )
         )
             return material;
-        const copy = createNativeIdleBreathingMaterial(material, uniforms);
+        const copy = nativeGarden().createNativeIdleBreathingMaterial(
+            material,
+            uniforms,
+        );
         binding = { material: copy, release: () => copy.dispose() };
     } else if (isElementOwnedMaterial(material)) {
         binding = {

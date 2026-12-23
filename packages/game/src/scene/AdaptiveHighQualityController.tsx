@@ -24,6 +24,7 @@ import {
     useSceneTimeInvalidation,
 } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
+import { markGpuTimerQueryInterruptible } from './staticOpaqueSceneCacheGpuTimer';
 
 const governorSampleIntervalMs = 250;
 const interactiveGpuBudgetMs = 1_000 / 60;
@@ -286,6 +287,9 @@ function beginGpuQuery(
     }
 
     context.beginQuery(extension.TIME_ELAPSED_EXT, query);
+    // The governor averages many frames, the static cache needs a few exact
+    // ones. `finishGpuQuery` drops a query the cache has ended.
+    markGpuTimerQueryInterruptible(query);
     timer.active = query;
     queueMicrotask(() => finishGpuQuery(timer, query, nowMs));
 }

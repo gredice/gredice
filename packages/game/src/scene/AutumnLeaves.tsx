@@ -232,9 +232,10 @@ export function AutumnLeaves({
         }
     }, [gustOnly]);
     // A changed input needs one frame to update the mesh and its next deadline.
+    // A hidden scene has no use for it, and asks again once it is visible.
     // biome-ignore lint/correctness/useExhaustiveDependencies: Each value deliberately invalidates the scene frame.
     useEffect(() => {
-        requestRender('autumn-leaves-change');
+        if (visible) requestRender('autumn-leaves-change');
     }, [
         count,
         fixedTime,

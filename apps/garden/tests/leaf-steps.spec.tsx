@@ -93,6 +93,26 @@ for (const tier of ['low', 'high'] as const) {
     });
 }
 
+test('an avatar runs at 60 FPS only while the camera follows it', async ({
+    mount,
+    page,
+}) => {
+    const framesPerSecond = () =>
+        page.evaluate(
+            () =>
+                window.__grediceGameProfile?.runtimeFrameLoop
+                    ?.targetFramesPerSecond,
+        );
+    await mount(<LeafStepFixture summer />);
+    await expect(
+        page.getByRole('button', { name: 'Prošetaj vrtom' }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect.poll(framesPerSecond).toBe(30);
+
+    await page.getByRole('button', { name: 'Walk', exact: true }).click();
+    await expect.poll(framesPerSecond).toBe(60);
+});
+
 test('snow stays quiet at rest, replaces leaf steps while walking and stops on thaw', async ({
     mount,
     page,

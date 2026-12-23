@@ -265,6 +265,17 @@ export function collectPageErrors(page: Page) {
     return errors;
 }
 
+/**
+ * The frame rate that the scene's owners ask for. Needs `profileStats`.
+ */
+export function readTargetFramesPerSecond(page: Page) {
+    return page.evaluate(
+        () =>
+            window.__grediceGameProfile?.runtimeFrameLoop
+                ?.targetFramesPerSecond,
+    );
+}
+
 /** The probe's current snapshot (`window.__blockOptionsProbe.snapshot()`). */
 export async function readBlockOptionsProbe(
     page: Page,

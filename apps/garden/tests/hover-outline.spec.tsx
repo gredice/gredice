@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import sharp from 'sharp';
+import { HoverOutlineLitFixture } from '../../../packages/game/tests/HoverOutlineLitFixture';
 import {
     HoverOutlineCacheFixture,
     HoverOutlineVisualFixture,
@@ -314,4 +315,58 @@ test('reuses a keyed static mask and invalidates restoration, motion, visibility
     expect(afterDetach.activeTargets).toBe(0);
     expect(afterDetach.eligibleTargets).toBe(0);
     expectOutlinePassConservation(afterDetach);
+});
+
+test('draws the mask without a new program lookup for lit materials or an outline for hidden targets', async ({
+    mount,
+    page,
+}) => {
+    await page.evaluate(() => {
+        window.history.replaceState({}, '', '/debug/profile/game');
+        delete window.__grediceGameProfile;
+    });
+    const fixture = await mount(<HoverOutlineLitFixture />);
+    const canvas = fixture.locator('canvas');
+    const maskPasses = async () =>
+        (await page.evaluate(readOutlineCacheProfile)).mask ?? 0;
+    await expect.poll(maskPasses).toBeGreaterThan(5);
+    const passes = await maskPasses();
+    const lookups = await canvas.getAttribute('data-program-lookups');
+
+    await expect.poll(maskPasses).toBeGreaterThan(passes + 5);
+    expect(await canvas.getAttribute('data-program-lookups')).toBe(lookups);
+
+    const { data, info } = await sharp(await readDrawingBufferPng(canvas))
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    const whitePixels = { left: 0, right: 0 };
+    for (let index = 0; index < data.length; index += info.channels) {
+        if (data[index] === 255 && data[index + 1] === 255) {
+            const x = (index / info.channels) % info.width;
+            whitePixels[x < info.width / 2 ? 'left' : 'right'] += 1;
+        }
+    }
+    expect(whitePixels.left).toBeGreaterThan(0);
+    expect(whitePixels.right).toBe(0);
+});
+
+test('links the outline before the first hover', async ({ mount, page }) => {
+    await page.evaluate(() => {
+        window.history.replaceState({}, '', '/debug/profile/game');
+        delete window.__grediceGameProfile;
+    });
+    const fixture = await mount(<HoverOutlineLitFixture hovered={false} />);
+    const canvas = fixture.locator('canvas');
+    const programs = async () =>
+        Number(await canvas.getAttribute('data-programs'));
+    await expect.poll(programs).toBeGreaterThan(0);
+    const withoutOutline = await programs();
+    await expect.poll(programs).toBe(withoutOutline + 3);
+
+    await fixture.update(<HoverOutlineLitFixture hovered />);
+    await expect
+        .poll(async () => (await page.evaluate(readOutlineCacheProfile)).mask)
+        .toBeGreaterThan(0);
+    expect(await programs()).toBe(withoutOutline + 3);
 });

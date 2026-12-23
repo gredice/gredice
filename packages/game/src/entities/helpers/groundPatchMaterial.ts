@@ -21,6 +21,11 @@ import {
     dryGroundDarkColor,
     dryGroundLightColor,
 } from '../dryGroundPalette';
+import {
+    bindGrassPatchFields,
+    grassPatchMasksFunction,
+    groundPatchNoiseFunctions,
+} from './grassPatchFields';
 
 export type GroundPatchSurface =
     | 'dirt'
@@ -233,98 +238,14 @@ uniform vec3 uGroundPatchWetColor;
 uniform float uGroundPatchWetStrength;
 `;
 
-/** Value noise shared by the patch pattern and the wet patches. */
-const groundPatchNoiseFunctions = `
-float groundPatchHash(vec3 p) {
-    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
-}
-
-float groundPatchNoise(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    vec3 u = f * f * (3.0 - 2.0 * f);
-
-    float n000 = groundPatchHash(i + vec3(0.0, 0.0, 0.0));
-    float n100 = groundPatchHash(i + vec3(1.0, 0.0, 0.0));
-    float n010 = groundPatchHash(i + vec3(0.0, 1.0, 0.0));
-    float n110 = groundPatchHash(i + vec3(1.0, 1.0, 0.0));
-    float n001 = groundPatchHash(i + vec3(0.0, 0.0, 1.0));
-    float n101 = groundPatchHash(i + vec3(1.0, 0.0, 1.0));
-    float n011 = groundPatchHash(i + vec3(0.0, 1.0, 1.0));
-    float n111 = groundPatchHash(i + vec3(1.0, 1.0, 1.0));
-
-    float nx00 = mix(n000, n100, u.x);
-    float nx10 = mix(n010, n110, u.x);
-    float nx01 = mix(n001, n101, u.x);
-    float nx11 = mix(n011, n111, u.x);
-    float nxy0 = mix(nx00, nx10, u.y);
-    float nxy1 = mix(nx01, nx11, u.y);
-
-    return mix(nxy0, nxy1, u.z);
-}
-
-float groundPatchFbm(vec3 p) {
-    float value = 0.0;
-    float amplitude = 0.5;
-
-    for (int i = 0; i < 4; i++) {
-        value += groundPatchNoise(p) * amplitude;
-        p = p * 2.03 + vec3(13.7, 19.1, 7.3);
-        amplitude *= 0.5;
-    }
-
-    return value;
-}
-
-float groundPatchLayeredNoiseMask(vec3 p, float scale, float threshold, float edge, float seed) {
-    vec2 warp = vec2(
-        groundPatchFbm(p * vec3(scale * 0.34, 0.08, scale * 0.42) + vec3(seed, 1.7, seed * 1.9)),
-        groundPatchFbm(p * vec3(scale * 0.4, 0.08, scale * 0.32) + vec3(seed * 2.3, 4.1, seed))
-    ) - 0.5;
-    vec3 warpedP = p + vec3(warp.x * 2.8, 0.0, warp.y * 2.8);
-    float largeNoise = groundPatchFbm(
-        warpedP * vec3(scale, 0.1, scale * 0.92) + vec3(seed * 0.7, 2.0, seed * 1.3)
-    );
-    // Each octave is in [0, 1] and their weights sum to 0.9375.
-    // Even an upper bound of 1 for the mid layer rules out most grass pixels.
-    const float largeWeight = 0.76;
-    const float midWeight = 0.24;
-    if (largeNoise * largeWeight + midWeight < threshold) {
-        return 0.0;
-    }
-    float midNoise = groundPatchFbm(
-        warpedP * vec3(scale * 1.75, 0.12, scale * 1.55) + vec3(seed * 1.6, 5.0, seed * 0.4)
-    );
-    float field = largeNoise * largeWeight + midNoise * midWeight;
-
-    return smoothstep(threshold, threshold + edge, field);
-}
-`;
-
 /** The light and dark patch masks at a world position, in either stage. */
 const groundPatchMasksFunction = `
 uniform float uGroundPatchMode;
-
+${grassPatchMasksFunction}
 vec2 groundPatchMasks(vec3 worldPosition) {
     vec3 p = worldPosition;
 
-    if (uGroundPatchMode < 0.5) {
-        vec2 flow = vec2(
-            groundPatchFbm(p * vec3(0.34, 0.1, 0.34) + vec3(4.2, 1.7, 0.0)),
-            groundPatchFbm(p * vec3(0.32, 0.1, 0.38) + vec3(12.7, 3.4, 8.1))
-        ) - 0.5;
-        vec2 grassUv = p.xz + flow * 0.72;
-        vec3 grassP = vec3(grassUv.x, p.y, grassUv.y);
-        float largeLightMask = groundPatchLayeredNoiseMask(grassP + vec3(1.7, 0.0, 4.3), 0.34, 0.62, 0.04, 3.0);
-        float midLightMask = groundPatchLayeredNoiseMask(grassP + vec3(7.4, 0.0, 2.1), 0.5, 0.65, 0.04, 11.0);
-        float lightMask = max(largeLightMask * 0.82, midLightMask * 0.58);
-        float largeDarkMask = groundPatchLayeredNoiseMask(grassP + vec3(5.6, 0.0, 8.2), 0.38, 0.65, 0.04, 23.0);
-        float midDarkMask = groundPatchLayeredNoiseMask(grassP + vec3(10.1, 0.0, 3.8), 0.54, 0.68, 0.04, 31.0);
-        float darkMask = max(largeDarkMask * 0.62, midDarkMask * 0.44);
-        darkMask *= 1.0 - lightMask * 0.82;
-
-        return vec2(lightMask, darkMask);
-    }
+    if (uGroundPatchMode < 0.5) return grassPatchMasks(p.xz);
 
     if (uGroundPatchMode < 1.5) {
         float warp = groundPatchFbm(p * vec3(0.62, 0.12, 0.78) + vec3(3.1, 0.0, 9.4)) * 2.0 - 1.0;
@@ -617,6 +538,7 @@ export function applyGroundPatchMaterial(
             worldPositionVarying,
         );
 
+        bindGrassPatchFields(shader.uniforms, renderer, surface === 'grass');
         shader.uniforms.uGroundPatchMode = { value: preset.mode };
         shader.uniforms.uGroundPatchLightColor = {
             value: new Color(preset.lightColor),

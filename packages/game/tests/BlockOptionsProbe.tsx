@@ -290,6 +290,8 @@ export function BlockOptionsProbe({
                 camera: readCamera(),
                 outline: readOutline(),
                 pickupBlockId: state.pickupBlock?.id ?? null,
+                openBounceCount: Object.keys(state.blockPlacementDropAnimations)
+                    .length,
                 hudPlacementDragActive: state.hudPlacementDrag !== null,
                 hudObstacles: [...state.blockOptionsHudObstacles],
                 editingAnchor: readEditingAnchor(),
@@ -354,6 +356,11 @@ export function BlockOptionsProbe({
             },
             get pickupBlockId() {
                 return store.getState().pickupBlock?.id ?? null;
+            },
+            get openBounceCount() {
+                return Object.keys(
+                    store.getState().blockPlacementDropAnimations,
+                ).length;
             },
             get hudPlacementDragActive() {
                 return store.getState().hudPlacementDrag !== null;

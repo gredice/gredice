@@ -26,6 +26,15 @@ The profile route keeps its explicit renderer selection for reproducible runs.
 Use `/debug/profile/game?renderer=webgpu-native` for the whole native scene
 and remove the renderer parameter for the WebGL 2 control.
 
+Only a browser that asks for native WebGPU downloads Three's WebGPU build and
+the garden's node materials. `Scene` loads them with `loadNativeGarden()`
+(`scene/webgpu/nativeGarden.ts`) before it mounts anything under the native
+canvas. Code that has checked `isWebGpuRenderer` then reaches them through
+`nativeGarden()`. Export a new native material from `nativeGardenModules.ts`,
+and import drei from `@react-three/drei/legacy`, since drei's root entry
+brings the WebGPU build too. `nativeGardenBundleBoundary.unit.ts` fails when
+code that WebGL visitors load imports either one.
+
 Run these from the repository root with a local WebGPU adapter. The route
 tests use a production build, synthetic account data and an encrypted flag
 override. The component tests compare isolated visual effects and check
@@ -80,11 +89,13 @@ and waits for a stable view before capturing again. Native WebGPU bypasses
 this cache.
 
 The GLSL and WGSL ground shaders skip noise where the mask must be zero.
-Rigid bird and butterfly parts can share draws under their own pivots.
+On WebGL each animal is one skinned draw (see
+[One draw per animal](./game-fauna-world.md#one-draw-per-animal)). On native
+WebGPU rigid bird and butterfly parts share draws under their own pivots.
 Run `rigid-fauna-batches` with both `playwright.webgl-ci.config.ts` and
 `playwright.webgpu.config.ts` to compare articulated poses, draws, triangles
 and contact shadows. The native comparison holds the existing bee and
-ladybug batches constant to isolate the new batches.
+ladybug batches constant to isolate the bird and butterfly batches.
 
 ## Garden startup
 
@@ -94,8 +105,45 @@ signed-in Garden loads visible ground-cover sprites under the loading screen.
 The HUD loads its chat, charts and settings when opened, and audio
 activation skips Web Audio setup for disabled or muted playback.
 
-On renderers with parallel shader compilation, Garden stages new opaque
-materials after the initial frame in small batches on the live renderer.
+A program that is linked at its first draw stops the main thread until the
+driver is done. On an M4 Pro that took 10 to 45 ms per program on a first
+visit and about 8 ms on later ones. On renderers with parallel shader
+compilation, Garden keeps links out of the draws in five ways:
+
+- While the loading cover is up, `createCoveredShaderGate`
+  (`scene/coveredShaderGate.ts`) starts every link the scene needs together,
+  depth programs of shadow casters included, and leaves an object out of the
+  draw until its programs are ready. The reveal waits for these objects and
+  for the GPU to finish their first draws. A driver that needs longer than
+  four seconds gets the ordinary draw. These frames have holes, so a garden
+  switch hides the canvas at once while the surface around it fades out
+  (`GameScene.tsx`).
+- A scene without a cover, such as a preview opened after the reveal, stages
+  new opaque materials after its first frame in small batches
+  (`scene/gardenStartupShaderPrewarm.ts`).
+- `RendererProgramRetention` (`scene/rendererPrograms.ts`) holds one
+  reference per program, up to 256. Three deletes a program with the last
+  material that uses it, so every detail fade and bed close-up used to link
+  the same source again.
+- Model detail fades, close-up plants, the hover outline and open ladybug
+  wings link before they are first drawn (`scene/modelLod/modelLodFadeLinks.ts`,
+  `scene/useSettledGardenEffect.ts`).
+- The static cache links its own three passes after the reveal and draws live
+  until they are ready. They are raw shaders, because Three adds the number of
+  lights to the key of any other program.
+
+A linked program still costs time at its first draw: Three then asks the
+driver about it, and the answer waits for every draw before it. So
+`isMaterialLinked`, `readMaterialsOnceLinked` and `readObjectPrograms`
+(`scene/rendererPrograms.ts`) ask as soon as the program is ready. Firefox has
+no parallel compilation, and its next paint waits for every link under way.
+Close-up plants link one program at a time there.
+
+A new effect that appears after the reveal should link ahead in the same way.
+Start with `linkMeshesAhead`, and check with a fresh browser profile: the
+browser keeps linked programs on disk, so a second visit hides most of the
+cost.
+
 Terrain chunks keep their instanced fallback while merged geometry commits
 in frame-budgeted groups. The block picker uses the logical terrain data
 throughout both stages.
@@ -233,6 +281,21 @@ not accidentally based on `next dev`.
   existing `water-surface-animation` owner, so fixed time and reduced motion
   still let the scene idle. Winter changes to the extras read the shared grass
   snow uniform, and only while the quality tier draws grass snow.
+- Block water is drawn once per mesh (2026-12-23). Three draws a see-through
+  double-sided mesh twice, back faces first, and looks its program up again
+  for each pass. The body of water hides its own far faces, so one pass gives
+  the same picture with half the draws. A chunk that holds both a shallow top
+  (under 0.6 of a block deep, over a slope) and a rounded lip is the
+  exception: its far lips show through the top, so all tops of that water
+  style keep the two passes (`waterLipsShowThrough` in
+  `entities/waterChunkGeometry.ts`). The faded copies of the layout preview
+  also keep them. At High, the high-target garden went from 292 to 282 draws
+  and from 0.87 to 0.75 ms of CPU time per scene render, the dense garden from
+  238 to 224 draws and from 0.68 to 0.51 ms (M4 Pro, the same water in one and
+  two passes on one page). `forceSinglePass` on glass, wings and the water of
+  wells and barrels changes the picture, so those keep two passes. Water
+  without algae also skips the two algae noise lookups, which saves 0.19 of
+  12.9 ms when a pond fills a 2560 × 1440 picture.
 - Snow and rain overlays are optimized for repeated instanced blocks, but many
   non-instanced entities can still mount per-block `SnowOverlay` meshes when
   snow makes them visible, so snow profiles can remain overlay-bound outside
@@ -300,6 +363,12 @@ deformation or draw ranges retain their source geometry. All placements
 share the generated indices and original vertex attributes until the source
 is disposed. Disposing a source also cancels queued work or discards its
 in-flight result.
+
+An animal merged into one skin is not simplified again.
+`registerMergedModelLod` joins the tiers of its parts into one index, and the
+skin changes tier once all of them are ready. Parts of up to 60 triangles
+keep their authored shape there. They are eyes, glints and feet, and a glint
+that is thinned on its own sinks into the eye it sits on.
 
 A model whose small details share one primitive with the surface under
 them calls `keepAuthoredModelDetail` and keeps its authored geometry at every
@@ -567,7 +636,9 @@ ranges. On this garden the cache turns itself off: every run reports
 of the sample. So on a garden this full the cache does not hide the edges:
 players with it draw the terrain live too, at these costs. Where the cache
 holds, the terrain, edges included, is drawn live only on camera moves and
-cache captures.
+cache captures. (Since 2026-12-23 the cache stays on in this garden, and only
+terrain tops that wear rain, snow or frost are drawn live; see "Engine pass"
+below.)
 
 The build before the party style, `32f6305e9`, was measured in three more
 rounds on the quiet machine against both builds above, at the low tier at
@@ -794,6 +865,76 @@ Still open: on software WebGL the page rasterizes for about 1 s more
 before the preview asks for its context, the preview's scene mount runs
 more JavaScript than before #5874, and the signed-in garden is not paced.
 
+### Engine pass (2026-12-23)
+
+A pass over everything a garden costs: the GPU and main-thread time of a
+frame, the first seconds, the first zoom, idle time, memory and downloads.
+Nothing was made simpler to look at. The lawn and the contact shadows look a
+little different (below). Everywhere else the untouched and the changed build
+draw the same picture to within a few hundred pixels at outlines.
+
+What changed, largest effect first:
+
+- **Lawn.** The blotches, tufts and warp of the lawn, sand and other
+  ground were about 60 % of a frame's GPU time in a full garden. Their slow
+  part is now drawn once per renderer into a 512 × 512 texture
+  (`entities/helpers/grassPatchFields.ts`) that the ground material reads
+  (GAME_ART.md, "Terrain"). Two effects are visible: a raised lawn wears the
+  floor's blotches instead of its own, and beyond 16 units from the garden's
+  origin the pattern mirrors.
+- **Static scene cache.** It lost its admission after every camera move or
+  edit, and never turned on at High. It now stays on while somebody plays, and
+  the edges of its picture keep both surfaces of a pixel, so water no longer
+  has a dotted brown rim ([layered static cache](./game-layered-static-cache.md)).
+  Contact shadows used to break into streaks when the garden was far away.
+  They now stay whole, in cached and in live frames. Its gate compares a live
+  probe with the cached frames right before it, which ran at the same GPU
+  clock. Checking what a cached frame holds takes less than half the time.
+- **Animals.** The opaque parts of an animal are drawn as one skinned mesh
+  per kind of surface ([fauna world](./game-fauna-world.md#one-draw-per-animal)).
+- **Shader links.** Programs outlive the last material that uses them, link
+  together under the loading cover, and link before the static cache, a detail
+  fade, a close-up plant or the first hover needs them ("Garden startup"
+  above).
+- **Frame.** Block water is drawn once instead of twice, except where a far
+  lip shows through a shallow top. The hover outline draws its mask from a
+  scene of its own, so it no longer makes every lit material look its program
+  up again. The shadow map's unused colour texture has one channel.
+- **Idle.** An avatar asks for 60 FPS only in its own views. Browsers
+  without a GPU timer no longer try the static cache again and again.
+  Adaptive High reaches the 20 FPS of its lowest level.
+- **Dragging.** A held or landing block and the widen handle draw at 60 FPS
+  on every tier. Before, only a garden with an avatar did, by accident.
+- **Hidden garden.** Leaves, steam, mist and raking no longer ask for frames
+  while the garden is hidden.
+- **Download.** Three's WebGPU build and the node materials load only for
+  native WebGPU ("Native WebGPU testing" above).
+- **Profiler.** Its fenced frames work again with React-three-fiber 10, its
+  static-cache scenarios measure the cache again, and the checks that no
+  longer matched the garden were corrected ("Repeatable profiling reports"
+  below).
+
+Measured on the Mac mini named under "Terrain edges", headless Chromium
+151.0.7922.34 on ANGLE Metal. No physical phone and no integrated GPU was
+measured.
+
+Looked at and left alone, so nobody has to repeat it:
+
+- Freezing the matrices of still objects: at most 0.05 to 0.1 ms per frame
+  with every still node frozen, nothing with the static chunks alone.
+- Skipping hover work while the garden is dragged: 0.06 ms per frame.
+- Fewer noise octaves, a pattern per vertex, and patches baked on the CPU:
+  a third of the saving, a different lawn, or seconds of main-thread work.
+- Drawing doors, glass, wings and other see-through parts in one pass: every
+  one of them changes the picture except the pool's water.
+- Linking in idle time and scanning for cloud shade in every covered frame:
+  no measured gain.
+- Blending or a colour mask for the outlines of the static cache's replay:
+  with either, the GPU shades the whole picture twice, 0.25 to 0.3 ms per
+  cached frame. An alpha-only clear at the end of the frame costs 0.03 ms.
+- Judging a live probe against the cached frames after it: the probe raises
+  the GPU clock, and the next frames run up to four times faster.
+
 ### Repeatable profiling reports
 
 The garden app now has a profiling route and report generator for future checks.
@@ -927,12 +1068,15 @@ sample (`scripts/game-profile-fenced-frames.mjs`):
 - **Fenced frames.** It finds the scene's react-three-fiber root through
   Three's devtools hook and times 150 frames of the game's own loop
   (`advance`) back to back after 30 warm-up frames. Each frame moves the
-  root's manual clock on by 1/60 s and runs no global effects, as the
-  game's loop does (`r3f-advance-readpixels-fence-v3`; v2 stepped it in
-  milliseconds, see "Terrain edges"), and ends with a 1 × 1 `readPixels`,
+  root's scheduler timeline on by 1/60 s from wherever it stands
+  (`r3f-advance-readpixels-fence-v4`) and ends with a 1 × 1 `readPixels`,
   which cannot return before the frame is drawn. The report keeps the
   median, p25, p90, min and max, and the draws and triangles of each
-  frame. `gl.finish()` is not a fence here: under ANGLE's Metal
+  frame. React-three-fiber 10 (`456eb619b`) took the clock off the root,
+  so v3, which read it, stopped with a `TypeError` on every run from then
+  until v4. Both step a frame the same 1/60 s. A root without a timeline
+  reports an error, not a measurement. v2 stepped milliseconds as seconds
+  (see "Terrain edges"). `gl.finish()` is not a fence here: under ANGLE's Metal
   backend it returned after about 2 ms whether the frame was 1280 × 720 or
   2560 × 1440, while the pixel read took 10.3 and 16.7 ms for the same
   frames (measured on 2026-12-02 on a shared machine, with v1's millisecond
@@ -941,6 +1085,12 @@ sample (`scripts/game-profile-fenced-frames.mjs`):
   same frames read 7.7 ms at 1x and 17.0 ms at 2x in one run and 9.5 and
   12.5 ms in the next, so on a shared machine it does not separate the
   frame from other GPU work.
+- **Light views.** A frame of the phone view costs about 1 ms, and its fenced
+  time follows the processor clock. On 2026-12-23 the same build took 1.1 ms
+  per fenced frame in a warm burst and 1.9 ms right after a pause of 0.4 s, so
+  a lighter build can look slower. Compare two builds of such a view in one
+  browser, in turns and without idle gaps, with one fence per batch of about
+  30 frames.
 - **Edge probe.** It then draws the plain scene three ways with the same
   fence: everything, only the terrain edge pieces (meshes whose material
   name carries `:TerrainEdge`, the rim lips and grass verges drawn with
@@ -1240,9 +1390,17 @@ movement. The opaque cache checks each shared material and geometry once
 per validation pass, tracks every binding and rechecks mutable fields on
 the next pass. Material versions alone cannot detect in-place color edits.
 
-Animal rigs can batch small rigid details under the same animated pivot
-through `rigidFaunaDetails`. Keep independently posed parts, primary
-shadow casters and parts eligible for geometry simplification separate.
+On WebGL `acquireRigidFaunaSkin` draws the opaque rigid parts of an animal
+as one skinned mesh. A species opts in by passing its glTF scene as
+`rigidSource` to `useFaunaActorCulling`, and sets its materials and
+visibility before that. Measured on 2026-12-23, `high-target` High goes from
+274 to 141 draws and from 0.91 to 0.63 ms of scene render on the CPU,
+`fauna-heavy` High from 545 to 167 draws and from 1.47 to 0.69 ms (see
+[One draw per animal](./game-fauna-world.md#one-draw-per-animal)).
+Native WebGPU and entity previews batch small rigid details under the same
+animated pivot through `rigidFaunaDetails`. Keep independently posed parts,
+primary shadow casters and parts eligible for geometry simplification
+separate there.
 
 `GameCameraRig` publishes its camera snapshot at priority 1, before the
 ordinary updates. Use `useCameraSnapshot` for reactive selectors or
@@ -1822,6 +1980,14 @@ The `dense-mobile` scenario set samples:
 - `game-dense-25x25-windy-mobile`
 - `game-plant-heavy-25x25-mobile`
 
+The camera-motion scenarios of these sets and of the `high-target` and
+`adaptive-high` sets hold an arrow key, turn the wheel and rotate the view,
+again and again, with the mouse in the middle of the canvas. The motion is back
+at its start every fourth step, so the beds stay in view for any sample length.
+Reports from before 23 December 2026 used a motion that left the garden: after
+5 s it was 32 to 35 units away and no plant was in view, so their camera-motion
+numbers cannot be compared with later ones.
+
 The `plant-closeup` scenario set isolates the expensive transition from the
 normal garden camera into a plant-heavy raised bed:
 
@@ -2094,15 +2260,29 @@ quality tier, DPR cap, shadow map size, rain/snow particle counts, active snow
 overlay count, raised-bed mulch overlay count, ground decoration count, FPS,
 frame-time percentiles, long tasks, draw calls, instanced draw calls, submitted
 triangles, JS heap, CDP task/script/layout duration, console warnings, and
-budget pass/fail. `fps` remains the browser requestAnimationFrame cadence;
-`renderedFps` and `renderedFrames` count only animation ticks that submit WebGL
-draw calls, so demand-rendering changes remain visible. Per-rendered-frame and
-per-second draw-call and triangle fields keep scene cost attributable when the
-browser and renderer cadences differ. Budgets warn during local runs and fail
-the process only when `GAME_PROFILE_FAIL_ON_BUDGET=1` is set, which
-`profile:game:ci` does for production checks. Managed production profiling
-refuses to reuse an already reachable base URL so it cannot silently profile a
-running `next dev` server.
+budget pass/fail. `fps` and `p95FrameMs` remain the browser
+requestAnimationFrame cadence: a scene that draws 30 times per second still has
+16.7 ms intervals on a 60 Hz display. `renderedFps` and `renderedFrames` count
+only animation ticks that submit WebGL draw calls, so demand-rendering changes
+remain visible. Per-rendered-frame and per-second draw-call and triangle fields
+keep scene cost attributable when the browser and renderer cadences differ.
+Budgets warn during local runs and fail the process only when
+`GAME_PROFILE_FAIL_ON_BUDGET=1` is set, which `profile:game:ci` does for
+production checks. Managed production profiling refuses to reuse an already
+reachable base URL so it cannot silently profile a running `next dev` server.
+
+The `game` budget allows a p95 interval of 16.7 ms, exactly one frame of a 60 Hz
+display, so it needs an even display clock. The headless browser does not always
+have one: Chromium 151 on macOS leaves 26 ms gaps on an empty page too, while
+builds 159 and 161 tick every 16.7 ms. Scenarios with this budget read the clock
+of an empty page for 3 s before and after the sample, because some readings fall
+into a calm spell without gaps. The limit is 16.7 ms or the higher p99 of the two
+readings plus 1 ms, whichever is higher. The p99 is the length of the gaps. The
+p95 of an empty page is no measure for them: they come in 4 to 15 % of its ticks,
+so it flips between 17 and 27 ms by chance, while the p99 of 40 readings stayed
+between 27.2 and 27.7 ms. The less even reading is `displayClock` in the JSON. On
+such a clock the check is blunt: it only sees a scene that stretches more than
+one tick in 20 beyond about 28.5 ms.
 
 Use `--scenario` (or `GAME_PROFILE_SCENARIOS`) to run one or more exact scenario
 names independently of the selected scenario set. Repeat the option or provide
@@ -2291,6 +2471,16 @@ and sampling can dominate frame time before the scene geometry itself becomes
 complex, so the remaining work is to remove shadows from effects and tiny detail
 layers.
 
+The sun's map is two textures: the depth that lit materials read, and a colour
+texture that Three attaches beside it and nothing reads.
+`scene/shadowColorTexture.ts` gives that one a single channel instead of four
+as Three hands the map over, so it takes 16 MB instead of 64 at High, 4 instead
+of 16 at Medium and 1 instead of 4 on a constrained phone. Do not assign a map
+up front: the first frames are drawn before any shadow pass, and Three binds its
+always-lit placeholder only while the light has no map.
+`shadowColorTexture.unit.ts` runs Three's own shadow pass and fails when an
+upgrade changes this set-up. The WebGPU renderer keeps its own map.
+
 Recommended work:
 
 - Keep current quality-tier shadow sizes: low off, medium 2048, high 4096.
@@ -2396,21 +2586,33 @@ The dispatcher consumes one owning-root frame token exactly once and uses
 tokenized registrations so stale StrictMode cleanup cannot release a replacement
 listener.
 
+The hover-outline mask is drawn from a scene of its own, which lists the
+outlined objects for that one render and leaves them in the garden's graph.
+Three keeps its light state per scene. A mask pass over the garden's scene drew
+only the outlined objects and saw no lights, so every lit material looked its
+program up again in the next frame (179 of 240 on the high-target garden). The
+mask pass updates no matrices and leaves out an object under a hidden parent.
+Its three programs are linked as soon as the garden shows
+(`useSettledGardenEffect`) and read as soon as they are ready, so only a hover
+in the first moments after a cold reveal still waits for them.
+
 The hover-outline pipeline also reuses its mask and horizontal-distance targets
 when one style group contains explicitly keyed, rigid proxy geometry. Callers
-opt in with `maskContentKey`; unkeyed targets, mixed style groups, detached or
+opt in with `maskContentKey`: raised beds, garden boxes, gift boxes, a picked-up
+block and picked-up ground do. Unkeyed targets, mixed style groups, detached or
 hidden objects, array cameras, material arrays, lines, points, sprites, LOD,
-skinned, morphed, instanced, batched, callback-driven, or otherwise unsupported
-geometry keep the uncached path. A hit still composites the outline every frame,
-so color, opacity, and the current framebuffer remain correct while the two
+skinned, morphed, batched, callback-driven, or otherwise unsupported geometry
+keep the uncached path. A hit still composites the outline every frame, so
+color, opacity, and the current framebuffer remain correct while the two
 silhouette-dependent passes are skipped.
 
 The root-local cache invalidates when the camera or projection changes, the
 drawing buffer or render-target allocation changes, target registration,
 identity, parentage, visibility, transform, topology, draw range, geometry,
-position/index attribute identity or version changes, the content key changes,
-the scene resumes, WebGL context is lost or restored, the target becomes
-inactive or detached, or the effect unmounts. Profiling exposes cumulative
+position/index attribute identity or version changes, an instance count or
+instance matrix changes, the content key changes, the scene resumes, WebGL
+context is lost or restored, the target becomes inactive or detached, or the
+effect unmounts. Profiling exposes cumulative
 eligible-target, hit, miss, bypass, mask, horizontal, and composite counters.
 Cross-tier and High outline samples additionally record start/end deltas: bypass
 must remain zero for the keyed fixture, steady work must contain a hit, camera
@@ -2547,9 +2749,22 @@ after the semantic window and before the control removes observer-only
 allocation residue; the control's endpoint heap and CPU still reflect its own
 natural collection behavior. Runtime-owner acceptance intentionally takes full
 RAF snapshots because it must inspect lease summaries; that richer diagnostic
-path remains outside the scalar optimization. Each target-rate window must
-deliver within its bounded frame budget, so declared lease rates alone cannot
-satisfy the cadence gate.
+path remains outside the scalar optimization. Each target rate must deliver
+within its bounded frame budget, so declared lease rates alone cannot satisfy
+the cadence gate. The rate is the one the scheduler owes at that moment: the
+highest lease, or 60 FPS while a frame asked for on its own is pending, such as
+a wheel tick or a model fading to another detail level. The ratio only uses the
+time between two frames of a stretch with one rate, because a change of rate
+draws a frame at once. The motion rests for the last 1.2 s of the 5 s sample.
+Without a rest the fades leave the 30 FPS owners no undisturbed time, and a
+scene that never stops asking for frames fails the 500 ms exposure minimum.
+`requestedFramesByReason` in the JSON says who asked for frames. An owner cannot
+get more frames than the browser has display ticks: Chromium 151 on macOS offers
+about 77 a second whatever the scene costs, but in some samples only 45 to 59,
+mostly of scenes that draw more than 32 frames a second.
+The expected frames are therefore never more than `pacedTicks`, the ticks in the
+same time. That holds only while the page's own work, `pageWorkMsPerFrame`,
+leaves room for the rate. A page that holds up its own ticks still fails.
 
 The canonical cross-tier regression matrix has a different input contract: its
 wheel and rotation-key actions are discrete requests over a persistent 30 FPS
@@ -2743,8 +2958,14 @@ Historical release evidence status, 2026-09-08:
   measurement, and the bundle does not prove physical-device thermal, touch,
   memory-pressure, deployed, or production-traffic behavior. Thermal or power
   clearance requires the separate real-device soak evidence described below.
-- Narrowing an always-on avatar owner further is a follow-up optimization only
-  where state-specific ownership can preserve the same interaction cadence.
+- Whatever follows the player's hand owns 60 FPS on every tier: the camera
+  (`camera-interaction`), a held block (`block-interaction`), its landing
+  (`block-landing`) and the widen handle (`block-expand-handle`). The garden
+  avatar does so only in its own first and third person views. In the overview
+  it walks at the ambient rate, like the animals, and so do the inspection
+  farmer and visitors' avatars. Before 2026-12-23 every garden with an avatar
+  rendered 60 frames per second for as long as it was open, and blocks were
+  dragged at 30 in all the others.
 
 Expected impact: high across every quality tier, especially for static,
 backgrounded, and partially visible gardens, without reducing visual fidelity.

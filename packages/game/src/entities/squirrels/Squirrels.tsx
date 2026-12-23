@@ -8,7 +8,6 @@ import {
 import { Vector3 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
-    sceneFrameRates,
     useSceneDeadline,
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
@@ -131,7 +130,6 @@ export function Squirrels({
     useSceneTimeInvalidation(
         'fauna:squirrels',
         spawnPlan.length > 0 && fixedTime === undefined && !reducedMotion,
-        sceneFrameRates.ambient,
     );
 
     useEffect(() => {

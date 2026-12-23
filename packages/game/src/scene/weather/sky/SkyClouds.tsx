@@ -14,12 +14,12 @@ import {
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import { useSceneFrame } from '../../SceneFrameProvider';
 import {
-    sceneFrameRates,
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../SceneTime';
 import { isWebGpuRenderer } from '../../sceneRenderer';
+import { nativeGarden } from '../../webgpu/nativeGarden';
 import {
     isWeatherLayerHidden,
     useWeatherFrame,
@@ -45,7 +45,6 @@ import {
     createCloudBandMaterial,
     createCloudBandUniforms,
 } from './cloudBandMaterial';
-import { createNativeCloudBandData } from './nativeCloudBand';
 import { getSkyCloudGlowUniforms } from './skyCloudMaterial';
 import {
     applyWeatherSkyGrey,
@@ -136,7 +135,10 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
         [shapes],
     );
     const nativeData = useMemo(
-        () => (native ? createNativeCloudBandData(uniforms) : undefined),
+        () =>
+            native
+                ? nativeGarden().createNativeCloudBandData(uniforms)
+                : undefined,
         [native, uniforms],
     );
     useEffect(() => () => nativeData?.band.dispose(), [nativeData]);
@@ -211,7 +213,6 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
     useSceneTimeInvalidation(
         'sky-clouds',
         !frozen && ((showing && !frame.reducedMotion) || settling),
-        sceneFrameRates.ambient,
     );
 
     useSceneFrame((_, delta) => {

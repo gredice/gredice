@@ -15,6 +15,7 @@ import {
     getBlockScreenPosition,
     installBlockOptionsBackend,
     readBlockOptionsProbe,
+    readTargetFramesPerSecond,
     waitForBlockOptionsFixture,
 } from './blockOptionsTestSupport';
 import { expect as baseExpect, test } from './webglComponentTest';
@@ -372,7 +373,7 @@ test.describe('touch', () => {
         const errors = collectPageErrors(page);
         const backend = await installBlockOptionsBackend(page);
         await page.setViewportSize(blockOptionsFixtureStageSizes.phone);
-        await mount(<BlockOptionsFixture viewport="phone" />);
+        await mount(<BlockOptionsFixture profileStats viewport="phone" />);
         const groundId = blockOptionsFixtureGroundId(0, 3);
         await waitForBlockOptionsFixture(page, { blockId: groundId });
 
@@ -390,6 +391,8 @@ test.describe('touch', () => {
                 .toBe(groundId);
             const lifted = await readBlockOptionsProbe(page);
             expect(lifted?.camera.placementLocked).toBe(true);
+            // It then follows the finger as smoothly as the camera moves.
+            await expect.poll(() => readTargetFramesPerSecond(page)).toBe(60);
             await captureBlockOptionsReview(page, {
                 path: test.info().outputPath('harness-phone-touch-hold.png'),
             });
@@ -402,6 +405,9 @@ test.describe('touch', () => {
                 async () => (await readBlockOptionsProbe(page))?.pickupBlockId,
             )
             .toBeNull();
+        await expect
+            .poll(() => readTargetFramesPerSecond(page))
+            .toBeLessThanOrEqual(30);
 
         expect(errors).toEqual([]);
         // What a hold-release without moving sends today is WP-4's concern
@@ -416,6 +422,42 @@ test.describe('touch', () => {
                 })),
             ),
         });
+    });
+
+    test('a lifted water block ends its bounce', async ({ mount, page }) => {
+        const errors = collectPageErrors(page);
+        await installBlockOptionsBackend(page);
+        await page.setViewportSize(blockOptionsFixtureStageSizes.phone);
+        const waterId = blockOptionsFixtureGroundId(0, 3);
+        const stacks = createBlockOptionsFixtureStacks();
+        for (const block of stacks.flatMap(({ blocks }) => blocks)) {
+            if (block.id === waterId) block.name = 'Block_Water';
+        }
+        await mount(<BlockOptionsFixture stacks={stacks} viewport="phone" />);
+        await waitForBlockOptionsFixture(page, { blockId: waterId });
+
+        const point = await getBlockScreenPosition(page, waterId, 'top');
+        const touch = await createBlockOptionsTouch(page);
+        try {
+            await touch.start(point);
+            await expect
+                .poll(
+                    async () =>
+                        (await readBlockOptionsProbe(page))?.pickupBlockId,
+                )
+                .toBe(waterId);
+            await touch.end();
+        } finally {
+            await touch.detach();
+        }
+        // An open bounce holds back every later shadow refresh.
+        await expect
+            .poll(
+                async () =>
+                    (await readBlockOptionsProbe(page))?.openBounceCount,
+            )
+            .toBe(0);
+        expect(errors).toEqual([]);
     });
 });
 

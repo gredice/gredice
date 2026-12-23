@@ -17,6 +17,7 @@ import {
     createCloudShadowMaterialUniforms,
     getCloudShadowAttenuationMaterialCandidateRevision,
     getCloudShadowUniformBindingName,
+    hasCloudShadowAttenuation,
     isCloudShadowLayerActive,
     projectCloudShadowReceiverToGround,
     registerCloudShadowAttenuationMaterialCandidate,
@@ -32,6 +33,7 @@ import {
     supportsCloudShadowAttenuation,
     syncCloudShadowAttenuationMaterials,
 } from './cloudShadowAttenuation';
+import { markModelLodMaterial } from './modelLod/modelLodMaterialOwnership';
 import { createCloudShadowField } from './weather/sky/CloudShadowDriver';
 import { resolveCloudShadowSpeed } from './weather/windClass';
 
@@ -687,6 +689,40 @@ describe('cloud shadow material integration', () => {
         assert.equal(material.onBeforeCompile, originalOnBeforeCompile);
 
         releaseCloudShadowAttenuationMaterials(leases);
+    });
+
+    it('keeps the source of a detail fade patched until it is back in the scene', () => {
+        const root = new Object3D();
+        const object = new Object3D();
+        root.add(object);
+        const source = new MeshStandardMaterial();
+        const leases: CloudShadowMaterialLeaseMap = new Map();
+        const scan = (material: MeshStandardMaterial) => {
+            Reflect.set(object, 'material', material);
+            syncCloudShadowAttenuationMaterials({
+                enabled: true,
+                leases,
+                root,
+                uniforms,
+            });
+        };
+        assert.equal(hasCloudShadowAttenuation(root), false);
+
+        scan(source);
+        const { version } = source;
+        const fade = markModelLodMaterial(source.clone(), source);
+        scan(fade);
+        assert.deepEqual(
+            [...leases.keys()].sort(),
+            [fade.uuid, source.uuid].sort(),
+        );
+        scan(source);
+
+        assert.equal(source.version, version);
+        assert.deepEqual([...leases.keys()], [source.uuid]);
+        assert.equal(hasCloudShadowAttenuation(root), true);
+        releaseCloudShadowAttenuationMaterials(leases);
+        assert.equal(hasCloudShadowAttenuation(root), false);
     });
 
     it('patches explicitly registered dynamic materials without a scene scan gap', () => {

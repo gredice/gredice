@@ -1,7 +1,7 @@
 'use client';
 
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Camera, type Object3D, Vector3 } from 'three';
 import { useBlockData } from '../hooks/useBlockData';

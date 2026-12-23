@@ -1,0 +1,91 @@
+{
+  "recordedAt": "2026-12-23T16:31:48.759Z",
+  "scope": "Verify the three autumn arrangements after the engine pass: the lawn reads its pattern from a texture, and shader links, animals, water and the static cache changed. The previews, layouts and publication settings stay unchanged.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/deciduous-leaves-recapture-2026-12-22.json",
+      "commit": "17ed3e0017012360f8ae61e091d66cc92ed5b446"
+    },
+    "candidate": {
+      "parent": "17ed3e0017012360f8ae61e091d66cc92ed5b446",
+      "tree": "6d53efdf90e2acd29e78a204ded1fb5d37211a95",
+      "note": "The tree of the change on top of the parent, before this record and the refreshed pins."
+    }
+  },
+  "capture": {
+    "command": "pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Render the 72 scenes and three public previews from the candidate. Compare each PNG with the archive pixel by pixel, and the six capture records apart from the top-level source field."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 0,
+    "largestChannelDifference": 2,
+    "largestShareOfPixels": 0.006,
+    "differenceNote": "The texture stores the lawn pattern in 8 bits, so some lawn pixels round to the next colour level. Nothing else differs.",
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only Git provenance changed in the six records. The archive retains the original images and records.",
+    "manifestSha256": "6c4961d0e07d04939ffc4a16fcaffc4dddc74bf652bd7d3b663370966874d096",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
+      "previousSha256": "8c9c16fa35eb9d0afa61d53abecef9b92bc641eb6d07ec1aa3f190760bba0d1b",
+      "currentSha256": "45fd9b568ba9a5d8a016a134feafb8aaaed586aedc6abba683c8120e3dc8c164",
+      "note": "Take the WebGPU material from the code that loads on demand."
+    },
+    {
+      "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
+      "previousSha256": "0edccdf625ca3e4a6f3f5782672a6a43add908e78180418562ee086d8f9d912c",
+      "currentSha256": "ed43fa32029e0d4507bf8beba5b010919820f49d7ad2d1a2b340b2c94be60268",
+      "note": "Link the close-up plant shaders once the garden has settled."
+    },
+    {
+      "path": "packages/game/src/scene/Environment.tsx",
+      "previousSha256": "1f3304eec07e29266970f58fd42302c0eec79a4f5664ef56a5cc987fdfdafc64",
+      "currentSha256": "ba966e4c42b33f3d9fe6c25490c0517949fdecfc4f259cd7c274c2aed296ea32",
+      "note": "Give the shadow map a colour texture with one channel. Nothing reads the colour."
+    },
+    {
+      "path": "packages/game/src/scene/Scene.tsx",
+      "previousSha256": "6f6dc01ee6f0652d3d6949391b7fb0918de53774c69dc2fc9c7f02ee041a4224",
+      "currentSha256": "216b20a2f97dbb6221597f7fec621cfe86799c391d18b204b45285d79e9f75e6",
+      "note": "Draw the lawn pattern into a texture, keep linked shader programs and load the WebGPU code on demand."
+    },
+    {
+      "path": "packages/game/src/scene/autumnPropWind.ts",
+      "previousSha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71",
+      "currentSha256": "f3334dc1b1b7f0921eed08382474b4b9e16092d081db54ab1d2214549ebb37a9",
+      "note": "Move the WebGPU wind to a file that loads on demand."
+    },
+    {
+      "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
+      "previousSha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0",
+      "currentSha256": "61b724c1577df99e16d39adaea47cee512a813c6ea7560425c9092ef87cc150c",
+      "note": "Keep the cloud shade on the material behind a detail fade."
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
+      "previousSha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae",
+      "currentSha256": "3193d98fcd698f5569a32653632ab1c0b4274ac089406e9fc29e58b3b6799f50",
+      "note": "Link the shaders of a detail fade before it starts."
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+      "previousSha256": "553859588b68e89dcf2740f6f65f4f586486adbb38dec3e8f042a67ae1cba2f7",
+      "currentSha256": "2a5df3358c43d361ab2ee504dce69eb0b9271d4e0772be2f8a92359636372f60",
+      "note": "Pass the shader links to the fades, and set levels without a fade under the loading cover."
+    },
+    {
+      "path": "packages/game/src/snow/SnowOverlay.tsx",
+      "previousSha256": "a6ab6991ce6ea526e7d7f178b19b6380147c97e7153c2d80de2c987fa8ea1c97",
+      "currentSha256": "ee0d0b71514acc0aa543efced4c7185ec1d128699c13f6ea5937d16fd86b98ac",
+      "note": "Take the WebGPU material from the code that loads on demand."
+    }
+  ]
+}

@@ -19,6 +19,10 @@ import {
 } from 'three/tsl';
 import { ConvertNode, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
+    grassPatchHeight,
+    grassPatchSpan,
+} from '../../entities/helpers/grassPatchFields';
+import {
     type GroundPatchOptions,
     maxWetPatchCount,
     readDryGroundPatchShader,
@@ -29,8 +33,9 @@ import { unwrapInactiveMaterialShaders } from '../inactiveMaterialShader';
 import { nativeFrostSurface } from './nativeFrostSurface';
 import type { createOpaquePreviewLighting } from './opaquePreviewLighting';
 
-// The same world-space masks as groundPatchMaterial's GLSL. Three supplies
-// the stock PBR lighting, texture sampling, and tone mapping around them.
+// The same world-space masks as groundPatchMaterial's GLSL, without its lawn
+// texture. Three supplies the stock PBR lighting, texture sampling, and tone
+// mapping around them.
 const groundPatchNoise = wgsl(`
 fn grediceGroundPatchHash(p: vec3f) -> f32 {
     return fract(sin(dot(p, vec3f(127.1, 311.7, 74.7))) * 43758.5453123);
@@ -92,15 +97,24 @@ fn grediceGroundPatchLayer(p: vec3f, scale: f32, threshold: f32, edge: f32, seed
 }
 `);
 
+const span = grassPatchSpan.toFixed(1);
+const halfSpan = (grassPatchSpan / 2).toFixed(1);
+const mirrorPeriod = (grassPatchSpan * 2).toFixed(1);
+
 const groundPatchMasks = wgslFn(
     `fn grediceGroundPatchMasks(p: vec3f, mode: f32) -> vec2f {
     if (mode < 0.5) {
+        // Lawns read the pattern at floor height, mirrored where the WebGL
+        // texture ends.
+        let shifted = p.xz + ${halfSpan};
+        let wrapped = shifted - ${mirrorPeriod} * floor(shifted / ${mirrorPeriod});
+        let mirrored = ${halfSpan} - abs(wrapped - ${span});
+        let lawn = vec3f(mirrored.x, ${grassPatchHeight}, mirrored.y);
         let flow = vec2f(
-            grediceGroundPatchFbm(p * vec3f(0.34, 0.1, 0.34) + vec3f(4.2, 1.7, 0.0)),
-            grediceGroundPatchFbm(p * vec3f(0.32, 0.1, 0.38) + vec3f(12.7, 3.4, 8.1))
+            grediceGroundPatchFbm(lawn * vec3f(0.34, 0.1, 0.34) + vec3f(4.2, 1.7, 0.0)),
+            grediceGroundPatchFbm(lawn * vec3f(0.32, 0.1, 0.38) + vec3f(12.7, 3.4, 8.1))
         ) - 0.5;
-        let grassUv = p.xz + flow * 0.72;
-        let grassP = vec3f(grassUv.x, p.y, grassUv.y);
+        let grassP = lawn + vec3f(flow.x * 0.72, 0.0, flow.y * 0.72);
         let largeLightMask = grediceGroundPatchLayer(grassP + vec3f(1.7, 0.0, 4.3), 0.34, 0.62, 0.04, 3.0);
         let midLightMask = grediceGroundPatchLayer(grassP + vec3f(7.4, 0.0, 2.1), 0.5, 0.65, 0.04, 11.0);
         let lightMask = max(largeLightMask * 0.82, midLightMask * 0.58);

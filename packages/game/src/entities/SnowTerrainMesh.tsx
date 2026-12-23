@@ -10,7 +10,7 @@ import {
     supportsIntegratedWeatherSurfaceMaterial,
     type WeatherSurfaceMaterialOptions,
 } from '../scene/weatherSurfaceMaterial';
-import { createNativeTerrainWeather } from '../scene/webgpu/nativeTerrainWeather';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import {
@@ -123,7 +123,7 @@ export function SnowTerrainMesh({
     const snowMaterial = useMemo(() => {
         if (!surface.enabled || !integratedSource) return undefined;
         const createMaterial = native
-            ? createNativeTerrainWeather
+            ? nativeGarden().createNativeTerrainWeather
             : createWeatherSurfaceMaterialWithInactiveShader;
         return createMaterial(integratedSource, {
             rain: inactiveRain,

@@ -1,15 +1,9 @@
 import { type Material, MeshBasicMaterial, MeshStandardMaterial } from 'three';
-import { screenCoordinate, screenSize, uniform, vec2 } from 'three/tsl';
-import {
-    ConvertNode,
-    MeshBasicNodeMaterial,
-    MeshStandardNodeMaterial,
-    NodeMaterial,
-} from 'three/webgpu';
 import {
     getMaterialShaderHooksWithoutCloudShadowAttenuation,
     retainCloudShadowAttenuationMaterial,
 } from '../cloudShadowAttenuation';
+import { nativeGarden } from '../webgpu/nativeGarden';
 import { markModelLodMaterial } from './modelLodMaterialOwnership';
 
 export const modelLodFadeSeconds = 0.18;
@@ -17,12 +11,19 @@ const fadeUniforms =
     'uniform float modelLodProgress;\nuniform bool modelLodIncoming;';
 const fadeProgramKey = '|model-lod-fade';
 
+/** The node materials with a native fade, told apart without loading them. */
+function isMaterialWithNodeFade(material: Material) {
+    return (
+        'isMeshStandardNodeMaterial' in material ||
+        'isMeshBasicNodeMaterial' in material
+    );
+}
+
 export function supportsModelLodFadeMaterial(material: Material) {
     return (
         (material instanceof MeshStandardMaterial ||
             material instanceof MeshBasicMaterial ||
-            material instanceof MeshStandardNodeMaterial ||
-            material instanceof MeshBasicNodeMaterial) &&
+            isMaterialWithNodeFade(material)) &&
         !material.transparent &&
         material.visible
     );
@@ -36,36 +37,10 @@ export function createModelLodFadeMaterial(
     webgpu = false,
 ) {
     if (webgpu) {
-        const material =
-            source instanceof NodeMaterial
-                ? source.clone()
-                : source instanceof MeshStandardMaterial
-                  ? new MeshStandardNodeMaterial()
-                  : new MeshBasicNodeMaterial();
-        if (source instanceof MeshStandardMaterial) {
-            MeshStandardMaterial.prototype.copy.call(material, source);
-        } else if (source instanceof MeshBasicMaterial) {
-            MeshBasicMaterial.prototype.copy.call(material, source);
-        }
-        const threshold = uniform(progress.value).onRenderUpdate(
-            () => progress.value,
+        return markModelLodMaterial(
+            nativeGarden().createNativeModelLodFade(source, incoming, progress),
+            source,
         );
-        const pixel = vec2(
-            screenCoordinate.x,
-            screenSize.y.sub(screenCoordinate.y),
-        ).floor();
-        const noise = pixel
-            .dot(vec2(0.06711056, 0.00583715))
-            .fract()
-            .mul(52.9829189)
-            .fract();
-        const keep = incoming
-            ? noise.lessThan(threshold)
-            : noise.greaterThanEqual(threshold);
-        material.maskNode = material.maskNode
-            ? new ConvertNode<'bool'>(material.maskNode, 'bool').and(keep)
-            : keep;
-        return markModelLodMaterial(material, source);
     }
     const material = source.clone();
     const hooks = getMaterialShaderHooksWithoutCloudShadowAttenuation(source);

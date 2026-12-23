@@ -92,6 +92,9 @@ export function InflatablePoolSmall({
                     color="#2c678d"
                     depthWrite={false}
                     distort={0.1}
+                    // Both faces of the thin disc are lit alike, so the
+                    // order they are drawn in does not show.
+                    forceSinglePass
                     metalness={0}
                     opacity={0.72}
                     roughness={0.15}

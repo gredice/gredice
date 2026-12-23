@@ -39,6 +39,7 @@ import {
 } from 'three';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { usePrefersReducedMotion } from '../../scene/IdleBreathingMotion';
+import { readMaterialsOnceLinked } from '../../scene/rendererPrograms';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import { useSceneRenderRequest, useSceneResume } from '../../scene/SceneTime';
 import {
@@ -47,12 +48,8 @@ import {
 } from '../../scene/sceneRenderer';
 import { useSpring } from '../../scene/sceneSpring';
 import { useSceneAfterFrame } from '../../scene/useSceneAfterFrame';
-import {
-    createNativeOutlineComposite,
-    createNativeOutlineHorizontal,
-    maxOutlineThickness,
-    unreachableSquaredDistance,
-} from '../../scene/webgpu/nativeHoverOutlineMaterials';
+import { useSettledGardenEffect } from '../../scene/useSettledGardenEffect';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 import {
     type BouncePivot,
     hoverPopConfig,
@@ -60,19 +57,20 @@ import {
     popTransform,
 } from './bounceMotion';
 import {
+    maxOutlineThickness,
+    unreachableSquaredDistance,
+} from './hoverOutlineDistance';
+import {
     captureHoverOutlineMaskCacheSnapshot,
     type HoverOutlineMaskCacheSnapshot,
     hoverOutlineMaskCacheSnapshotMatches,
+    isEffectivelyVisible,
 } from './hoverOutlineMaskCache';
 import {
     type HoverOutlineNormalizedBounds,
     type HoverOutlineRegion,
     resolveHoverOutlineRegion,
 } from './hoverOutlineRegion';
-
-// Reserved exclusively for transient mask rendering. Authored scene objects
-// must not enable this layer, or they would become part of the outline mask.
-const hoverOutlineLayer = 29;
 
 type HoverOutlineTarget = {
     active: boolean;
@@ -123,6 +121,19 @@ function createMaskMaterial() {
     });
     material.fog = false;
     return material;
+}
+
+/**
+ * The mask is drawn from a scene of its own. Three keeps the lights per scene:
+ * a pass over the garden's scene that draws only the outlined objects sees no
+ * lights, so every lit material resolves its program again in the garden's next
+ * frame. The matrices are the ones the garden was just drawn with.
+ */
+function createMaskScene() {
+    const scene = new Scene();
+    scene.matrixWorldAutoUpdate = false;
+    scene.overrideMaterial = createMaskMaterial();
+    return scene;
 }
 
 function createHorizontalDistanceMaterial() {
@@ -454,21 +465,15 @@ function useTargetId() {
     return id.current;
 }
 
-function setLayerMask(objects: Object3D[], layer: number) {
-    const previousLayers: [object: Object3D, mask: number][] = [];
-    const previousMaterialVisibility: [material: Material, visible: boolean][] =
-        [];
+/** Proxies carry invisible materials, which Three would leave out of the mask. */
+function showHiddenMaterials(objects: Object3D[]) {
+    const hiddenMaterials: Material[] = [];
 
     for (const object of objects) {
         object.traverse((child) => {
-            previousLayers.push([child, child.layers.mask]);
-            child.layers.set(layer);
             for (const material of getObjectMaterials(child)) {
                 if (!material.visible) {
-                    previousMaterialVisibility.push([
-                        material,
-                        material.visible,
-                    ]);
+                    hiddenMaterials.push(material);
                     material.visible = true;
                 }
             }
@@ -476,11 +481,8 @@ function setLayerMask(objects: Object3D[], layer: number) {
     }
 
     return () => {
-        for (const [material, visible] of previousMaterialVisibility) {
-            material.visible = visible;
-        }
-        for (const [object, mask] of previousLayers) {
-            object.layers.mask = mask;
+        for (const material of hiddenMaterials) {
+            material.visible = false;
         }
     };
 }
@@ -497,7 +499,7 @@ function saveRenderTarget(renderer: SceneRenderer) {
 function renderMask({
     camera,
     gl,
-    maskMaterial,
+    maskScene,
     region,
     renderTarget,
     scene,
@@ -505,19 +507,17 @@ function renderMask({
 }: {
     camera: Camera;
     gl: SceneRenderer;
-    maskMaterial: MeshBasicMaterial;
+    maskScene: Scene;
     region: HoverOutlineRegion;
     renderTarget: WebGLRenderTarget;
     scene: Scene;
     targets: HoverOutlineTarget[];
 }) {
-    const restoreLayers = setLayerMask(
-        targets.map((target) => target.object),
-        hoverOutlineLayer,
-    );
+    const objects = targets
+        .map((target) => target.object)
+        .filter((object) => isEffectivelyVisible(object, scene));
+    const hideMaterials = showHiddenMaterials(objects);
     const previousCameraLayers = camera.layers.mask;
-    const previousOverrideMaterial = scene.overrideMaterial;
-    const previousBackground = scene.background;
     const restoreRenderTarget = saveRenderTarget(gl);
     const previousClearAlpha = gl.getClearAlpha();
     const previousAutoClear = gl.autoClear;
@@ -534,9 +534,10 @@ function renderMask({
         cropCamera instanceof PerspectiveCamera ? cropCamera.aspect : undefined;
 
     try {
-        camera.layers.set(hoverOutlineLayer);
-        scene.background = null;
-        scene.overrideMaterial = maskMaterial;
+        camera.layers.enableAll();
+        // Listed for this render only. `add` would take the objects out of the
+        // garden's scene.
+        maskScene.children = objects;
         gl.autoClear = false;
         if (cropCamera) {
             cropCamera.setViewOffset(
@@ -566,7 +567,7 @@ function renderMask({
         gl.setRenderTarget(renderTarget);
         gl.setClearColor(0x000000, 0);
         gl.clear(true, false, false);
-        gl.render(scene, camera);
+        gl.render(maskScene, camera);
     } finally {
         if (cropCamera) {
             cropCamera.view = previousView;
@@ -578,10 +579,9 @@ function renderMask({
             }
             cropCamera.updateProjectionMatrix();
         }
-        restoreLayers();
+        hideMaterials();
+        maskScene.children = [];
         camera.layers.mask = previousCameraLayers;
-        scene.background = previousBackground;
-        scene.overrideMaterial = previousOverrideMaterial;
         restoreRenderTarget();
         gl.setClearColor(previousClearColor, previousClearAlpha);
         gl.autoClear = previousAutoClear;
@@ -657,14 +657,16 @@ function useOutlinePipeline(
     const horizontalDistanceMaterial = useMemo(
         () =>
             native
-                ? createNativeOutlineHorizontal(targets.mask.texture)
+                ? nativeGarden().createNativeOutlineHorizontal(
+                      targets.mask.texture,
+                  )
                 : createHorizontalDistanceMaterial(),
         [native, targets],
     );
     const outlineMaterial = useMemo(
         () =>
             native
-                ? createNativeOutlineComposite(
+                ? nativeGarden().createNativeOutlineComposite(
                       targets.mask.texture,
                       targets.horizontalDistance.texture,
                   )
@@ -732,6 +734,58 @@ function useOutlineRenderTargets() {
     );
 
     return renderTargets;
+}
+
+/** Starts linking the programs of all three passes, to be read once ready. */
+function linkOutlinePrograms({
+    camera,
+    gl,
+    horizontalDistanceMaterial,
+    maskScene,
+    mesh,
+    outlineMaterial,
+    renderTargets,
+    scene,
+}: {
+    camera: OrthographicCamera;
+    gl: SceneRenderer;
+    horizontalDistanceMaterial: Material;
+    maskScene: Scene;
+    mesh: Mesh;
+    outlineMaterial: Material;
+    renderTargets: ReturnType<typeof useOutlineRenderTargets>;
+    scene: Scene;
+}) {
+    if (isWebGpuRenderer(gl) || gl.getContext().isContextLost()) return;
+    const previousMaterial = mesh.material;
+    const restoreRenderTarget = saveRenderTarget(gl);
+    const linking: Material[] = [];
+    const link = (
+        material: Material | null,
+        renderTarget: WebGLRenderTarget | null,
+        targetScene: Scene,
+    ) => {
+        if (!material) return;
+        // The target picks the program's color space, the scene its lights.
+        gl.setRenderTarget(renderTarget);
+        mesh.material = material;
+        gl.compile(mesh, camera, targetScene);
+        linking.push(material);
+    };
+
+    try {
+        link(maskScene.overrideMaterial, renderTargets.mask, maskScene);
+        link(
+            horizontalDistanceMaterial,
+            renderTargets.horizontalDistance,
+            scene,
+        );
+        link(outlineMaterial, null, scene);
+    } finally {
+        mesh.material = previousMaterial;
+        restoreRenderTarget();
+    }
+    readMaterialsOnceLinked(gl, linking);
 }
 
 export function HoverOutlineProvider({ children }: PropsWithChildren) {
@@ -1005,7 +1059,7 @@ export function HoverOutlineEffect() {
     const gl = useThree<SceneRenderer>((state) => state.renderer);
     const native = isWebGpuRenderer(gl);
     const requestRender = useSceneRenderRequest();
-    const maskMaterial = useMemo(createMaskMaterial, []);
+    const maskScene = useMemo(createMaskScene, []);
     const renderTargets = useOutlineRenderTargets();
     const {
         camera: outlineCamera,
@@ -1041,23 +1095,57 @@ export function HoverOutlineEffect() {
         typeof window !== 'undefined' &&
         window.location.pathname.startsWith('/debug/profile/game');
     const wasActiveRef = useRef(false);
+    const linkPrograms = useCallback(
+        () =>
+            linkOutlinePrograms({
+                camera: outlineCamera,
+                gl,
+                horizontalDistanceMaterial,
+                maskScene,
+                mesh: outlineMesh,
+                outlineMaterial,
+                renderTargets,
+                scene: outlineScene,
+            }),
+        [
+            gl,
+            horizontalDistanceMaterial,
+            maskScene,
+            outlineCamera,
+            outlineMaterial,
+            outlineMesh,
+            outlineScene,
+            renderTargets,
+        ],
+    );
+    // The first hover would otherwise wait for the driver, and can come as
+    // soon as the garden shows. Without a target there is nothing to outline.
+    useSettledGardenEffect(linkPrograms, registryVersion > 0, {
+        atReveal: true,
+    });
 
-    useEffect(() => () => maskMaterial.dispose(), [maskMaterial]);
+    useEffect(() => () => maskScene.overrideMaterial?.dispose(), [maskScene]);
 
     useEffect(() => {
         const canvas = gl.domElement;
-        canvas.addEventListener('webglcontextlost', invalidateMaskCache);
+        const handleContextLost = () => {
+            invalidateMaskCache();
+            // The restored context could not delete the lost one's textures.
+            renderTargets.horizontalDistance.dispose();
+            renderTargets.mask.dispose();
+        };
+        canvas.addEventListener('webglcontextlost', handleContextLost);
         canvas.addEventListener('webglcontextrestored', invalidateMaskCache);
 
         return () => {
             invalidateMaskCache();
-            canvas.removeEventListener('webglcontextlost', invalidateMaskCache);
+            canvas.removeEventListener('webglcontextlost', handleContextLost);
             canvas.removeEventListener(
                 'webglcontextrestored',
                 invalidateMaskCache,
             );
         };
-    }, [gl, invalidateMaskCache]);
+    }, [gl, invalidateMaskCache, renderTargets]);
 
     useSceneResume(invalidateMaskCache);
 
@@ -1249,7 +1337,7 @@ export function HoverOutlineEffect() {
                     renderMask({
                         camera,
                         gl,
-                        maskMaterial,
+                        maskScene,
                         region,
                         renderTarget: renderTargets.mask,
                         scene,
@@ -1387,7 +1475,7 @@ export function HoverOutlineEffect() {
             native,
             hasActiveTargets,
             horizontalDistanceMaterial,
-            maskMaterial,
+            maskScene,
             outlineCamera,
             outlineMaterial,
             outlineMesh,

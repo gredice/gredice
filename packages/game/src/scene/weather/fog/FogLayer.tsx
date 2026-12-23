@@ -10,7 +10,6 @@ import { MorningMist } from '../../MorningMist';
 import { useSceneBlockData } from '../../SceneBlockDataContext';
 import { useSceneFrame } from '../../SceneFrameProvider';
 import {
-    sceneFrameRates,
     useSceneFixedTimeSeconds,
     useSceneRenderRequest,
     useSceneTimeInvalidation,
@@ -18,10 +17,7 @@ import {
 } from '../../SceneTime';
 import { isWebGpuRenderer } from '../../sceneRenderer';
 import type { EnvironmentWeather } from '../../weatherBlend';
-import {
-    clearNativeGroundMist,
-    writeNativeGroundMist,
-} from '../../webgpu/nativeGroundMist';
+import { nativeGarden } from '../../webgpu/nativeGarden';
 import { useWeatherFrame } from '../WeatherFrameContext';
 import {
     attachGroundMistToScene,
@@ -109,11 +105,7 @@ export function FogLayer({
     // (`resolveIslandFoggy`, which the mist rolls read too).
     const foggy = resolveIslandFoggy(amounts);
     const moving = foggy > groundMistRules.activeFoggy && !reducedMotion;
-    useSceneTimeInvalidation(
-        'weather-fog',
-        moving && fixedTime === undefined,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('weather-fog', moving && fixedTime === undefined);
 
     const groundY = useMemo(
         () =>
@@ -186,7 +178,7 @@ export function FogLayer({
             bandScale,
         };
         if (isWebGpuRenderer(renderer)) {
-            writeNativeGroundMist(renderer, values);
+            nativeGarden().writeNativeGroundMist(renderer, values);
             nativeMist.current = {
                 amount,
                 phase: sim.phase,
@@ -227,7 +219,7 @@ export function FogLayer({
     useEffect(
         () => () => {
             if (isWebGpuRenderer(renderer)) {
-                clearNativeGroundMist(renderer);
+                nativeGarden().clearNativeGroundMist(renderer);
                 requestRender('weather-fog-off');
             } else if (clearGroundMistUniforms()) {
                 requestRender('weather-fog-off');

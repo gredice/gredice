@@ -287,13 +287,6 @@ describe('waterfall materials', () => {
         );
         assert.equal(material.depthWrite, false);
         assert.equal(material.transparent, true);
-        // One draw per extras mesh, not a back and a front pass.
-        assert.equal(material.forceSinglePass, true);
-        assert.equal(
-            createWaterBlockMaterial(settings({ waterfall: 'sides' }))
-                .forceSinglePass,
-            false,
-        );
         // A clone (the pack layout preview fades copies) keeps the part.
         const preview = material.clone();
         assert.ok('USE_WATER_FALL_EXTRAS' in (preview.defines ?? {}));

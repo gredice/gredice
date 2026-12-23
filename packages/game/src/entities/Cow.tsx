@@ -10,7 +10,7 @@ import {
 import { useBlockData } from '../hooks/useBlockData';
 import { useAnimalIdleBreathingAmplitude } from '../scene/IdleBreathingMotion';
 import { idleBreathingSeed } from '../scene/idleBreathing';
-import { sceneFrameRates, useSceneTimeInvalidation } from '../scene/SceneTime';
+import { useSceneTimeInvalidation } from '../scene/SceneTime';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { useGameGLTF } from '../utils/useGameGLTF';
@@ -428,7 +428,7 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
         primaryCasterCount: model.primaryCasterCount,
         species: 'cow',
     });
-    useSceneTimeInvalidation('fauna:cows', true, sceneFrameRates.ambient);
+    useSceneTimeInvalidation('fauna:cows', true);
 
     useEffect(() => {
         randomRef.current = createCowRandom(habitat.seed);

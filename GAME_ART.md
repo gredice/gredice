@@ -132,9 +132,19 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   shorten them as snow settles. Wildflowers keep their seeded locations
   with the blooms and pollinator targets raised together above the grass.
 - Ground textures are projected in world space so they line up across blocks.
+- The lawn's light and dark patches are one fixed pattern for the whole
+  garden, read at the height of a floor-level lawn (0.4 units). A raised or
+  sloping lawn wears the patches of the floor below it. On WebGL each
+  renderer draws the pattern once into a 1 MB texture that covers the
+  32 × 32 units around the origin and mirrors beyond them
+  (`entities/helpers/grassPatchFields.ts`), because working it out for every
+  pixel took more than half of a frame's GPU time. To change the pattern,
+  change the noise in that file and its WGSL copy in
+  `scene/webgpu/opaquePreviewMaterials.ts`, then run
+  `grass-patch-fields.spec.tsx`.
 - Rim lips and grass banks are a few pixels across, so they work the
   ground's tonal patches out at their vertices and blend them in between,
-  where the block tops work them out per pixel
+  where the block tops show them per pixel
   (`entities/terrainRim/terrainEdgeMaterial.ts`, #5925). With the pattern
   per pixel their thin triangles shaded an edge pixel about four times, and
   on the high-target garden that took nearly a quarter of a low-tier frame.
@@ -357,6 +367,12 @@ Built 2026-11-26 (user request: waterfalls on the edges of water blocks).
 
 - Water is lit and opaque, in the water role, with a rounded foamy lip on
   every exposed top edge.
+- Water is drawn in one pass, which works because it hides its own far faces.
+  Only the shallow end over a slope is see-through. Water that has both such
+  an end and a rounded lip is drawn back faces first, so the far lip shows
+  through it (`waterLipsShowThrough`). Compare both ways from several sides
+  before setting `forceSinglePass` on another see-through part: flat sheets
+  keep their picture, glass with thickness does not.
 - Every exposed side is a waterfall: the lip foams, soft light streaks slide
   down the wall and the water churns white where it lands. A side next to
   water or terrain as high as the water stays still.
@@ -1954,11 +1970,19 @@ it keeps the face kit's gloss on ink, glints and muzzles (`Bees.tsx`,
   `dog.py`, `sheep.py` and `birdsmall.py`): `Dog_Tag`, `Sheep_EyeGlint_L`
   and `BirdSmall_Pupil_L` hold 54. The insects fall outside this:
   `Bee_BodyHighlight` (both bee glints) and `Ladybug_Eye_L` and `_R` (eye
-  white and glint) hold exactly 60, so the model LOD simplifies them, the
-  bee's to 44 and 16 triangles at the medium and far tiers and the
-  ladybug's eyes to 40 and 42 at the far tier. The hedgehog's glints are
-  islands of `Hedgehog_Head`, which the game keeps at its authored detail
+  white and glint) hold exactly 60. On WebGL they keep all of them: an animal
+  is one skinned draw there, and its parts of up to 60 triangles stay as
+  authored at every tier. Native WebGPU and the entity previews still
+  simplify them, the bee's to 44 and 16 triangles at the medium and far tiers
+  and the ladybug's eyes to 40 and 42 at the far tier. The hedgehog's glints
+  are islands of `Hedgehog_Head`, which the game keeps at its authored detail
   (`keepAuthoredModelDetail` in `hedgehogModel.ts`).
+- On WebGL every opaque part of an animal is in one draw (see
+  [docs/game-fauna-world.md](./docs/game-fauna-world.md#one-draw-per-animal)),
+  so a separate part costs triangles but no draw. A part keeps its own draw
+  when it is transparent, textured, vertex coloured or mirrored by a negative
+  scale. Materials that differ in more than colour, roughness and metalness,
+  such as side or emissive colour, split the animal into one draw per kind.
 - No visible part thinner than 0.03 game units at the runtime scale (cow
   0.59, cat 0.33, chicken 0.30; the scales are in the entity code and
   `farmAnimals/farmAnimalModelScales.ts`), glints 0.02 (see

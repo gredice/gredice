@@ -10,7 +10,7 @@ import {
 } from '../scene/SceneTime';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { animated } from '../scene/sceneSpring';
-import { createNativeWaterMaterial } from '../scene/webgpu/nativeWaterMaterial';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { getWaterBlockDepthSamples } from './waterBlockDepth';
 import {
@@ -53,6 +53,8 @@ type WaterBlockMaterialOptions = {
     waterfallSimple?: boolean;
     /** Snow amount that fades landing foam on terrain. */
     waterfallSnowUniform?: IUniform<number>;
+    /** Far lips show through a shallow top (`waterLipsShowThrough`). */
+    lipsShowThrough?: boolean;
 };
 
 /** The lit water material of block water, kept in step with scene time. */
@@ -82,12 +84,18 @@ export function useWaterBlockMaterial(
     const waterTopLocalY =
         options.waterTopLocalY ?? defaultWaterBlockVisualHeight / 2;
     const style = options.style ?? 'standard';
-    const { waterfall, waterfallSimple, waterfallSnowUniform } = options;
+    const {
+        lipsShowThrough,
+        waterfall,
+        waterfallSimple,
+        waterfallSnowUniform,
+    } = options;
     const material = useMemo(() => {
         const settings = {
             discardInnerEdges,
             foamCorners,
             foamEdges,
+            lipsShowThrough,
             style,
             timeUniform,
             useFoamAttributes,
@@ -101,12 +109,13 @@ export function useWaterBlockMaterial(
             waterfallSnowUniform,
         };
         return native
-            ? createNativeWaterMaterial(settings)
+            ? nativeGarden().createNativeWaterMaterial(settings)
             : createWaterBlockMaterial(settings);
     }, [
         discardInnerEdges,
         foamCorners,
         foamEdges,
+        lipsShowThrough,
         native,
         style,
         timeUniform,

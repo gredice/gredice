@@ -18,9 +18,9 @@ import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { seasonalRoles } from '../scene/seasonalRoles';
 import { useSnowSurfaceAmountUniform } from '../scene/WeatherSurfaceUniformProvider';
 import { weatherSnowSunlitGain } from '../scene/weatherSurfaceMaterial';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { useGameState } from '../useGameState';
 import { createSnowOverlayGeometry } from './createSnowOverlayGeometry';
-import { createNativeSnowOverlay } from './nativeSnowOverlay';
 import {
     resolveSnowSettleAmountRange,
     snowCoverRules,
@@ -188,7 +188,7 @@ export function useSnowMaterial({
             },
         };
         if (native)
-            return createNativeSnowOverlay(
+            return nativeGarden().createNativeSnowOverlay(
                 uniforms,
                 localSnowCoverUniforms,
                 instanced,

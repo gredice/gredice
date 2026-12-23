@@ -18,6 +18,7 @@ import { EntityGridStreamContext } from '../../scene/resources/EntityGridStreamC
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { countGeometryTriangles } from '../../scene/weatherSurfaceGeometry';
 import { registerWeatherSurfaceRenderEntry } from '../../scene/weatherSurfaceRenderRegistry';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 import {
     SnowOverlay,
     useSnowMaterial,
@@ -61,7 +62,6 @@ import {
     mulchBlockNames,
     resolveMulchPatchConnectionMask,
 } from './mulchPatchGeometry';
-import { createNativeMulchPatchMaterial } from './nativeMulchPatchMaterial';
 
 const mulchModelNodes = {
     MulchCoconut: 'Mulch_Coconut',
@@ -172,7 +172,7 @@ type StackMulchPatchTarget = MulchPatchTarget & {
 function createMulchPatchMaterial(bakedTileSpace: boolean, native: boolean) {
     // The bed and every piece bring their colour per vertex.
     const material = native
-        ? createNativeMulchPatchMaterial(bakedTileSpace)
+        ? nativeGarden().createNativeMulchPatchMaterial(bakedTileSpace)
         : new MeshStandardMaterial();
     material.setValues({
         metalness: 0,

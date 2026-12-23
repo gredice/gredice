@@ -43,6 +43,28 @@ describe('createWaterBlockMaterial', () => {
         material.dispose();
     });
 
+    it('draws the water once unless its far lips show through', () => {
+        for (const waterfall of [
+            undefined,
+            'extras',
+            'lip',
+            'sides',
+        ] as const) {
+            const material = createWaterBlockMaterial(settings({ waterfall }));
+
+            assert.equal(material.transparent, true);
+            assert.equal(material.forceSinglePass, true, waterfall);
+
+            material.dispose();
+        }
+
+        const shallow = createWaterBlockMaterial(
+            settings({ lipsShowThrough: true, waterfall: 'lip' }),
+        );
+        assert.equal(shallow.forceSinglePass, false);
+        shallow.dispose();
+    });
+
     it('keeps the water shader when a preview clones the material', () => {
         const material = createWaterBlockMaterial(settings());
         const preview = material.clone();

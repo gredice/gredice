@@ -382,7 +382,11 @@ function TerrainRimPieceKinds({
                 />
             ))}
             {lifted && outlineLifted ? (
-                <HoverOutline {...blockPickupOutlineStyle} hovered>
+                <HoverOutline
+                    {...blockPickupOutlineStyle}
+                    hovered
+                    maskContentKey="lifted-rim"
+                >
                     {lifted}
                 </HoverOutline>
             ) : (

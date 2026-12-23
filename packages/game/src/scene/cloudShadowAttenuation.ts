@@ -7,6 +7,7 @@ import {
     Vector4,
     type WebGLRenderer,
 } from 'three';
+import { getModelLodMaterialSource } from './modelLod/modelLodMaterialOwnership';
 
 /**
  * Cloud shadows (GAME_ART.md "Weather > Cloud shadows"): a separate layer of
@@ -180,6 +181,7 @@ const registeredMaterialCandidateTokens = new Map<
     Map<symbol, Object3D | undefined>
 >();
 let registeredMaterialCandidateRevision = 0;
+const leasesByRoot = new WeakMap<Object3D, CloudShadowMaterialLeaseMap>();
 
 export function createCloudShadowMaterialUniforms(): CloudShadowMaterialUniforms {
     return {
@@ -519,6 +521,11 @@ function releaseCloudShadowAttenuationMaterial(material: Material) {
     materialPatchStates.delete(material);
 }
 
+/** Whether a cloud layer keeps the lit materials of this scene patched. */
+export function hasCloudShadowAttenuation(root: Object3D) {
+    return Boolean(leasesByRoot.get(root)?.size);
+}
+
 export function syncCloudShadowAttenuationMaterials({
     enabled,
     leases,
@@ -533,6 +540,7 @@ export function syncCloudShadowAttenuationMaterials({
     renderer?: Pick<WebGLRenderer, 'properties'>;
 }) {
     const activeMaterialIds = new Set<string>();
+    leasesByRoot.set(root, leases);
 
     if (enabled) {
         const activateMaterial = (material: Material) => {
@@ -570,6 +578,10 @@ export function syncCloudShadowAttenuationMaterials({
         root.traverse((object) => {
             for (const material of getObjectMaterials(object)) {
                 activateMaterial(material);
+                // A detail fade stands in for its source. Without the patch
+                // the source would return with a program it never linked.
+                const source = getModelLodMaterialSource(material);
+                if (source) activateMaterial(source);
             }
         });
     }

@@ -10,10 +10,7 @@ import type { Group } from 'three';
 import { MathUtils } from 'three';
 import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
-import {
-    sceneFrameRates,
-    useSceneTimeInvalidation,
-} from '../../scene/SceneTime';
+import { useSceneTimeInvalidation } from '../../scene/SceneTime';
 import { useGameState } from '../../useGameState';
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
@@ -64,11 +61,7 @@ export function DetailedInspectionFarmer({
         species: 'avatar',
     });
 
-    useSceneTimeInvalidation(
-        'detailed-inspection-farmer',
-        true,
-        sceneFrameRates.interactive,
-    );
+    useSceneTimeInvalidation('detailed-inspection-farmer');
 
     useLayoutEffect(() => {
         for (const mesh of model.meshes) {

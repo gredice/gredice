@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Vector2, Vector3 } from 'three';
+import { DoubleSide } from 'three';
 import {
     positionGeometry,
     uniform,
@@ -8,27 +8,7 @@ import {
     wgslFn,
 } from 'three/tsl';
 import { ConvertNode, MeshBasicNodeMaterial } from 'three/webgpu';
-
-export function createSkyGradientUniforms() {
-    return {
-        uAspect: { value: 1 },
-        uWorldSky: { value: 0 },
-        uZenithColor: { value: new Color('#e6f6ff') },
-        uUpperColor: { value: new Color('#f1f3ea') },
-        uHorizonColor: { value: new Color('#fff9ea') },
-        uLowerColor: { value: new Color('#fff9ea') },
-        uSunGlowColor: { value: new Color('#fff1bd') },
-        uMoonGlowColor: { value: new Color('#d9e8ff') },
-        uSunGlowIntensity: { value: 0 },
-        uMoonGlowIntensity: { value: 0 },
-        uSunPosition: { value: new Vector2() },
-        uMoonPosition: { value: new Vector2() },
-        uSunDirection: { value: new Vector3(0, 1, 0) },
-        uMoonDirection: { value: new Vector3(0, 1, 0) },
-    };
-}
-
-type SkyGradientUniforms = ReturnType<typeof createSkyGradientUniforms>;
+import type { SkyGradientUniforms } from '../skyGradientUniforms';
 
 const glowAt = wgsl(`
 fn grediceSkyGlowAt(p: vec2f, center: vec2f, radius: f32, aspect: f32) -> f32 {
