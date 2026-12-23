@@ -21,7 +21,7 @@ import {
 import { isWebGpuRenderer } from '../sceneRenderer';
 import { createGardenFootprintBlockLookup } from '../weather/gardenFootprint';
 import type { ResolvedWeatherRoles } from '../weather/weatherRoles';
-import { createNativeSnowSparkles } from './nativeSnowSparkles';
+import { nativeGarden } from '../webgpu/nativeGarden';
 import {
     snowSparkleFragmentShader,
     snowSparkleVertexShader,
@@ -121,7 +121,7 @@ export function SnowSparkles({
             },
             uColor: { value: roles.flakeCore.clone() },
         };
-        if (native) return createNativeSnowSparkles(uniforms);
+        if (native) return nativeGarden().createNativeSnowSparkles(uniforms);
         return new ShaderMaterial({
             depthTest: true,
             depthWrite: false,

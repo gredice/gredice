@@ -48,6 +48,10 @@ function isTimerExtension(
     );
 }
 
+function isQueryYielding(open: WebGLQuery | null, interrupt: boolean) {
+    return open === null || (interrupt && interruptibleQueries.has(open));
+}
+
 function hasExternalGpuTimer() {
     return (
         typeof window !== 'undefined' &&
@@ -55,12 +59,25 @@ function hasExternalGpuTimer() {
     );
 }
 
+const interruptibleQueries = new WeakSet<WebGLQuery>();
+
+/**
+ * Lets the cache end this open query and time the frame itself. For owners
+ * that time every frame and can lose a sample, such as adaptive High: WebGL
+ * allows one active TIME_ELAPSED query, so the cache could never measure its
+ * own saving next to them. The owner must drop a query it no longer finds open.
+ */
+export function markGpuTimerQueryInterruptible(query: WebGLQuery) {
+    interruptibleQueries.add(query);
+}
+
 /**
  * Times individual cache frames with EXT_disjoint_timer_query_webgl2.
  *
  * WebGL allows one active TIME_ELAPSED query, so the timer yields whenever
  * another owner (adaptive High, the profiler) already has one open and never
- * runs while the profiler's external timer is installed.
+ * runs while the profiler's external timer is installed. A sample the benefit
+ * gate cannot do without interrupts an owner that allows it.
  */
 export class StaticOpaqueSceneCacheGpuTimer {
     private active: PendingQuery | null = null;
@@ -88,7 +105,7 @@ export class StaticOpaqueSceneCacheGpuTimer {
     }
 
     /** True when `begin` would open a query right now. */
-    isAvailable(nowMs: number) {
+    isAvailable(nowMs: number, interrupt = false) {
         const { context, extension } = this;
         return Boolean(
             context &&
@@ -99,10 +116,13 @@ export class StaticOpaqueSceneCacheGpuTimer {
                 nowMs >= this.quarantinedUntilMs &&
                 !this.active &&
                 this.pending.length < maximumPendingQueries &&
-                context.getQuery(
-                    extension.TIME_ELAPSED_EXT,
-                    context.CURRENT_QUERY,
-                ) === null,
+                isQueryYielding(
+                    context.getQuery(
+                        extension.TIME_ELAPSED_EXT,
+                        context.CURRENT_QUERY,
+                    ),
+                    interrupt,
+                ),
         );
     }
 
@@ -110,9 +130,10 @@ export class StaticOpaqueSceneCacheGpuTimer {
         kind: StaticOpaqueSceneCacheBenefitSampleKind,
         nowMs: number,
         windowId = 0,
+        interrupt = false,
     ) {
         const { context, extension } = this;
-        if (!context || !extension || !this.isAvailable(nowMs)) {
+        if (!context || !extension || !this.isAvailable(nowMs, interrupt)) {
             return false;
         }
 
@@ -120,6 +141,14 @@ export class StaticOpaqueSceneCacheGpuTimer {
         if (!query) {
             this.supported = false;
             return false;
+        }
+        if (
+            context.getQuery(
+                extension.TIME_ELAPSED_EXT,
+                context.CURRENT_QUERY,
+            ) !== null
+        ) {
+            context.endQuery(extension.TIME_ELAPSED_EXT);
         }
         context.beginQuery(extension.TIME_ELAPSED_EXT, query);
         this.active = { kind, query, startedAtMs: nowMs, windowId };

@@ -24,6 +24,7 @@ import {
 import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import {
     actorGroundingShadowTintScale,
+    contactShadowDepthGlsl,
     contactShadowMultiplyBlending,
     contactShadowSurfaceLift,
     contactShadowTint,
@@ -35,7 +36,7 @@ import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useOptionalWeatherSurfaceUniformRegistry } from '../../scene/WeatherSurfaceUniformProvider';
-import { createNativeGroundingShadowMaterial } from '../../scene/webgpu/nativeGroundingShadowMaterial';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 import { registerPreviewFauna } from '../../scene/webgpu/previewFaunaSources';
 import { useGardenProjectionEnabled } from '../../scene/webgpu/staticPacketPreviewContext';
 import { useOptionalGameState } from '../../useGameState';
@@ -52,12 +53,12 @@ import {
     resolveGroundingShadow,
 } from './actorGroundingShadowRegistry';
 
-const actorGroundingShadowGeometry = new PlaneGeometry(2, 2);
+export const actorGroundingShadowGeometry = new PlaneGeometry(2, 2);
 actorGroundingShadowGeometry.rotateX(-Math.PI / 2);
 actorGroundingShadowGeometry.name = 'ActorGroundingShadowGeometry';
 const actorGroundingShadowProfileReportIntervalSeconds = 0.25;
 
-const actorGroundingShadowMaterial = new ShaderMaterial({
+export const actorGroundingShadowMaterial = new ShaderMaterial({
     ...contactShadowMultiplyBlending,
     depthTest: true,
     depthWrite: false,
@@ -67,6 +68,7 @@ const actorGroundingShadowMaterial = new ShaderMaterial({
 
         varying float vActorShadowOpacity;
         varying vec2 vActorShadowUv;
+        ${contactShadowDepthGlsl.fragment}
 
         void main() {
             float radiusSquared = dot(vActorShadowUv, vActorShadowUv);
@@ -80,6 +82,7 @@ const actorGroundingShadowMaterial = new ShaderMaterial({
                 discard;
             }
 
+            gl_FragDepth = contactShadowDepth();
             gl_FragColor = vec4(
                 mix(vec3(1.0), uTint, clamp(alpha * uTintScale, 0.0, 1.0)),
                 1.0
@@ -95,9 +98,11 @@ const actorGroundingShadowMaterial = new ShaderMaterial({
     vertexShader: `
         varying float vActorShadowOpacity;
         varying vec2 vActorShadowUv;
+        ${contactShadowDepthGlsl.vertex}
 
         void main() {
             vActorShadowUv = uv * 2.0 - 1.0;
+            vLiftDepth = contactShadowLiftDepth();
 
             #ifdef USE_INSTANCING
                 vActorShadowOpacity = clamp(
@@ -274,7 +279,7 @@ function ActorGroundingShadowBatch({
         return {
             geometry,
             opacity,
-            material: createNativeGroundingShadowMaterial(),
+            material: nativeGarden().createNativeGroundingShadowMaterial(),
         };
     }, [nativeRenderer]);
     useLayoutEffect(

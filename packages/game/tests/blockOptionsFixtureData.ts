@@ -311,6 +311,8 @@ export type BlockOptionsProbeSnapshot = {
     camera: BlockOptionsProbeCamera;
     outline: BlockOptionsProbeOutline;
     pickupBlockId: string | null;
+    /** Pickup and landing bounces that have not ended. */
+    openBounceCount: number;
     hudPlacementDragActive: boolean;
     hudObstacles: HudObstacleRect[];
     /** Client position of the editing block's pop-up anchor. */

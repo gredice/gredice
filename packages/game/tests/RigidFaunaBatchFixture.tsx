@@ -134,7 +134,10 @@ function Model({
         }
         for (const [index, name] of actor.parents.entries()) {
             const pivot = model.getObjectByName(name);
-            if (pivot) pivot.rotation.y = pose * (index % 2 ? -0.4 : 0.3);
+            if (!pivot) continue;
+            pivot.rotation.y = pose * (index % 2 ? -0.4 : 0.3);
+            // Breathing bodies scale unevenly, which only correct normals survive.
+            pivot.scale.set(1, 1 - pose * 0.15, 1 + pose * 0.1);
         }
     }, [actor.parents, asset, model, pose]);
     useFaunaActorCulling(model, {
@@ -167,14 +170,22 @@ function Model({
 
 type BatchMode = 'none' | 'existing' | 'all';
 
+// WebGL draws each actor as one skin, plus one for the butterfly's unshadowed
+// wings. WebGPU joins the rigid parts below each pivot.
+function expectedBatchCount(batch: BatchMode, nativeWebGpu: boolean) {
+    if (batch === 'none') return 0;
+    if (batch === 'existing') return nativeWebGpu ? 8 : 2;
+    return nativeWebGpu ? 14 : 5;
+}
+
 function Probe({
     output,
     marker,
-    batch,
+    batchCount: expectedBatches,
 }: {
     output: RefObject<HTMLOutputElement | null>;
     marker: string;
-    batch: BatchMode;
+    batchCount: number;
 }) {
     const { renderer, scene, camera } = useThree();
     const frames = useRef({ marker, count: 0 });
@@ -192,7 +203,7 @@ function Probe({
         scene.traverse((object) => {
             if (
                 object instanceof Mesh &&
-                object.name.startsWith('FaunaRigidBatch:')
+                /^FaunaRigid(Batch|Skin):/.test(object.name)
             ) {
                 batchCount++;
                 geometryIds.push(object.geometry.uuid);
@@ -204,8 +215,7 @@ function Probe({
             Object.keys(actors).every((asset) =>
                 scene.getObjectByName(`RigidModel:${asset}`),
             ) &&
-            batchCount ===
-                (batch === 'all' ? 14 : batch === 'existing' ? 8 : 0);
+            batchCount === expectedBatches;
         if (!output.current || !ready) return;
         const shadows = scene.getObjectByName('ActorGroundingShadows');
         output.current.dataset.ready = marker;
@@ -307,7 +317,11 @@ export function RigidFaunaBatchFixture({
                             pose={pose}
                         />
                     </Suspense>
-                    <Probe output={output} marker={marker} batch={batch} />
+                    <Probe
+                        output={output}
+                        marker={marker}
+                        batchCount={expectedBatchCount(batch, nativeWebGpu)}
+                    />
                 </Scene>
             </GameStateContext.Provider>
         </div>

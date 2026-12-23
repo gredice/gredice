@@ -165,8 +165,8 @@ function compareDebugEntries(left: AnimalDebugEntry, right: AnimalDebugEntry) {
 /**
  * One fauna registry per game root. Actors report presence into packed,
  * slot-stable storage and read neighbors through a shared spatial grid.
- * Debug state is held here and published to the game store in one batched,
- * change-gated write instead of one store write per actor.
+ * Debug state is held here and, while the debug HUD observes it, published to
+ * the game store in one batched, change-gated write.
  */
 export function createFaunaWorld({
     debugPublishIntervalSeconds = faunaDebugPublishIntervalSeconds,
@@ -206,6 +206,7 @@ export function createFaunaWorld({
     let debugEntriesSnapshot: AnimalDebugEntry[] = [];
     let debugEntriesSnapshotVersion = -1;
     let debugVersion = 0;
+    let debugObserverCount = 0;
     /** Bumps on every report, including timestamp-only refreshes. */
     let debugLiveVersion = 0;
     let publishedDebugVersion = 0;
@@ -591,7 +592,11 @@ export function createFaunaWorld({
     }
 
     function scheduleTrailingDebugPublish(delaySeconds: number) {
-        if (cancelTrailingPublish !== null || disposed) {
+        if (
+            debugObserverCount === 0 ||
+            cancelTrailingPublish !== null ||
+            disposed
+        ) {
             return;
         }
 
@@ -604,8 +609,23 @@ export function createFaunaWorld({
         );
     }
 
+    /** Debug snapshots are published only while something shows them. */
+    function observeDebugEntries() {
+        debugObserverCount += 1;
+        flushDebugEntries();
+        return () => {
+            debugObserverCount -= 1;
+            if (debugObserverCount === 0) {
+                cancelTrailingDebugPublish();
+            }
+        };
+    }
+
     function requestDebugPublish(now: number) {
-        if (publishedDebugVersion === debugVersion) {
+        if (
+            debugObserverCount === 0 ||
+            publishedDebugVersion === debugVersion
+        ) {
             return;
         }
 
@@ -690,6 +710,7 @@ export function createFaunaWorld({
         getSpeciesPresences,
         getStats: (): FaunaWorldStats => ({ ...stats }),
         hasActor: (id: string) => slotById.has(id) || debugEntries.has(id),
+        observeDebugEntries,
         queryPresences,
         recordActorPose,
         removeActor,

@@ -182,6 +182,10 @@ const runtimeOwnerLeaseRates = {
     ...runtimeOwnerPersistentLeaseRates,
 };
 const runtimeOwnerDeliveryTargetRates = [30, 60];
+// The scheduler paces a frame asked for on its own (requestRender: a wheel
+// tick, a model fading to another detail level) at this rate, whatever the
+// leases say.
+const runtimeOwnerRequestedFramesPerSecond = 60;
 const runtimeOwnerMinimumDeliveryExposureMs = 500;
 const runtimeOwnerMinimumDeliveryRatio = 0.85;
 const runtimeOwnerMaximumDeliveryRatio = 1.15;
@@ -193,6 +197,119 @@ const crossTierDisplayCadenceObservedRateClock = 'native-wall-time-v1';
 const crossTierDisplayCadencePhaseAdvanceToleranceMs = 0.001;
 const crossTierMinimumRenderedFramesPerSecond = 28;
 const crossTierMaximumRenderedFramesPerSecond = 32;
+
+/**
+ * The runtime-owner motion ends with a rest, because a wheel tick or a model
+ * fade every few frames leaves the 30 FPS owners no undisturbed time.
+ */
+function resolveRuntimeOwnerMotionRestMs(sampleMs) {
+    return Math.min(1_200, Math.max(300, sampleMs * 0.4));
+}
+
+/**
+ * The frames an owner can get: its rate over the time, but never more than one
+ * per display tick. Headless Chromium 151 on macOS offers about 77 ticks a
+ * second whatever the scene costs, and in some samples only 45 to 59. When the
+ * page's own work leaves no room for the rate, slow ticks are no excuse.
+ */
+function resolveRuntimeOwnerExpectedFrames(
+    { framesPerSecond, pacedDurationMs, pacedTicks },
+    pageWorkMsPerFrame,
+) {
+    const owedFrames = (pacedDurationMs * framesPerSecond) / 1_000;
+    return Number.isFinite(pageWorkMsPerFrame) &&
+        pageWorkMsPerFrame < 1_000 / framesPerSecond
+        ? Math.min(owedFrames, pacedTicks)
+        : owedFrames;
+}
+
+/**
+ * Sorts the sample into the time the scheduler owes 30 FPS and the time it
+ * owes 60. The ratio only uses the time between two consecutive frames of one
+ * undisturbed stretch: a change of rate draws a frame at once, so counting
+ * whole windows would add about half a frame to each short one.
+ */
+function summarizeRuntimeOwnerDelivery(observations, pageWorkMs = null) {
+    const deliveryByTargetFramesPerSecond = Object.fromEntries(
+        runtimeOwnerDeliveryTargetRates.map((framesPerSecond) => [
+            framesPerSecond,
+            {
+                actualRenderedFrames: 0,
+                durationMs: 0,
+                framesPerSecond,
+                pacedDurationMs: 0,
+                pacedFrames: 0,
+                pacedTicks: 0,
+            },
+        ]),
+    );
+    const requestedFramesByReason = {};
+    let previousFrame = null;
+    for (const [index, observation] of observations.entries()) {
+        const next = observations[index + 1];
+        if (!next) {
+            break;
+        }
+        const { observedAt, requestReasons, targetFramesPerSecond } =
+            observation;
+        const framesPerSecond =
+            requestReasons.length > 0
+                ? Math.max(
+                      targetFramesPerSecond ?? 0,
+                      runtimeOwnerRequestedFramesPerSecond,
+                  )
+                : targetFramesPerSecond;
+        if (previousFrame?.framesPerSecond !== framesPerSecond) {
+            previousFrame = null;
+        }
+        const frames = Math.max(
+            0,
+            next.renderedFrames - observation.renderedFrames,
+        );
+        const delivery = deliveryByTargetFramesPerSecond[framesPerSecond];
+        if (delivery) {
+            delivery.actualRenderedFrames += frames;
+            delivery.durationMs += Math.max(0, next.observedAt - observedAt);
+        }
+        // The first observation is the start of the sample, not a display tick.
+        if (frames === 0 || index === 0) {
+            continue;
+        }
+        for (const reason of requestReasons) {
+            requestedFramesByReason[reason] =
+                (requestedFramesByReason[reason] ?? 0) + frames;
+        }
+        if (delivery && previousFrame) {
+            delivery.pacedDurationMs += observedAt - previousFrame.observedAt;
+            delivery.pacedFrames += frames;
+            delivery.pacedTicks += index - previousFrame.index;
+        }
+        previousFrame = { framesPerSecond, index, observedAt };
+    }
+    const renderedFrames =
+        (observations.at(-1)?.renderedFrames ?? 0) -
+        (observations[0]?.renderedFrames ?? 0);
+    // Per drawn frame, so work on the ticks in between counts against the page.
+    const pageWorkMsPerFrame =
+        pageWorkMs !== null && renderedFrames > 0
+            ? pageWorkMs / renderedFrames
+            : null;
+    for (const delivery of Object.values(deliveryByTargetFramesPerSecond)) {
+        delivery.expectedFrameBudget = resolveRuntimeOwnerExpectedFrames(
+            delivery,
+            pageWorkMsPerFrame,
+        );
+        delivery.deliveryRatio =
+            delivery.expectedFrameBudget > 0
+                ? delivery.pacedFrames / delivery.expectedFrameBudget
+                : null;
+    }
+    return {
+        deliveryByTargetFramesPerSecond,
+        pageWorkMsPerFrame,
+        requestedFramesByReason,
+    };
+}
 
 function shouldReadRuntimeOwnerLeaseRafSnapshot(runtimeOwnerLeaseExpectations) {
     return (
@@ -228,6 +345,42 @@ const highTargetFoliageDetailCount = 3 * 4;
 const highTargetFoliageSpriteCount =
     highTargetExpectedGeneratedPlantInstanceCount -
     highTargetFoliageDetailCount;
+/**
+ * Animals of the high-target garden that cast a grounding shadow. In any
+ * weather: a bird for each of its two bird houses, the cat, the dog, the five
+ * ladybug places (hidden while a ladybug is away) and the one squirrel.
+ */
+const highTargetResidentShadowCount = 2 + 1 + 1 + 5 + 1;
+/**
+ * Insects come only in fair weather (`beeBehavior.ts`, `butterflyBehavior.ts`).
+ * The wind of snow-onset keeps the bee away, not the butterflies.
+ */
+const highTargetBeeModes = new Set(['details']);
+const highTargetButterflyModes = new Set(['details', 'snow-onset']);
+/**
+ * The ground of the high-target garden wears rain, frost and snow in its own
+ * material: blocks (all but 14 of water), rim lips and grass verges. Each set
+ * of equal pieces has one material. The legacy mode draws the set a snow shell
+ * in every 8 x 8 chunk it reaches instead. The unit test derives these counts
+ * from the garden and the rules the game lays its ground by.
+ */
+const highTargetGround = {
+    instanceCount: 256 + 126 + 328,
+    // Grass, sand and dirt, which mounts two variants and uses one here.
+    materialCount: 4 + 5 + 15,
+    shellCount: 120,
+};
+/** The snow mode's garden is snow blocks all over, with lips at its edge. */
+const highTargetWinterGround = {
+    instanceCount: 270 + 70,
+    materialCount: 1 + 2,
+    shellCount: 20,
+};
+/**
+ * Props wear snow as shells in every mode, here under full cover. These counts
+ * and all triangle counts below are measured: they follow the models.
+ */
+const highTargetPropSnowShells = { submissionCount: 49, triangleCount: 38_370 };
 const highTargetWeatherSurfaceExpectations = {
     // Rain draws no wet overlay copy in either mode (the instanced block
     // overlay was retired, GAME_ART.md "Weather > Rain and heavy rain"):
@@ -244,22 +397,24 @@ const highTargetWeatherSurfaceExpectations = {
             integrated: 0,
             legacy: 0,
         },
-        integratedInstanceCount: 213,
-        integratedMaterialCount: 2,
+        integratedInstanceCount: highTargetGround.instanceCount,
+        integratedMaterialCount: highTargetGround.materialCount,
     },
     snow: {
-        avoidedOverlaySubmissionCount: 8,
-        avoidedOverlayTriangleCount: 11_880,
+        avoidedOverlaySubmissionCount: highTargetWinterGround.shellCount,
+        avoidedOverlayTriangleCount: 7_872,
         fallbackOverlaySubmissionCount: {
-            integrated: 48,
-            legacy: 56,
+            integrated: highTargetPropSnowShells.submissionCount,
+            legacy:
+                highTargetPropSnowShells.submissionCount +
+                highTargetWinterGround.shellCount,
         },
         fallbackOverlayTriangleCount: {
-            integrated: 72_608,
-            legacy: 84_488,
+            integrated: highTargetPropSnowShells.triangleCount,
+            legacy: 45_710,
         },
-        integratedInstanceCount: 270,
-        integratedMaterialCount: 1,
+        integratedInstanceCount: highTargetWinterGround.instanceCount,
+        integratedMaterialCount: highTargetWinterGround.materialCount,
     },
 };
 const highTargetWeatherSurfaceMaximumGpuMedianRatio = 0.98;
@@ -270,7 +425,9 @@ const highTargetStaticSceneCacheMaximumCpuMedianRatio = 1.05;
 const highTargetStaticSceneCacheMaximumDrawCallRatio = 0.9;
 const highTargetStaticSceneCacheMaximumGpuMedianRatio = 0.95;
 const highTargetStaticSceneCacheMaximumGpuRunRatio = 1.05;
-const highTargetStaticSceneCacheMaximumProgramIncrease = 1;
+// The cache's own passes: `StaticOpaqueSceneCache.Marker`, `.Finder` and
+// `.Replay`.
+const highTargetStaticSceneCacheMaximumProgramIncrease = 3;
 const highTargetStaticSceneCacheMaximumTextureIncrease = 4;
 const highTargetStaticSceneCacheMaximumTotalEstimatedBytes = 160 * 1024 * 1024;
 const highTargetStaticSceneCacheMaximumTriangleRatio = 0.9;
@@ -279,6 +436,8 @@ const highTargetStaticSceneCacheMaximumVisualP99ByteError = 8;
 const highTargetStaticSceneCacheOcclusionMaximumLeakRatio = 0.04;
 const highTargetStaticSceneCacheOcclusionMinimumMatchRatio = 0.96;
 const highTargetStaticSceneCacheOcclusionVerifiedHitCount = 3;
+// The cache's first trial takes 60 hits and captures, two seconds at 30 FPS.
+const staticSceneCacheTrialMs = 4_000;
 const highTargetStaticSceneCachePairedRunCount = 5;
 const highTargetStaticSceneCacheComparisonPairs = new Set([
     'static-opaque-scene-cache',
@@ -302,28 +461,31 @@ const highTargetWeatherExpectation = {
     snowFlakeCapacity: 930,
     snowFlakes: 328,
 };
+/**
+ * The ground wears even the 0.75 cm dusting itself. Only some props show snow
+ * that thin.
+ */
 const highTargetWeatherSurfaceOnsetExpectation = {
-    avoidedOverlaySubmissionCount: 0,
-    avoidedOverlayTriangleCount: 0,
-    fallbackOverlaySubmissionCount: 51,
-    fallbackOverlayTriangleCount: 31_900,
-    integratedInstanceCount: 0,
-    integratedMaterialCount: 0,
-    pluginVariantCount: 0,
+    avoidedOverlaySubmissionCount: highTargetGround.shellCount,
+    avoidedOverlayTriangleCount: 56_000,
+    fallbackOverlaySubmissionCount: 25,
+    fallbackOverlayTriangleCount: 19_608,
+    integratedInstanceCount: highTargetGround.instanceCount,
+    integratedMaterialCount: highTargetGround.materialCount,
+    pluginVariantCount: 1,
     snowParticleCount: 0,
 };
 const highTargetWeatherSurfaceThresholdTransitionExpectation = {
     exit: highTargetWeatherSurfaceOnsetExpectation,
+    // Full cover stays on the same ground and shows on more props.
     peak: {
-        avoidedOverlaySubmissionCount: 16,
-        avoidedOverlayTriangleCount: 9_372,
-        fallbackOverlaySubmissionCount: 56,
-        fallbackOverlayTriangleCount: 74_500,
-        integratedInstanceCount: 213,
-        integratedMaterialCount: 2,
-        pluginVariantCount: 1,
+        ...highTargetWeatherSurfaceOnsetExpectation,
+        fallbackOverlaySubmissionCount:
+            highTargetPropSnowShells.submissionCount,
+        fallbackOverlayTriangleCount: highTargetPropSnowShells.triangleCount,
     },
-    trackedCount: 2,
+    // Grass, dirt and sand each follow their own snow amount.
+    trackedCount: 3,
 };
 const chromiumGraphicsBackends = ['angle-metal', 'auto', 'default'];
 const coreScenarios = [
@@ -820,6 +982,16 @@ const highTargetWeatherMaterialScenarios = [
     },
 ];
 
+// The cache stays on only while its own GPU queries prove a saving, and it opens
+// none while the profiler's external timer is installed. So these scenarios read
+// the cache's queries instead.
+const staticSceneCacheBenchmarkTiming = {
+    cacheGpuMetrics: true,
+    externalGpuTimer: false,
+    staticSceneCacheBenchmark: true,
+    staticSceneCacheSettledStart: true,
+};
+
 const highTargetStaticSceneCacheScenarios = [
     {
         name: 'game-high-target-static-scene-cache-legacy-desktop',
@@ -831,7 +1003,7 @@ const highTargetStaticSceneCacheScenarios = [
         comparisonPair: 'static-opaque-scene-cache',
         comparisonRole: 'legacy',
         repeat: 5,
-        staticSceneCacheBenchmark: true,
+        ...staticSceneCacheBenchmarkTiming,
         staticSceneCacheVisualDeterministic: true,
     },
     {
@@ -844,7 +1016,7 @@ const highTargetStaticSceneCacheScenarios = [
         comparisonPair: 'static-opaque-scene-cache',
         comparisonRole: 'cache',
         repeat: 5,
-        staticSceneCacheBenchmark: true,
+        ...staticSceneCacheBenchmarkTiming,
         staticSceneCacheVisualDeterministic: true,
     },
     {
@@ -857,7 +1029,7 @@ const highTargetStaticSceneCacheScenarios = [
         comparisonPair: 'static-opaque-scene-cache-cloudy',
         comparisonRole: 'legacy',
         repeat: 5,
-        staticSceneCacheBenchmark: true,
+        ...staticSceneCacheBenchmarkTiming,
         staticSceneCacheVisualDeterministic: true,
         fixedTimeSeconds: 12,
     },
@@ -871,7 +1043,7 @@ const highTargetStaticSceneCacheScenarios = [
         comparisonPair: 'static-opaque-scene-cache-cloudy',
         comparisonRole: 'cache',
         repeat: 5,
-        staticSceneCacheBenchmark: true,
+        ...staticSceneCacheBenchmarkTiming,
         staticSceneCacheVisualDeterministic: true,
         fixedTimeSeconds: 12,
     },
@@ -883,7 +1055,7 @@ const highTargetStaticSceneCacheScenarios = [
         isMobile: false,
         budget: 'gameHighTarget',
         repeat: 1,
-        staticSceneCacheBenchmark: true,
+        ...staticSceneCacheBenchmarkTiming,
         staticSceneCacheOcclusionFixture: true,
     },
 ];
@@ -1565,6 +1737,13 @@ const budgets = {
     },
 };
 
+// Budgets of two 60 Hz frames and more leave room for an uneven display clock.
+const displayClockBudgetMs = 33.3;
+const displayClockSampleMs = 3_000;
+// The gaps of the uneven clock last 26.2 to 27.3 ms in nine of ten samples. A
+// missed display tick adds 8 ms or more.
+const displayClockToleranceMs = 1;
+
 function parseArgs(argv) {
     const options = {
         allowLegacyOperationVisuals:
@@ -2051,22 +2230,19 @@ function resolveScenarios(scenarioSet, scenarioNames = []) {
             : [process.env.GAME_PROFILE_SCENARIO_SET ?? 'core'];
     const scenarios = [];
     const seen = new Set();
-    const canonicalScenarios = allScenarios();
-    const knownScenarios = [
-        ...canonicalScenarios,
-        ...staticCacheClearanceScenarioSets['static-cache-clearance'],
-    ];
+    // Every set, not only the ones that `all` runs.
+    const knownScenarios = [...new Set(Object.values(scenarioSets).flat())];
 
     for (const token of selected) {
         const candidates =
             token === 'all'
-                ? canonicalScenarios
+                ? allScenarios()
                 : (scenarioSets[token] ??
                   knownScenarios.filter((scenario) => scenario.name === token));
 
         if (!candidates.length) {
             throw new Error(
-                `Unknown scenario set or scenario: ${token}. Use core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, raised-bed-focus, auto-quality, rewards, weather-transitions, all, or one of: ${knownScenarios.map((scenario) => scenario.name).join(', ')}.`,
+                `Unknown scenario set or scenario: ${token}. Use ${Object.keys(scenarioSets).join(', ')}, all, or one of: ${knownScenarios.map((scenario) => scenario.name).join(', ')}.`,
             );
         }
 
@@ -2415,6 +2591,7 @@ const installGardenSwitchContextTracker = installProfileContextTracker;
 function installBrowserMetrics({
     displayCadenceControl = null,
     externalGpuTimer = true,
+    rendererProgramCensus = false,
 } = {}) {
     const nativeRequestAnimationFrame =
         globalThis.__gameProfileRequestNativeAnimationFrame ??
@@ -3122,6 +3299,43 @@ function installBrowserMetrics({
         };
         prototype.deleteProgram.__gameProfilePatched = true;
     };
+    // Lists the live programs by their sources. Materials share a program, and
+    // Three names it after the first that asked for it.
+    const shaderCensus = new WeakMap();
+    const programCensus = new WeakMap();
+    globalThis.__gameProfileReadPrograms = () =>
+        Array.from(livePrograms, (program) => programCensus.get(program));
+    const patchProgramCensus = (Context) => {
+        const prototype = Context?.prototype;
+        if (!rendererProgramCensus || !prototype?.shaderSource) {
+            return;
+        }
+
+        const originalShaderSource = prototype.shaderSource;
+        prototype.shaderSource = function patchedShaderSource(shader, source) {
+            const nameLine = /^#define SHADER_NAME (.*)$/m;
+            const typeLine = /^#define SHADER_TYPE (.*)$/m;
+            const code = source.replace(nameLine, '');
+            let hash = 5381;
+            for (let index = 0; index < code.length; index += 1) {
+                hash = ((hash * 33) ^ code.charCodeAt(index)) >>> 0;
+            }
+            shaderCensus.set(shader, {
+                hash,
+                name: nameLine.exec(source)?.[1] || typeLine.exec(source)?.[1],
+            });
+            return originalShaderSource.call(this, shader, source);
+        };
+        const originalAttachShader = prototype.attachShader;
+        prototype.attachShader = function patchedAttachShader(program, shader) {
+            const { hash, name } = shaderCensus.get(shader);
+            programCensus.set(program, {
+                id: `${programCensus.get(program)?.id ?? ''}/${hash}`,
+                name,
+            });
+            return originalAttachShader.call(this, program, shader);
+        };
+    };
     const patchTextureLifecycle = (Context) => {
         const prototype = Context?.prototype;
         if (
@@ -3190,6 +3404,8 @@ function installBrowserMetrics({
 
     patchProgramLifecycle(globalThis.WebGLRenderingContext);
     patchProgramLifecycle(globalThis.WebGL2RenderingContext);
+    patchProgramCensus(globalThis.WebGLRenderingContext);
+    patchProgramCensus(globalThis.WebGL2RenderingContext);
     patchTextureLifecycle(globalThis.WebGLRenderingContext);
     patchTextureLifecycle(globalThis.WebGL2RenderingContext);
     patchContext(globalThis.WebGLRenderingContext);
@@ -3855,6 +4071,15 @@ function resolveChromiumGraphicsArgs(
     return ['--use-gl=angle', '--use-angle=metal'];
 }
 
+// The view turns a quarter after every pan, so a left pan and the next right pan
+// do not cancel out. This order brings the camera back every fourth step.
+const panZoomRotateSteps = [
+    { panKey: 'ArrowLeft', rotateKey: 'KeyQ', wheelDeltaY: -420 },
+    { panKey: 'ArrowRight', rotateKey: 'KeyW', wheelDeltaY: 420 },
+    { panKey: 'ArrowRight', rotateKey: 'KeyQ', wheelDeltaY: -420 },
+    { panKey: 'ArrowLeft', rotateKey: 'KeyW', wheelDeltaY: 420 },
+];
+
 async function runScenarioMotion(page, scenario, sampleMs) {
     if (
         scenario.motion !== 'pan-zoom-rotate' &&
@@ -3961,11 +4186,11 @@ async function runScenarioMotion(page, scenario, sampleMs) {
                 await wait(100);
 
                 const cycleBudgetMs = 260;
-                const endpointSettleMs = 300;
+                const restMs = resolveRuntimeOwnerMotionRestMs(sampleMs);
                 let cycleIndex = 0;
                 while (
                     Date.now() - startedAt + cycleBudgetMs <=
-                    sampleMs - endpointSettleMs
+                    sampleMs - restMs
                 ) {
                     const cycle = resolveBoundedCameraMotionCycle(cycleIndex);
                     for (const panKey of cycle.panKeys) {
@@ -4048,20 +4273,28 @@ async function runScenarioMotion(page, scenario, sampleMs) {
         return null;
     }
 
-    let direction = 1;
     const motionMs =
         scenario.motion === 'pan-zoom-rotate-then-idle'
             ? Math.min(sampleMs, scenario.motionMs ?? 650)
             : sampleMs;
 
-    while (Date.now() - startedAt < motionMs - 120) {
-        const panKey = direction > 0 ? 'ArrowLeft' : 'ArrowRight';
+    // The wheel zooms around the cursor. From the corner, where the mouse
+    // starts, every tick would also push the garden out of view.
+    await page.mouse.move(
+        canvasBox.x + canvasBox.width / 2,
+        canvasBox.y + canvasBox.height / 2,
+    );
+    for (
+        let step = 0;
+        Date.now() - startedAt < motionMs - 120;
+        step = (step + 1) % panZoomRotateSteps.length
+    ) {
+        const { panKey, rotateKey, wheelDeltaY } = panZoomRotateSteps[step];
         await page.keyboard.down(panKey);
         await wait(120);
         await page.keyboard.up(panKey);
-        await page.mouse.wheel(0, direction > 0 ? -420 : 360);
-        await page.keyboard.press(direction > 0 ? 'KeyQ' : 'KeyW');
-        direction *= -1;
+        await page.mouse.wheel(0, wheelDeltaY);
+        await page.keyboard.press(rotateKey);
         await wait(120);
     }
 
@@ -9391,6 +9624,125 @@ async function waitForStaticCacheClearanceDecision(
     );
 }
 
+/**
+ * A garden loads in waves, and every late one makes the cache capture again.
+ * That interrupts the depth fixture, which runs once per page, and can cost the
+ * cache its first trial and the next 30 seconds with it. Scenarios with
+ * `staticSceneCacheSettledStart` therefore load the page without both and
+ * switch them on after the warmup.
+ */
+function getScenarioStartPath(scenario) {
+    if (scenario.staticSceneCacheSettledStart !== true) {
+        return scenario.path;
+    }
+    const url = new URL(scenario.path, 'http://profile.local');
+    url.searchParams.set('staticSceneCache', 'legacy');
+    url.searchParams.delete('staticSceneCacheOcclusionFixture');
+    return `${url.pathname}${url.search}`;
+}
+
+async function startSettledStaticSceneCache(
+    page,
+    scenario,
+    trialMs = staticSceneCacheTrialMs,
+) {
+    const startedAt = Date.now();
+    if (getScenarioRequest(scenario.path).staticSceneCache === 'cache') {
+        // The app's own router gives the mounted scene its new props.
+        await page.evaluate(
+            (path) => globalThis.next.router.replace(path),
+            scenario.path,
+        );
+        while (
+            !['measured-caching', 'live-no-op'].includes(
+                classifyStaticCacheWitness(
+                    await page.evaluate(readStaticCacheWitness),
+                ),
+            )
+        ) {
+            if (Date.now() - startedAt > 60_000) {
+                throw new Error(
+                    'Timed out waiting for the static cache to end its first trial',
+                );
+            }
+            await wait(100);
+        }
+    }
+    // An uncached run waits as long. The pictures of a pair then show the
+    // animals, the water and the leaves at the same age.
+    await wait(trialMs - (Date.now() - startedAt));
+}
+
+/**
+ * Reads the browser's own frame clock on an empty page. It is not always even:
+ * headless Chromium 151 on macOS leaves a 26 ms gap in every 6th to 15th frame,
+ * whatever the launch flags.
+ */
+async function measureDisplayClock(browser) {
+    const page = await browser.newPage();
+    const timestamps = await page.evaluate(
+        (durationMs) =>
+            new Promise((resolveClock) => {
+                const ticks = [];
+                const step = (timestamp) => {
+                    ticks.push(timestamp);
+                    if (timestamp - ticks[0] >= durationMs) {
+                        resolveClock(ticks);
+                        return;
+                    }
+                    requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            }),
+        displayClockSampleMs,
+    );
+    await page.close();
+    return summarizeDisplayClock(timestamps);
+}
+
+/**
+ * Some readings fall into a calm spell of a few seconds without gaps, so the
+ * less even of a reading before and one after the sample counts.
+ */
+function selectDisplayClock(readings) {
+    return readings.reduce(
+        (selected, reading) =>
+            reading && !(selected?.p99FrameMs >= reading.p99FrameMs)
+                ? reading
+                : selected,
+        null,
+    );
+}
+
+function summarizeDisplayClock(timestamps) {
+    const intervals = timestamps
+        .slice(1)
+        .map((timestamp, index) => timestamp - timestamps[index])
+        .sort((left, right) => left - right);
+    if (intervals.length === 0) {
+        return null;
+    }
+    const percentile = (value) =>
+        round(
+            intervals[
+                Math.min(
+                    intervals.length - 1,
+                    Math.floor(intervals.length * value),
+                )
+            ],
+        );
+    return {
+        fps: round(
+            (intervals.length * 1_000) / (timestamps.at(-1) - timestamps[0]),
+            1,
+        ),
+        frames: intervals.length,
+        p50FrameMs: percentile(0.5),
+        p95FrameMs: percentile(0.95),
+        p99FrameMs: percentile(0.99),
+    };
+}
+
 async function measureScenario(browser, baseUrl, scenario, options) {
     const context = await browser.newContext({
         reducedMotion: scenario.reducedMotion ?? 'no-preference',
@@ -9456,6 +9808,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
     await page.addInitScript(installBrowserMetrics, {
         displayCadenceControl: scenario.displayCadenceControl ?? null,
         externalGpuTimer: scenario.externalGpuTimer !== false,
+        rendererProgramCensus: scenario.staticSceneCacheBenchmark === true,
     });
     const fencedFrameRequest = resolveFencedFrameRequest(
         scenario,
@@ -9500,9 +9853,21 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         }
     });
 
+    const readsDisplayClock =
+        budgets[scenario.budget].p95FrameMs < displayClockBudgetMs;
+    const displayClockBefore = readsDisplayClock
+        ? await measureDisplayClock(browser)
+        : null;
     const url = new URL(scenario.path, baseUrl).toString();
+    const startUrl = new URL(
+        getScenarioStartPath(scenario),
+        baseUrl,
+    ).toString();
     const navigationStart = Date.now();
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.goto(startUrl, {
+        waitUntil: 'domcontentloaded',
+        timeout: 60000,
+    });
     const domContentLoadedMs = Date.now() - navigationStart;
     await page.waitForSelector('canvas', {
         state: 'attached',
@@ -9686,6 +10051,9 @@ async function measureScenario(browser, baseUrl, scenario, options) {
     if (scenario.staticIdleProfile === true) {
         await waitForStaticIdleStabilization(page);
     }
+    if (scenario.staticSceneCacheSettledStart === true) {
+        await startSettledStaticSceneCache(page, scenario);
+    }
     let staticCacheEvidence = null;
     if (scenario.staticCacheClearance === true) {
         await waitForStaticCacheClearanceDecision(
@@ -9718,26 +10086,6 @@ async function measureScenario(browser, baseUrl, scenario, options) {
             staticCacheEvidence.resourceWarmup = resourceWarmup;
             staticCacheEvidence.witnesses = [resourceWarmup.witnesses.at(-1)];
         }
-    }
-    if (
-        scenario.staticCacheClearance !== true &&
-        scenario.staticSceneCacheBenchmark === true &&
-        request.staticSceneCache === 'cache'
-    ) {
-        await page.waitForFunction(
-            () => {
-                const profile = globalThis.__grediceGameProfile;
-                return (
-                    profile?.staticOpaqueSceneCacheSupported === true &&
-                    profile.staticOpaqueSceneCacheState === 'ready' &&
-                    profile.staticOpaqueSceneCacheReplayStatus === 'ready' &&
-                    (profile.staticOpaqueSceneCacheCaptureCount ?? 0) >= 1 &&
-                    (profile.staticOpaqueSceneCacheHitFrameCount ?? 0) >= 3
-                );
-            },
-            undefined,
-            { timeout: 60_000 },
-        );
     }
     if (
         request.staticSceneCacheOcclusionFixture === '1' &&
@@ -10114,7 +10462,6 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                 placementProfileEventName,
                 placementProfileRequest,
                 runtimeFrameLoopRafObservationsEnabled,
-                runtimeOwnerDeliveryTargetRates,
                 runtimeOwnerLeaseExpectations,
                 runtimeOwnerLeaseRafSnapshotsEnabled,
                 sampleMs,
@@ -10165,7 +10512,6 @@ async function measureScenario(browser, baseUrl, scenario, options) {
             let runtimeFrameLoopTargetFramesPerSecondAtStart = null;
             let runtimeFrameLoopTargetFramesPerSecondMax = null;
             let runtimeFrameLoopTargetFramesPerSecondMin = null;
-            let runtimeOwnerDeliveryPreviousSample = null;
             const readProfileNumber = (field) => {
                 const value = globalThis.__grediceGameProfile?.[field];
                 return typeof value === 'number' ? value : null;
@@ -10188,18 +10534,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
             const runtimeOwnerLeaseObservation = runtimeOwnerLeaseExpectations
                 ? {
                       endpointObserved: false,
-                      deliveryByTargetFramesPerSecond: Object.fromEntries(
-                          runtimeOwnerDeliveryTargetRates.map(
-                              (framesPerSecond) => [
-                                  framesPerSecond,
-                                  {
-                                      actualRenderedFrames: 0,
-                                      durationMs: 0,
-                                      framesPerSecond,
-                                  },
-                              ],
-                          ),
-                      ),
+                      deliveryObservations: [],
                       frameCount: 0,
                       observationCount: 0,
                       owners: Object.fromEntries(
@@ -10241,36 +10576,16 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                         ? snapshot.targetFramesPerSecond
                         : null;
                 if (
-                    runtimeOwnerDeliveryPreviousSample !== null &&
                     typeof renderedFrames === 'number' &&
                     Number.isFinite(renderedFrames)
                 ) {
-                    const previous = runtimeOwnerDeliveryPreviousSample;
-                    const delivery =
-                        runtimeOwnerLeaseObservation
-                            .deliveryByTargetFramesPerSecond[
-                            previous.targetFramesPerSecond
-                        ];
-                    if (delivery) {
-                        delivery.durationMs += Math.max(
-                            0,
-                            observedAt - previous.observedAt,
-                        );
-                        delivery.actualRenderedFrames += Math.max(
-                            0,
-                            renderedFrames - previous.renderedFrames,
-                        );
-                    }
+                    runtimeOwnerLeaseObservation.deliveryObservations.push({
+                        observedAt,
+                        renderedFrames,
+                        requestReasons: snapshot.renderRequestReasons ?? [],
+                        targetFramesPerSecond,
+                    });
                 }
-                runtimeOwnerDeliveryPreviousSample =
-                    typeof renderedFrames === 'number' &&
-                    Number.isFinite(renderedFrames)
-                        ? {
-                              observedAt,
-                              renderedFrames,
-                              targetFramesPerSecond,
-                          }
-                        : null;
                 runtimeOwnerLeaseObservation.observationCount += 1;
                 runtimeOwnerLeaseObservation.startObserved ||=
                     point === 'start';
@@ -10623,6 +10938,8 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                 readProfileNumber('staticOpaqueSceneCacheInvalidationCount');
             const staticOpaqueSceneCacheLiveFrameCountAtStart =
                 readProfileNumber('staticOpaqueSceneCacheLiveFrameCount');
+            const staticOpaqueSceneCacheProbeFrameCountAtStart =
+                readProfileNumber('staticOpaqueSceneCacheProbeFrameCount');
             const staticOpaqueSceneCacheSavedSubmissionCountAtStart =
                 readProfileNumber('staticOpaqueSceneCacheSavedSubmissionCount');
             const staticOpaqueSceneCacheSavedTriangleCountAtStart =
@@ -10760,25 +11077,10 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                                   ),
                               };
                           };
-                          const hasSparseFallbackState = (snapshot) =>
+                          // The ground wears the dusting and the full cover
+                          // itself. Only props wear shells, and no snow falls.
+                          const hasGroundSnow = (snapshot) =>
                               (snapshot.trackedCount ?? 0) > 0 &&
-                              snapshot.readyCount === 0 &&
-                              snapshot.integratedInstanceCount === 0 &&
-                              snapshot.integratedMaterialCount === 0 &&
-                              snapshot.pluginVariantCount === 0 &&
-                              snapshot.avoidedOverlaySubmissionCount === 0 &&
-                              snapshot.avoidedOverlayTriangleCount === 0 &&
-                              (snapshot.fallbackOverlaySubmissionCount ?? 0) >
-                                  0 &&
-                              (snapshot.fallbackOverlayTriangleCount ?? 0) >
-                                  0 &&
-                              snapshot.snowParticleCount === 0;
-                          const hasIntegratedState = (snapshot, initial) =>
-                              snapshot.trackedCount === initial.trackedCount &&
-                              snapshot.readyCount === initial.trackedCount &&
-                              snapshot.transitionCount ===
-                                  initial.transitionCount +
-                                      initial.trackedCount &&
                               (snapshot.integratedInstanceCount ?? 0) > 0 &&
                               (snapshot.integratedMaterialCount ?? 0) > 0 &&
                               snapshot.pluginVariantCount === 1 &&
@@ -10790,11 +11092,21 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                               (snapshot.fallbackOverlayTriangleCount ?? 0) >
                                   0 &&
                               snapshot.snowParticleCount === 0;
+                          const hasSparseState = (snapshot) =>
+                              hasGroundSnow(snapshot) &&
+                              snapshot.readyCount === 0;
+                          const hasIntegratedState = (snapshot, initial) =>
+                              hasGroundSnow(snapshot) &&
+                              snapshot.trackedCount === initial.trackedCount &&
+                              snapshot.readyCount === initial.trackedCount &&
+                              snapshot.transitionCount ===
+                                  initial.transitionCount +
+                                      initial.trackedCount;
                           const hasReturnedToSparseState = (
                               snapshot,
                               initial,
                           ) =>
-                              hasSparseFallbackState(snapshot) &&
+                              hasSparseState(snapshot) &&
                               snapshot.trackedCount === initial.trackedCount &&
                               snapshot.transitionCount ===
                                   initial.transitionCount +
@@ -10828,7 +11140,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                           try {
                               profile.initial = await waitForState(
                                   'sparse initial state',
-                                  hasSparseFallbackState,
+                                  hasSparseState,
                               );
                               profile.enterDispatched = dispatchWeather(
                                   'snow-sparse-to-integrated',
@@ -10849,7 +11161,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                                   'snow-integrated-to-sparse',
                               );
                               profile.exited = await waitForState(
-                                  'sparse fallback state',
+                                  'return to the sparse state',
                                   (snapshot) =>
                                       hasReturnedToSparseState(
                                           snapshot,
@@ -11113,6 +11425,8 @@ async function measureScenario(browser, baseUrl, scenario, options) {
             const staticOpaqueSceneCacheLiveFrameCountAtEnd = readProfileNumber(
                 'staticOpaqueSceneCacheLiveFrameCount',
             );
+            const staticOpaqueSceneCacheProbeFrameCountAtEnd =
+                readProfileNumber('staticOpaqueSceneCacheProbeFrameCount');
             const staticOpaqueSceneCacheSavedSubmissionCountAtEnd =
                 readProfileNumber('staticOpaqueSceneCacheSavedSubmissionCount');
             const staticOpaqueSceneCacheSavedTriangleCountAtEnd =
@@ -11137,16 +11451,23 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                 staticOpaqueSceneCacheCaptureCountAtStart,
                 staticOpaqueSceneCacheCaptureCountAtEnd,
             );
-            const staticOpaqueSceneCacheMeasuredFrameCount = [
-                staticOpaqueSceneCacheHitFrameCountDelta,
-                staticOpaqueSceneCacheLiveFrameCountDelta,
-                staticOpaqueSceneCacheBypassFrameCountDelta,
-                staticOpaqueSceneCacheCaptureCountDelta,
-            ].reduce(
-                (total, value) =>
-                    total + (typeof value === 'number' ? value : 0),
-                0,
+            const staticOpaqueSceneCacheProbeFrameCountDelta = counterDelta(
+                staticOpaqueSceneCacheProbeFrameCountAtStart,
+                staticOpaqueSceneCacheProbeFrameCountAtEnd,
             );
+            // An admitted cache draws a live probe about once a second to keep
+            // proving its saving. Probes count as live frames, not as misses.
+            // Bypassed frames count as live frames too.
+            const staticOpaqueSceneCacheMeasuredFrameCount =
+                [
+                    staticOpaqueSceneCacheHitFrameCountDelta,
+                    staticOpaqueSceneCacheLiveFrameCountDelta,
+                    staticOpaqueSceneCacheCaptureCountDelta,
+                ].reduce(
+                    (total, value) =>
+                        total + (typeof value === 'number' ? value : 0),
+                    0,
+                ) - (staticOpaqueSceneCacheProbeFrameCountDelta ?? 0);
             const runtimeOwnerLeaseEvidence = runtimeOwnerLeaseObservation
                 ? {
                       ...runtimeOwnerLeaseObservation,
@@ -11158,28 +11479,6 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                               ? runtimeFrameLoopAtEnd.sceneTimeSeconds -
                                 runtimeFrameLoopAtStart.sceneTimeSeconds
                               : null,
-                      deliveryByTargetFramesPerSecond: Object.fromEntries(
-                          Object.entries(
-                              runtimeOwnerLeaseObservation.deliveryByTargetFramesPerSecond,
-                          ).map(([rate, delivery]) => {
-                              const expectedFrameBudget =
-                                  (delivery.durationMs *
-                                      delivery.framesPerSecond) /
-                                  1_000;
-                              return [
-                                  rate,
-                                  {
-                                      ...delivery,
-                                      deliveryRatio:
-                                          expectedFrameBudget > 0
-                                              ? delivery.actualRenderedFrames /
-                                                expectedFrameBudget
-                                              : null,
-                                      expectedFrameBudget,
-                                  },
-                              ];
-                          }),
-                      ),
                       owners: Object.fromEntries(
                           Object.entries(
                               runtimeOwnerLeaseObservation.owners,
@@ -11403,6 +11702,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                     staticOpaqueSceneCacheInvalidationCountAtEnd,
                 ),
                 staticOpaqueSceneCacheLiveFrameCountDelta,
+                staticOpaqueSceneCacheProbeFrameCountDelta,
                 staticOpaqueSceneCacheSavedSubmissionCountDelta: counterDelta(
                     staticOpaqueSceneCacheSavedSubmissionCountAtStart,
                     staticOpaqueSceneCacheSavedSubmissionCountAtEnd,
@@ -11460,7 +11760,6 @@ async function measureScenario(browser, baseUrl, scenario, options) {
             placementProfileEventName: gameProfilePlacementCommandEventName,
             placementProfileRequest,
             runtimeFrameLoopRafObservationsEnabled,
-            runtimeOwnerDeliveryTargetRates,
             runtimeOwnerLeaseExpectations,
             runtimeOwnerLeaseRafSnapshotsEnabled,
             sampleMs,
@@ -11491,6 +11790,17 @@ async function measureScenario(browser, baseUrl, scenario, options) {
             metric.value,
         ]),
     );
+    if (semanticSample.runtimeOwnerLeaseEvidence) {
+        const { deliveryObservations, ...evidence } =
+            semanticSample.runtimeOwnerLeaseEvidence;
+        semanticSample.runtimeOwnerLeaseEvidence = {
+            ...evidence,
+            ...summarizeRuntimeOwnerDelivery(
+                deliveryObservations,
+                (after.TaskDuration - before.TaskDuration) * 1_000,
+            ),
+        };
+    }
     const observerFreePerformance =
         scenario.crossTierProfile === true
             ? await (async () => {
@@ -12417,6 +12727,14 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         );
         runtime = { ...runtime, ...staticCacheEvidence.witnesses.at(-1) };
     }
+    if (scenario.staticSceneCacheBenchmark === true) {
+        runtime = {
+            ...runtime,
+            rendererPrograms: await page.evaluate(() =>
+                globalThis.__gameProfileReadPrograms(),
+            ),
+        };
+    }
     assertAutumnLaunchVisibleGeometry(scenario, sample);
     const memory = await collectScenarioMemoryEvidence(cdp);
     // Last, so its extra frames touch no other evidence.
@@ -12424,6 +12742,12 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         ? await measureFencedFrames(page, cdp, fencedFrameRequest)
         : null;
     await context.close();
+    const displayClock = readsDisplayClock
+        ? selectDisplayClock([
+              displayClockBefore,
+              await measureDisplayClock(browser),
+          ])
+        : null;
 
     if (
         runtime &&
@@ -12543,6 +12867,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         roundedSample,
         budgets[scenario.budget],
         memory,
+        displayClock,
     );
     const acceptance = scenario.fencedFrames
         ? evaluateFencedFrameAcceptance({
@@ -12583,6 +12908,7 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         cdp: scenarioCdp,
         crossTierCold,
         crossTierResourceSnapshot,
+        ...(displayClock ? { displayClock } : {}),
         domContentLoadedMs,
         environment,
         canvasReadyMs,
@@ -12706,9 +13032,20 @@ function roundSample(sample) {
     };
 }
 
-function evaluateBudget(sample, budget, memory = null) {
+function evaluateBudget(sample, budget, memory = null, displayClock = null) {
+    // p95FrameMs is the time between two display ticks, whatever rate the scene
+    // draws at. The scene is late only beyond the gaps of an empty page. Those
+    // come in 4 to 15 % of its ticks, so its own p95 often misses them.
+    const p95FrameLimitMs = displayClock
+        ? round(
+              Math.max(
+                  budget.p95FrameMs,
+                  displayClock.p99FrameMs + displayClockToleranceMs,
+              ),
+          )
+        : budget.p95FrameMs;
     const checks = [
-        ['p95FrameMs', sample.p95FrameMs, budget.p95FrameMs],
+        ['p95FrameMs', sample.p95FrameMs, p95FrameLimitMs],
         ['maxFrameMs', sample.maxFrameMs, budget.maxFrameMs],
         ['longTaskCount', sample.longTaskCount, budget.longTaskCount],
     ].map(([name, actual, limit]) => ({
@@ -15102,15 +15439,18 @@ function evaluateRuntimeOwnersAcceptance({
         const label = `${rate}Fps`;
         const delivery = deliveryByTargetFramesPerSecond[rate];
         const computedExpectedFrameBudget =
-            typeof delivery?.durationMs === 'number' &&
-            Number.isFinite(delivery.durationMs)
-                ? (delivery.durationMs * rate) / 1_000
+            typeof delivery?.pacedDurationMs === 'number' &&
+            Number.isFinite(delivery.pacedDurationMs)
+                ? resolveRuntimeOwnerExpectedFrames(
+                      { ...delivery, framesPerSecond: rate },
+                      evidence?.pageWorkMsPerFrame,
+                  )
                 : null;
         const computedDeliveryRatio =
-            typeof delivery?.actualRenderedFrames === 'number' &&
+            typeof delivery?.pacedFrames === 'number' &&
             computedExpectedFrameBudget !== null &&
             computedExpectedFrameBudget > 0
-                ? delivery.actualRenderedFrames / computedExpectedFrameBudget
+                ? delivery.pacedFrames / computedExpectedFrameBudget
                 : null;
         return [
             exact(
@@ -15120,7 +15460,7 @@ function evaluateRuntimeOwnersAcceptance({
             ),
             minimum(
                 `runtimeOwners${label}DeliveryDurationMs`,
-                delivery?.durationMs,
+                delivery?.pacedDurationMs,
                 runtimeOwnerMinimumDeliveryExposureMs,
             ),
             minimum(
@@ -15719,18 +16059,13 @@ function evaluateHighTargetAcceptance({
         1,
         Math.floor((sample.elapsedMs ?? 0) / 1_000),
     );
-    // The longer foliage zoom can cross the 14s butterfly spawn cooldown.
-    // Each of its two habitats starts with one visitor and can reach two.
-    const foliageZoom =
-        requested.mode === 'details' &&
-        requested.motion === 'foliage-detail-zoom';
+    const butterfliesExpected = highTargetButterflyModes.has(requested.mode);
     const butterflyCount =
         runtime?.actorGroundingShadowSpeciesCounts?.butterfly;
-    // Details also includes 5 birds/mammals, 1 bee and 5 ladybugs.
     const expectedActorGroundingShadowCount =
-        requested.mode === 'details'
-            ? 11 + (foliageZoom ? (butterflyCount ?? 0) : 2)
-            : 4;
+        highTargetResidentShadowCount +
+        (highTargetBeeModes.has(requested.mode) ? 1 : 0) +
+        (butterfliesExpected ? (butterflyCount ?? 0) : 0);
     const checks = [
         exact('highTargetQualityRequest', requested.quality, 'high'),
         exact('highTargetQualityTier', runtime?.qualityTier, 'high'),
@@ -15907,8 +16242,10 @@ function evaluateHighTargetAcceptance({
                   ),
               ]
             : []),
-        ...(foliageZoom
-            ? [range('highTargetFoliageButterflies', butterflyCount, 2, 4)]
+        // Each of the two butterfly habitats starts with one visitor and gets
+        // a second after 14 s, which a slow start or a long run can reach.
+        ...(butterfliesExpected
+            ? [range('highTargetButterflies', butterflyCount, 2, 4)]
             : []),
         exact(
             'highTargetActorGroundingShadowCount',
@@ -16060,7 +16397,7 @@ function evaluateHighTargetAcceptance({
             exact(
                 'highTargetStaticSceneCacheReplayTriangles',
                 runtime?.staticOpaqueSceneCacheReplayTriangleCount,
-                1,
+                2,
             ),
             exact(
                 'highTargetStaticSceneCacheTargetWidth',
@@ -16101,7 +16438,7 @@ function evaluateHighTargetAcceptance({
             exact(
                 'highTargetStaticSceneCacheTimedLiveFrames',
                 sample.staticOpaqueSceneCacheLiveFrameCountDelta,
-                0,
+                sample.staticOpaqueSceneCacheProbeFrameCountDelta ?? 0,
             ),
             exact(
                 'highTargetStaticSceneCacheTimedHitRatio',
@@ -16111,7 +16448,8 @@ function evaluateHighTargetAcceptance({
             exact(
                 'highTargetStaticSceneCacheTimedCompositePasses',
                 sample.staticOpaqueSceneCacheCompositePassCountDelta,
-                sample.staticOpaqueSceneCacheHitFrameCountDelta,
+                sample.staticOpaqueSceneCacheHitFrameCountDelta +
+                    (sample.staticOpaqueSceneCacheProbeFrameCountDelta ?? 0),
             ),
             minimum(
                 'highTargetStaticSceneCacheSavedSubmissions',
@@ -17531,6 +17869,9 @@ function buildHighTargetMedians(scenarios) {
                     renderedFps,
                     requestedQuality: runs[0]?.requested?.quality ?? null,
                     resolvedQualityTier: runs[0]?.runtime?.qualityTier ?? null,
+                    rendererProgramsRuns: runs.map(
+                        (run) => run.runtime?.rendererPrograms ?? null,
+                    ),
                     rendererShaders,
                     rendererShadersRuns,
                     rendererTextures,
@@ -18235,6 +18576,39 @@ async function buildStaticSceneCacheVisualComparisons(scenarios) {
     return Object.fromEntries(entries);
 }
 
+/**
+ * Names the programs that every cached run holds and no uncached run does. Two
+ * runs of the same garden already differ by up to five programs, so the counts
+ * do not show what the cache adds.
+ */
+function findStaticSceneCachePrograms(legacyRuns, cachedRuns) {
+    if (
+        [legacyRuns, cachedRuns].some(
+            (runs) =>
+                runs?.length !== highTargetStaticSceneCachePairedRunCount ||
+                !runs.every((programs) => programs?.length > 0),
+        )
+    ) {
+        return null;
+    }
+    const copies = (runs, id) =>
+        runs.map(
+            (programs) =>
+                programs.filter((program) => program.id === id).length,
+        );
+    return [
+        ...new Map(cachedRuns[0].map(({ id, name }) => [id, name])),
+    ].flatMap(([id, name]) =>
+        Array(
+            Math.max(
+                0,
+                Math.min(...copies(cachedRuns, id)) -
+                    Math.max(...copies(legacyRuns, id)),
+            ),
+        ).fill(name),
+    );
+}
+
 function buildStaticSceneCacheComparisons(
     highTargetMedians,
     visualComparisons = {},
@@ -18407,9 +18781,9 @@ function buildStaticSceneCacheComparisons(
                     },
                 );
             };
-            const pairedRendererProgramRuns = buildResourcePairs(
-                legacy.rendererShadersRuns,
-                cached.rendererShadersRuns,
+            const addedRendererPrograms = findStaticSceneCachePrograms(
+                legacy.rendererProgramsRuns,
+                cached.rendererProgramsRuns,
             );
             const pairedRendererTextureRuns = buildResourcePairs(
                 legacy.rendererTexturesRuns,
@@ -18424,9 +18798,6 @@ function buildStaticSceneCacheComparisons(
                     ? Math.max(...increases)
                     : null;
             };
-            const rendererProgramMaximumIncrease = maximumIncrease(
-                pairedRendererProgramRuns,
-            );
             const rendererTextureMaximumIncrease = maximumIncrease(
                 pairedRendererTextureRuns,
             );
@@ -18494,13 +18865,13 @@ function buildStaticSceneCacheComparisons(
                     highTargetStaticSceneCacheMaximumGpuRunRatio,
                 ),
                 {
-                    actual: rendererProgramMaximumIncrease,
+                    actual: addedRendererPrograms?.length ?? null,
                     comparison: 'maximum-increase',
                     limit: highTargetStaticSceneCacheMaximumProgramIncrease,
                     name: 'staticSceneCacheRendererProgramBound',
                     pass:
-                        Number.isFinite(rendererProgramMaximumIncrease) &&
-                        rendererProgramMaximumIncrease <=
+                        addedRendererPrograms !== null &&
+                        addedRendererPrograms.length <=
                             highTargetStaticSceneCacheMaximumProgramIncrease,
                 },
                 {
@@ -18549,6 +18920,7 @@ function buildStaticSceneCacheComparisons(
                         cached: passRate(cached, 'acceptedRunCount'),
                         legacy: passRate(legacy, 'acceptedRunCount'),
                     },
+                    addedRendererPrograms,
                     aggregatePass: {
                         cached: cached.pass && relativePerformancePass,
                         legacy: legacy.pass,
@@ -18564,7 +18936,6 @@ function buildStaticSceneCacheComparisons(
                     legacyName,
                     p95FrameMs,
                     pairedGpuRuns,
-                    pairedRendererProgramRuns,
                     pairedRendererTextureRuns,
                     performancePassRate: {
                         cached: passRate(cached, 'performancePassedRunCount'),
@@ -18572,7 +18943,6 @@ function buildStaticSceneCacheComparisons(
                     },
                     relativePerformanceChecks,
                     relativePerformancePass,
-                    rendererProgramMaximumIncrease,
                     rendererShaders,
                     rendererTextureMaximumIncrease,
                     rendererTextures,
@@ -19448,6 +19818,21 @@ function buildMarkdown(report) {
         );
     }
 
+    const displayClockLines = report.scenarios
+        .filter((scenario) => scenario.displayClock)
+        .map(
+            ({ displayClock, name }) =>
+                `- ${name}: ${displayClock.fps} FPS, p95 ${displayClock.p95FrameMs} ms, p99 ${displayClock.p99FrameMs} ms`,
+        );
+    if (displayClockLines.length > 0) {
+        lines.push(
+            '',
+            'Display clock of an empty page in the same browser before or after the sample, whichever is less even. Its p99, the length of its gaps, is the floor of the p95 budget:',
+            '',
+            ...displayClockLines,
+        );
+    }
+
     const fencedFrameLines = buildFencedFrameMarkdown(report.scenarios);
     if (fencedFrameLines.length > 0) {
         lines.push('', ...fencedFrameLines);
@@ -19481,7 +19866,7 @@ function buildMarkdown(report) {
             '',
             '## Cross-tier runtime-owner cadence witness',
             '',
-            '| Scenario / run | Tier | Target FPS min / max | Sample RAF observations | SceneTime delta | Delivered 30 / 60 FPS duration; actual / expected (ratio) | Camera cadence | Motion preflight | Camera endpoint drift | Persistent 30 FPS owner coverage | Owned invalidations / R3F callbacks / rendered frames | Nonblank screenshot | Result |',
+            '| Scenario / run | Tier | Target FPS min / max | Sample RAF observations | SceneTime delta | Undisturbed 30 / 60 FPS time and display ticks; frames / expected (ratio) | Camera cadence | Motion preflight | Camera endpoint drift | Persistent 30 FPS owner coverage | Owned invalidations / R3F callbacks / rendered frames | Nonblank screenshot | Result |',
             '| --- | --- | ---: | ---: | ---: | --- | --- | --- | --- | --- | ---: | --- | --- |',
         );
         for (const scenario of runtimeOwnerProfiles) {
@@ -19507,7 +19892,7 @@ function buildMarkdown(report) {
             const delivery = runtimeOwnerDeliveryTargetRates
                 .map((rate) => {
                     const rateDelivery = deliveryByTargetFramesPerSecond[rate];
-                    return `${rate}: ${typeof rateDelivery?.durationMs === 'number' ? `${round(rateDelivery.durationMs, 1)} ms` : 'n/a'}; ${rateDelivery?.actualRenderedFrames ?? 'n/a'} / ${typeof rateDelivery?.expectedFrameBudget === 'number' ? round(rateDelivery.expectedFrameBudget, 1) : 'n/a'} (${typeof rateDelivery?.deliveryRatio === 'number' ? round(rateDelivery.deliveryRatio, 3) : 'n/a'})`;
+                    return `${rate}: ${typeof rateDelivery?.pacedDurationMs === 'number' ? `${round(rateDelivery.pacedDurationMs, 1)} ms` : 'n/a'}, ${rateDelivery?.pacedTicks ?? 'n/a'} ticks; ${rateDelivery?.pacedFrames ?? 'n/a'} / ${typeof rateDelivery?.expectedFrameBudget === 'number' ? round(rateDelivery.expectedFrameBudget, 1) : 'n/a'} (${typeof rateDelivery?.deliveryRatio === 'number' ? round(rateDelivery.deliveryRatio, 3) : 'n/a'})`;
                 })
                 .join(' / ');
             const warmupEndpointDelta = gameCameraSnapshotMaximumDelta(
@@ -19802,7 +20187,7 @@ function buildMarkdown(report) {
             '',
             '## Static opaque scene-cache paired comparison',
             '',
-            '| Pair | Legacy / Cached | Acceptance pass rate | Performance pass rate | Draw/render legacy → cached | Triangles/render legacy → cached | CPU p95 legacy → cached | GPU p95 legacy → cached | Draw/Triangle/CPU ratios | Paired GPU median/max | Programs legacy → cached (max increase) | Textures legacy → cached (max increase) | Visual parity status / pairs / max p99 / max >8 ratio | Cache hit ratio | Replay ready / capture→replay submissions / triangles | Cache total MiB median/max @ samples | Saved submissions/triangles | Relative gate | Aggregate |',
+            '| Pair | Legacy / Cached | Acceptance pass rate | Performance pass rate | Draw/render legacy → cached | Triangles/render legacy → cached | CPU p95 legacy → cached | GPU p95 legacy → cached | Draw/Triangle/CPU ratios | Paired GPU median/max | Programs legacy → cached (added by the cache) | Textures legacy → cached (max increase) | Visual parity status / pairs / max p99 / max >8 ratio | Cache hit ratio | Replay ready / capture→replay submissions / triangles | Cache total MiB median/max @ samples | Saved submissions/triangles | Relative gate | Aggregate |',
             '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |',
         );
         const formatComparison = (comparison, suffix = '') =>
@@ -19820,7 +20205,7 @@ function buildMarkdown(report) {
                     ? round(value / (1024 * 1024), 2)
                     : 'n/a';
             lines.push(
-                `| ${pairName} | ${comparison.legacyName} / ${comparison.cachedName} | ${comparison.acceptancePassRate.legacy ?? 'n/a'}% → ${comparison.acceptancePassRate.cached ?? 'n/a'}% | ${comparison.performancePassRate.legacy ?? 'n/a'}% → ${comparison.performancePassRate.cached ?? 'n/a'}% | ${formatComparison(comparison.drawCallsPerRenderedFrame)} | ${formatComparison(comparison.trianglesPerRenderedFrame)} | ${formatComparison(comparison.p95FrameMs, ' ms')} | ${formatComparison(comparison.gpuElapsedP95Ms, ' ms')} | ${comparison.drawCallRatio ?? 'n/a'}/${comparison.triangleRatio ?? 'n/a'}/${comparison.cpuMedianRatio ?? 'n/a'} | ${comparison.gpuTimingStatus === 'valid' ? `${comparison.gpuMedianRatio}/${comparison.gpuMaximumRunRatio}` : 'inconclusive'} | ${formatComparison(comparison.rendererShaders)} (${comparison.rendererProgramMaximumIncrease ?? 'n/a'}) | ${formatComparison(comparison.rendererTextures)} (${comparison.rendererTextureMaximumIncrease ?? 'n/a'}) | ${visualSummary} | ${comparison.staticOpaqueSceneCacheHitRatio.median ?? 'n/a'} | ${comparison.staticOpaqueSceneCacheReplayReadyRunCount}/${highTargetStaticSceneCachePairedRunCount} / ${comparison.staticOpaqueSceneCacheCaptureSubmissionCount.median ?? 'n/a'}→${comparison.staticOpaqueSceneCacheReplaySubmissionCount.median ?? 'n/a'} / ${comparison.staticOpaqueSceneCacheCaptureTriangleCount.median ?? 'n/a'}→${comparison.staticOpaqueSceneCacheReplayTriangleCount.median ?? 'n/a'} | ${formatMib(totalMemory.median)}/${formatMib(totalMemory.max)} MiB @ ${comparison.staticOpaqueSceneCacheTargetSampleCount.median ?? 'n/a'}x | ${comparison.staticOpaqueSceneCacheSavedSubmissionCountDelta.median ?? 'n/a'}/${comparison.staticOpaqueSceneCacheSavedTriangleCountDelta.median ?? 'n/a'} | ${comparison.relativePerformancePass ? 'pass' : 'fail'} | ${comparison.aggregatePass.legacy ? 'pass' : 'fail'} → ${comparison.aggregatePass.cached ? 'pass' : 'fail'} |`,
+                `| ${pairName} | ${comparison.legacyName} / ${comparison.cachedName} | ${comparison.acceptancePassRate.legacy ?? 'n/a'}% → ${comparison.acceptancePassRate.cached ?? 'n/a'}% | ${comparison.performancePassRate.legacy ?? 'n/a'}% → ${comparison.performancePassRate.cached ?? 'n/a'}% | ${formatComparison(comparison.drawCallsPerRenderedFrame)} | ${formatComparison(comparison.trianglesPerRenderedFrame)} | ${formatComparison(comparison.p95FrameMs, ' ms')} | ${formatComparison(comparison.gpuElapsedP95Ms, ' ms')} | ${comparison.drawCallRatio ?? 'n/a'}/${comparison.triangleRatio ?? 'n/a'}/${comparison.cpuMedianRatio ?? 'n/a'} | ${comparison.gpuTimingStatus === 'valid' ? `${comparison.gpuMedianRatio}/${comparison.gpuMaximumRunRatio}` : 'inconclusive'} | ${formatComparison(comparison.rendererShaders)} (${comparison.addedRendererPrograms?.join(', ') ?? 'n/a'}) | ${formatComparison(comparison.rendererTextures)} (${comparison.rendererTextureMaximumIncrease ?? 'n/a'}) | ${visualSummary} | ${comparison.staticOpaqueSceneCacheHitRatio.median ?? 'n/a'} | ${comparison.staticOpaqueSceneCacheReplayReadyRunCount}/${highTargetStaticSceneCachePairedRunCount} / ${comparison.staticOpaqueSceneCacheCaptureSubmissionCount.median ?? 'n/a'}→${comparison.staticOpaqueSceneCacheReplaySubmissionCount.median ?? 'n/a'} / ${comparison.staticOpaqueSceneCacheCaptureTriangleCount.median ?? 'n/a'}→${comparison.staticOpaqueSceneCacheReplayTriangleCount.median ?? 'n/a'} | ${formatMib(totalMemory.median)}/${formatMib(totalMemory.max)} MiB @ ${comparison.staticOpaqueSceneCacheTargetSampleCount.median ?? 'n/a'}x | ${comparison.staticOpaqueSceneCacheSavedSubmissionCountDelta.median ?? 'n/a'}/${comparison.staticOpaqueSceneCacheSavedTriangleCountDelta.median ?? 'n/a'} | ${comparison.relativePerformancePass ? 'pass' : 'fail'} | ${comparison.aggregatePass.legacy ? 'pass' : 'fail'} → ${comparison.aggregatePass.cached ? 'pass' : 'fail'} |`,
             );
         }
     }
@@ -20579,6 +20964,7 @@ export {
     fullRuntimeFrameLoopCounterFields,
     gameCameraSnapshotMaximumDelta,
     getScenarioRequest,
+    getScenarioStartPath,
     installBrowserMetrics,
     installGardenSwitchContextTracker,
     installLifecycleMilestoneTracker,
@@ -20611,11 +20997,17 @@ export {
     resolveChromiumGraphicsArgs,
     resolveChromiumGraphicsBackend,
     resolveLifecycleRendererStatsCaptureMode,
+    resolveRuntimeOwnerMotionRestMs,
     resolveScenarios,
+    runScenarioMotion,
+    selectDisplayClock,
     shouldFailProfileRun,
     shouldObserveRuntimeFrameLoopDuringRaf,
     shouldReadRuntimeOwnerLeaseRafSnapshot,
+    startSettledStaticSceneCache,
     summarizeBedFocus,
+    summarizeDisplayClock,
+    summarizeRuntimeOwnerDelivery,
     waitForGardenSwitchFixture,
     writeReports,
 };

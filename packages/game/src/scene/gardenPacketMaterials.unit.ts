@@ -40,7 +40,7 @@ function shader(material: MeshStandardMaterial) {
         vertexShader: ShaderLib.standard.vertexShader,
         uniforms: UniformsUtils.clone(ShaderLib.standard.uniforms),
     };
-    Reflect.apply(material.onBeforeCompile, material, [program, undefined]);
+    Reflect.apply(material.onBeforeCompile, material, [program, {}]);
     return program;
 }
 function cloudUniforms(strength: number) {

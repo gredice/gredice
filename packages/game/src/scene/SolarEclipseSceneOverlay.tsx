@@ -1,6 +1,6 @@
 'use client';
 
-import { ScreenQuad } from '@react-three/drei';
+import { ScreenQuad } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
@@ -17,7 +17,7 @@ import {
 import { useSceneRenderRequest } from './SceneTime';
 import { isWebGpuRenderer } from './sceneRenderer';
 import { getSolarEclipseVisualScales } from './solarEclipse';
-import { createNativeEclipseOverlay } from './webgpu/nativeCelestialMaterials';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 const overlayVertexShader = /* glsl */ `
     void main() {
@@ -64,7 +64,7 @@ export function SolarEclipseSceneOverlay({
             transparent: true,
         } satisfies MaterialParameters;
         return native
-            ? createNativeEclipseOverlay(parameters, uniforms)
+            ? nativeGarden().createNativeEclipseOverlay(parameters, uniforms)
             : new ShaderMaterial({
                   ...parameters,
                   fragmentShader: overlayFragmentShader,

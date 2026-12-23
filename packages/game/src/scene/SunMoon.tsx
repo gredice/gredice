@@ -43,11 +43,7 @@ import {
     timeOfDayToDate,
 } from './sunPosition';
 import { visualDayNightTimes } from './visualDayNight';
-import {
-    createNativeMoon,
-    createNativeSolarEclipse,
-    createNativeSun,
-} from './webgpu/nativeCelestialMaterials';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 // World-space size of the billboard planes. The visible disc is a fraction of
 // this (see shader), leaving room around the disc for the soft glow to fade to
@@ -233,7 +229,7 @@ export function SunMoon({
             uOpacity: { value: 0 },
         };
         return nativeRenderer
-            ? createNativeSun(uniforms)
+            ? nativeGarden().createNativeSun(uniforms)
             : new ShaderMaterial({
                   vertexShader: bodyVertex,
                   fragmentShader: sunFragment,
@@ -253,7 +249,7 @@ export function SunMoon({
             uOpacity: { value: 0 },
         };
         return nativeRenderer
-            ? createNativeMoon(uniforms)
+            ? nativeGarden().createNativeMoon(uniforms)
             : new ShaderMaterial({
                   vertexShader: bodyVertex,
                   fragmentShader: moonFragment,
@@ -271,7 +267,7 @@ export function SunMoon({
             uOpacity: { value: 0 },
         };
         return nativeRenderer
-            ? createNativeSolarEclipse(uniforms)
+            ? nativeGarden().createNativeSolarEclipse(uniforms)
             : new ShaderMaterial({
                   vertexShader: bodyVertex,
                   fragmentShader: solarEclipseFragment,

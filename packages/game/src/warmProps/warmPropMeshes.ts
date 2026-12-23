@@ -10,9 +10,8 @@ import {
     ShaderMaterial,
     Vector2,
 } from 'three';
-import { attribute, uv, varying, vec3, vec4 } from 'three/tsl';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { seasonalRoles } from '../scene/seasonalRoles';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 
 // Unlit smoke in a tinted neutral, never plain grey: the ghost lilac role as
 // linear RGB, which colorspace_fragment turns back into that on-screen colour.
@@ -61,13 +60,7 @@ export function createWarmPropMeshes(capacity: number, native = false) {
         ).setUsage(DynamicDrawUsage),
     );
     const smokeMaterial = native
-        ? new MeshBasicNodeMaterial({
-              transparent: true,
-              depthWrite: false,
-              depthTest: true,
-              toneMapped: false,
-              fog: false,
-          })
+        ? nativeGarden().createNativeWarmPropSmoke(smokeColor)
         : new ShaderMaterial({
               transparent: true,
               depthWrite: false,
@@ -93,15 +86,6 @@ export function createWarmPropMeshes(capacity: number, native = false) {
             }
         `,
           });
-    if (smokeMaterial instanceof MeshBasicNodeMaterial) {
-        const distance = uv().mul(2).sub(1).length();
-        const opacity = distance
-            .smoothstep(0.1, 1)
-            .oneMinus()
-            .mul(varying(attribute('smokeOpacity', 'float')));
-        smokeMaterial.colorNode = vec4(vec3(...smokeColor), opacity);
-        smokeMaterial.alphaTest = 0.002;
-    }
     const smoke = new InstancedMesh(smokeGeometry, smokeMaterial, capacity * 3);
     smoke.name = 'WarmProps:Smoke';
     for (const mesh of [fire, smoke]) {

@@ -2,7 +2,7 @@
 
 import { FullWidth } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import {
     type KeyboardEvent as ReactKeyboardEvent,
@@ -16,7 +16,11 @@ import {
     useState,
 } from 'react';
 import { Vector3 } from 'three';
-import { useSceneRenderRequest } from '../../scene/SceneTime';
+import {
+    sceneFrameRates,
+    useSceneRenderRequest,
+    useSceneTimeInvalidation,
+} from '../../scene/SceneTime';
 import {
     gamePopCardClassName,
     gamePopOutClassName,
@@ -191,6 +195,12 @@ export function ExpandHandle({
             worldRotation,
         };
     }, [camera, canvas, handleHeight, surfaceHeight, worldRotation]);
+
+    useSceneTimeInvalidation(
+        renderReason,
+        dragging,
+        sceneFrameRates.interactive,
+    );
 
     // The knob follows the corner; drei repositions it on the next frame.
     // biome-ignore lint/correctness/useExhaustiveDependencies: the corner and the knob height are the redraw keys; drei reads them through props.

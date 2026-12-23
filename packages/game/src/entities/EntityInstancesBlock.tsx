@@ -80,8 +80,7 @@ import {
     registerWeatherSurfaceRenderEntry,
     type WeatherSurfaceMode,
 } from '../scene/weatherSurfaceRenderRegistry';
-import { createNativeTerrainWeather } from '../scene/webgpu/nativeTerrainWeather';
-import { createOpaquePreviewMaterial } from '../scene/webgpu/opaquePreviewMaterials';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { StaticPacketPreviewContext } from '../scene/webgpu/staticPacketPreviewContext';
 import { createSnowOverlayGeometry } from '../snow/createSnowOverlayGeometry';
 import { localSnowCoverReaches } from '../snow/localSnowCover';
@@ -684,7 +683,7 @@ function IntegratedWeatherEntityInstancesGeometry({
     const integratedMaterial = useMemo(() => {
         if (!hasIntegratedWeather) return undefined;
         const createMaterial = native
-            ? createNativeTerrainWeather
+            ? nativeGarden().createNativeTerrainWeather
             : createWeatherSurfaceMaterialWithInactiveShader;
         return createMaterial(sourceMaterial, {
             frost: frostUniforms,
@@ -715,7 +714,8 @@ function IntegratedWeatherEntityInstancesGeometry({
     ]);
     const dryMaterial = useMemo(() => {
         if (!native) return undefined;
-        const resolved = createOpaquePreviewMaterial(sourceMaterial);
+        const resolved =
+            nativeGarden().createOpaquePreviewMaterial(sourceMaterial);
         return resolved === sourceMaterial ? undefined : resolved;
     }, [native, sourceMaterial]);
     useEffect(() => () => dryMaterial?.dispose(), [dryMaterial]);
@@ -1496,6 +1496,7 @@ function EntityInstancesGeometryRenderer(
                         {...blockPickupOutlineStyle}
                         hovered
                         instanceId={data.id}
+                        maskContentKey={data.id}
                     >
                         <group
                             position={data.position}

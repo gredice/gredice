@@ -1,6 +1,6 @@
 'use client';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import {
     type ComponentProps,
     useLayoutEffect,

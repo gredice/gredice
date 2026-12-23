@@ -1,35 +1,33 @@
 'use client';
 
-import { useStore, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import type { Camera } from 'three';
+import { createCoveredShaderGate } from './coveredShaderGate';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
-import {
-    createGardenStartupShaderPrewarm,
-    registerGardenTerrainShaderLinks,
-} from './gardenStartupShaderPrewarm';
+import { createGardenStartupShaderPrewarm } from './gardenStartupShaderPrewarm';
 import { EntityGridStreamContext } from './resources/EntityGridStreamContext';
 import { useSceneRenderRequest } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
-import { getSceneRootRuntime } from './sceneRootRuntime';
 import { useSceneFrameJob } from './useSceneFrameJob';
 
 // The R3F Canvas bridges this context from the surrounding Garden root.
 export const GardenStartupShaderPrewarmContext = createContext(false);
+
+type StartupShaders = {
+    /** Leaves objects out of one draw while the driver links their programs. */
+    prepareFrame: (camera: Camera, now: number) => (() => () => void) | null;
+    stop: () => void;
+};
 
 export function useGardenStartupShaderPrewarm(enabled: boolean) {
     const gl = useThree((state): SceneRenderer => state.renderer);
     const scene = useThree((state) => state.scene);
     const camera = useThree((state) => state.camera);
     const requestRender = useSceneRenderRequest();
-    const store = useStore();
-    const runtime = getSceneRootRuntime(store);
     const initialReveal = useContext(GardenInitialRevealContext);
     const grid = useContext(EntityGridStreamContext);
-    const displayedReveal = useRef(initialReveal);
-    displayedReveal.current = initialReveal;
-    const stagerRef = useRef<ReturnType<
-        typeof createGardenStartupShaderPrewarm
-    > | null>(null);
+    const shadersRef = useRef<StartupShaders | null>(null);
 
     useLayoutEffect(() => {
         if (
@@ -38,46 +36,38 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             !gl.extensions.has('KHR_parallel_shader_compile')
         )
             return;
-        let startupReveal = displayedReveal.current;
-        const stager = createGardenStartupShaderPrewarm({
-            // A grid streams hundreds of materials across many frames. Avoid
-            // forcing the backlog to compile synchronously at the normal cutoff.
-            startupWindowMs: grid ? 5_000 : undefined,
-            variantsPerBatch: grid ? 24 : undefined,
-            compile: (batch, batchCamera, targetScene) =>
-                gl.compileAsync(batch, batchCamera, targetScene),
-            linkPrograms: (batch, batchCamera, targetScene) => {
-                gl.compile(batch, batchCamera, targetScene);
-            },
-            requestRender: () => requestRender('garden-startup-shaders-ready'),
-            scene,
-            shadowMap: gl.shadowMap,
-            terrainCamera: () => {
-                startupReveal ??= displayedReveal.current;
-                return startupReveal &&
-                    startupReveal === displayedReveal.current &&
-                    !runtime.hasRevealedGarden &&
-                    !gl.xr.isPresenting &&
-                    scene.overrideMaterial === null &&
-                    gl.getRenderTarget() === null
-                    ? store.getState().camera
-                    : null;
-            },
-        });
-        const unregister = registerGardenTerrainShaderLinks(
-            scene,
-            stager.queueTerrainMesh,
-        );
-        stagerRef.current = stager;
-        const stop = () => stager.stop();
-        gl.domElement.addEventListener('webglcontextlost', stop);
+        // A preview can open inside a garden that is already revealed.
+        const shaders: StartupShaders = initialReveal?.covered
+            ? createCoveredShaderGate({
+                  isCovered: () => initialReveal.covered,
+                  renderer: gl,
+                  requestRender: () => requestRender('garden-startup-shaders'),
+                  scene,
+              })
+            : createGardenStartupShaderPrewarm({
+                  // A grid streams hundreds of materials across many frames.
+                  // Avoid forcing the backlog to compile synchronously at the
+                  // normal cutoff.
+                  startupWindowMs: grid ? 5_000 : undefined,
+                  variantsPerBatch: grid ? 24 : undefined,
+                  compile: (batch, batchCamera, targetScene) =>
+                      gl.compileAsync(batch, batchCamera, targetScene),
+                  linkPrograms: (batch, batchCamera, targetScene) => {
+                      gl.compile(batch, batchCamera, targetScene);
+                  },
+                  requestRender: () =>
+                      requestRender('garden-startup-shaders-ready'),
+                  scene,
+                  shadowMap: gl.shadowMap,
+              });
+        shadersRef.current = shaders;
+        gl.domElement.addEventListener('webglcontextlost', shaders.stop);
         return () => {
-            gl.domElement.removeEventListener('webglcontextlost', stop);
-            unregister();
-            stop();
-            stagerRef.current = null;
+            gl.domElement.removeEventListener('webglcontextlost', shaders.stop);
+            shaders.stop();
+            shadersRef.current = null;
         };
-    }, [enabled, gl, grid, requestRender, runtime, scene, store]);
+    }, [enabled, gl, grid, initialReveal, requestRender, scene]);
 
     return (now: number) => {
         if (
@@ -87,21 +77,14 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             gl.getRenderTarget() !== null
         )
             return null;
-        // Three compiles any last variants on this live draw, under the
-        // loading cover. Never leave staged holes on the reveal frame.
-        if (initialReveal?.needsFullFrame || grid?.initialModelsReady) {
-            stagerRef.current?.finishStaging();
+        if (grid?.initialModelsReady) {
+            shadersRef.current?.stop();
             return null;
         }
-        const stageMeshes =
-            stagerRef.current?.prepareFrame(
-                camera,
-                now,
-                !runtime.hasRevealedGarden &&
-                    initialReveal?.assetsReadyForConfirmation,
-            ) ?? null;
-        if (stageMeshes) initialReveal?.maskShaderFrame();
-        return stageMeshes;
+        const maskObjects = shadersRef.current?.prepareFrame(camera, now);
+        // The reveal waits for a frame that draws every object.
+        if (maskObjects) initialReveal?.maskShaderFrame();
+        return maskObjects ?? null;
     };
 }
 

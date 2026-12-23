@@ -13,10 +13,8 @@ import {
     wgslFn,
 } from 'three/tsl';
 import { ConvertNode } from 'three/webgpu';
-import {
-    autumnLeafNormalBend,
-    createNativeAutumnLeafMaterial,
-} from './autumnLeafMaterial';
+import { autumnLeafNormalBend } from './autumnLeafMaterial';
+import { createNativeAutumnLeafMaterial } from './nativeAutumnLeafMaterial';
 
 const pose = wgslFn(`
 fn grediceAutumnLeafPose(spawn: vec4f, motion: vec4f, phase: f32, time: f32,

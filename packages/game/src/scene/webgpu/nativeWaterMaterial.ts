@@ -14,6 +14,7 @@ import {
 import { ConvertNode, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
     createWaterSurfaceUniforms,
+    opaqueWaterDepth,
     type WaterBlockMaterialSettings,
 } from '../../entities/waterBlockMaterial';
 import {
@@ -193,7 +194,7 @@ fn grediceWaterColor(
         let raft = smoothstep(0.56, 0.66, broad * 0.7 + detail * 0.3);
         albedo = mix(albedo, algae, clamp(raft * algaeStrength * topness * (1.0 - bankLine) * 0.92, 0.0, 0.92));
     }
-    let topAlpha = mix(0.6, 1.0, smoothstep(0.08, 0.6, depth));
+    let topAlpha = mix(0.6, 1.0, smoothstep(0.08, ${opaqueWaterDepth}, depth));
     return vec4f(albedo, mix(1.0, topAlpha, topness));
 }`,
     [waterNoise, waterfall],
@@ -231,7 +232,7 @@ export function createNativeWaterMaterial(
     const material = new MeshStandardNodeMaterial({
         depthTest: true,
         depthWrite: !extras,
-        forceSinglePass: extras,
+        forceSinglePass: !settings.lipsShowThrough,
         metalness: 0,
         roughness: litWaterSurfaceRoughness,
         polygonOffset: true,

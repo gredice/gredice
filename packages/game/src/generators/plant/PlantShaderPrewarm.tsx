@@ -1,14 +1,19 @@
 'use client';
 
 import { useThree } from '@react-three/fiber';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
     getGeneratedPlantProfileSessionId,
     recordGeneratedPlantProfileShaderPrewarm,
 } from '../../scene/generatedPlantProfileMetrics';
+import { readObjectPrograms } from '../../scene/rendererPrograms';
 import { useSceneRuntimeVisible } from '../../scene/SceneTime';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
-import { registerPlantShaderIntent } from './lib/plantShaderIntent';
+import { useSettledGardenEffect } from '../../scene/useSettledGardenEffect';
+import {
+    preparePlantShadersForTap,
+    registerPlantShaderIntent,
+} from './lib/plantShaderIntent';
 import {
     GENERATED_PLANT_SHADER_PREWARM_COMPILE_TIMEOUT_MS,
     type GeneratedPlantShaderPrewarmLifecycleStatus,
@@ -80,9 +85,22 @@ export function PlantShaderPrewarm({
             requestGeneratedPlantShaderPrewarm({
                 camera,
                 compiler: {
-                    compileAsync: (object, compileCamera, targetScene) =>
-                        gl.compileAsync(object, compileCamera, targetScene),
+                    compileAsync: async (
+                        object,
+                        compileCamera,
+                        targetScene,
+                    ) => {
+                        await gl.compileAsync(
+                            object,
+                            compileCamera,
+                            targetScene,
+                        );
+                        readObjectPrograms(gl, object);
+                    },
                     isContextLost: () => gl.getContext().isContextLost(),
+                    linksInParallel: gl.extensions.has(
+                        'KHR_parallel_shader_compile',
+                    ),
                 },
                 renderer: gl,
                 scene,
@@ -212,4 +230,14 @@ export function PlantShaderPrewarm({
     ]);
 
     return null;
+}
+
+/**
+ * The wheel or a pinch reaches close-up plants without a tap on their bed.
+ * Prepare the same shaders in the background.
+ */
+export function usePlantShaderBackgroundPrewarm(enabled: boolean) {
+    const gl = useThree((state) => state.gl);
+    const prepare = useCallback(() => preparePlantShadersForTap(gl), [gl]);
+    useSettledGardenEffect(prepare, enabled);
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
     buildFencedFrameMarkdown,
@@ -8,6 +9,7 @@ import {
     evaluateFencedFrameAcceptance,
     fencedFrameMeasurementMode,
     fencedFrameScenarios,
+    fiberSchedulerInstanceKey,
     measureFencedFramesInPage,
     resolveFencedFrameRequest,
     summarizeFencedFrames,
@@ -15,6 +17,13 @@ import {
     terrainEdgeMaterialTag,
 } from './game-profile-fenced-frames.mjs';
 import { resolveScenarios } from './profile-game-scene.mjs';
+
+// The scheduler R3F itself loads, so an R3F upgrade that moves the timeline
+// the fenced frames step fails here and not in a profiling run.
+const requireFromFiber = createRequire(
+    createRequire(import.meta.url).resolve('@react-three/fiber/legacy'),
+);
+const { Scheduler } = requireFromFiber('@pmndrs/scheduler');
 
 test('fenced frame scenarios draw the high-target terrain live every frame', () => {
     assert.deepEqual(
@@ -213,8 +222,8 @@ test('fenced frame acceptance needs the tier, the garden and every frame', () =>
 
 /**
  * A stand-in for the page: a scene of plain objects, a renderer that issues
- * one `drawElements` per shown mesh, and a react-three-fiber root whose loop
- * adds an animal while the fenced frames run, as the garden does.
+ * one `drawElements` per shown mesh, and a root on R3F's own scheduler whose
+ * loop adds an animal while the fenced frames run, as the garden does.
  */
 function createFakeGarden() {
     const createObject = (name, materialName = 'Material.Ground') => ({
@@ -276,24 +285,27 @@ function createFakeGarden() {
         setRenderTarget() {},
     };
     let advances = 0;
-    const advanceCalls = [];
-    // R3F's manual clock: a timestamp in seconds sets the elapsed time.
-    const clock = { elapsedTime: 12.5 };
-    const state = {
-        advance(timestamp, runGlobalEffects) {
-            advanceCalls.push({
-                delta: timestamp - clock.elapsedTime,
-                runGlobalEffects,
-            });
-            clock.elapsedTime = timestamp;
+    const deltas = [];
+    const rootId = 'garden';
+    const scheduler = Scheduler.get();
+    scheduler.registerRoot(rootId, { frameloop: 'never' });
+    scheduler.register(
+        (_frameState, delta) => {
+            deltas.push(delta);
             advances += 1;
             // An animal arrives after the scene was first seen.
             if (advances === 2) add(createObject('Butterfly'));
             gl.render(scene);
         },
+        { rootId },
+    );
+    // What R3F's `state.advance` does for a root the page steps by hand.
+    const advance = (timestamp) => scheduler.stepRoot(rootId, timestamp);
+    const state = {
+        advance,
         camera: {},
-        clock,
         gl,
+        internal: { rootId },
         invalidate() {},
         scene,
     };
@@ -303,38 +315,93 @@ function createFakeGarden() {
     add(createObject('Verge', 'Material.Grass:TerrainEdge'));
     const hiddenStone = add(createObject('Stone'));
     hiddenStone.visible = false;
-    return { advanceCalls, drawn, scene };
+    return { advance, deltas, drawn, scene, state };
 }
 
-test('fenced frames step the manual clock by 1/60 s without global effects', async () => {
-    const { advanceCalls, scene } = createFakeGarden();
+/** Runs a page probe against the fake garden, then puts the globals back. */
+async function withFakeGarden(run) {
+    Scheduler.reset();
+    const garden = createFakeGarden();
     const previousScenes = globalThis.__gameProfileFencedFrameScenes;
-    globalThis.__gameProfileFencedFrameScenes = [new WeakRef(scene)];
+    globalThis.__gameProfileFencedFrameScenes = [new WeakRef(garden.scene)];
     try {
-        await measureFencedFramesInPage({
-            edgeMaterialTag: terrainEdgeMaterialTag,
-            edgeProbeFrames: 0,
-            frames: 3,
-            warmupFrames: 2,
-        });
-        assert.equal(advanceCalls.length, 5);
-        for (const call of advanceCalls) {
-            // Seconds, as R3F's frameloop "never" clock takes them.
-            assert.ok(Math.abs(call.delta - 1 / 60) < 1e-9, `${call.delta}`);
-            assert.equal(call.runGlobalEffects, false);
-        }
+        await run(garden);
     } finally {
         globalThis.__gameProfileFencedFrameScenes = previousScenes;
+        Scheduler.reset();
     }
+}
+
+const fencedFramePageOptions = {
+    edgeMaterialTag: terrainEdgeMaterialTag,
+    schedulerInstanceKey: fiberSchedulerInstanceKey,
+};
+
+test('every fenced frame steps the root timeline by 1/60 s', async () => {
+    await withFakeGarden(async ({ advance, deltas }) => {
+        // The game's own loop has drawn for 12.5 s, in milliseconds.
+        advance(12_484);
+        advance(12_500);
+        deltas.length = 0;
+        // It draws again between two batches of ten and sets the root's
+        // timeline back to its own time.
+        const setTimeoutBefore = globalThis.setTimeout;
+        let gameFrameAt = null;
+        globalThis.setTimeout = (callback, delay) =>
+            setTimeoutBefore(() => {
+                gameFrameAt ??= deltas.length;
+                if (gameFrameAt === deltas.length) advance(12_516);
+                callback();
+            }, delay);
+        try {
+            const raw = await measureFencedFramesInPage({
+                ...fencedFramePageOptions,
+                edgeProbeFrames: 0,
+                frames: 12,
+                warmupFrames: 2,
+            });
+            assert.equal(raw.frame.times.length, 12);
+        } finally {
+            globalThis.setTimeout = setTimeoutBefore;
+        }
+        assert.equal(gameFrameAt, 10);
+        // 14 fenced frames and the game's own one, which the fenced frames
+        // had already passed.
+        assert.equal(deltas.length, 15);
+        assert.equal(deltas[gameFrameAt], 0);
+        for (const [index, delta] of deltas.entries()) {
+            if (index === gameFrameAt) continue;
+            // `useFrame` deltas are seconds.
+            assert.ok(Math.abs(delta - 1 / 60) < 1e-9, `${index}: ${delta}`);
+        }
+    });
+});
+
+test('a root without a scheduler timeline reports why', async () => {
+    await withFakeGarden(async ({ advance, state }) => {
+        const measure = () =>
+            measureFencedFramesInPage({
+                ...fencedFramePageOptions,
+                edgeProbeFrames: 0,
+                frames: 1,
+                warmupFrames: 0,
+            });
+        // The game has not drawn yet, so there is no time to step from.
+        assert.match((await measure()).error, /no scheduler timeline/);
+        advance(16);
+        assert.equal((await measure()).error, undefined);
+        state.internal.rootId = 'gone';
+        assert.match((await measure()).error, /no scheduler timeline/);
+    });
 });
 
 test('the edge probe hides objects that arrive after the fenced frames', async () => {
-    const { drawn, scene } = createFakeGarden();
-    const previousScenes = globalThis.__gameProfileFencedFrameScenes;
-    globalThis.__gameProfileFencedFrameScenes = [new WeakRef(scene)];
-    try {
+    await withFakeGarden(async ({ advance, drawn, scene }) => {
+        // The game drew once before the probe; the animal arrives in the
+        // probe's first frame.
+        advance(16);
         const raw = await measureFencedFramesInPage({
-            edgeMaterialTag: terrainEdgeMaterialTag,
+            ...fencedFramePageOptions,
             edgeProbeFrames: 4,
             frames: 3,
             warmupFrames: 1,
@@ -366,7 +433,5 @@ test('the edge probe hides objects that arrive after the fenced frames', async (
         });
         assert.equal(summary.edgeProbe.edgeDrawsPerFrame, 2);
         assert.equal(summary.edgeProbe.edgeTrianglesPerFrame, 20);
-    } finally {
-        globalThis.__gameProfileFencedFrameScenes = previousScenes;
-    }
+    });
 });

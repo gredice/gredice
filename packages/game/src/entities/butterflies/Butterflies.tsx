@@ -5,10 +5,7 @@ import { MathUtils, Vector3 } from 'three';
 import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
-import {
-    sceneFrameRates,
-    useSceneTimeInvalidation,
-} from '../../scene/SceneTime';
+import { useSceneTimeInvalidation } from '../../scene/SceneTime';
 import type { Stack } from '../../types/Stack';
 import {
     type AnimalDebugEntry,
@@ -1260,7 +1257,6 @@ export function Butterflies({
     useSceneTimeInvalidation(
         'fauna:butterflies',
         (activeConditions && habitats.length > 0) || spawns.length > 0,
-        sceneFrameRates.ambient,
     );
 
     const commitSpawns = useCallback((nextSpawns: ButterflySpawn[]) => {

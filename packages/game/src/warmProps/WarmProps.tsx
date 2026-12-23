@@ -302,12 +302,17 @@ export function WarmProps({
             warmPropCrackleGain: gain,
         });
     });
+    // Three links the program of a visible mesh even when it has no copies.
+    const burns = sources.length > 0;
     return (
         <>
-            <primitive object={meshes.fire} visible={policy.capacity > 0} />
+            <primitive
+                object={meshes.fire}
+                visible={burns && policy.capacity > 0}
+            />
             <primitive
                 object={meshes.smoke}
-                visible={policy.smokePerSource > 0}
+                visible={burns && policy.smokePerSource > 0}
             />
         </>
     );

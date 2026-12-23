@@ -12,6 +12,10 @@ import {
 } from '../../particles/ParticleSystem';
 import { IdleBreathingGroup } from '../../scene/IdleBreathingMotion';
 import { getIdleBreathingEntity } from '../../scene/idleBreathing';
+import {
+    sceneFrameRates,
+    useSceneTimeInvalidation,
+} from '../../scene/SceneTime';
 import type { Block } from '../../types/Block';
 import {
     type BlockPlacementDropAnimation,
@@ -96,6 +100,12 @@ export function PlacementDropAnimation({
     const breathing = getIdleBreathingEntity(block.name);
     const animationRenderId = animation?.renderId;
     const visualStarted = animation?.visualStarted === true;
+    // It lands as smoothly as it followed the pointer.
+    useSceneTimeInvalidation(
+        'block-landing',
+        visualStarted && !animation?.visualComplete,
+        sceneFrameRates.interactive,
+    );
 
     useLayoutEffect(() => {
         if (animationRenderId !== undefined && !visualStarted) {

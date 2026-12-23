@@ -25,12 +25,14 @@ function drawFrame({
     queryAvailable = true,
     throwRender = false,
     canRenderCache = true,
+    timerSupported = true,
 }: {
     enabled: boolean;
     observed?: boolean;
     queryAvailable?: boolean;
     throwRender?: boolean;
     canRenderCache?: boolean;
+    timerSupported?: boolean | null;
 }) {
     const events: string[] = [];
     const samples: StaticOpaqueSceneCacheGpuSample[] = [];
@@ -41,6 +43,7 @@ function drawFrame({
             nowMs: 100,
             gpuTimer: {
                 evidenceEpoch: 3,
+                supported: timerSupported,
                 poll: (nowMs) => {
                     assert.equal(nowMs, 100);
                     events.push('poll');
@@ -144,6 +147,33 @@ test('a rejected requested cache renders live without cache scans throughout coo
     assert.equal(resumed.events.includes('scan-registry'), true);
 });
 
+test('a renderer without timer queries never starts a cache trial', () => {
+    const untimed = drawFrame({ enabled: true, timerSupported: false });
+    untimed.run();
+    assert.equal(untimed.events.includes('render-cache'), false);
+    assert.equal(untimed.events.includes('release-targets'), true);
+    assert.equal(untimed.events.includes('render-live'), true);
+    const unknown = drawFrame({ enabled: true, timerSupported: null });
+    unknown.run();
+    assert.equal(unknown.events.includes('render-cache'), true);
+
+    const receipt = buildStaticOpaqueSceneCacheRejectedMetadata(
+        {
+            staticOpaqueSceneCacheBudgetBytes: 80_000_000,
+            staticOpaqueSceneCachePeakTargetBytes: 0,
+            staticOpaqueSceneCacheGpuSampleCount: 0,
+            staticOpaqueSceneCacheGpuTimingSupported: false,
+            staticOpaqueSceneCacheLiveFrameCount: 4,
+        },
+        createStaticOpaqueSceneCacheBenefitState(),
+    );
+    assert.equal(receipt.staticOpaqueSceneCacheBenefitStatus, 'disabled');
+    assert.equal(
+        receipt.staticOpaqueSceneCacheBenefitReason,
+        'gpu-unavailable',
+    );
+});
+
 test('target release disposes full attachments immediately and is idempotent without a next frame', () => {
     const targets = [
         new WebGLRenderTarget(1280, 720),
@@ -217,6 +247,12 @@ function measuredWindow({
                 observerMs,
                 observerWindowId,
             );
+        state = recordStaticOpaqueSceneCacheBenefitGpuSample(
+            state,
+            'hit',
+            2,
+            state.windowId,
+        );
         if (liveMs !== undefined)
             state = recordStaticOpaqueSceneCacheBenefitGpuSample(
                 state,
@@ -224,12 +260,6 @@ function measuredWindow({
                 liveMs,
                 state.windowId,
             );
-        state = recordStaticOpaqueSceneCacheBenefitGpuSample(
-            state,
-            'hit',
-            2,
-            state.windowId,
-        );
     }
     state = recordStaticOpaqueSceneCacheBenefitGpuSample(
         state,
@@ -266,7 +296,7 @@ test('cold, layer and shadow observer timings cannot admit caching or advance th
     assert.deepEqual(state.window.liveGpuMs, []);
     assert.equal(
         shouldProbeStaticOpaqueSceneCacheLive(
-            { ...state, hitsSinceProbe: 4 },
+            { ...state, framesSinceProbe: 4 },
             true,
         ),
         true,

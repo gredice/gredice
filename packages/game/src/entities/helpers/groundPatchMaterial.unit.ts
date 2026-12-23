@@ -9,6 +9,9 @@ import {
     groundSurfaceColors,
 } from './groundPatchMaterial';
 
+// Only its identity matters: ground materials share uniforms per renderer.
+const renderer = {};
+
 function hexOf(material: MeshStandardMaterial) {
     return `#${material.color.getHexString()}`;
 }
@@ -139,7 +142,7 @@ describe('ground patch material presets', () => {
             );
             assert.match(
                 source,
-                /float field = largeNoise \* largeWeight \+ midNoise \* midWeight;/,
+                /return largeNoise \* largeWeight \+ midNoise \* midWeight;/,
             );
             assert.match(
                 source,
@@ -366,6 +369,6 @@ void main() {
     #include <worldpos_vertex>
 }`,
     };
-    Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
+    Reflect.apply(material.onBeforeCompile, material, [shader, renderer]);
     return shader;
 }

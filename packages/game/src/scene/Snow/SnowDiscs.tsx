@@ -12,7 +12,7 @@ import {
 } from 'three';
 import { isWebGpuRenderer } from '../sceneRenderer';
 import type { ResolvedWeatherRoles } from '../weather/weatherRoles';
-import { createNativeSnowDiscs } from './nativeSnowFlakes';
+import { nativeGarden } from '../webgpu/nativeGarden';
 import {
     snowDiscFragmentShader,
     snowDiscVertexShader,
@@ -83,7 +83,7 @@ export function SnowDiscs({
             uCore: { value: roles.flakeCore.clone() },
             uEdge: { value: roles.flakeEdge.clone() },
         };
-        if (native) return createNativeSnowDiscs(uniforms);
+        if (native) return nativeGarden().createNativeSnowDiscs(uniforms);
         return new ShaderMaterial({
             depthTest: true,
             depthWrite: false,

@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as THREE from 'three';
 import {
+    type CloudShadowMaterialLeaseMap,
+    getCloudShadowAttenuationMaterialUniforms,
+    releaseCloudShadowAttenuationMaterials,
+    syncCloudShadowAttenuationMaterials,
+} from '../../../scene/cloudShadowAttenuation';
+import {
     preparePlantShadersForTap,
     registerPlantShaderIntent,
 } from './plantShaderIntent';
@@ -367,6 +373,92 @@ describe('generated plant shader prewarm', () => {
             'GeneratedPlantShaderPrewarm:shadows',
         );
         assert.equal(calls[0]?.object.children.length, 0);
+    });
+
+    it('links one program at a time where a paint waits for all of them', async () => {
+        const compiled: string[] = [];
+        let underWay = 0;
+        const result = await prewarmGeneratedPlantShaders({
+            camera: new THREE.OrthographicCamera(),
+            compiler: {
+                compileAsync: async (object) => {
+                    assert.equal(underWay, 0);
+                    underWay++;
+                    compiled.push(...getMeshes(object).map(getVariantName));
+                    await Promise.resolve();
+                    underWay--;
+                },
+                isContextLost: () => false,
+                linksInParallel: false,
+            },
+            scene: new THREE.Scene(),
+            variantKey: 'one-by-one',
+        });
+
+        assert.equal(result.status, 'ready');
+        assert.deepEqual(compiled, [
+            ...generatedPlantShaderPrewarmVariants,
+            ...generatedPlantShaderPrewarmVariants,
+        ]);
+    });
+
+    it('adds the cloud versions of close-up plants to a scene with a cloud layer', async () => {
+        const scene = new THREE.Scene();
+        scene.add(new THREE.Mesh(undefined, new THREE.MeshStandardMaterial()));
+        const prewarm = async () => {
+            const passes: Map<string, string[]>[] = [];
+            await prewarmGeneratedPlantShaders({
+                camera: new THREE.OrthographicCamera(),
+                compiler: {
+                    compileAsync: async (root) => {
+                        const keys = getMeshes(root).map(
+                            (mesh): [string, string[]] => [
+                                getVariantName(mesh),
+                                [mesh.material]
+                                    .flat()
+                                    .map((material) =>
+                                        material.customProgramCacheKey(),
+                                    ),
+                            ],
+                        );
+                        passes.push(new Map(keys));
+                    },
+                    isContextLost: () => false,
+                },
+                scene,
+                variantKey: 'shadows',
+            });
+            return passes;
+        };
+        const leases: CloudShadowMaterialLeaseMap = new Map();
+        syncCloudShadowAttenuationMaterials({
+            enabled: true,
+            leases,
+            root: scene,
+            uniforms: getCloudShadowAttenuationMaterialUniforms(),
+        });
+
+        const [mounted] = await prewarm();
+        for (const variant of [
+            'stem',
+            'leaf',
+            'flower',
+            'standard-sway',
+            'vegetable',
+        ])
+            assert.deepEqual(
+                mounted?.get(`${variant}-cloud`),
+                mounted
+                    ?.get(variant)
+                    ?.map((key) => `${key}|gredice-cloud-shadow-ellipses-v1`),
+            );
+
+        releaseCloudShadowAttenuationMaterials(leases);
+        const [plain] = await prewarm();
+        assert.deepEqual(
+            [...(plain?.keys() ?? [])],
+            generatedPlantShaderPrewarmVariants,
+        );
     });
 
     it('reports context loss before and after compilation without throwing', async () => {

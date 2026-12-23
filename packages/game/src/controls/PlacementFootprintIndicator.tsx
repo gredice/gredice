@@ -5,7 +5,7 @@ import {
     type GardenBlockDataLike,
     getGardenBlockFootprintOffsets,
 } from '@gredice/js/gardenBlocks';
-import { Shadow } from '@react-three/drei';
+import { Shadow } from '@react-three/drei/legacy';
 
 export function resolvePlacementFootprintIndicatorPositions(
     blockData: GardenBlockDataLike | null | undefined,

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { ShaderMaterial, Vector2 } from 'three';
 import { isWebGpuRenderer } from '../sceneRenderer';
 import type { ResolvedWeatherRoles } from '../weather/weatherRoles';
-import { createNativeSnowIcons } from './nativeSnowFlakes';
+import { nativeGarden } from '../webgpu/nativeGarden';
 import { useSnowFlakeGeometry } from './SnowDiscs';
 import {
     snowIconFragmentShader,
@@ -60,7 +60,7 @@ export function SnowIconFlakes({
             uRim: { value: roles.iconFlakeRim.clone() },
             uGlint: { value: roles.iconFlakeGlint.clone() },
         };
-        if (native) return createNativeSnowIcons(uniforms);
+        if (native) return nativeGarden().createNativeSnowIcons(uniforms);
         return new ShaderMaterial({
             depthTest: true,
             depthWrite: false,

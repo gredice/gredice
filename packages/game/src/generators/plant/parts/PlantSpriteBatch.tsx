@@ -5,11 +5,11 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { type InstancedMesh, Vector3 } from 'three';
 import { useSceneRenderRequest } from '../../../scene/SceneTime';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
+import { nativeGarden } from '../../../scene/webgpu/nativeGarden';
 import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
 import type { getGeneratedPlantInstanceVariation } from '../lib/generatedPlantTemplates';
-import { createNativePlantSprite } from '../lib/nativePlantBillboardMaterial';
 import { getPlantBillboardPrimitiveTriangleCount } from '../lib/plantMidBillboardMaterial';
 import {
     getPlantSpriteView,
@@ -163,7 +163,7 @@ function PlantSpriteBatch({
     const material = useMemo(
         () =>
             native
-                ? createNativePlantSprite(sway, atlas.texture)
+                ? nativeGarden().createNativePlantSprite(sway, atlas.texture)
                 : createWebGlPlantSpriteMaterial(sway, atlas.texture),
         [atlas, native, sway],
     );

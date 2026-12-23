@@ -7,13 +7,18 @@ import {
     type BufferGeometry,
     DynamicDrawUsage,
     Mesh,
+    PlaneGeometry,
     SphereGeometry,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { registerModelLodSource } from './modelLod/modelLod';
 import {
     canGenerateModelLod,
     getModelLodGeometries,
     getRenderedModelLodLevel,
+    joinGeometryIndices,
+    registerMergedModelLod,
 } from './modelLodGeometries';
 
 function triangleCount(geometry: BufferGeometry) {
@@ -154,4 +159,48 @@ test('small, deforming, dynamic and partially drawn geometry uses the authored m
             geometry,
         ]);
     }
+});
+
+test('a merged model joins the tiers of its parts and keeps the smallest as authored', async () => {
+    const body = new SphereGeometry(1, 32, 24);
+    const glint = new PlaneGeometry(0.1, 0.1, 5, 6);
+    const detail = new SphereGeometry(0.1, 32, 24);
+    for (const geometry of [body, glint])
+        registerModelLodSource(new Mesh(geometry));
+    const parts = [body, glint, detail];
+    const merged = mergeGeometries(parts);
+    registerMergedModelLod(merged, parts);
+    const levels = await getModelLodGeometries(merged);
+    const bodyLevels = await getModelLodGeometries(body);
+    const [, , farGlint] = await getModelLodGeometries(glint);
+    assert.ok(triangleCount(farGlint) < triangleCount(glint));
+    assert.equal(levels[0], merged);
+    for (const tier of [1, 2] as const) {
+        assert.deepEqual(
+            levels[tier].index?.array,
+            joinGeometryIndices([bodyLevels[tier], glint, detail]),
+        );
+        assert.equal(getRenderedModelLodLevel(levels[tier]), tier);
+        assert.equal(
+            levels[tier].attributes.position,
+            merged.attributes.position,
+        );
+        assert.ok(
+            triangleCount(levels[tier]) < triangleCount(levels[tier - 1]),
+        );
+    }
+    let disposed = 0;
+    for (const level of levels.slice(1))
+        level.addEventListener('dispose', () => disposed++);
+    merged.dispose();
+    assert.equal(disposed, 2);
+    // Only authored details: nothing to switch to.
+    const details = mergeGeometries([detail, glint]);
+    registerMergedModelLod(details, [detail, glint]);
+    assert.deepEqual(await getModelLodGeometries(details), [
+        details,
+        details,
+        details,
+    ]);
+    for (const geometry of [...parts, details]) geometry.dispose();
 });

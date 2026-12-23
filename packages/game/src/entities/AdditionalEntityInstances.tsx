@@ -1,4 +1,4 @@
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import {
@@ -21,7 +21,7 @@ import type { GameQualityProfileTier } from '../scene/gameQuality';
 import { IdleBreathingGroup } from '../scene/IdleBreathingMotion';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useActiveFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
-import { createNativeGroundPatchMaterial } from '../scene/webgpu/opaquePreviewMaterials';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import type { SnowMaterialOptions } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { Stack } from '../types/Stack';
@@ -76,6 +76,7 @@ import {
     polishedStoneFenceExtensionName,
     polishedStoneFenceVariantNames,
 } from './PolishedStoneFence';
+import { createPlacementDropAnimationRenderIdsSelector } from './placementAnimationChunks';
 import {
     potGlazeColors,
     potGlazeRoughness,
@@ -130,6 +131,7 @@ import { isWaterBlockTopSurfaceVisible } from './waterBlockSurface';
 import {
     prepareWaterTopChunkGeometry,
     type WaterTopChunkInstance,
+    waterLipsShowThrough,
 } from './waterChunkGeometry';
 import { smoothWaterTopDepthSamples } from './waterDepthSmoothing';
 import {
@@ -690,6 +692,22 @@ function WaterBlockInstances({
         names: waterBlockNames,
         stacks,
     });
+    const selectLandings = useMemo(
+        () =>
+            createPlacementDropAnimationRenderIdsSelector(
+                baseWaterInstances?.map(({ block }) => block.id) ?? [],
+            ),
+        [baseWaterInstances],
+    );
+    const landings = useGameState(selectLandings);
+    const markLanded = useGameState(
+        (state) => state.markBlockPlacementDropVisualComplete,
+    );
+    // Water does not bounce, so it has landed at once. A landing left open
+    // holds back shadows and keeps High at its interactive frame rate.
+    useEffect(() => {
+        for (const renderId of landings.values()) markLanded(renderId);
+    }, [landings, markLanded]);
     const hasWater = Boolean(baseWaterInstances?.length);
     const neighbors = useMemo(
         () =>
@@ -950,11 +968,16 @@ function WaterBlockTopChunks({
     waterfallSimple: boolean;
 }) {
     const chunks = useRetainedMeshChunks(instances, waterTopInstancesEqual);
+    const lipsShowThrough = useMemo(
+        () => chunks.some((chunk) => waterLipsShowThrough(chunk.instances)),
+        [chunks],
+    );
     const material = useWaterBlockMaterial(
         mergedWaterTopFoamEdges,
         false,
         mergedWaterTopFoamCorners,
         {
+            lipsShowThrough,
             style,
             useFoamAttributes: true,
             useWaterDepthAttribute: true,
@@ -1278,7 +1301,9 @@ function RaisedBedInstances({
     );
     const nativeSoil = useMemo(
         () =>
-            webgpu ? createNativeGroundPatchMaterial(soilMaterial) : undefined,
+            webgpu
+                ? nativeGarden().createNativeGroundPatchMaterial(soilMaterial)
+                : undefined,
         [soilMaterial, webgpu],
     );
     useEffect(() => () => nativeSoil?.dispose(), [nativeSoil]);
@@ -2181,6 +2206,7 @@ function GardenBoxHoverOutlines({
                 key={`GardenBox-hover-${instance.id}`}
                 hovered
                 instanceId={instance.id}
+                maskContentKey={instance.id}
                 thickness={7}
                 color="#f8fafc"
             >
@@ -2680,6 +2706,7 @@ function GiftBoxHoverOutlines({
                 key={`GiftBox-hover-${instance.id}`}
                 hovered
                 instanceId={instance.id}
+                maskContentKey={instance.id}
             >
                 <group
                     position={instance.position}

@@ -374,7 +374,7 @@ test('ground patches reuse the integrated weather world position varying', () =>
     const material = createIntegratedWeatherSurfaceMaterial(source, options);
     const shader = shaderFixture();
 
-    Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
+    Reflect.apply(material.onBeforeCompile, material, [shader, {}]);
 
     assert.equal(
         shader.vertexShader.match(/varying vec3 vGrediceWeatherWorldPosition;/g)

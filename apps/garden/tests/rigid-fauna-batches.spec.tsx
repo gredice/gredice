@@ -65,10 +65,13 @@ for (const quality of qualities) {
                 'webgpu',
             );
         }
-        for (const { pose, night } of [
-            { pose: 0, night: false },
-            { pose: 1, night: false },
-            { pose: 2, night: true },
+        for (const { pose, night, saved } of [
+            // 97 parts become 5 skins: one per animal and one for the
+            // butterfly's unshadowed wings. The later butterflies already
+            // hide two wing markings.
+            { pose: 0, night: false, saved: 92 },
+            { pose: 1, night: false, saved: 90 },
+            { pose: 2, night: true, saved: 90 },
         ]) {
             await component.update(
                 <RigidFaunaBatchFixture
@@ -108,9 +111,9 @@ for (const quality of qualities) {
                 await receipt.getAttribute('data-result'),
             );
             expect(before.batchCount).toBe(nativeWebGpu ? 8 : 0);
-            expect(after.batchCount).toBe(14);
-            // The bee saves 16 draws, the ladybug 6, the bird 1 and the butterfly 9.
-            expect(before.calls - after.calls).toBe(nativeWebGpu ? 10 : 32);
+            expect(after.batchCount).toBe(nativeWebGpu ? 14 : 5);
+            // On WebGPU the bird saves 1 draw and the butterfly 9.
+            expect(before.calls - after.calls).toBe(nativeWebGpu ? 10 : saved);
             expect(after.triangles).toBe(before.triangles);
             expect(after.shadowCount).toBe(before.shadowCount);
             // Every tier draws actor contact shadows, low included (GAME_ART.md
@@ -120,7 +123,7 @@ for (const quality of qualities) {
             const b = await sharp(compiled).ensureAlpha().raw().toBuffer();
             expect(b.length).toBe(a.length);
             let changed = 0;
-            let maximum = 0;
+            let moved = 0;
             for (let i = 0; i < a.length; i += 4) {
                 let difference = 0;
                 for (let channel = 0; channel < 3; channel++)
@@ -129,7 +132,7 @@ for (const quality of qualities) {
                         Math.abs(a[i + channel] - b[i + channel]),
                     );
                 if (difference > 3) changed++;
-                maximum = Math.max(maximum, difference);
+                if (difference > 8) moved++;
             }
             await testInfo.attach(`${quality}-${pose}-${baseline}.png`, {
                 body: original,
@@ -140,7 +143,9 @@ for (const quality of qualities) {
                 contentType: 'image/png',
             });
             expect(changed / (a.length / 4)).toBeLessThan(0.001);
-            expect(maximum).toBeLessThanOrEqual(8);
+            // A skin rounds its vertices differently, so the line where two
+            // parts cross can move by a pixel.
+            expect(moved).toBeLessThanOrEqual(nativeWebGpu ? 0 : 4);
             expect(errors).toEqual([]);
         }
     });

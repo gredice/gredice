@@ -146,9 +146,12 @@ export function MorningMist({
             mesh.material.uniforms.uDensity.value = 0;
             updateGameProfileMetadata({ morningMistCount: 0 });
         }
-        if (!allowed || mesh.material.uniforms.uDensity.value !== density)
+        if (
+            visible &&
+            (!allowed || mesh.material.uniforms.uDensity.value !== density)
+        )
             requestRender('morning-mist-target');
-    }, [allowed, density, mesh, requestRender]);
+    }, [allowed, density, mesh, requestRender, visible]);
     useSceneFrame((_, delta) => {
         const uniform = mesh.material.uniforms.uDensity;
         // Frozen captures apply the exact target without accumulating rendered frames.

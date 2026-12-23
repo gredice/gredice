@@ -1,6 +1,6 @@
 'use client';
 
-import { Billboard } from '@react-three/drei';
+import { Billboard } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import type { IUniform, Texture } from 'three';
@@ -13,11 +13,9 @@ import {
 } from '../scene/SceneTime';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useGardenInitialDetail } from '../scene/useGardenInitialDetail';
+import { nativeGarden } from '../scene/webgpu/nativeGarden';
 import { useGameState } from '../useGameState';
-import {
-    createNativeSpriteWobbleMaterial,
-    type SpriteWobbleShaderUniforms,
-} from './nativeSpriteWobbleMaterial';
+import type { SpriteWobbleShaderUniforms } from './nativeSpriteWobbleMaterial';
 import { resolveSpriteAtlasAssetPaths } from './resolveSpriteAtlasAssetPaths';
 import { getSpriteBrightness } from './spriteLighting';
 import type { SpriteAtlasPage } from './types';
@@ -458,7 +456,11 @@ function AnimatedSpriteAtlasBillboardMesh({
     const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const nativeMaterial = useMemo(
         () =>
-            native ? createNativeSpriteWobbleMaterial(wobbleUniforms) : null,
+            native
+                ? nativeGarden().createNativeSpriteWobbleMaterial(
+                      wobbleUniforms,
+                  )
+                : null,
         [native, wobbleUniforms],
     );
     useEffect(() => () => nativeMaterial?.dispose(), [nativeMaterial]);

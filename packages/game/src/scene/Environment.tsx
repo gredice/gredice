@@ -68,6 +68,8 @@ import { SkyGradientBackground } from './SkyGradientBackground';
 import { SolarEclipseSceneOverlay } from './SolarEclipseSceneOverlay';
 import { Stars } from './Stars';
 import { SunMoon } from './SunMoon';
+import { isWebGpuRenderer } from './sceneRenderer';
+import { shrinkShadowColorTexture } from './shadowColorTexture';
 import {
     buildDirectionalShadowDepthSignature,
     buildGardenShadowGeometrySignature,
@@ -206,6 +208,23 @@ function SceneBackgroundColor({
     });
 
     return null;
+}
+
+/** The sun's ref. Every light it receives gets the smaller shadow map. */
+function useDirectionalLightRef() {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const directionalLightRef = useRef<DirectionalLight | null>(null);
+    const attachDirectionalLight = useCallback(
+        (light: DirectionalLight | null) => {
+            directionalLightRef.current = light;
+            if (light && !native) {
+                shrinkShadowColorTexture(light.shadow);
+            }
+        },
+        [native],
+    );
+
+    return { attachDirectionalLight, directionalLightRef };
 }
 
 function GeneratedPlantShadowLayerBridge({
@@ -553,7 +572,8 @@ export function StaticEnvironment({
     quality,
 }: Pick<EnvironmentProps, 'noBackground' | 'quality'>) {
     const qualityProfile = quality ?? resolveGameQualityProfile();
-    const directionalLightRef = useRef<DirectionalLight | null>(null);
+    const { attachDirectionalLight, directionalLightRef } =
+        useDirectionalLightRef();
     const currentTime = useSnapshotTime();
     const timeOfDay = useGameState((state) => state.timeOfDay);
     const backgroundPaletteIndex = useGameState(
@@ -604,7 +624,7 @@ export function StaticEnvironment({
                 intensity={hemisphere.intensity}
             />
             <directionalLight
-                ref={directionalLightRef}
+                ref={attachDirectionalLight}
                 intensity={directionalLight.intensity}
                 color={directionalLight.color}
                 position={directionalLight.position}
@@ -666,7 +686,8 @@ export function Environment({
     weatherDebug,
 }: EnvironmentProps) {
     const qualityProfile = quality ?? resolveGameQualityProfile();
-    const directionalLightRef = useRef<DirectionalLight | null>(null);
+    const { attachDirectionalLight, directionalLightRef } =
+        useDirectionalLightRef();
     const sceneRuntimeVisible = useSceneRuntimeVisible();
 
     const timeOfDay = useGameState((state) => state.timeOfDay);
@@ -1025,7 +1046,7 @@ export function Environment({
             />
             {/* TODO: Update shadow camera position based on camera position */}
             <directionalLight
-                ref={directionalLightRef}
+                ref={attachDirectionalLight}
                 key={directionalLightKey}
                 name="Environment:SunDirectionalLight"
                 intensity={directionalLight.intensity}

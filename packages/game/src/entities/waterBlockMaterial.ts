@@ -35,6 +35,9 @@ import {
 /** How fast the streaks of a waterfall slide down, in units per second. */
 export const waterfallFlowSpeed = 0.55;
 
+/** Depth, in water blocks, from which a top hides everything under it. */
+export const opaqueWaterDepth = 0.6;
+
 /**
  * Snow on a support block's grass lip, which a spill pours over: the snow
  * overlay's grass preset (`snow/snowPresets.ts`), thickest where its noise
@@ -564,18 +567,20 @@ ${waterfallLipAlbedo}
 
 // Swamp water grows broad algae rafts on the exposed top only. Keeping this
 // procedural avoids a repeated texture seam between blocks.
-vec2 algaeDrift = vec2( uTime * 0.008, -uTime * 0.006 );
-float algaeBroad = waterNoise( waterUv * 1.45 + algaeDrift + vec2( 5.2, -3.7 ) );
-float algaeDetail = waterNoise( waterUv * 3.2 - algaeDrift * 1.4 + vec2( -1.8, 6.1 ) );
-float algaeRafts = smoothstep( 0.56, 0.66, algaeBroad * 0.7 + algaeDetail * 0.3 );
-float algae = algaeRafts * uAlgaeStrength * waterTopness * ( 1.0 - bankLine );
-waterAlbedo = mix( waterAlbedo, uWaterAlgae, clamp( algae * 0.92, 0.0, 0.92 ) );
+if ( uAlgaeStrength > 0.0 ) {
+    vec2 algaeDrift = vec2( uTime * 0.008, -uTime * 0.006 );
+    float algaeBroad = waterNoise( waterUv * 1.45 + algaeDrift + vec2( 5.2, -3.7 ) );
+    float algaeDetail = waterNoise( waterUv * 3.2 - algaeDrift * 1.4 + vec2( -1.8, 6.1 ) );
+    float algaeRafts = smoothstep( 0.56, 0.66, algaeBroad * 0.7 + algaeDetail * 0.3 );
+    float algae = algaeRafts * uAlgaeStrength * waterTopness * ( 1.0 - bankLine );
+    waterAlbedo = mix( waterAlbedo, uWaterAlgae, clamp( algae * 0.92, 0.0, 0.92 ) );
+}
 
 // Water is opaque wherever it has a block of depth under it: a water block
 // takes the place of the ground block, so a see-through top shows the sky
 // beneath the island. Only the shallow end of water over a slope lets the
 // bank show through. The material opacity still fades a preview copy.
-float topAlpha = mix( 0.6, 1.0, smoothstep( 0.08, 0.6, waterColumnDepth ) );
+float topAlpha = mix( 0.6, 1.0, smoothstep( 0.08, ${opaqueWaterDepth}, waterColumnDepth ) );
 diffuseColor = vec4( waterAlbedo, opacity * mix( 1.0, topAlpha, waterTopness ) );
 ${waterfallExtrasAlbedo}
 `;
@@ -670,6 +675,8 @@ export type WaterBlockMaterialSettings = {
     waterfallSimple?: boolean;
     /** Snow on flat grass, 0 to 1; landing foam on terrain fades under it. */
     waterfallSnowUniform?: IUniform<number>;
+    /** A shallow top shows its own far lips, so back faces are drawn first. */
+    lipsShowThrough?: boolean;
 };
 
 export function createWaterSurfaceUniforms({
@@ -739,6 +746,7 @@ export function createWaterBlockMaterial({
     waterfall,
     waterfallSimple = false,
     waterfallSnowUniform,
+    lipsShowThrough = false,
 }: WaterBlockMaterialSettings) {
     const { spillSettle: _spillSettle, ...uniforms } =
         createWaterSurfaceUniforms({
@@ -768,10 +776,11 @@ export function createWaterBlockMaterial({
         side: DoubleSide,
         transparent: true,
     });
-    // The extras are flat foam and near-flat sheets: one pass is enough, and
-    // the back-then-front pass of a double-sided transparent mesh would
-    // double their draws.
-    waterMaterial.forceSinglePass = extras;
+    // Three draws a double-sided transparent mesh twice, back faces first,
+    // and looks its program up again for each pass. The body hides its own far
+    // faces and the extras are flat foam and near-flat sheets, so once is
+    // enough unless a far lip shows through a shallow top.
+    waterMaterial.forceSinglePass = !lipsShowThrough;
     waterMaterial.defines = {
         ...waterMaterial.defines,
         ...(useFoamAttributes ? { USE_WATER_FOAM_ATTRIBUTES: '' } : {}),
@@ -789,7 +798,7 @@ export function createWaterBlockMaterial({
     };
     waterMaterial.onBeforeCompile = (shader) =>
         injectWaterBlockShader(shader, uniforms);
-    waterMaterial.customProgramCacheKey = () => 'gredice-water-block-v9';
+    waterMaterial.customProgramCacheKey = () => 'gredice-water-block-v10';
     return waterMaterial;
 }
 

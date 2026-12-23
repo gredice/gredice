@@ -1,5 +1,6 @@
 import type { Object3D } from 'three';
 import type { CameraFrame } from '../../spatial/cameraFrame';
+import type { ModelLodFadeLinks } from './modelLodFadeLinks';
 
 // Leave room for input and for the React commits, uploads and extra draws
 // caused by a fade. Their cost isn't visible in the listener's own duration.
@@ -7,7 +8,14 @@ const quietMs = 120;
 const sustainedMotionMs = 1200;
 const actorIntervalMs = 125;
 
-export type ModelLodPass = {
+type FadeOptions = {
+    /** Nobody sees a fade under the loading cover. Set the level instead. */
+    covered?: boolean;
+    /** Links a prepared fade before it starts. */
+    link?: ModelLodFadeLinks['add'];
+};
+
+export type ModelLodPass = FadeOptions & {
     advancing: boolean;
     admit: () => boolean;
 };
@@ -84,6 +92,7 @@ export class ModelLodScheduler {
         delta: number,
         focusingBed: boolean,
         lastCostMs: number,
+        fades?: FadeOptions,
     ) {
         if (!this.jobs.size) return;
         const now = this.now();
@@ -118,7 +127,7 @@ export class ModelLodScheduler {
             if (this.pending.size) this.nextActors = now + actorIntervalMs;
         }
         if (this.fading.size || (measure && this.pending.size)) {
-            this.run(camera, delta, measure, sample, lastCostMs, now);
+            this.run(camera, delta, measure, sample, lastCostMs, now, fades);
         }
         if (this.fading.size) return 0;
         // The bed rig invalidates when focus completes, even on a frozen root.
@@ -134,10 +143,11 @@ export class ModelLodScheduler {
         sample: boolean,
         lastCostMs: number,
         now: number,
+        fades?: FadeOptions,
     ) {
         // Fresh per slice. The same camera can outlive animated world matrices.
         const matrices = new Set<Object3D>();
-        const advancing = { advancing: true, admit: () => false };
+        const advancing = { ...fades, advancing: true, admit: () => false };
         for (const job of this.fading) {
             if (job.kind === 'instances') this.lastPropChange = now;
             if (!job.update(camera, delta, matrices, advancing)) {
@@ -153,6 +163,7 @@ export class ModelLodScheduler {
         let models = constrained ? 4 : 12;
         let deferred = false;
         const instancePass = {
+            ...fades,
             advancing: false,
             admit: () => {
                 if (instances > 0) {
@@ -165,6 +176,7 @@ export class ModelLodScheduler {
             },
         };
         const modelPass = {
+            ...fades,
             advancing: false,
             admit: () => {
                 if (models > 0) {

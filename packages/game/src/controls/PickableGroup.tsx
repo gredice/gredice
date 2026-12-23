@@ -1,7 +1,7 @@
 'use client';
 
 import { recycleArtwork } from '@gredice/ui/GameIcons';
-import { Billboard, useTexture } from '@react-three/drei';
+import { Billboard, useTexture } from '@react-three/drei/legacy';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type PropsWithChildren,

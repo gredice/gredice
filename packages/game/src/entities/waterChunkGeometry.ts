@@ -17,6 +17,7 @@ import {
     prepareBlockGeometry,
 } from './greedyBlockGeometry';
 import type { WaterBlockDepthSamples } from './waterBlockDepth';
+import { opaqueWaterDepth } from './waterBlockMaterial';
 import {
     createWaterRimTopQuads,
     waterRimCornersFromFlags,
@@ -60,6 +61,20 @@ export function sampleWaterTileCorners(
         (1 - u) * v * (samples[1] ?? 0) +
         u * v * (samples[2] ?? 0) +
         u * (1 - v) * (samples[3] ?? 0)
+    );
+}
+
+/** Whether a shallow top in the chunk can show the inside of its far lips. */
+export function waterLipsShowThrough(instances: WaterTopChunkInstance[]) {
+    return (
+        instances.some(({ depthSamples }) =>
+            depthSamples.some((depth) => depth < opaqueWaterDepth),
+        ) &&
+        instances.some(
+            ({ rimCorners, rimEdges }) =>
+                waterRimSidesFromFlags(rimEdges).includes(true) ||
+                waterRimCornersFromFlags(rimCorners).includes(true),
+        )
     );
 }
 

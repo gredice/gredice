@@ -29,6 +29,14 @@ test('only an unmasked frame after the initial assets and input are ready can re
     assert.equal(reveal.frame(rendered), null);
 });
 
+test('a frame that holds back every object still leads to the reveal', () => {
+    const reveal = new GardenInitialReveal();
+    reveal.setRequiredModels(loadedModels, 0);
+    reveal.maskShaderFrame();
+    assert.equal(reveal.frame({ ...rendered, nonempty: false }), 'confirm');
+    assert.equal(reveal.frame(rendered), 'ready');
+});
+
 test('a late suspension invalidates a frame awaiting confirmation', () => {
     const reveal = new GardenInitialReveal();
     assert.equal(reveal.frame(rendered), null);

@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import {
     BoxGeometry,
     Group,
+    InstancedBufferAttribute,
+    InstancedMesh,
     InterleavedBuffer,
     InterleavedBufferAttribute,
     Mesh,
@@ -197,15 +199,48 @@ describe('hover outline mask cache snapshots', () => {
             ),
             null,
         );
-        assert.equal(
-            captureHoverOutlineMaskCacheSnapshot(
-                createInput(
-                    Object.assign(new Object3D(), { isInstancedMesh: true }),
-                    'instanced',
-                ),
-            ),
-            null,
-        );
+    });
+
+    it('follows the count and matrices of an instanced mesh', () => {
+        const cases: ((mesh: InstancedMesh) => void)[] = [
+            (mesh) => {
+                mesh.count = 1;
+            },
+            (mesh) => {
+                mesh.instanceMatrix.needsUpdate = true;
+            },
+            (mesh) => {
+                mesh.instanceMatrix = new InstancedBufferAttribute(
+                    mesh.instanceMatrix.array,
+                    16,
+                );
+            },
+        ];
+
+        for (const mutate of cases) {
+            const { geometry, input, scene } = createFixture();
+            const mesh = new InstancedMesh(geometry, undefined, 2);
+            scene.add(mesh);
+            const instancedInput = {
+                ...input,
+                targets: [{ contentKey: 'lifted-rim', object: mesh }],
+            };
+            const snapshot =
+                captureHoverOutlineMaskCacheSnapshot(instancedInput);
+            assert.ok(snapshot);
+            assert.equal(
+                hoverOutlineMaskCacheSnapshotMatches(snapshot, instancedInput),
+                true,
+            );
+
+            mutate(mesh);
+
+            assert.equal(
+                hoverOutlineMaskCacheSnapshotMatches(snapshot, instancedInput),
+                false,
+            );
+            geometry.dispose();
+        }
     });
 
     it('invalidates same-version position, index, and interleaved-buffer replacements', () => {

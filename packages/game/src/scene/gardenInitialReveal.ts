@@ -72,6 +72,11 @@ export class GardenInitialReveal {
         this.maskedFrame = true;
     }
 
+    /** The loading cover still hides every frame of this garden. */
+    get covered() {
+        return !this.outcome;
+    }
+
     get needsFullFrame() {
         return !this.outcome && this.confirming;
     }
@@ -122,7 +127,8 @@ export class GardenInitialReveal {
         const degraded = this.requiredModelFailed || this.hadError;
         if (
             !rendered ||
-            (!nonempty && !degraded) ||
+            // The mask can hold back every object.
+            (!nonempty && !masked && !degraded) ||
             !this.canConfirm(prerequisitesReady)
         ) {
             if (this.preArmed || !rendered) {

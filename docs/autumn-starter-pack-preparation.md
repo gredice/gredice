@@ -563,6 +563,16 @@ camera settings. The evidence, recipe previews and pilot selection track
 the refreshed hashes. The images await owner review and all three
 promotions remain retired.
 
+The [engine pass comparison](autumn-starter-pack-review-2026/engine-pass-input-check-2026-12-23.json)
+covers the lawn pattern, which the ground now reads from a texture, and the
+changes to shader links, animals, water and the static cache made with it. In
+all 72 scenes and the three public previews some lawn pixels round to the next
+colour level: by at most 2 of 255, in at most 0.6 % of a picture. Nothing else
+differs, and only Git provenance changed in the six capture records. The
+archived images, approvals and publication settings are unchanged. Until the
+archive is captured again, compare a later change with a fresh capture of its
+base instead of expecting the archived bytes.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

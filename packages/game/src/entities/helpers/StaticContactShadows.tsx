@@ -17,6 +17,7 @@ import {
     WebGPUCoordinateSystem,
 } from 'three';
 import {
+    contactShadowDepthGlsl,
     contactShadowMultiplyBlending,
     contactShadowSnowFade,
     contactShadowSurfaceLift,
@@ -30,7 +31,7 @@ import {
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
-import { createNativeStaticContactShadow } from '../../scene/webgpu/nativeStaticContactShadow';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 import { localSnowCoverShaderPars } from '../../snow/localSnowCover';
 import { useLocalSnowCoverUniforms } from '../../snow/useLocalSnowCover';
 import type { Stack } from '../../types/Stack';
@@ -64,6 +65,7 @@ const vertexShader = /* glsl */ `
     uniform float uSnowCoverage;
     uniform float uVergeDepthBias;
     ${localSnowCoverShaderPars}
+    ${contactShadowDepthGlsl.vertex}
     varying vec2 vLocal;
     varying vec2 vWorld;
     varying vec4 vShape;
@@ -89,6 +91,7 @@ const vertexShader = /* glsl */ `
         vShape = aShape;
         vClip = aClip;
         vParams = aParams;
+        vLiftDepth = contactShadowLiftDepth();
 
         // Window-space depth for moving uVergeDepthBias units toward an
         // orthographic camera. Depth is not linear under a perspective
@@ -140,6 +143,7 @@ const fragmentShader = /* glsl */ `
     varying float vSnowStrength;
     varying float vVergeDepthOffset;
 
+    ${contactShadowDepthGlsl.fragment}
     ${staticContactShadowMaskBitGlsl}
 
     // True within uVergeReach of a lawn-to-path grass bank (see
@@ -239,13 +243,13 @@ const fragmentShader = /* glsl */ `
         }
 
         // A shader that writes depth must write it on every path.
-        gl_FragDepth = gl_FragCoord.z +
+        gl_FragDepth = contactShadowDepth() +
             (isNearVerge(vWorld) ? vVergeDepthOffset : 0.0);
         gl_FragColor = vec4(mix(vec3(1.0), uTint, clamp(strength, 0.0, 1.0)), 1.0);
     }
 `;
 
-function createVergeTexture(map: StaticContactShadowVergeMap | null) {
+export function createVergeTexture(map: StaticContactShadowVergeMap | null) {
     const texture = new DataTexture(
         map?.data ?? new Uint8Array(1),
         map?.width ?? 1,
@@ -263,7 +267,7 @@ function createVergeTexture(map: StaticContactShadowVergeMap | null) {
     return texture;
 }
 
-function createStaticContactShadowUniforms(vergeTexture: DataTexture) {
+export function createStaticContactShadowUniforms(vergeTexture: DataTexture) {
     return {
         uLift: { value: contactShadowSurfaceLift },
         uSnowCoverage: { value: 0 },
@@ -276,7 +280,7 @@ function createStaticContactShadowUniforms(vergeTexture: DataTexture) {
     };
 }
 
-function createStaticContactShadowMaterial(
+export function createStaticContactShadowMaterial(
     uniforms: ReturnType<typeof createStaticContactShadowUniforms>,
 ) {
     const material = new ShaderMaterial({
@@ -298,7 +302,9 @@ function createStaticContactShadowMaterial(
 const quadPositions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1]);
 const quadIndices = [0, 2, 1, 1, 2, 3];
 
-function createStaticContactShadowGeometry(packed: PackedStaticContactShadows) {
+export function createStaticContactShadowGeometry(
+    packed: PackedStaticContactShadows,
+) {
     const geometry = new InstancedBufferGeometry();
     geometry.name = 'StaticContactShadowGeometry';
     geometry.setAttribute('position', new BufferAttribute(quadPositions, 3));
@@ -426,7 +432,7 @@ export function StaticContactShadows({
     const material = useMemo(() => {
         const uniforms = createStaticContactShadowUniforms(vergeTexture);
         if (native)
-            return createNativeStaticContactShadow(
+            return nativeGarden().createNativeStaticContactShadow(
                 uniforms,
                 localSnowCoverUniforms,
                 nativeClip,

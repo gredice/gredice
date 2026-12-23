@@ -34,6 +34,7 @@ import {
     modelLodFadeSeconds,
     supportsModelLodFadeMaterial,
 } from './modelLodFade';
+import type { ModelLodFadeLinks } from './modelLodFadeLinks';
 import type { ModelLodPass } from './modelLodScheduler';
 
 type Surface = Material | Material[];
@@ -77,6 +78,21 @@ function disposeMaterial(surface: Surface) {
 
 const transitionMeshes = new WeakSet<Mesh>();
 
+/** Another draw of a mesh, to add as its child. It follows a skinned mesh's pose. */
+function createOverlay(
+    mesh: Mesh,
+    geometry: Mesh['geometry'],
+    material: Surface,
+) {
+    if (!(mesh instanceof SkinnedMesh)) return new Mesh(geometry, material);
+    const overlay = new SkinnedMesh(geometry, material);
+    overlay.bindMode = mesh.bindMode;
+    overlay.bind(mesh.skeleton, mesh.bindMatrix);
+    overlay.boundingBox = mesh.boundingBox;
+    overlay.boundingSphere = mesh.boundingSphere;
+    return overlay;
+}
+
 // A decorated model can opt into one shared tier for the visible mesh, its
 // direct snow shell and its attachments. The same source can also be used
 // elsewhere without these attachments.
@@ -99,6 +115,7 @@ function startFade(
     geometry: Mesh['geometry'],
     target: ModelLodLevel,
     webgpu: boolean,
+    link?: ModelLodFadeLinks['add'],
 ) {
     const source = mesh.material;
     const progress = { value: 0 };
@@ -108,7 +125,7 @@ function startFade(
     const incoming = mapMaterial(source, (m) =>
         createModelLodFadeMaterial(m, true, progress, webgpu),
     );
-    const next = new Mesh(geometry, incoming);
+    const next = createOverlay(mesh, geometry, incoming);
     // Both draws inherit the live animation or rig transform. Only the original
     // mesh participates in picking and casts into the shadow map during a fade.
     next.name = `${mesh.name}:ModelLodFade`;
@@ -118,13 +135,26 @@ function startFade(
     next.renderOrder = mesh.renderOrder;
     next.layers.mask = mesh.layers.mask;
     transitionMeshes.add(next);
-    mesh.material = outgoing;
-    mesh.add(next);
+    // The mesh keeps its own material until the programs of the fade are
+    // linked. Both directions share one program, so link only this draw.
+    let linking = link?.(next);
+    const start = () => {
+        linking = undefined;
+        mesh.material = outgoing;
+        mesh.add(next);
+    };
+    if (!linking) start();
     return {
-        outgoing,
         incoming: next,
         progress,
         target,
+        start,
+        get linking() {
+            return linking;
+        },
+        get surface() {
+            return linking ? source : outgoing;
+        },
         finish() {
             if (mesh.material === outgoing) mesh.material = source;
             mesh.remove(next);
@@ -153,7 +183,7 @@ function attachDebugWireframes(
                   webgpu,
               )
             : base;
-        const overlay = new Mesh(draw.geometry, material);
+        const overlay = createOverlay(draw, draw.geometry, material);
         overlay.name = 'ModelLodDebugWireframe';
         overlay.matrixAutoUpdate = false;
         overlay.layers.mask = draw.layers.mask;
@@ -171,7 +201,7 @@ function attachDebugWireframes(
         release() {
             for (const draw of draws) {
                 draw.removeFromParent();
-                if (fade) draw.material.dispose();
+                if (fade) disposeMaterial(draw.material);
             }
         },
     };
@@ -221,9 +251,12 @@ export function trackModelLodGroup(
     }
 
     function trackPart(mesh: Mesh) {
-        if (mesh instanceof InstancedMesh || mesh instanceof SkinnedMesh)
-            return;
         const source = mesh.geometry;
+        if (
+            mesh instanceof InstancedMesh ||
+            (mesh instanceof SkinnedMesh && !canGenerateModelLod(source))
+        )
+            return;
         if (mesh.parent) {
             const siblings = snowShells.get(mesh.parent);
             if (getSnowOverlaySource(source)) {
@@ -410,7 +443,7 @@ export function trackModelLodGroup(
             // level available to the inspector without further projection tests.
             if (part.levels?.[2] === part.source) continue;
             if (!shouldMeasure && !activeFade && !dirty) continue;
-            if (part.fade && mesh.material !== part.fade.outgoing) {
+            if (part.fade && mesh.material !== part.fade.surface) {
                 part.fade.finish();
                 part.fade = undefined;
             }
@@ -451,7 +484,20 @@ export function trackModelLodGroup(
                     shell.geometry = createSnowOverlayGeometry(mesh.geometry);
                 continue;
             }
-            if (part.fade) {
+            if (part.fade?.linking) {
+                const { incoming, linking, target } = part.fade;
+                const link =
+                    levels[part.target] === incoming.geometry
+                        ? linking()
+                        : undefined;
+                if (link === 'linked') {
+                    part.fade.start();
+                } else if (link !== 'linking') {
+                    part.fade.finish();
+                    part.fade = undefined;
+                    if (link === 'late') setLevel(mesh, part, target);
+                }
+            } else if (part.fade) {
                 const { progress, target } = part.fade;
                 const reverse = levels[part.target] === displayed;
                 progress.value +=
@@ -469,7 +515,7 @@ export function trackModelLodGroup(
                 levels[part.target] !== mesh.geometry &&
                 (!pass || pass.admit())
             ) {
-                if (readReducedMotion()) {
+                if (readReducedMotion() || pass?.covered) {
                     setLevel(mesh, part, part.target);
                 } else {
                     part.fade = startFade(
@@ -477,6 +523,7 @@ export function trackModelLodGroup(
                         levels[part.target],
                         part.target,
                         webgpu,
+                        pass?.link,
                     );
                 }
             }

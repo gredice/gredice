@@ -15,7 +15,6 @@ import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import { useBreathSource } from '../../scene/cold/BreathSources';
 import {
-    sceneFrameRates,
     useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
@@ -2661,7 +2660,6 @@ function FarmAnimalCollection({
     useSceneTimeInvalidation(
         `fauna:farm-animals:${config.species.toLowerCase()}`,
         habitats.length > 0,
-        sceneFrameRates.ambient,
     );
     if (habitats.length === 0) {
         return null;
@@ -2825,11 +2823,7 @@ export function Goat({
             null,
         [block.id, blockData, habitatStacks],
     );
-    useSceneTimeInvalidation(
-        'fauna:farm-animals:goat',
-        habitat !== null,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:farm-animals:goat', habitat !== null);
     if (!habitat) {
         return null;
     }

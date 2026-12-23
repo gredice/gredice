@@ -39,7 +39,7 @@ import {
     steamEmitterCaps,
     steamParticlesPerEmitter,
 } from './steamMotion';
-import { createNativeSteam } from './webgpu/nativeVapour';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 const motionQuery = '(prefers-reduced-motion: reduce)';
 function subscribeReducedMotion(listener: () => void) {
@@ -104,7 +104,7 @@ export function LocalizedSteam({
             ).setUsage(DynamicDrawUsage),
         );
         const material = native
-            ? createNativeSteam()
+            ? nativeGarden().createNativeSteam()
             : new ShaderMaterial({
                   transparent: true,
                   depthTest: true,
@@ -162,10 +162,11 @@ export function LocalizedSteam({
         'localized-steam',
         visible && strength > 0 && inView && fixedTime === undefined,
     );
-    // Input/visibility changes need a single frame even when the animation lease is off.
+    // Input changes need a single frame even when the animation lease is off. A
+    // hidden scene has no use for it, and asks again once it is visible.
     // biome-ignore lint/correctness/useExhaustiveDependencies: These inputs deliberately invalidate the scene.
     useEffect(() => {
-        requestRender('localized-steam-change');
+        if (visible) requestRender('localized-steam-change');
     }, [
         descriptors,
         fixedTime,

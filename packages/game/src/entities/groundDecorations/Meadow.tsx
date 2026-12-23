@@ -10,7 +10,6 @@ import {
 } from '../../dragPreviewIdentity';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import {
-    sceneFrameRates,
     useSceneFixedTimeSeconds,
     useSceneRenderRequest,
     useSceneTimeInvalidation,
@@ -144,7 +143,6 @@ export function Meadow({
     useSceneTimeInvalidation(
         'meadow-wind',
         moving && fixed === undefined && !snowCovered && chunks.size > 0,
-        sceneFrameRates.ambient,
     );
 
     useLayoutEffect(

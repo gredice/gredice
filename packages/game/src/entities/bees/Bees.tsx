@@ -13,7 +13,6 @@ import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
-    sceneFrameRates,
     useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
@@ -1285,7 +1284,7 @@ export function Bees({
         ],
     );
     const active = habitats.length > 0 && isBeeActive(timeOfDay, beeWeather);
-    useSceneTimeInvalidation('fauna:bees', active, sceneFrameRates.ambient);
+    useSceneTimeInvalidation('fauna:bees', active);
 
     if (!active) {
         return null;

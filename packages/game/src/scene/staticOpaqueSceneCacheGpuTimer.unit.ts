@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { StaticOpaqueSceneCacheGpuTimer } from './staticOpaqueSceneCacheGpuTimer';
+import {
+    markGpuTimerQueryInterruptible,
+    StaticOpaqueSceneCacheGpuTimer,
+} from './staticOpaqueSceneCacheGpuTimer';
 
 const TIME_ELAPSED_EXT = 0x88bf;
 const GPU_DISJOINT_EXT = 0x8fbb;
@@ -20,6 +23,7 @@ function createFakeContext({ extension = true } = {}) {
     };
     const context = {
         beginQuery: (_target: number, query: FakeQuery) => {
+            assert.equal(state.current, null, 'WebGL allows one open query');
             state.current = query;
         },
         createQuery: () => {
@@ -122,6 +126,34 @@ describe('static opaque scene cache GPU timer', () => {
 
         context.endQuery();
         assert.equal(timer.isAvailable(0), true);
+    });
+
+    it('interrupts only an owner that allows it, and only for a needed sample', () => {
+        const { context, state, timer } = createTimer();
+        const adaptive = context.createQuery();
+        context.beginQuery(TIME_ELAPSED_EXT, adaptive);
+        assert.equal(timer.begin('capture', 0, 0, true), false);
+        assert.equal(state.current, adaptive);
+
+        markGpuTimerQueryInterruptible(adaptive);
+        assert.equal(timer.isAvailable(0), false);
+        assert.equal(timer.begin('hit', 0), false);
+        assert.equal(state.current, adaptive);
+
+        assert.equal(timer.isAvailable(0, true), true);
+        assert.equal(timer.begin('capture', 0, 3, true), true);
+        assert.notEqual(state.current, adaptive);
+        timer.end();
+        // The owner finds its query closed and drops it.
+        assert.equal(state.current, null);
+
+        const [, captureQuery] = state.queries;
+        assert.ok(captureQuery);
+        captureQuery.available = true;
+        captureQuery.nanoseconds = 5_000_000;
+        assert.deepEqual(timer.poll(1), [
+            { elapsedMs: 5, kind: 'capture', startedAtMs: 0, windowId: 3 },
+        ]);
     });
 
     it('yields to the external profiler and isolates diagnostic observer errors', () => {

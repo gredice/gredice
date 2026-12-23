@@ -37,6 +37,7 @@ import {
     resolveWindClass,
     resolveWindSway,
 } from '../../scene/weather/windClass';
+import { nativeGarden } from '../../scene/webgpu/nativeGarden';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { resolveSpriteAtlasAssetPaths } from '../../sprites/resolveSpriteAtlasAssetPaths';
 import { getSpriteBrightness } from '../../sprites/spriteLighting';
@@ -52,7 +53,7 @@ import {
     type GroundDecorationInstance,
 } from './groundDecorationBuffers';
 import { groundDecorationAtlasBasePath } from './groundDecorationConfig';
-import { createNativeGroundDecorationMaterial } from './nativeGroundDecorationMaterial';
+import type { createNativeGroundDecorationMaterial } from './nativeGroundDecorationMaterial';
 
 export type { GroundDecorationInstance } from './groundDecorationBuffers';
 
@@ -630,7 +631,10 @@ function GroundDecorationInstancedBatch({
     );
     const material = useMemo(() => {
         if (native)
-            return createNativeGroundDecorationMaterial(texture, uniforms);
+            return nativeGarden().createNativeGroundDecorationMaterial(
+                texture,
+                uniforms,
+            );
         const batchMaterial = new MeshLambertMaterial({
             color: 'white',
             depthWrite: false,

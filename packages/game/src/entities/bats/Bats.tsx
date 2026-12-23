@@ -10,10 +10,7 @@ import type { Group } from 'three';
 import { MathUtils, type Mesh, Vector3 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
-import {
-    sceneFrameRates,
-    useSceneTimeInvalidation,
-} from '../../scene/SceneTime';
+import { useSceneTimeInvalidation } from '../../scene/SceneTime';
 import type { Stack } from '../../types/Stack';
 import {
     type AnimalDebugEntry,
@@ -281,7 +278,7 @@ function Bat({
         });
         return scene;
     }, [gltf.scene]);
-    useFaunaActorCulling(batModel);
+    useFaunaActorCulling(batModel, { rigidSource: gltf.scene });
     const { actions } = useFaunaAnimations(gltf.animations, batModel);
 
     const setBatAnimation = (next: BatAnimation) => {
@@ -753,11 +750,7 @@ export function Bats({
         (total, group) => total + group.count,
         0,
     );
-    useSceneTimeInvalidation(
-        'fauna:bats',
-        claimedCount > 0,
-        sceneFrameRates.ambient,
-    );
+    useSceneTimeInvalidation('fauna:bats', claimedCount > 0);
     const onHidden = useCallback(
         (id: string) => {
             if (active) {

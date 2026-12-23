@@ -487,6 +487,8 @@ export function DebugHud({
     const setDayNightCycleDisabled = useGameState(
         (s) => s.setDayNightCycleDisabled,
     );
+    const faunaWorld = useGameState((s) => s.faunaWorld);
+    useEffect(() => faunaWorld.observeDebugEntries(), [faunaWorld]);
     const animalDebugEntries = useGameState((s) => s.animalDebugEntries);
     const triggerAnimalDebugBehavior = useGameState(
         (s) => s.triggerAnimalDebugBehavior,

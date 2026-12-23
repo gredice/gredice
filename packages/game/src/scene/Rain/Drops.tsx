@@ -11,7 +11,7 @@ import { isWebGpuRenderer } from '../sceneRenderer';
 import { usePrecipitationFieldPosition } from '../usePrecipitationFieldPosition';
 import type { WeatherFrame } from '../weather/WeatherFrameContext';
 import { resolveWindScreenSide, resolveWindVector } from '../weather/windClass';
-import { createNativeRainDrops } from './nativeRainDrops';
+import { nativeGarden } from '../webgpu/nativeGarden';
 import {
     advanceRainMotionOffset,
     rainDropLook,
@@ -150,7 +150,7 @@ export function RainDropField({
     const material = useMemo(
         () =>
             native
-                ? createNativeRainDrops(
+                ? nativeGarden().createNativeRainDrops(
                       uniforms,
                       timeUniform,
                       viewHeightPxUniform,

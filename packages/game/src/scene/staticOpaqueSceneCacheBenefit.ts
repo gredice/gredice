@@ -6,23 +6,31 @@
  * available. Submitted work remains a diagnostic and can reject churn; it
  * never establishes a GPU saving. Missing measured evidence ends the probe
  * and releases its targets for a cooldown that doubles on every consecutive loss.
+ *
+ * A window spans camera moves, edits and the light's minute step. Each of them
+ * costs a new capture, and the window asks whether the hits between them paid.
  */
 
 // Hits and captures needed before a window is judged.
 export const staticOpaqueSceneCacheBenefitWindowFrames = 60;
 // Admitted windows must collect three spaced probes without restarting a burst.
 export const staticOpaqueSceneCacheBenefitEnabledWindowFrames = 120;
-// Captures that end a window early, so capture churn is caught quickly.
+// Captures that end a window early, so capture churn is caught quickly. An
+// admitted window first waits for its spaced samples.
 export const staticOpaqueSceneCacheBenefitWindowCaptures = 8;
 // GPU samples needed per kind before caching can be admitted.
 export const staticOpaqueSceneCacheBenefitMinimumGpuSamples = 3;
 // Sub-millisecond fields need a useful margin before retaining large GPU targets.
 export const staticOpaqueSceneCacheBenefitMinimumGpuSavingsMs = 0.1;
 export const staticOpaqueSceneCacheBenefitMinimumGpuSavingsRatio = 0.05;
-// A live probe frame is rendered after this many consecutive hits.
+// A live probe frame is rendered after this many hits and captures.
 export const staticOpaqueSceneCacheBenefitProbeInterval = 30;
-// Hits before the first probes, so the first live samples arrive early.
+// Frames before the first probes, so the first live samples arrive early.
 export const staticOpaqueSceneCacheBenefitInitialProbeInterval = 4;
+// Hits right before a probe that it is compared with. A live frame or a capture
+// is heavy enough to raise the clock of the GPU for the next few frames, while
+// most of a window runs at the resting clock.
+const pairedSampleFrames = 2;
 export const staticOpaqueSceneCacheBenefitCooldownMs = 30_000;
 export const staticOpaqueSceneCacheBenefitMaximumCooldownMs = 300_000;
 // Work model: triangles that cost about as much as one submission, and the
@@ -62,9 +70,12 @@ type StaticOpaqueSceneCacheBenefitWindow = {
     captures: number;
     gpuCaptures: number;
     gpuHits: number;
+    /** The last hits since a capture. They wait for a probe to compare. */
     hitGpuMs: number[];
     hits: number;
     liveGpuMs: number[];
+    /** How much longer each probe took than the hits right before it. */
+    savedGpuMs: number[];
     workUnits: number;
 };
 
@@ -72,7 +83,7 @@ export type StaticOpaqueSceneCacheBenefitState = {
     consecutiveLosses: number;
     disabledUntilMs: number;
     evaluations: number;
-    hitsSinceProbe: number;
+    framesSinceProbe: number;
     lastNetGpuMsPerFrame: number | null;
     lastNetWorkPerFrame: number | null;
     reason: StaticOpaqueSceneCacheBenefitReason;
@@ -90,6 +101,7 @@ function createWindow(): StaticOpaqueSceneCacheBenefitWindow {
         hitGpuMs: [],
         hits: 0,
         liveGpuMs: [],
+        savedGpuMs: [],
         workUnits: 0,
     };
 }
@@ -99,7 +111,7 @@ export function createStaticOpaqueSceneCacheBenefitState(): StaticOpaqueSceneCac
         consecutiveLosses: 0,
         disabledUntilMs: 0,
         evaluations: 0,
-        hitsSinceProbe: 0,
+        framesSinceProbe: 0,
         lastNetGpuMsPerFrame: null,
         lastNetWorkPerFrame: null,
         reason: 'warming-up',
@@ -184,7 +196,7 @@ export function resumeStaticOpaqueSceneCacheBenefit(
     }
     return {
         ...state,
-        hitsSinceProbe: 0,
+        framesSinceProbe: 0,
         reason: 'warming-up',
         status: 'probing',
         window: createWindow(),
@@ -192,27 +204,48 @@ export function resumeStaticOpaqueSceneCacheBenefit(
     };
 }
 
+function getProbeInterval(state: StaticOpaqueSceneCacheBenefitState) {
+    return state.status === 'probing' &&
+        state.window.savedGpuMs.length <
+            staticOpaqueSceneCacheBenefitMinimumGpuSamples
+        ? staticOpaqueSceneCacheBenefitInitialProbeInterval
+        : staticOpaqueSceneCacheBenefitProbeInterval;
+}
+
+function getFramesUntilProbe(state: StaticOpaqueSceneCacheBenefitState) {
+    return getProbeInterval(state) - state.framesSinceProbe;
+}
+
 /** True when this hit frame should render live to sample the live GPU cost. */
 export function shouldProbeStaticOpaqueSceneCacheLive(
     state: StaticOpaqueSceneCacheBenefitState,
     gpuTimingAvailable: boolean,
 ) {
-    if (!gpuTimingAvailable || state.status === 'disabled') {
-        return false;
-    }
-    const interval =
-        state.status === 'probing' &&
-        state.window.liveGpuMs.length <
-            staticOpaqueSceneCacheBenefitMinimumGpuSamples
-            ? staticOpaqueSceneCacheBenefitInitialProbeInterval
-            : staticOpaqueSceneCacheBenefitProbeInterval;
-    return state.hitsSinceProbe >= interval;
+    return (
+        gpuTimingAvailable &&
+        state.status !== 'disabled' &&
+        getFramesUntilProbe(state) <= 0
+    );
+}
+
+/**
+ * True for the last hits before a probe. They are timed even when another
+ * owner times every frame, so each live sample gets cached ones beside it; the
+ * owner keeps the frames in between.
+ */
+export function isStaticOpaqueSceneCacheHitSampleDue(
+    state: StaticOpaqueSceneCacheBenefitState,
+) {
+    return (
+        state.status !== 'disabled' &&
+        getFramesUntilProbe(state) <= pairedSampleFrames
+    );
 }
 
 export function recordStaticOpaqueSceneCacheLiveProbe(
     state: StaticOpaqueSceneCacheBenefitState,
 ): StaticOpaqueSceneCacheBenefitState {
-    return { ...state, hitsSinceProbe: 0 };
+    return { ...state, framesSinceProbe: 0 };
 }
 
 export function recordStaticOpaqueSceneCacheBenefitGpuSample(
@@ -229,23 +262,31 @@ export function recordStaticOpaqueSceneCacheBenefitGpuSample(
     ) {
         return state;
     }
-    const key =
-        kind === 'capture'
-            ? 'captureGpuMs'
-            : kind === 'hit'
-              ? 'hitGpuMs'
-              : 'liveGpuMs';
-    return {
-        ...state,
-        window: {
-            ...state.window,
-            [key]: [...state.window[key], elapsedMs].slice(
-                -(state.status === 'enabled'
-                    ? staticOpaqueSceneCacheBenefitEnabledWindowFrames
-                    : staticOpaqueSceneCacheBenefitWindowFrames),
-            ),
-        },
-    };
+    const append = (values: readonly number[], value: number) =>
+        [...values, value].slice(
+            -(state.status === 'enabled'
+                ? staticOpaqueSceneCacheBenefitEnabledWindowFrames
+                : staticOpaqueSceneCacheBenefitWindowFrames),
+        );
+    const window = { ...state.window };
+    // Results arrive in the order of their frames.
+    if (kind === 'capture') {
+        window.captureGpuMs = append(window.captureGpuMs, elapsedMs);
+        window.hitGpuMs = [];
+    } else if (kind === 'hit') {
+        window.hitGpuMs = [...window.hitGpuMs, elapsedMs].slice(
+            -pairedSampleFrames,
+        );
+    } else {
+        window.liveGpuMs = append(window.liveGpuMs, elapsedMs);
+        if (window.hitGpuMs.length > 0) {
+            window.savedGpuMs = append(
+                window.savedGpuMs,
+                elapsedMs - average(window.hitGpuMs),
+            );
+        }
+    }
+    return { ...state, window };
 }
 
 /** Drop query evidence after disjoint/context changes without extending the probe. */
@@ -267,28 +308,38 @@ export function invalidateStaticOpaqueSceneCacheBenefitGpuSamples(
             gpuHits: 0,
             hitGpuMs: [],
             liveGpuMs: [],
+            savedGpuMs: [],
         },
         windowId: state.windowId + 1,
     };
 }
 
+/** What a capture costs on top of a live frame. */
+function resolveCaptureCostMs({
+    captureGpuMs,
+    liveGpuMs,
+}: StaticOpaqueSceneCacheBenefitWindow) {
+    const liveMs = average(liveGpuMs);
+    if (captureGpuMs.length === 0) {
+        // The result of a capture in the last frames of a window comes too
+        // late. Assume the most: both passes draw as much as a live frame.
+        return 2 * liveMs;
+    }
+    // A capture never draws less than a live frame. It only looks cheaper when
+    // a moving camera has raised the clock of the GPU before it.
+    return Math.max(0, average(captureGpuMs) - liveMs);
+}
+
 function resolveNetGpuMs(window: StaticOpaqueSceneCacheBenefitWindow) {
     if (
-        window.liveGpuMs.length <
-            staticOpaqueSceneCacheBenefitMinimumGpuSamples ||
-        window.hitGpuMs.length <
-            staticOpaqueSceneCacheBenefitMinimumGpuSamples ||
-        (window.gpuCaptures > 0 && window.captureGpuMs.length === 0)
+        window.savedGpuMs.length <
+        staticOpaqueSceneCacheBenefitMinimumGpuSamples
     ) {
         return null;
     }
-    const liveMs = average(window.liveGpuMs);
-    const hitMs = average(window.hitGpuMs);
-    const captureMs =
-        window.gpuCaptures > 0 ? average(window.captureGpuMs) : liveMs;
     return (
-        window.gpuHits * (liveMs - hitMs) -
-        window.gpuCaptures * (captureMs - liveMs)
+        window.gpuHits * average(window.savedGpuMs) -
+        window.gpuCaptures * resolveCaptureCostMs(window)
     );
 }
 
@@ -312,9 +363,17 @@ export function recordStaticOpaqueSceneCacheBenefitFrame(
             state.window.workUnits +
             estimateStaticOpaqueSceneCacheFrameWorkSavings(frame),
     };
+    const framesSinceProbe = state.framesSinceProbe + 1;
     const next: StaticOpaqueSceneCacheBenefitState = {
         ...state,
-        hitsSinceProbe: frame.action === 'hit' ? state.hitsSinceProbe + 1 : 0,
+        framesSinceProbe:
+            frame.action === 'capture'
+                ? // The probe waits for hits of the new picture.
+                  Math.min(
+                      framesSinceProbe,
+                      getProbeInterval(state) - pairedSampleFrames,
+                  )
+                : framesSinceProbe,
         window,
     };
     const frames = window.hits + window.captures;
@@ -322,14 +381,14 @@ export function recordStaticOpaqueSceneCacheBenefitFrame(
         state.status === 'enabled'
             ? staticOpaqueSceneCacheBenefitEnabledWindowFrames
             : staticOpaqueSceneCacheBenefitWindowFrames;
-    if (
-        frames < requiredFrames &&
-        window.captures < staticOpaqueSceneCacheBenefitWindowCaptures
-    ) {
+    const netGpuMs = resolveNetGpuMs(window);
+    const captureLimitReached =
+        window.captures >= staticOpaqueSceneCacheBenefitWindowCaptures &&
+        (state.status === 'probing' || netGpuMs !== null);
+    if (frames < requiredFrames && !captureLimitReached) {
         return next;
     }
 
-    const netGpuMs = resolveNetGpuMs(window);
     const gpuFrames = Math.max(1, window.gpuCaptures + window.gpuHits);
     const minimumNetGpuMs =
         Math.max(
@@ -366,7 +425,7 @@ export function recordStaticOpaqueSceneCacheBenefitFrame(
                 staticOpaqueSceneCacheBenefitCooldownMs *
                     2 ** (consecutiveLosses - 1),
             ),
-        hitsSinceProbe: 0,
+        framesSinceProbe: 0,
         reason:
             netGpuMs !== null
                 ? 'gpu-cost'

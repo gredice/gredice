@@ -27,13 +27,16 @@ function createManualTimers() {
     };
 }
 
-function createTestWorld() {
+function createTestWorld({ observed = true } = {}) {
     const timers = createManualTimers();
     const published: AnimalDebugEntry[][] = [];
     const world = createFaunaWorld({
         publishDebugEntries: (entries) => published.push(entries),
         schedule: timers.schedule,
     });
+    if (observed) {
+        world.observeDebugEntries();
+    }
     return { published, timers, world };
 }
 
@@ -370,6 +373,36 @@ test('debug state publishes one batched snapshot per interval', () => {
     );
     assert.equal(published.length, 3, 'next interval publishes inline');
     assert.equal(timers.pendingCount(), 0);
+});
+
+test('debug state is published only while something observes it', () => {
+    const { published, timers, world } = createTestWorld({ observed: false });
+    world.reportDebug(debugEntry('cow:a', { updatedAt: 1 }));
+    world.reportDebug(debugEntry('cow:b', { updatedAt: 2 }));
+    world.removeActor('cow:b');
+    timers.runAll();
+    assert.equal(published.length, 0);
+    assert.deepEqual(
+        world.getDebugEntries().map((entry) => entry.id),
+        ['cow:a'],
+        'live reads do not depend on an observer',
+    );
+
+    const stopObserving = world.observeDebugEntries();
+    assert.deepEqual(
+        published.map((entries) => entries.map((entry) => entry.id)),
+        [['cow:a']],
+        'a new observer gets the current entries at once',
+    );
+
+    world.reportDebug(debugEntry('cow:c', { updatedAt: 2.1 }));
+    world.reportDebug(debugEntry('cow:d', { updatedAt: 2.2 }));
+    assert.equal(timers.pendingCount(), 1);
+    stopObserving();
+    assert.equal(timers.pendingCount(), 0, 'trailing work ends with it');
+    const publications = published.length;
+    world.reportDebug(debugEntry('cow:e', { updatedAt: 9 }));
+    assert.equal(published.length, publications);
 });
 
 test('timestamp-only debug reports do not publish', () => {

@@ -65,6 +65,7 @@ export function buildStaticCacheClearanceScenarioSets(profiles) {
                 comparisonPair: `static-cache-clearance-${profile.slug}-${mode}`,
                 comparisonRole: role,
                 staticSceneCacheBenchmark: true,
+                staticSceneCacheSettledStart: true,
                 screenshotWitness: true,
                 staticSceneCacheVisualDeterministic: true,
                 fixedTimeSeconds: 43_200,
@@ -82,6 +83,7 @@ export function buildStaticCacheClearanceScenarioSets(profiles) {
             '&staticSceneCacheOcclusionFixture=1',
         ),
         staticCacheDepth: true,
+        staticSceneCacheSettledStart: true,
         screenshotWitness: true,
         repeat: 1,
     }));
@@ -778,22 +780,33 @@ export function evaluateStaticCacheClearance({
             integratedSnow,
             true,
         );
+        // Only the high tier draws a dusting as thin as the sparse 0.75 cm. Its
+        // ground wears it in the material that wears the full cover, so the
+        // same pieces go on without a shell and only props keep shells.
+        const dustingDrawn = requested.expectedQualityTier === 'high';
         const sparseSnow =
             finiteSnowState(sparse) &&
             sparse?.weatherSurfaceSnowIntegrationTrackedCount > 0 &&
             sparse.weatherSurfaceSnowIntegrationReadyCount === 0 &&
-            sparse.weatherSurfaceIntegratedInstanceCount === 0 &&
-            sparse.weatherSurfaceIntegratedMaterialCount === 0 &&
-            sparse.weatherSurfacePluginVariantCount === 0 &&
-            sparse.weatherSurfaceAvoidedOverlaySubmissionCount === 0 &&
-            sparse.weatherSurfaceAvoidedOverlayTriangleCount === 0 &&
             sparse.weatherSurfaceSnowIntegrationTransitionCount >
                 integrated?.weatherSurfaceSnowIntegrationTransitionCount &&
-            (requested.expectedQualityTier === 'high'
-                ? sparse.weatherSurfaceFallbackOverlaySubmissionCount > 0 &&
-                  sparse.weatherSurfaceFallbackOverlayTriangleCount > 0
-                : sparse.weatherSurfaceFallbackOverlaySubmissionCount === 0 &&
-                  sparse.weatherSurfaceFallbackOverlayTriangleCount === 0);
+            [
+                'weatherSurfaceIntegratedInstanceCount',
+                'weatherSurfaceIntegratedMaterialCount',
+                'weatherSurfacePluginVariantCount',
+                'weatherSurfaceAvoidedOverlaySubmissionCount',
+                'weatherSurfaceAvoidedOverlayTriangleCount',
+            ].every((key) =>
+                dustingDrawn
+                    ? sparse[key] > 0 && sparse[key] === integrated?.[key]
+                    : sparse[key] === 0,
+            ) &&
+            [
+                'weatherSurfaceFallbackOverlaySubmissionCount',
+                'weatherSurfaceFallbackOverlayTriangleCount',
+            ].every((key) =>
+                dustingDrawn ? sparse[key] > 0 : sparse[key] === 0,
+            );
         add('cacheClearanceSnowSparsePolicy', sparseSnow, sparseSnow, true);
         const frost = layers.find((layer) => layer.request === 'clear-to-frost')
             ?.witness?.frostIntensity;
@@ -809,18 +822,23 @@ export function evaluateStaticCacheClearance({
         const clearedFrost = layers.at(-1)?.witness?.frostIntensity;
         add('cacheClearanceFrostCleared', clearedFrost, clearedFrost === 0, 0);
         for (const layer of layers) {
-            const terrainLive =
+            const terrainWearsWeather =
                 layer.request === 'snow-sparse-to-integrated' ||
+                (layer.request === 'snow-integrated-to-sparse' &&
+                    dustingDrawn) ||
                 layer.request === 'clear-to-rain' ||
                 (layer.request === 'clear-to-frost' && frostEnabled);
             const state = layer.witness?.staticOpaqueSceneCacheBaseTerrainLayer;
+            // Tops that wear the weather are live. The banks below them wear
+            // none, so an admitted cache keeps those: `mixed`.
+            const allowed = terrainWearsWeather
+                ? ['live', 'mixed']
+                : ['live', 'cached', 'mixed'];
             add(
                 `cacheClearanceTerrainLayer${layer.request}`,
                 state,
-                terrainLive
-                    ? state === 'live'
-                    : ['live', 'cached', 'mixed'].includes(state),
-                terrainLive ? 'live' : 'present terrain layer',
+                allowed.includes(state),
+                allowed.join(' or '),
             );
         }
     }

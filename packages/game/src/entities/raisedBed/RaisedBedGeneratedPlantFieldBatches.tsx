@@ -34,6 +34,7 @@ import { getPlantBillboardClump } from '../../generators/plant/lib/plantMidBillb
 import { resolvePlantGeometryDetail } from '../../generators/plant/lib/plantPartRendering';
 import { getApproximatePlantHeight } from '../../generators/plant/lib/plantRenderData';
 import { createPlantSpriteAtlas } from '../../generators/plant/lib/plantSpriteAtlas';
+import { usePlantShaderBackgroundPrewarm } from '../../generators/plant/PlantShaderPrewarm';
 import {
     getHighTargetMockGardenPlantInstanceCount,
     getHighTargetOperationVisualFixtureCounts,
@@ -1404,6 +1405,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
     }, [compiledBatches.clusterBatches]);
     const generatedPlantBatchCount =
         detailedBatches.length + clusterBatches.length;
+    usePlantShaderBackgroundPrewarm(
+        renderDetails && generatedPlantBatchCount > 0,
+    );
     const highTargetOperationVisuals =
         mockGardenProfile === 'high-target' &&
         resolveHighTargetOperationVisualsEnabled(

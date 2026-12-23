@@ -24,6 +24,7 @@ import {
     type SkyGradientColors,
     type SkyGradientWeather,
 } from './skyGradient';
+import { createSkyGradientUniforms } from './skyGradientUniforms';
 import {
     createSkyCameraProjectionSnapshot,
     createSkyViewBasis,
@@ -45,10 +46,7 @@ import {
     resolveWeatherSkyGrey,
 } from './weather/sky/skyGrey';
 import { resolveWeatherRoleTimeWeights } from './weather/weatherRoles';
-import {
-    createNativeSkyGradient,
-    createSkyGradientUniforms,
-} from './webgpu/nativeSkyGradient';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 const SKY_GRADIENT_TRANSITION_SECONDS = 0.6;
 const SKY_GRADIENT_TRANSITION_EPSILON = 0.001;
@@ -253,7 +251,7 @@ export function SkyGradientBackground({
     const material = useMemo(() => {
         const uniforms = createSkyGradientUniforms();
         return nativeRenderer
-            ? createNativeSkyGradient(uniforms)
+            ? nativeGarden().createNativeSkyGradient(uniforms)
             : new ShaderMaterial({
                   vertexShader: skyGradientVertex,
                   fragmentShader: skyGradientFragment,

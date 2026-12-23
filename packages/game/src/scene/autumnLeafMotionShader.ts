@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { createAutumnLeafGeometry } from './autumnLeafGeometry';
 import { createAutumnLeafMaterial } from './autumnLeafMaterial';
-import { createNativeAutumnLeafMotionMaterial } from './nativeAutumnLeafMotion';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 const leafMotionVertex = /* glsl */ `
 attribute vec4 leafSpawn;
@@ -86,7 +86,7 @@ export function createAutumnLeafMesh(capacity: number, webgpu = false) {
     const gustProgress: IUniform<number> = { value: 0 };
     // Keep the satin finish and existing up-bent shading for loose leaves.
     const material = webgpu
-        ? createNativeAutumnLeafMotionMaterial(
+        ? nativeGarden().createNativeAutumnLeafMotionMaterial(
               time,
               wind,
               windClass,

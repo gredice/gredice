@@ -7,17 +7,14 @@ import {
     Vector3,
     Vector4,
 } from 'three';
+import { nativeGarden } from '../../webgpu/nativeGarden';
 import {
     type BandCloudShape,
     bandCloudLobes,
     bandColumns,
     cloudBandRules,
 } from './cloudBand';
-
-import {
-    createNativeCloudBand,
-    type createNativeCloudBandData,
-} from './nativeCloudBand';
+import type { createNativeCloudBandData } from './nativeCloudBand';
 
 /**
  * The cloud band shader (GAME_ART.md "Weather > Clouds and overcast"): one
@@ -433,7 +430,7 @@ export function createCloudBandMaterial(
     };
     if (nativeData) {
         return {
-            material: createNativeCloudBand(
+            material: nativeGarden().createNativeCloudBand(
                 passUniforms,
                 nativeData,
                 clouds,

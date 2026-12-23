@@ -1100,10 +1100,7 @@ Weather (see [GAME_ART.md "Weather"](../GAME_ART.md#weather)):
   the ring draw (1 call, 32 triangles) instead of canvas pixels.
 - The prop `*.capture.tsx` probes (bird feeder, hedgehog shelter and about
   18 others) still expect a per-prop wet overlay in rain (`item.rain > 0`);
-  those overlays were retired on 2026-11-24. The profiler's high-target
-  `weatherSurface` expectations other than the rain overlay counts (rain
-  integrated instances and materials, snow and snow-onset overlays) are out
-  of date on this branch and need a production `profile:game` run.
+  those overlays were retired on 2026-11-24.
 - The day shade veil (`surfaceGradientShaderChunk.ts`) opens on the key and
   sky light alone. When the island's effective cover (cover × cover share) is
   about 0.45 to 0.7, lit sides still get too little direct light, every face

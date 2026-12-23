@@ -20,7 +20,6 @@ import {
     idleBreathingWave,
 } from '../../scene/idleBreathing';
 import {
-    sceneFrameRates,
     useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
@@ -547,7 +546,7 @@ export function Rabbit({
         primaryCasterCount: rabbitModel.primaryCasterCount,
         species: 'rabbit',
     });
-    useSceneTimeInvalidation('fauna:rabbits', true, sceneFrameRates.ambient);
+    useSceneTimeInvalidation('fauna:rabbits', true);
 
     const { x: homeX, y: homeY, z: homeZ } = home;
     useLayoutEffect(() => {

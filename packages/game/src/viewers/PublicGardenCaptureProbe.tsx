@@ -1,6 +1,6 @@
 'use client';
 
-import { useProgress } from '@react-three/drei';
+import { useProgress } from '@react-three/drei/legacy';
 import { type RootState, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { Box3, OrthographicCamera, Vector3 } from 'three';

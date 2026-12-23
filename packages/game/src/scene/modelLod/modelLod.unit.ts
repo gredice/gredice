@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    Bone,
     BoxGeometry,
     type BufferGeometry,
     Color,
@@ -10,7 +11,10 @@ import {
     type Object3D,
     OrthographicCamera,
     PerspectiveCamera,
+    Skeleton,
+    SkinnedMesh,
     SphereGeometry,
+    Uint8BufferAttribute,
     Vector3,
 } from 'three';
 import { createSnowOverlayGeometry } from '../../snow/createSnowOverlayGeometry';
@@ -18,10 +22,14 @@ import { CameraFrame } from '../../spatial/cameraFrame';
 import { createAutumnFoliageGeometry } from '../autumnFoliageGeometry';
 import { getAutumnPropWindGeometry } from '../autumnPropWind';
 import { createFoliagePreview } from '../foliagePreview';
-import { getModelLodGeometries } from '../modelLodGeometries';
+import {
+    getModelLodGeometries,
+    registerMergedModelLod,
+} from '../modelLodGeometries';
 import {
     deferBedFocusModelLod,
     getModelLodRadius,
+    inheritModelLodRadius,
     keepAuthoredModelDetail,
     keepConfiguredModelScale,
     modelDetailScaleFor,
@@ -305,6 +313,61 @@ test('a moving actor keeps its live mesh and material when a fade reverses or th
     assert.equal(mesh.children.length, 0);
     tracker.dispose();
     source.dispose();
+});
+
+test('a skin merged from rigid parts fades to another tier in its live pose', async () => {
+    const part = new SphereGeometry(0.5, 48, 24);
+    registerModelLodSource(new Mesh(part));
+    const source = part.clone();
+    const { count } = source.attributes.position;
+    source.setAttribute(
+        'skinIndex',
+        new Uint8BufferAttribute(new Uint8Array(count * 4), 4),
+    );
+    inheritModelLodRadius(source, part);
+    const material = new MeshBasicMaterial();
+    const skeleton = new Skeleton([new Bone()]);
+    const createSkin = () => {
+        const skin = new SkinnedMesh(source, material);
+        skin.bind(skeleton);
+        skin.position.z = -20;
+        return skin;
+    };
+    const world = new Group();
+    const tracker = trackModelLodGroup(world, () => {});
+    const camera = new PerspectiveCamera(60, 1, 0.1, 200);
+    camera.position.z = 3;
+    const frame = new CameraFrame().update(camera, viewport);
+    // A mesh that bends between bones keeps its authored detail.
+    const bending = createSkin();
+    world.add(bending);
+    tracker.update(frame, 0.13, 1);
+    assert.deepEqual(await getModelLodGeometries(source), [
+        source,
+        source,
+        source,
+    ]);
+
+    registerMergedModelLod(source, [part]);
+    const skin = createSkin();
+    world.add(skin);
+    tracker.update(frame, 0.13, 1);
+    const [, , far] = await getModelLodGeometries(source);
+    assert.notEqual(far, source);
+    assert.equal(tracker.update(frame, 0.01, 1), true);
+    const [incoming] = skin.children;
+    assert.ok(incoming instanceof SkinnedMesh);
+    assert.equal(incoming.geometry, far);
+    assert.equal(incoming.skeleton, skeleton);
+    tracker.update(frame, 0.2, 1);
+    assert.equal(skin.geometry, far);
+    assert.equal(skin.material, material);
+    assert.equal(skin.children.length, 0);
+    assert.equal(bending.geometry, source);
+    tracker.dispose();
+    assert.equal(skin.geometry, source);
+    source.dispose();
+    part.dispose();
 });
 
 test('foliage casts once during each fade and refreshes the map only on a committed tier change', async () => {

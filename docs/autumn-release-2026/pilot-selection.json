@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "731c73dcc378a1f1f7ebebea462334c41892e7d9f6aba41d3e6cd9ccfba98521"
+      "sha256": "5a824158b36f6aea360e8ed52b6549da22681d489538e42a188288cd89ed75b9"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -350,7 +350,7 @@
     },
     {
       "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-      "sha256": "0edccdf625ca3e4a6f3f5782672a6a43add908e78180418562ee086d8f9d912c"
+      "sha256": "ed43fa32029e0d4507bf8beba5b010919820f49d7ad2d1a2b340b2c94be60268"
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
@@ -410,7 +410,7 @@
     },
     {
       "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
-      "sha256": "8c9c16fa35eb9d0afa61d53abecef9b92bc641eb6d07ec1aa3f190760bba0d1b"
+      "sha256": "45fd9b568ba9a5d8a016a134feafb8aaaed586aedc6abba683c8120e3dc8c164"
     },
     {
       "path": "packages/game/src/entities/LeafRake.tsx",
@@ -482,7 +482,7 @@
     },
     {
       "path": "packages/game/src/scene/Environment.tsx",
-      "sha256": "1f3304eec07e29266970f58fd42302c0eec79a4f5664ef56a5cc987fdfdafc64"
+      "sha256": "ba966e4c42b33f3d9fe6c25490c0517949fdecfc4f259cd7c274c2aed296ea32"
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",
@@ -502,7 +502,7 @@
     },
     {
       "path": "packages/game/src/scene/Scene.tsx",
-      "sha256": "6f6dc01ee6f0652d3d6949391b7fb0918de53774c69dc2fc9c7f02ee041a4224"
+      "sha256": "216b20a2f97dbb6221597f7fec621cfe86799c391d18b204b45285d79e9f75e6"
     },
     {
       "path": "packages/game/src/scene/SceneFrameProvider.tsx",
@@ -518,7 +518,7 @@
     },
     {
       "path": "packages/game/src/snow/SnowOverlay.tsx",
-      "sha256": "a6ab6991ce6ea526e7d7f178b19b6380147c97e7153c2d80de2c987fa8ea1c97"
+      "sha256": "ee0d0b71514acc0aa543efced4c7185ec1d128699c13f6ea5937d16fd86b98ac"
     },
     {
       "path": "packages/game/src/snow/snowPresets.ts",
@@ -694,11 +694,11 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-      "sha256": "3f4a7d003be0c7fc511058df94a8ac6e853c56125bd42ac9678f163b7faffbae"
+      "sha256": "3193d98fcd698f5569a32653632ab1c0b4274ac089406e9fc29e58b3b6799f50"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
-      "sha256": "553859588b68e89dcf2740f6f65f4f586486adbb38dec3e8f042a67ae1cba2f7"
+      "sha256": "2a5df3358c43d361ab2ee504dce69eb0b9271d4e0772be2f8a92359636372f60"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",
@@ -714,11 +714,11 @@
     },
     {
       "path": "packages/game/src/scene/cloudShadowAttenuation.ts",
-      "sha256": "98f0c34092a99087b70a01d62c76b08ef80b8da4d4546e151ed482906aa169b0"
+      "sha256": "61b724c1577df99e16d39adaea47cee512a813c6ea7560425c9092ef87cc150c"
     },
     {
       "path": "packages/game/src/scene/autumnPropWind.ts",
-      "sha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71"
+      "sha256": "f3334dc1b1b7f0921eed08382474b4b9e16092d081db54ab1d2214549ebb37a9"
     },
     {
       "path": "packages/game/src/FoliageDetails.tsx",

@@ -1,6 +1,6 @@
 'use client';
 
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type HTMLAttributes, useEffect, useRef } from 'react';

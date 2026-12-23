@@ -14,6 +14,7 @@ import {
     createBlockOptionsTouch,
     installBlockOptionsBackend,
     readBlockOptionsProbe,
+    readTargetFramesPerSecond,
     waitForBlockOptionsFixture,
 } from './blockOptionsTestSupport';
 import { expect as baseExpect, test } from './webglComponentTest';
@@ -384,7 +385,7 @@ test('#23 a non-instanced block clamps the corner at 5 × 5 and shows the cap', 
     const errors = collectPageErrors(page);
     const backend = await installBlockOptionsBackend(page);
     await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
-    await mount(<BlockOptionsFixture />);
+    await mount(<BlockOptionsFixture profileStats />);
     await waitForBlockOptionsFixture(page, { blockId: beachBall });
 
     const handle = await startExpand(page, beachBall);
@@ -409,6 +410,8 @@ test('#23 a non-instanced block clamps the corner at 5 × 5 and shows the cap', 
     );
     await expect(capHint).toHaveText('Najviše 5 × 5 polja odjednom.');
     await expect(handle).toHaveAttribute('data-block-expand-cap', 'true');
+    // The copies follow the knob as smoothly as the camera moves.
+    await expect.poll(() => readTargetFramesPerSecond(page)).toBe(60);
     await captureBlockOptionsReview(page, {
         path: test.info().outputPath('expand-beach-ball-cap-drag.png'),
     });
@@ -419,6 +422,9 @@ test('#23 a non-instanced block clamps the corner at 5 × 5 and shows the cap', 
     await page.mouse.up();
     await expect.poll(() => readCorner(page)).toEqual({ x: 3, z: 0 });
     await expect(capHint).toHaveCount(0);
+    await expect
+        .poll(() => readTargetFramesPerSecond(page))
+        .toBeLessThanOrEqual(30);
 
     // A 5 × 5 is the most: the snowman and the garden box are skipped.
     await setCorner(page, { x: 9, z: 9 });

@@ -23,7 +23,7 @@ import {
     useSceneTimeUniform,
 } from '../../SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from '../../sceneRenderer';
-import { getNativeCloudShadowUniforms } from '../../webgpu/nativeCloudShadow';
+import { nativeGarden } from '../../webgpu/nativeGarden';
 import {
     isWeatherLayerHidden,
     useWeatherFrame,
@@ -56,7 +56,7 @@ function reportShadowCount(count: number) {
 
 function getCloudShadowUniforms(renderer: SceneRenderer) {
     return isWebGpuRenderer(renderer)
-        ? getNativeCloudShadowUniforms(renderer)
+        ? nativeGarden().getNativeCloudShadowUniforms(renderer)
         : getCloudShadowAttenuationMaterialUniforms();
 }
 

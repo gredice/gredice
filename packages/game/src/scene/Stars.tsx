@@ -27,7 +27,7 @@ import {
 } from './SceneTime';
 import { isWebGpuRenderer } from './sceneRenderer';
 import { mulberry32 } from './weather/sky/cloudBand';
-import { createNativeStars } from './webgpu/nativeCelestialMaterials';
+import { nativeGarden } from './webgpu/nativeGarden';
 
 const STAR_VISIBILITY = {
     min: 0,
@@ -339,7 +339,7 @@ export function Stars({ visibility = 1 }: StarsProps) {
         return geometry;
     }, [native, gardenAvatarView, starField]);
     const nativeMaterial = useMemo(
-        () => (native ? createNativeStars(starUniforms) : null),
+        () => (native ? nativeGarden().createNativeStars(starUniforms) : null),
         [native, starUniforms],
     );
     useEffect(() => () => nativeGeometry?.dispose(), [nativeGeometry]);

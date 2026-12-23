@@ -28,6 +28,7 @@ import {
 import { ActorGroundingShadowProvider } from '../entities/animals/ActorGroundingShadows';
 import { FaunaRuntimeProvider } from '../entities/animals/FaunaRuntimeProvider';
 import { BlockFaceNeighborsProvider } from '../entities/GreedyBlockMesh';
+import { createGrassPatchFieldPainter } from '../entities/helpers/grassPatchFields';
 import {
     HoverOutlineEffect,
     HoverOutlineProvider,
@@ -60,6 +61,7 @@ import {
 import { GardenPacketMaterialRoot } from './gardenPacketMaterialLifetime';
 import { ModelLodProvider } from './modelLod/ModelLodProvider';
 import { subscribeToRendererContextLoss } from './RendererContextLossReporter';
+import { RendererProgramRetention } from './rendererPrograms';
 import { createRendererStatsPublisher } from './rendererStats';
 import { useSceneFrame } from './SceneFrameProvider';
 import {
@@ -74,8 +76,7 @@ import { getSceneRootRuntime } from './sceneRootRuntime';
 import { installSkyRimShaderChunk } from './skyRimShaderChunk';
 import { WeatherSurfaceUniformProvider } from './WeatherSurfaceUniformProvider';
 import { NativeWebGpuSceneAudit } from './webgpu/NativeWebGpuSceneAudit';
-import { configureNativeGardenLighting } from './webgpu/nativeGardenLighting';
-import { configureNativeGardenToneMapping } from './webgpu/nativeGardenToneMapping';
+import { loadNativeGarden } from './webgpu/nativeGarden';
 
 // Shared shader chunks must change before any garden material compiles.
 installSkyRimShaderChunk();
@@ -320,6 +321,31 @@ function SceneWireframeMode({ enabled }: { enabled: boolean }) {
     return null;
 }
 
+/** Draws the lawn's pattern once, instead of for every pixel of each frame. */
+function GrassPatchFields() {
+    const gl = useThree((state) => state.gl);
+    const painterRef = useRef<ReturnType<
+        typeof createGrassPatchFieldPainter
+    > | null>(null);
+
+    useLayoutEffect(() => {
+        const painter = createGrassPatchFieldPainter(gl);
+        painterRef.current = painter;
+        const canvas = gl.domElement;
+        // The texture dies with its context. Later frames draw it again.
+        canvas.addEventListener('webglcontextlost', painter.reset);
+        return () => {
+            canvas.removeEventListener('webglcontextlost', painter.reset);
+            painterRef.current = null;
+            painter.reset();
+        };
+    }, [gl]);
+
+    useSceneFrame(() => painterRef.current?.update());
+
+    return null;
+}
+
 function DeferredContextLoss() {
     const gl = useThree((state) => state.gl);
 
@@ -499,7 +525,9 @@ export function Scene({
             runtimeFrameLoop={runtimeFrameLoop}
             suspendWhenOffscreen={suspendWhenOffscreen}
         >
+            <RendererProgramRetention />
             <GardenPacketMaterialRoot />
+            {nativeWebGpu ? null : <GrassPatchFields />}
             <GardenLightProvider qualityTier={qualityProfile.tier}>
                 <AdaptiveHighQualityController
                     effectiveDprCeiling={qualityProfile.dpr}
@@ -613,9 +641,21 @@ export function Scene({
                             onDeviceLost.call(renderer, info);
                             setWebGpuStatus('failed');
                         };
-                        configureNativeGardenToneMapping(renderer);
-                        configureNativeGardenLighting(renderer, scene);
-                        setWebGpuStatus('ready');
+                        loadNativeGarden()
+                            .then((native) => {
+                                native.configureNativeGardenToneMapping(
+                                    renderer,
+                                );
+                                native.configureNativeGardenLighting(
+                                    renderer,
+                                    scene,
+                                );
+                                // The device may be gone by now.
+                                setWebGpuStatus((status) =>
+                                    status === 'failed' ? status : 'ready',
+                                );
+                            })
+                            .catch(() => setWebGpuStatus('failed'));
                     }}
                     renderer={{
                         alpha: rendererOptions?.alpha,

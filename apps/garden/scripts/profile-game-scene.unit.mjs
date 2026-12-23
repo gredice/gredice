@@ -11,10 +11,23 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tsImport } from 'tsx/esm/api';
+import { isBeeWeatherSuitable } from '../../../packages/game/src/entities/bees/beeBehavior.ts';
+import {
+    butterflyPopulationLimits,
+    isButterflyWeatherSuitable,
+} from '../../../packages/game/src/entities/butterflies/butterflyBehavior.ts';
+import { ladybugGardenPopulationCap } from '../../../packages/game/src/entities/ladybugs/ladybugBehavior.ts';
+import { squirrelPopulationCaps } from '../../../packages/game/src/entities/squirrels/squirrelSpawning.ts';
 import {
     bindRuntimeFrameLoopProfileTelemetry,
     createRuntimeFrameLoopProfileTelemetry,
 } from '../../../packages/game/src/scene/gameProfileMetadata.ts';
+import {
+    gameProfileClearWeather,
+    gameProfileCloudyWeather,
+    gameProfileSnowSparseWeather,
+} from '../app/debug/profile/game/profileWeather.ts';
 import { assertSafeGameProfileOutputDirectory } from './game-profile-output.mjs';
 import {
     assertAutumnLaunchVisibleGeometry,
@@ -59,6 +72,7 @@ import {
     fullRuntimeFrameLoopCounterFields,
     gameCameraSnapshotMaximumDelta,
     getScenarioRequest,
+    getScenarioStartPath,
     installBrowserMetrics,
     installGardenSwitchContextTracker,
     installLifecycleMilestoneTracker,
@@ -90,17 +104,26 @@ import {
     resolveChromiumGraphicsArgs,
     resolveChromiumGraphicsBackend,
     resolveLifecycleRendererStatsCaptureMode,
+    resolveRuntimeOwnerMotionRestMs,
     resolveScenarios,
+    runScenarioMotion,
+    selectDisplayClock,
     shouldFailProfileRun,
     shouldObserveRuntimeFrameLoopDuringRaf,
     shouldReadRuntimeOwnerLeaseRafSnapshot,
+    startSettledStaticSceneCache,
     summarizeBedFocus,
+    summarizeDisplayClock,
+    summarizeRuntimeOwnerDelivery,
     waitForGardenSwitchFixture,
     writeReports,
 } from './profile-game-scene.mjs';
 import { allowMissingStaticCacheShadowPopulation } from './static-cache-clearance.mjs';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/** For game code whose own imports have no extension, which Node refuses. */
+const loadGameModule = (path) =>
+    tsImport(`../../../packages/game/src/${path}.ts`, import.meta.url);
 
 test('fixture readiness binds the requested resolved tier and preserves the canonical High default', async () => {
     const saved = ['document', '__grediceGameProfile'].map((key) => [
@@ -1106,6 +1129,64 @@ test('bounded camera motion cycles are closed and alternate their leading direct
     }
 });
 
+test('the pan, zoom and rotate motion keeps coming back to where it started', async () => {
+    // The game's camera: a pan moves across the current view, Q and W turn the
+    // view a quarter, and the wheel zooms around the cursor.
+    const canvas = { height: 720, width: 1280, x: 0, y: 0 };
+    const camera = { quarterTurns: 0, x: 0, z: 0, zoom: 100 };
+    const cursor = { x: 0, y: 0 };
+    const steps = [];
+    const moveAcrossView = (right, down) => {
+        const angle = (camera.quarterTurns * Math.PI) / 2;
+        camera.x += right * Math.cos(angle) - down * Math.sin(angle);
+        camera.z += right * Math.sin(angle) + down * Math.cos(angle);
+    };
+    const page = {
+        keyboard: {
+            down: async (key) =>
+                moveAcrossView(key === 'ArrowLeft' ? -1.4 : 1.4, 0),
+            press: async (key) => {
+                camera.quarterTurns += key === 'KeyQ' ? 1 : -1;
+                steps.push({
+                    awayFromStart: Math.hypot(camera.x, camera.z),
+                    zoom: camera.zoom,
+                });
+            },
+            up: async () => {},
+        },
+        locator: () => ({
+            first: () => ({ boundingBox: async () => canvas }),
+        }),
+        mouse: {
+            move: async (x, y) => {
+                cursor.x = x;
+                cursor.y = y;
+            },
+            wheel: async (_deltaX, deltaY) => {
+                const previousZoom = camera.zoom;
+                camera.zoom *= Math.exp(-deltaY * 0.001);
+                const scale = 1 / previousZoom - 1 / camera.zoom;
+                moveAcrossView(
+                    (cursor.x - canvas.width / 2) * scale,
+                    (cursor.y - canvas.height / 2) * scale,
+                );
+            },
+        },
+    };
+
+    await runScenarioMotion(page, { motion: 'pan-zoom-rotate' }, 1_400);
+
+    assert.ok(steps.length >= 4, `${steps.length} steps`);
+    assert.ok(steps[0].awayFromStart > 1);
+    assert.ok(steps[0].zoom > 140);
+    assert.ok(steps[3].awayFromStart < 0.001);
+    assert.ok(Math.abs(steps[3].zoom - 100) < 0.001);
+    for (const { awayFromStart, zoom } of steps) {
+        assert.ok(awayFromStart < 2, `${awayFromStart} units from the start`);
+        assert.ok(zoom < 153, `zoom ${zoom}`);
+    }
+});
+
 test('camera snapshot endpoint drift fails closed for invalid snapshots', () => {
     const start = {
         position: [-10, 10, -10],
@@ -1359,6 +1440,12 @@ test('static scene-cache High scenarios use deterministic five-run ABBA pairs', 
         scenarios.map((scenario) => scenario.comparisonRole),
         ['legacy', 'cache', 'legacy', 'cache', undefined],
     );
+    // With the external timer installed the cache would reject itself.
+    for (const scenario of scenarios) {
+        assert.equal(scenario.cacheGpuMetrics, true);
+        assert.equal(scenario.externalGpuTimer, false);
+        assert.equal(scenario.staticSceneCacheSettledStart, true);
+    }
     for (const scenario of scenarios.slice(0, 4)) {
         const request = getScenarioRequest(scenario.path);
         assert.equal(scenario.budget, 'gameHighTarget');
@@ -1444,6 +1531,56 @@ test('static scene-cache High scenarios use deterministic five-run ABBA pairs', 
             'fixture:1',
         ],
     );
+});
+
+test('a settled start loads the garden without cache and depth fixture, then switches both on', async () => {
+    const [legacy, cached, , , fixture] = resolveScenarios(
+        'high-target-static-scene-cache',
+    );
+    for (const scenario of [legacy, cached, fixture]) {
+        assert.deepEqual(
+            getScenarioRequest(getScenarioStartPath(scenario)),
+            getScenarioRequest(legacy.path),
+        );
+    }
+    assert.equal(
+        getScenarioStartPath({
+            ...fixture,
+            staticSceneCacheSettledStart: undefined,
+        }),
+        fixture.path,
+    );
+
+    const probing = {
+        staticOpaqueSceneCacheEnabled: true,
+        staticOpaqueSceneCacheBenefitStatus: 'probing',
+    };
+    const rejected = {
+        ...probing,
+        staticOpaqueSceneCacheBenefitReason: 'gpu-cost',
+        staticOpaqueSceneCacheBenefitStatus: 'disabled',
+    };
+    const start = async (scenario, witnesses) => {
+        const paths = [];
+        await startSettledStaticSceneCache(
+            {
+                evaluate: async (_, path) =>
+                    path === undefined ? witnesses.shift() : paths.push(path),
+            },
+            scenario,
+            0,
+        );
+        return paths;
+    };
+    // The status of the uncached garden before the switch is no decision.
+    const witnesses = [
+        { ...rejected, staticOpaqueSceneCacheEnabled: false },
+        probing,
+        rejected,
+    ];
+    assert.deepEqual(await start(fixture, witnesses), [fixture.path]);
+    assert.equal(witnesses.length, 0);
+    assert.deepEqual(await start(legacy, []), []);
 });
 
 test('snow-onset High scenarios provide deterministic visual legacy and integrated cases', () => {
@@ -2780,6 +2917,7 @@ test('browser metrics retain live and lifetime WebGL resource counts', () => {
         '__gameProfileLongTasks',
         '__gameProfileMetrics',
         '__gameProfileReadLongTasks',
+        '__gameProfileReadPrograms',
         '__gameProfileRequestNativeAnimationFrame',
     ];
     const descriptors = new Map(
@@ -2818,6 +2956,10 @@ test('browser metrics retain live and lifetime WebGL resource counts', () => {
             deleteTexture() {
                 return undefined;
             }
+
+            attachShader() {}
+
+            shaderSource() {}
         };
     const ProfileWebGLContext = createContextClass();
     const ProfileWebGL2Context = createContextClass();
@@ -2833,7 +2975,10 @@ test('browser metrics retain live and lifetime WebGL resource counts', () => {
             Reflect.deleteProperty(globalThis, key);
         }
 
-        installBrowserMetrics({ externalGpuTimer: false });
+        installBrowserMetrics({
+            externalGpuTimer: false,
+            rendererProgramCensus: true,
+        });
         const gl = new ProfileWebGLContext();
         const gl2 = new ProfileWebGL2Context();
         const firstProgram = gl.createProgram();
@@ -2856,9 +3001,41 @@ test('browser metrics retain live and lifetime WebGL resource counts', () => {
         assert.equal(globalThis.__gameProfileMetrics.rendererShadersPeak, 2);
         assert.equal(globalThis.__gameProfileMetrics.rendererTextures, 0);
         assert.equal(globalThis.__gameProfileMetrics.rendererTexturesPeak, 2);
+
+        // A program is known by its sources, whichever material named it.
+        const attachShaders = (program, name, code) => {
+            for (const stage of ['vertex', 'fragment']) {
+                const shader = {};
+                gl2.shaderSource(
+                    shader,
+                    `#define SHADER_TYPE MeshBasicMaterial\n#define SHADER_NAME ${name}\n${stage} ${code}`,
+                );
+                gl2.attachShader(program, shader);
+            }
+        };
+        attachShaders(secondProgram, 'Material.Leaves', 'plain');
+        const others = [
+            ['', 'plain'],
+            ['Material.Leaves', 'USE_FOG'],
+        ].map(([name, code]) => {
+            const program = gl2.createProgram();
+            attachShaders(program, name, code);
+            return program;
+        });
+        const [leaves, unnamed, foggyLeaves] =
+            globalThis.__gameProfileReadPrograms();
+        assert.equal(leaves.name, 'Material.Leaves');
+        assert.equal(unnamed.name, 'MeshBasicMaterial');
+        assert.equal(unnamed.id, leaves.id);
+        assert.notEqual(foggyLeaves.id, leaves.id);
+        for (const program of others) {
+            gl2.deleteProgram(program);
+        }
+        assert.deepEqual(globalThis.__gameProfileReadPrograms(), [leaves]);
+
         gl2.deleteProgram(secondProgram);
         assert.equal(globalThis.__gameProfileMetrics.rendererShaders, 0);
-        assert.equal(globalThis.__gameProfileMetrics.rendererShadersPeak, 2);
+        assert.equal(globalThis.__gameProfileMetrics.rendererShadersPeak, 3);
     } finally {
         for (const key of keys) {
             const descriptor = descriptors.get(key);
@@ -2916,6 +3093,90 @@ test('render budgets gate calls and triangles per rendered frame', () => {
         pass: true,
         skipped: true,
     });
+});
+
+test('the frame interval budget is judged against the display clock of an empty page', () => {
+    const ticksOf = (intervals) => {
+        const ticks = [1_000];
+        for (const interval of intervals) {
+            ticks.push(ticks.at(-1) + interval);
+        }
+        return ticks;
+    };
+    const repeat = (pattern, count) =>
+        Array.from({ length: count }, () => pattern).flat();
+    // Recorded on an empty page in headless Chromium 151 on macOS.
+    const uneven = repeat(
+        [26.1, 16.7, 11.2, 14.7, 14.1, 10.1, 12.6, 8.6, 9.4, 10.2],
+        24,
+    );
+    const calmSpell = repeat(
+        [17.2, 17, 16.6, 16.4, 15.9, 15.7, 15.4, 15.1],
+        23,
+    );
+    // The same gaps in one tick of 25, so that its p95 does not show them.
+    const fewGaps = repeat([26.1, 18, ...Array(23).fill(10.4)], 10);
+    const steady = repeat([16.6, 16.7, 16.7, 16.8], 45);
+    // A scene that needs 30 ms for every eighth frame skips display ticks.
+    const late = (intervals) =>
+        intervals.flatMap((interval, index) =>
+            index % 8 === 0 ? [interval + 16.7] : [interval],
+        );
+    const budget = { longTaskCount: 0, maxFrameMs: 100, p95FrameMs: 16.7 };
+    const evaluate = (scene, ...readings) =>
+        evaluateBudget(
+            {
+                longTaskCount: 0,
+                maxFrameMs: 50,
+                p95FrameMs: summarizeDisplayClock(ticksOf(scene)).p95FrameMs,
+            },
+            budget,
+            null,
+            selectDisplayClock(
+                readings.map((reading) =>
+                    summarizeDisplayClock(ticksOf(reading)),
+                ),
+            ),
+        );
+
+    assert.equal(summarizeDisplayClock(ticksOf(uneven)).p95FrameMs, 26.1);
+    assert.equal(evaluate(uneven, uneven, uneven).pass, true);
+    assert.equal(evaluate(steady, steady, steady).pass, true);
+    assert.equal(evaluate(late(uneven), uneven, uneven).pass, false);
+    assert.equal(evaluate(late(steady), steady, steady).pass, false);
+    // One of the two readings may fall into a calm spell.
+    for (const readings of [
+        [calmSpell, uneven],
+        [uneven, calmSpell],
+    ]) {
+        assert.equal(evaluate(uneven, ...readings).pass, true);
+        assert.equal(evaluate(late(uneven), ...readings).pass, false);
+    }
+    assert.equal(evaluate(late(calmSpell), calmSpell, calmSpell).pass, false);
+    assert.equal(summarizeDisplayClock(ticksOf(fewGaps)).p95FrameMs, 18);
+    for (const readings of [
+        [fewGaps, fewGaps],
+        [fewGaps, calmSpell],
+        [calmSpell, fewGaps],
+    ]) {
+        assert.equal(evaluate(uneven, ...readings).pass, true);
+        assert.equal(evaluate(late(uneven), ...readings).pass, false);
+    }
+    // The gaps differ a little from one reading to the next.
+    const gapsOf = (gapMs) =>
+        uneven.map((interval) => (interval === 26.1 ? gapMs : interval));
+    assert.equal(evaluate(gapsOf(27.2), gapsOf(26.2), calmSpell).pass, true);
+    // An uneven scene on a steady display is the scene's own fault.
+    assert.equal(evaluate(uneven, steady, steady).pass, false);
+    // Without a reading of the display the budget stands as written.
+    assert.equal(evaluate(uneven).pass, false);
+    assert.equal(
+        evaluate(uneven).checks.find((check) => check.name === 'p95FrameMs')
+            .limit,
+        16.7,
+    );
+    assert.equal(summarizeDisplayClock([1_000]), null);
+    assert.equal(selectDisplayClock([null, null]), null);
 });
 
 test('render budgets gate retained heap and keep window heap diagnostic', () => {
@@ -4036,7 +4297,7 @@ test('high target acceptance proves the intended workload rendered', () => {
         },
         runtime: {
             actorGroundingShadowBatchCount: 1,
-            actorGroundingShadowCount: 4,
+            actorGroundingShadowCount: 10,
             actorGroundingShadowDroppedCount: 0,
             actorGroundingShadowPrimaryCasterCount: 0,
             actorGroundingShadowVisibleCount: 4,
@@ -4165,6 +4426,85 @@ test('high target acceptance proves the intended workload rendered', () => {
         )?.actual,
         0,
     );
+});
+
+test('High acceptance counts the resident animals and the insects each weather lets out', async () => {
+    const accepts = (mode, species) =>
+        evaluateHighTargetAcceptance({
+            apiErrors: [],
+            pageErrors: [],
+            requested: { gardenProfile: 'high-target', mode, quality: 'high' },
+            runtime: {
+                actorGroundingShadowCount: Object.values(species).reduce(
+                    (total, count) => total + count,
+                    0,
+                ),
+                actorGroundingShadowSpeciesCounts: species,
+            },
+            sample: {},
+        })
+            .checks.filter(
+                (check) =>
+                    check.name === 'highTargetActorGroundingShadowCount' ||
+                    check.name === 'highTargetButterflies',
+            )
+            .every((check) => check.pass);
+    const { createMockGarden } = await loadGameModule('hooks/useCurrentGarden');
+    const blocks = createMockGarden('summer', 'high-target').stacks.flatMap(
+        (stack) => stack.blocks,
+    );
+    const countBlocks = (name) =>
+        blocks.filter((block) => block.name === name).length;
+    const residents = {
+        bird: countBlocks('BirdHouse'),
+        cat: countBlocks('CatPillow'),
+        dog: countBlocks('DogHouse'),
+        ladybug: ladybugGardenPopulationCap,
+        squirrel: squirrelPopulationCaps.perGarden,
+    };
+
+    // The game's own weather rules decide which insects each mode adds.
+    for (const [mode, weather] of [
+        ['details', gameProfileClearWeather],
+        ['cloudy', gameProfileCloudyWeather],
+        ['snow-onset', gameProfileSnowSparseWeather],
+    ]) {
+        const species = {
+            ...residents,
+            ...(isBeeWeatherSuitable(weather) ? { bee: 1 } : {}),
+            ...(isButterflyWeatherSuitable(weather) ? { butterfly: 2 } : {}),
+        };
+        assert.equal(accepts(mode, species), true, mode);
+        for (const [name, count] of Object.entries(species)) {
+            assert.equal(
+                accepts(mode, { ...species, [name]: count - 1 }),
+                false,
+                `${mode} without one ${name}`,
+            );
+            // A habitat gets its second butterfly later in the run.
+            assert.equal(
+                accepts(mode, { ...species, [name]: count + 1 }),
+                name === 'butterfly',
+                `${mode} with one more ${name}`,
+            );
+        }
+        const allButterflies = 2 * butterflyPopulationLimits.habitat;
+        for (const [butterfly, accepted] of [
+            [allButterflies, species.butterfly === 2],
+            [allButterflies + 1, false],
+        ]) {
+            assert.equal(
+                accepts(mode, { ...species, butterfly }),
+                accepted,
+                `${mode} with ${butterfly} butterflies`,
+            );
+        }
+    }
+    for (const mode of ['rain', 'snow', 'windy']) {
+        assert.equal(accepts(mode, residents), true, mode);
+        assert.equal(accepts(mode, { ...residents, bee: 1 }), false, mode);
+        assert.equal(accepts(mode, { ...residents, butterfly: 2 }), false);
+    }
 });
 
 test('cross-tier acceptance verifies resolved quality and capped backing buffer', () => {
@@ -8540,6 +8880,9 @@ function createPassingRuntimeOwnersAcceptanceInput({
                         durationMs: 4_000,
                         expectedFrameBudget: 120,
                         framesPerSecond: 30,
+                        pacedDurationMs: 4_000,
+                        pacedFrames: 120,
+                        pacedTicks: 240,
                     },
                     60: {
                         actualRenderedFrames: 60,
@@ -8547,6 +8890,9 @@ function createPassingRuntimeOwnersAcceptanceInput({
                         durationMs: 1_000,
                         expectedFrameBudget: 60,
                         framesPerSecond: 60,
+                        pacedDurationMs: 1_000,
+                        pacedFrames: 60,
+                        pacedTicks: 60,
                     },
                 },
                 endpointObserved: true,
@@ -8650,6 +8996,7 @@ test('runtime-owner acceptance gates delivered 30 and 60 FPS cadence', () => {
             input.sample.runtimeOwnerLeaseEvidence
                 .deliveryByTargetFramesPerSecond[rate];
         delivery.actualRenderedFrames = actualRenderedFrames;
+        delivery.pacedFrames = actualRenderedFrames;
         delivery.deliveryRatio =
             actualRenderedFrames / delivery.expectedFrameBudget;
         const attributedRenderedFrames = Object.values(
@@ -8695,6 +9042,8 @@ test('runtime-owner acceptance gates delivered 30 and 60 FPS cadence', () => {
             deliveryRatio: null,
             durationMs: 0,
             expectedFrameBudget: 0,
+            pacedDurationMs: 0,
+            pacedFrames: 0,
         },
     );
     missingSixtyFpsExposure.sample.renderedFrames = 120;
@@ -8741,6 +9090,167 @@ test('runtime-owner acceptance gates delivered 30 and 60 FPS cadence', () => {
         ).pass,
         false,
     );
+});
+
+/**
+ * Five seconds as the page records them, on a 60 Hz display unless told
+ * otherwise: two held pans at 60 FPS and a wheel tick, over and over, then a
+ * rest.
+ */
+function createRuntimeOwnerDeliveryObservations({
+    drawnFramesPerSecond = (owedFramesPerSecond) => owedFramesPerSecond,
+    restReasons = [],
+    tickMs = [1_000 / 60],
+} = {}) {
+    const restMs = resolveRuntimeOwnerMotionRestMs(5_000);
+    const observations = [
+        {
+            observedAt: 0,
+            renderedFrames: 0,
+            requestReasons: [],
+            targetFramesPerSecond: 30,
+        },
+    ];
+    let nextFrameAt = 0;
+    let observedAt = 0;
+    let previousRate = null;
+    let renderedFrames = 0;
+    for (let tick = 0; observedAt < 4_999; tick += 1) {
+        observedAt += tickMs[tick % tickMs.length];
+        const cycleMs = observedAt % 220;
+        const moving = observedAt < 5_000 - restMs;
+        const targetFramesPerSecond = moving && cycleMs < 160 ? 60 : 30;
+        const wheel = moving && cycleMs >= 160 && cycleMs < 200;
+        const requestReasons = moving
+            ? wheel
+                ? ['camera-change']
+                : []
+            : restReasons;
+        observations.push({
+            observedAt,
+            renderedFrames,
+            requestReasons,
+            targetFramesPerSecond,
+        });
+        const rate = drawnFramesPerSecond(
+            requestReasons.length > 0 ? 60 : targetFramesPerSecond,
+        );
+        // Like the scheduler, a change of rate draws at once.
+        if (rate !== previousRate) {
+            nextFrameAt = observedAt;
+            previousRate = rate;
+        }
+        if (observedAt + 0.5 >= nextFrameAt) {
+            renderedFrames += 1;
+            nextFrameAt += 1_000 / rate;
+        }
+    }
+    return observations;
+}
+
+test('runtime-owner delivery is measured at the rate the scheduler owes', () => {
+    const evaluate = (observations, pageWorkMs) => {
+        const input = createPassingRuntimeOwnersAcceptanceInput();
+        const summary = summarizeRuntimeOwnerDelivery(observations, pageWorkMs);
+        const renderedFrames = observations.at(-1).renderedFrames;
+        Object.assign(input.sample.runtimeOwnerLeaseEvidence, summary);
+        input.sample.renderedFrames = renderedFrames;
+        input.sample.runtimeFrameLoopCounterDeltas.r3fFrameCallbackCount =
+            renderedFrames;
+        return {
+            failed: evaluateRuntimeOwnersAcceptance(input)
+                .checks.filter((check) => !check.pass)
+                .map((check) => check.name),
+            ...summary,
+        };
+    };
+
+    const observations = createRuntimeOwnerDeliveryObservations();
+    const healthy = evaluate(observations);
+    assert.deepEqual(healthy.failed, []);
+    assert.ok(healthy.requestedFramesByReason['camera-change'] > 0);
+    // The same frames counted against the lease rate alone: the wheel frames
+    // and the frame at each change of rate look like an owner over 30 FPS.
+    let leasedFrames = 0;
+    let leasedMs = 0;
+    for (const [index, observation] of observations.slice(0, -1).entries()) {
+        if (observation.targetFramesPerSecond === 30) {
+            const next = observations[index + 1];
+            leasedFrames += next.renderedFrames - observation.renderedFrames;
+            leasedMs += next.observedAt - observation.observedAt;
+        }
+    }
+    assert.ok(leasedFrames / ((leasedMs * 30) / 1_000) > 1.15);
+
+    for (const [name, options, expected] of [
+        [
+            '30 FPS owners drawn on every display frame',
+            { drawnFramesPerSecond: () => 60 },
+            ['runtimeOwners30FpsDeliveryRatioMaximum'],
+        ],
+        [
+            '30 FPS owners starved',
+            { drawnFramesPerSecond: (rate) => (rate === 30 ? 20 : rate) },
+            ['runtimeOwners30FpsDeliveryRatioMinimum'],
+        ],
+        [
+            'the held camera starved',
+            { drawnFramesPerSecond: (rate) => (rate === 60 ? 45 : rate) },
+            ['runtimeOwners60FpsDeliveryRatioMinimum'],
+        ],
+        [
+            'a scene that never stops asking for the next frame',
+            { restReasons: ['endless-fade'] },
+            [
+                'runtimeOwners30FpsDeliveryDurationMs',
+                'runtimeOwners30FpsDeliveryExpectedFrameBudget',
+            ],
+        ],
+    ]) {
+        const { failed } = evaluate(
+            createRuntimeOwnerDeliveryObservations(options),
+        );
+        for (const check of expected) {
+            assert.ok(failed.includes(check), `${name}: ${check}`);
+        }
+    }
+
+    // Both recorded in headless Chromium 151: its usual clock with 75 ticks a
+    // second, and one of the samples in which it offered fewer than 60.
+    const usualTicks = [
+        26.1, 16.7, 11.2, 14.7, 14.1, 10.1, 12.6, 8.6, 9.4, 10.2,
+    ];
+    const slowTicks = [22.4, 21.6, 20.8, 20];
+    for (const tickMs of [usualTicks, slowTicks]) {
+        const label = `ticks of ${tickMs[0]} ms and less`;
+        assert.deepEqual(
+            evaluate(createRuntimeOwnerDeliveryObservations({ tickMs }), 900)
+                .failed,
+            [],
+            label,
+        );
+        const starved = createRuntimeOwnerDeliveryObservations({
+            drawnFramesPerSecond: (rate) => (rate === 60 ? 38 : rate),
+            tickMs,
+        });
+        assert.ok(
+            evaluate(starved, 900).failed.includes(
+                'runtimeOwners60FpsDeliveryRatioMinimum',
+            ),
+            label,
+        );
+    }
+    // Slow ticks excuse nothing when the page's own work fills them, or when
+    // nobody knows how long the page worked.
+    for (const pageWorkMs of [4_800, null]) {
+        assert.ok(
+            evaluate(
+                createRuntimeOwnerDeliveryObservations({ tickMs: slowTicks }),
+                pageWorkMs,
+            ).failed.includes('runtimeOwners60FpsDeliveryRatioMinimum'),
+            `page work ${pageWorkMs}`,
+        );
+    }
 });
 
 test('runtime-owner acceptance rejects missing, intermittent, or wrong-rate owner evidence', () => {
@@ -9072,10 +9582,10 @@ test('runtime-owner markdown reports cadence, owned work, and screenshot evidenc
 
     assert.match(markdown, /## Cross-tier runtime-owner cadence witness/);
     assert.match(markdown, /30 \/ 60/);
-    assert.match(markdown, /\| 5 s \| 30: 4000 ms; 120/);
+    assert.match(markdown, /\| 5 s \| 30: 4000 ms, 240 ticks; 120/);
     assert.match(
         markdown,
-        /30: 4000 ms; 120 \/ 120 \(1\) \/ 60: 1000 ms; 60 \/ 60 \(1\)/,
+        /30: 4000 ms, 240 ticks; 120 \/ 120 \(1\) \/ 60: 1000 ms, 60 ticks; 60 \/ 60 \(1\)/,
     );
     assert.match(markdown, /60 FPS across 5 frames/);
     assert.match(markdown, /sky-clouds 30 FPS @ 95%/);
@@ -9428,6 +9938,7 @@ test('operation-visual High acceptance gates batching, uploads, mulch, and highl
             actorGroundingShadowCount: 13,
             actorGroundingShadowDroppedCount: 0,
             actorGroundingShadowPrimaryCasterCount: 0,
+            actorGroundingShadowSpeciesCounts: { butterfly: 2 },
             actorGroundingShadowVisibleCount: 5,
             animatedCasterShadowRefreshCount: 0,
             generatedPlantExpectedInstanceCount: 286,
@@ -9758,10 +10269,67 @@ test('foliage-budget High acceptance promotes large crops and batches all other 
     );
 });
 
-test('weather-surface High acceptance proves integrated work without hiding fallbacks', () => {
+/**
+ * The ground pieces of the high-target garden, laid by the game's own rules:
+ * blocks, rim lips and grass verges. Each set of equal pieces is one material
+ * and, as a snow shell, one draw in every chunk it reaches.
+ */
+async function resolveHighTargetGround(winterMode) {
+    const [
+        { chunkInstanceKey },
+        { terrainRimGeometryKey },
+        { resolveTerrainRimPlacements, terrainRimSurfaceOf },
+        { resolveTerrainVergePlacements },
+        { createMockGarden },
+        { getLocalSandboxBlockData },
+    ] = await Promise.all(
+        [
+            'entities/chunkedMeshGeometry',
+            'entities/terrainRim/terrainRimPieceGeometry',
+            'entities/terrainRim/terrainRimPlacements',
+            'entities/terrainRim/terrainVergePlacements',
+            'hooks/useCurrentGarden',
+            'localSandboxBlockData',
+        ].map(loadGameModule),
+    );
+    const { stacks } = createMockGarden(winterMode, 'high-target');
+    const blockData = getLocalSandboxBlockData();
+    const pieces = [
+        ...stacks
+            .map((stack) => ({ set: stack.blocks[0].name, stack }))
+            .filter(({ set }) => set !== 'Block_Water'),
+        ...resolveTerrainRimPlacements(blockData, stacks).map((lip) => ({
+            set: `lip ${terrainRimSurfaceOf(lip.block.name)} ${terrainRimGeometryKey('snowLip', lip)}`,
+            stack: lip.stack,
+        })),
+        ...resolveTerrainVergePlacements(blockData, stacks).map(
+            ({ kind, stack, taperEnd, taperStart, variant }) => ({
+                set: `verge ${kind === 'edge' ? [variant, taperStart, taperEnd] : kind}`,
+                stack,
+            }),
+        ),
+    ];
+    const sets = new Set(pieces.map(({ set }) => set));
+    return {
+        instanceCount: pieces.length,
+        // Dirt mounts both of its variants, and this garden uses one.
+        materialCount: sets.size + (sets.has('Block_Ground') ? 1 : 0),
+        shellCount: new Set(
+            pieces.map(
+                ({ set, stack: { position } }) =>
+                    `${set} ${chunkInstanceKey([position.x, position.y, position.z])}`,
+            ),
+        ).size,
+    };
+}
+
+test('weather-surface High acceptance proves integrated work without hiding fallbacks', async () => {
+    const summerGround = await resolveHighTargetGround('summer');
+    const winterGround = await resolveHighTargetGround('winter');
     const input = ({ mode, weatherSurface }) => {
         const integrated = weatherSurface === 'integrated';
         const rain = mode === 'rain';
+        const ground = rain ? summerGround : winterGround;
         return {
             apiErrors: [],
             pageErrors: [],
@@ -9774,7 +10342,7 @@ test('weather-surface High acceptance proves integrated work without hiding fall
             },
             runtime: {
                 actorGroundingShadowBatchCount: 1,
-                actorGroundingShadowCount: 4,
+                actorGroundingShadowCount: 10,
                 actorGroundingShadowDroppedCount: 0,
                 actorGroundingShadowPrimaryCasterCount: 0,
                 actorGroundingShadowVisibleCount: 4,
@@ -9804,28 +10372,24 @@ test('weather-surface High acceptance proves integrated work without hiding fall
                 // neither avoids nor falls back to one (was 16/2,556 avoided,
                 // 29/13,562 integrated and 45/16,118 legacy fallback).
                 weatherSurfaceAvoidedOverlaySubmissionCount:
-                    integrated && !rain ? 8 : 0,
+                    integrated && !rain ? ground.shellCount : 0,
                 weatherSurfaceAvoidedOverlayTriangleCount:
-                    integrated && !rain ? 11_880 : 0,
+                    integrated && !rain ? 7_872 : 0,
                 weatherSurfaceFallbackOverlaySubmissionCount: rain
                     ? 0
                     : integrated
-                      ? 48
-                      : 56,
+                      ? 49
+                      : 49 + ground.shellCount,
                 weatherSurfaceFallbackOverlayTriangleCount: rain
                     ? 0
                     : integrated
-                      ? 72_608
-                      : 84_488,
+                      ? 38_370
+                      : 45_710,
                 weatherSurfaceIntegratedInstanceCount: integrated
-                    ? rain
-                        ? 213
-                        : 270
+                    ? ground.instanceCount
                     : 0,
                 weatherSurfaceIntegratedMaterialCount: integrated
-                    ? rain
-                        ? 2
-                        : 1
+                    ? ground.materialCount
                     : 0,
                 weatherSurfaceMode: weatherSurface,
                 weatherSurfacePluginVariantCount: integrated ? 1 : 0,
@@ -9869,34 +10433,36 @@ test('weather-surface High acceptance proves integrated work without hiding fall
         weatherSurface: 'integrated',
     });
     for (const [field, value, checkName] of [
+        // The ground of the other garden.
         [
             'weatherSurfaceIntegratedInstanceCount',
-            213,
+            summerGround.instanceCount,
             'highTargetWeatherSurfaceIntegratedInstances',
         ],
         [
             'weatherSurfaceIntegratedMaterialCount',
-            2,
+            summerGround.materialCount,
             'highTargetWeatherSurfaceIntegratedMaterials',
         ],
         [
             'weatherSurfaceAvoidedOverlaySubmissionCount',
-            16,
+            summerGround.shellCount,
             'highTargetWeatherSurfaceAvoidedOverlaySubmissions',
         ],
         [
             'weatherSurfaceAvoidedOverlayTriangleCount',
-            9_372,
+            56_000,
             'highTargetWeatherSurfaceAvoidedOverlayTriangles',
         ],
+        // The ground goes back to shells.
         [
             'weatherSurfaceFallbackOverlaySubmissionCount',
-            56,
+            49 + winterGround.shellCount,
             'highTargetWeatherSurfaceFallbackOverlaySubmissions',
         ],
         [
             'weatherSurfaceFallbackOverlayTriangleCount',
-            74_500,
+            45_710,
             'highTargetWeatherSurfaceFallbackOverlayTriangles',
         ],
     ]) {
@@ -9910,7 +10476,7 @@ test('weather-surface High acceptance proves integrated work without hiding fall
         assert.equal(
             result.checks.find((check) => check.name === checkName)?.pass,
             false,
-            `${checkName} should keep steady snow separate from the threshold transition fixture`,
+            `${checkName} should reject ${field}=${value}`,
         );
     }
 
@@ -9919,14 +10485,15 @@ test('weather-surface High acceptance proves integrated work without hiding fall
         weatherSurface: 'integrated',
     });
     for (const [field, value, checkName] of [
+        // Lips and verges that stay dry beside the wet blocks.
         [
             'weatherSurfaceIntegratedInstanceCount',
-            212,
+            256,
             'highTargetWeatherSurfaceIntegratedInstances',
         ],
         [
             'weatherSurfaceIntegratedMaterialCount',
-            0,
+            4,
             'highTargetWeatherSurfaceIntegratedMaterials',
         ],
         [
@@ -9990,15 +10557,15 @@ test('weather-surface High acceptance proves integrated work without hiding fall
         },
         runtime: {
             ...rainIntegrated.runtime,
+            actorGroundingShadowCount: 12,
+            actorGroundingShadowSpeciesCounts: { butterfly: 2 },
             rainParticleCount: 0,
             snowParticleCount: 0,
-            weatherSurfaceAvoidedOverlaySubmissionCount: 0,
-            weatherSurfaceAvoidedOverlayTriangleCount: 0,
-            weatherSurfaceFallbackOverlaySubmissionCount: 51,
-            weatherSurfaceFallbackOverlayTriangleCount: 31_900,
-            weatherSurfaceIntegratedInstanceCount: 0,
-            weatherSurfaceIntegratedMaterialCount: 0,
-            weatherSurfacePluginVariantCount: 0,
+            weatherSurfaceAvoidedOverlaySubmissionCount:
+                summerGround.shellCount,
+            weatherSurfaceAvoidedOverlayTriangleCount: 56_000,
+            weatherSurfaceFallbackOverlaySubmissionCount: 25,
+            weatherSurfaceFallbackOverlayTriangleCount: 19_608,
         },
     };
     assert.equal(evaluateHighTargetAcceptance(onsetIntegrated).pass, true);
@@ -10008,39 +10575,46 @@ test('weather-surface High acceptance proves integrated work without hiding fall
             'legacy',
             'highTargetWeatherSurfaceOnsetRuntimeMode',
         ],
+        // The ground leaves the dusting to shells.
         [
             'weatherSurfaceIntegratedInstanceCount',
-            1,
+            0,
             'highTargetWeatherSurfaceOnsetIntegratedInstances',
         ],
         [
             'weatherSurfaceIntegratedMaterialCount',
-            1,
+            0,
             'highTargetWeatherSurfaceOnsetIntegratedMaterials',
         ],
         [
             'weatherSurfacePluginVariantCount',
-            1,
+            0,
             'highTargetWeatherSurfaceOnsetPluginVariants',
         ],
         [
             'weatherSurfaceAvoidedOverlaySubmissionCount',
-            1,
+            0,
             'highTargetWeatherSurfaceOnsetAvoidedOverlaySubmissions',
         ],
         [
             'weatherSurfaceAvoidedOverlayTriangleCount',
-            1,
+            0,
             'highTargetWeatherSurfaceOnsetAvoidedOverlayTriangles',
         ],
         [
             'weatherSurfaceFallbackOverlaySubmissionCount',
-            50,
+            145,
+            'highTargetWeatherSurfaceOnsetFallbackOverlaySubmissions',
+        ],
+        // A prop loses its shell.
+        [
+            'weatherSurfaceFallbackOverlaySubmissionCount',
+            24,
             'highTargetWeatherSurfaceOnsetFallbackOverlaySubmissions',
         ],
         [
             'weatherSurfaceFallbackOverlayTriangleCount',
-            31_899,
+            19_607,
             'highTargetWeatherSurfaceOnsetFallbackOverlayTriangles',
         ],
         ['snowParticleCount', 1, 'highTargetWeatherSurfaceOnsetSnowParticles'],
@@ -10060,30 +10634,24 @@ test('weather-surface High acceptance proves integrated work without hiding fall
     }
 
     const sparseSnapshot = {
-        avoidedOverlaySubmissionCount: 0,
-        avoidedOverlayTriangleCount: 0,
-        fallbackOverlaySubmissionCount: 51,
-        fallbackOverlayTriangleCount: 31_900,
-        integratedInstanceCount: 0,
-        integratedMaterialCount: 0,
-        pluginVariantCount: 0,
+        avoidedOverlaySubmissionCount: summerGround.shellCount,
+        avoidedOverlayTriangleCount: 56_000,
+        fallbackOverlaySubmissionCount: 25,
+        fallbackOverlayTriangleCount: 19_608,
+        integratedInstanceCount: summerGround.instanceCount,
+        integratedMaterialCount: summerGround.materialCount,
+        pluginVariantCount: 1,
         readyCount: 0,
         snowParticleCount: 0,
-        trackedCount: 2,
+        trackedCount: 3,
         transitionCount: 0,
     };
     const integratedSnapshot = {
-        avoidedOverlaySubmissionCount: 16,
-        avoidedOverlayTriangleCount: 9_372,
-        fallbackOverlaySubmissionCount: 56,
-        fallbackOverlayTriangleCount: 74_500,
-        integratedInstanceCount: 213,
-        integratedMaterialCount: 2,
-        pluginVariantCount: 1,
-        readyCount: 2,
-        snowParticleCount: 0,
-        trackedCount: 2,
-        transitionCount: 2,
+        ...sparseSnapshot,
+        fallbackOverlaySubmissionCount: 49,
+        fallbackOverlayTriangleCount: 38_370,
+        readyCount: 3,
+        transitionCount: 3,
     };
     const transitionRun = {
         ...onsetIntegrated,
@@ -10094,8 +10662,8 @@ test('weather-surface High acceptance proves integrated work without hiding fall
         runtime: {
             ...onsetIntegrated.runtime,
             weatherSurfaceSnowIntegrationReadyCount: 0,
-            weatherSurfaceSnowIntegrationTrackedCount: 2,
-            weatherSurfaceSnowIntegrationTransitionCount: 4,
+            weatherSurfaceSnowIntegrationTrackedCount: 3,
+            weatherSurfaceSnowIntegrationTransitionCount: 6,
         },
         sample: {
             ...onsetIntegrated.sample,
@@ -10107,7 +10675,7 @@ test('weather-surface High acceptance proves integrated work without hiding fall
                 exitDispatched: true,
                 exited: {
                     ...sparseSnapshot,
-                    transitionCount: 4,
+                    transitionCount: 6,
                 },
                 initial: sparseSnapshot,
                 request: 'snow-integration-cycle',
@@ -10116,29 +10684,62 @@ test('weather-surface High acceptance proves integrated work without hiding fall
     };
     assert.equal(evaluateHighTargetAcceptance(transitionRun).pass, true);
 
-    const thrashedTransition = {
-        ...transitionRun,
-        sample: {
-            ...transitionRun.sample,
-            weatherSurfaceTransitionProfile: {
-                ...transitionRun.sample.weatherSurfaceTransitionProfile,
-                dwell: {
-                    ...integratedSnapshot,
-                    transitionCount: 4,
-                },
+    const transition = transitionRun.sample.weatherSurfaceTransitionProfile;
+    const evaluateTransition = (weatherSurfaceTransitionProfile) =>
+        evaluateHighTargetAcceptance({
+            ...transitionRun,
+            sample: {
+                ...transitionRun.sample,
+                weatherSurfaceTransitionProfile,
             },
-        },
-    };
-    const thrashedResult = evaluateHighTargetAcceptance(thrashedTransition);
-    assert.equal(thrashedResult.pass, false);
+        });
+    // The full cover never came.
     assert.equal(
-        thrashedResult.checks.find(
-            (check) =>
-                check.name ===
-                'highTargetWeatherSurfaceTransitionDwellNoThrash',
-        )?.pass,
+        evaluateTransition({
+            ...transition,
+            dwell: null,
+            entered: null,
+            error: 'Error: Timed out',
+            exitDispatched: false,
+            exited: null,
+        }).pass,
         false,
     );
+    for (const [phase, change, checkName] of [
+        // The ground leaves the dusting to shells.
+        ['initial', { integratedInstanceCount: 0 }, 'InitialInstances'],
+        ['entered', { readyCount: 2, transitionCount: 2 }, 'EnteredReady'],
+        // One set of pieces goes back to shells under full cover.
+        [
+            'entered',
+            { avoidedOverlaySubmissionCount: 116 },
+            'EnteredAvoidedSubmissions',
+        ],
+        // Full cover brings the props no more snow than the dusting.
+        [
+            'entered',
+            { fallbackOverlaySubmissionCount: 25 },
+            'EnteredFallbackSubmissions',
+        ],
+        ['dwell', { transitionCount: 4 }, 'DwellNoThrash'],
+        ['exited', { readyCount: 3 }, 'ExitedReady'],
+        ['exited', { integratedInstanceCount: 0 }, 'ExitedInstances'],
+    ]) {
+        const result = evaluateTransition({
+            ...transition,
+            [phase]: { ...transition[phase], ...change },
+        });
+        assert.equal(result.pass, false);
+        assert.equal(
+            result.checks.find(
+                (check) =>
+                    check.name ===
+                    `highTargetWeatherSurfaceTransition${checkName}`,
+            )?.pass,
+            false,
+            `${checkName} should reject ${JSON.stringify(change)}`,
+        );
+    }
 });
 
 test('outline acceptance gates deterministic dispatch and telemetry when available', () => {
@@ -10544,6 +11145,7 @@ test('adaptive High acceptance allows bounded effective DPR during interaction',
             actorGroundingShadowCount: 13,
             actorGroundingShadowDroppedCount: 0,
             actorGroundingShadowPrimaryCasterCount: 0,
+            actorGroundingShadowSpeciesCounts: { butterfly: 2 },
             actorGroundingShadowVisibleCount: 5,
             adaptiveHighDprCap: 1.75,
             adaptiveHighEnabled: true,
@@ -10799,7 +11401,7 @@ test('adaptive High acceptance allows bounded effective DPR during interaction',
         },
         runtime: {
             ...input.runtime,
-            actorGroundingShadowCount: 4,
+            actorGroundingShadowCount: 10,
             actorGroundingShadowVisibleCount: 4,
             cloudProjectedShadowCount: 6,
             cloudVisualCount: 10,
@@ -10855,7 +11457,7 @@ test('adaptive High acceptance allows bounded effective DPR during interaction',
             },
             runtime: {
                 ...input.runtime,
-                actorGroundingShadowCount: 4,
+                actorGroundingShadowCount: 10,
                 actorGroundingShadowVisibleCount: 4,
                 [particleField]: particleCount,
                 ...(mode === 'snow'
@@ -10901,6 +11503,7 @@ test('high target acceptance distinguishes a cached map from refreshes and reset
                 actorGroundingShadowCount: 13,
                 actorGroundingShadowDroppedCount: 0,
                 actorGroundingShadowPrimaryCasterCount: 0,
+                actorGroundingShadowSpeciesCounts: { butterfly: 2 },
                 actorGroundingShadowVisibleCount: 4,
                 animatedCasterShadowRefreshCount: 0,
                 groundDecorationCount: 596,
@@ -10976,6 +11579,7 @@ test('high target placement acceptance requires one deferred final shadow flush'
             actorGroundingShadowCount: 13,
             actorGroundingShadowDroppedCount: 0,
             actorGroundingShadowPrimaryCasterCount: 0,
+            actorGroundingShadowSpeciesCounts: { butterfly: 2 },
             actorGroundingShadowVisibleCount: 4,
             animatedCasterShadowRefreshCount: 0,
             groundDecorationCount: 596,
@@ -11170,16 +11774,16 @@ test('static scene-cache acceptance requires a warm, stable timed window', () =>
         staticOpaqueSceneCacheEnabled: true,
         staticOpaqueSceneCacheIneligibleBoundaryCount: 0,
         staticOpaqueSceneCacheMeshCount: 19,
-        staticOpaqueSceneCacheReplayEstimatedBytes: 36,
+        staticOpaqueSceneCacheReplayEstimatedBytes: 72,
         staticOpaqueSceneCacheReplayStatus: 'ready',
         staticOpaqueSceneCacheReplaySubmissionCount: 1,
-        staticOpaqueSceneCacheReplayTriangleCount: 1,
+        staticOpaqueSceneCacheReplayTriangleCount: 2,
         staticOpaqueSceneCacheState: 'ready',
         staticOpaqueSceneCacheSupported: true,
         staticOpaqueSceneCacheTargetHeight: 1440,
         staticOpaqueSceneCacheTargetSampleCount: 4,
         staticOpaqueSceneCacheTargetWidth: 2560,
-        staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_636,
+        staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_672,
         staticOpaqueSceneCacheTriangleCount: 12_000,
     };
     const sample = {
@@ -11199,10 +11803,11 @@ test('static scene-cache acceptance requires a warm, stable timed window', () =>
         staticOpaqueSceneCacheCaptureCountDelta: 0,
         staticOpaqueSceneCacheCompositePassCountDelta: 300,
         staticOpaqueSceneCacheHitFrameCountAtStart: 3,
-        staticOpaqueSceneCacheHitFrameCountDelta: 300,
+        staticOpaqueSceneCacheHitFrameCountDelta: 290,
         staticOpaqueSceneCacheHitRatio: 1,
         staticOpaqueSceneCacheInvalidationCountDelta: 0,
-        staticOpaqueSceneCacheLiveFrameCountDelta: 0,
+        staticOpaqueSceneCacheLiveFrameCountDelta: 10,
+        staticOpaqueSceneCacheProbeFrameCountDelta: 10,
         staticOpaqueSceneCacheReplayStatusAtStart: 'ready',
         staticOpaqueSceneCacheSavedSubmissionCountDelta: 5_700,
         staticOpaqueSceneCacheSavedTriangleCountDelta: 3_600_000,
@@ -11300,6 +11905,25 @@ test('static scene-cache acceptance requires a warm, stable timed window', () =>
         )?.pass,
         false,
     );
+    // Only the cache's own probes may be live, and each draws the cached
+    // picture over itself.
+    for (const [name, sampleOverride] of [
+        [
+            'highTargetStaticSceneCacheTimedLiveFrames',
+            { staticOpaqueSceneCacheLiveFrameCountDelta: 11 },
+        ],
+        [
+            'highTargetStaticSceneCacheTimedCompositePasses',
+            { staticOpaqueSceneCacheCompositePassCountDelta: 290 },
+        ],
+    ]) {
+        assert.equal(
+            evaluate({ sampleOverride }).checks.find(
+                (check) => check.name === name,
+            )?.pass,
+            false,
+        );
+    }
 });
 
 test('cloudy static scene-cache acceptance proves live cloud attenuation without shadow recaptures', () => {
@@ -11327,16 +11951,16 @@ test('cloudy static scene-cache acceptance proves live cloud attenuation without
             staticOpaqueSceneCacheEnabled: true,
             staticOpaqueSceneCacheIneligibleBoundaryCount: 0,
             staticOpaqueSceneCacheMeshCount: 19,
-            staticOpaqueSceneCacheReplayEstimatedBytes: 36,
+            staticOpaqueSceneCacheReplayEstimatedBytes: 72,
             staticOpaqueSceneCacheReplayStatus: 'ready',
             staticOpaqueSceneCacheReplaySubmissionCount: 1,
-            staticOpaqueSceneCacheReplayTriangleCount: 1,
+            staticOpaqueSceneCacheReplayTriangleCount: 2,
             staticOpaqueSceneCacheState: 'ready',
             staticOpaqueSceneCacheSupported: true,
             staticOpaqueSceneCacheTargetHeight: 1440,
             staticOpaqueSceneCacheTargetSampleCount: 4,
             staticOpaqueSceneCacheTargetWidth: 2560,
-            staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_636,
+            staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_672,
             staticOpaqueSceneCacheTriangleCount: 12_000,
         },
         sample: {
@@ -11423,16 +12047,16 @@ test('static scene-cache occlusion acceptance requires cached depth and live lay
         staticOpaqueSceneCacheOcclusionOccluderMinimumMatchRatio: 1,
         staticOpaqueSceneCacheOcclusionTransitionCount: 1,
         staticOpaqueSceneCacheOcclusionVerifiedHitFrameCount: 3,
-        staticOpaqueSceneCacheReplayEstimatedBytes: 36,
+        staticOpaqueSceneCacheReplayEstimatedBytes: 72,
         staticOpaqueSceneCacheReplayStatus: 'ready',
         staticOpaqueSceneCacheReplaySubmissionCount: 1,
-        staticOpaqueSceneCacheReplayTriangleCount: 1,
+        staticOpaqueSceneCacheReplayTriangleCount: 2,
         staticOpaqueSceneCacheState: 'ready',
         staticOpaqueSceneCacheSupported: true,
         staticOpaqueSceneCacheTargetHeight: 1440,
         staticOpaqueSceneCacheTargetSampleCount: 4,
         staticOpaqueSceneCacheTargetWidth: 2560,
-        staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_636,
+        staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_672,
         staticOpaqueSceneCacheTriangleCount: 12_002,
     };
     const sample = {
@@ -12100,6 +12724,20 @@ test('static scene-cache comparison gates paired render work, GPU, and resources
     const pairedRun = ({ comparisonRole, index }) => {
         const cached = comparisonRole === 'cache';
         const baseName = `game-high-target-static-scene-cache-${cached ? 'cached' : 'legacy'}-desktop`;
+        const rendererPrograms = [
+            { id: 'soil', name: index % 2 === 0 ? 'Grass' : 'Dirt' },
+            { id: 'plant', name: 'Leaves' },
+            { id: 'plant', name: 'Leaves' },
+            // A butterfly brings its program into some runs of either mode.
+            ...(index % 2 === 0 ? [{ id: 'wing', name: 'Butterfly' }] : []),
+            ...(cached
+                ? [
+                      { id: 'marker', name: 'Marker' },
+                      { id: 'finder', name: 'Finder' },
+                      { id: 'replay', name: 'Replay' },
+                  ]
+                : []),
+        ];
         const run = highTargetRun(cached ? 21 : 20, index);
         return {
             ...run,
@@ -12111,18 +12749,19 @@ test('static scene-cache comparison gates paired render work, GPU, and resources
                 comparisonRole,
             },
             runtime: {
-                rendererShaders: cached ? 31 : 30,
+                rendererPrograms,
+                rendererShaders: rendererPrograms.length,
                 rendererTextures: cached ? 24 : 20,
                 ...(cached
                     ? {
                           staticOpaqueSceneCacheCaptureSubmissionCount: 19,
                           staticOpaqueSceneCacheCaptureTriangleCount: 12_000,
-                          staticOpaqueSceneCacheReplayEstimatedBytes: 36,
+                          staticOpaqueSceneCacheReplayEstimatedBytes: 72,
                           staticOpaqueSceneCacheReplayStatus: 'ready',
                           staticOpaqueSceneCacheReplaySubmissionCount: 1,
-                          staticOpaqueSceneCacheReplayTriangleCount: 1,
+                          staticOpaqueSceneCacheReplayTriangleCount: 2,
                           staticOpaqueSceneCacheTargetSampleCount: 4,
-                          staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_636,
+                          staticOpaqueSceneCacheTotalEstimatedBytes: 162_201_672,
                       }
                     : {}),
             },
@@ -12169,7 +12808,11 @@ test('static scene-cache comparison gates paired render work, GPU, and resources
     assert.equal(comparison.gpuTimingStatus, 'valid');
     assert.equal(comparison.gpuMedianRatio, 0.95);
     assert.equal(comparison.gpuMaximumRunRatio, 0.95);
-    assert.equal(comparison.rendererProgramMaximumIncrease, 1);
+    assert.deepEqual(comparison.addedRendererPrograms, [
+        'Marker',
+        'Finder',
+        'Replay',
+    ]);
     assert.equal(comparison.rendererTextureMaximumIncrease, 4);
     assert.equal(comparison.visualComparison.pass, true);
     assert.equal(comparison.staticOpaqueSceneCacheHitRatio.median, 1);
@@ -12180,11 +12823,11 @@ test('static scene-cache comparison gates paired render work, GPU, and resources
     );
     assert.equal(
         comparison.staticOpaqueSceneCacheReplayTriangleCount.median,
-        1,
+        2,
     );
     assert.equal(
         comparison.staticOpaqueSceneCacheTotalEstimatedBytes.max,
-        162_201_636,
+        162_201_672,
     );
     assert.equal(
         comparison.staticOpaqueSceneCacheSavedSubmissionCountDelta.median,
@@ -12219,7 +12862,7 @@ test('static scene-cache comparison gates paired render work, GPU, and resources
             summary: { failedScenarios: 0 },
             weatherSurfaceComparisons: {},
         }),
-        /Static opaque scene-cache paired comparison[\s\S]*0\.9\/0\.9\/1\.05[\s\S]*0\.95\/0\.95[\s\S]*30 → 31 \(3\.3%\) \(1\)[\s\S]*20 → 24 \(20%\) \(4\)[\s\S]*5\/5 \/ 19→1 \/ 12000→1[\s\S]*154\.69\/154\.69 MiB @ 4x[\s\S]*5700\/3600000/,
+        /Static opaque scene-cache paired comparison[\s\S]*0\.9\/0\.9\/1\.05[\s\S]*0\.95\/0\.95[\s\S]*4 → 7 \(75%\) \(Marker, Finder, Replay\)[\s\S]*20 → 24 \(20%\) \(4\)[\s\S]*5\/5 \/ 19→1 \/ 12000→2[\s\S]*154\.69\/154\.69 MiB @ 4x[\s\S]*5700\/3600000/,
     );
 
     const gpuOutlierRuns = runs.map((run) =>
@@ -12255,6 +12898,51 @@ test('static scene-cache comparison gates paired render work, GPU, and resources
         ).failedScenarioNames,
         ['game-high-target-static-scene-cache-cached-desktop'],
     );
+
+    const programCheck = (changeCachedPrograms) =>
+        buildStaticSceneCacheComparisons(
+            buildHighTargetMedians(
+                runs.map((run) =>
+                    run.requested.comparisonRole === 'cache'
+                        ? {
+                              ...run,
+                              runtime: {
+                                  ...run.runtime,
+                                  rendererPrograms: changeCachedPrograms(
+                                      run.runtime.rendererPrograms,
+                                      run.profileRun,
+                                  ),
+                              },
+                          }
+                        : run,
+                ),
+            ),
+            visualComparisons,
+        )['static-opaque-scene-cache'].relativePerformanceChecks.find(
+            (check) => check.name === 'staticSceneCacheRendererProgramBound',
+        );
+    // Another variant of a garden material, or another copy of its program, is
+    // the cache's doing when every cached run holds it.
+    for (const id of ['plant-variant', 'plant']) {
+        const added = { id, name: 'Leaves' };
+        assert.deepEqual(
+            programCheck((programs) => [...programs, added]),
+            {
+                actual: 4,
+                comparison: 'maximum-increase',
+                limit: 3,
+                name: 'staticSceneCacheRendererProgramBound',
+                pass: false,
+            },
+        );
+        assert.equal(
+            programCheck((programs, profileRun) =>
+                profileRun < 5 ? [...programs, added] : programs,
+            ).actual,
+            3,
+        );
+    }
+    assert.equal(programCheck(() => null).pass, false);
 
     const incompleteTextureRuns = runs.map((run) =>
         run.requested.comparisonRole === 'cache' && run.profileRun === 1
@@ -13045,6 +13733,27 @@ test('launch scene witness rejects sky-only and missing metrics without changing
             {},
             { trianglesPerRenderedFrame: 100 },
         ),
+    );
+});
+
+test('every scenario can be run by its exact name, also outside the all set', () => {
+    for (const set of [
+        'autumn',
+        'autumn-launch',
+        'core',
+        'morning-mist',
+        'rain-ripples',
+        'static-cache-visuals',
+    ]) {
+        for (const scenario of resolveScenarios(set)) {
+            assert.deepEqual(resolveScenarios('core', [scenario.name]), [
+                scenario,
+            ]);
+        }
+    }
+    assert.throws(
+        () => resolveScenarios('core', ['game-autumn-launch']),
+        /Unknown scenario set or scenario: game-autumn-launch\. Use .*autumn-launch, .*all, or one of: /,
     );
 });
 

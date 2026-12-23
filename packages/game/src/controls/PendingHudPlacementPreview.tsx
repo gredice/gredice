@@ -2,7 +2,7 @@
 
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei';
+import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import {
     type KeyboardEvent as ReactKeyboardEvent,

@@ -1,15 +1,18 @@
 import { useThree } from '@react-three/fiber';
-import { useCallback, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useContext, useLayoutEffect, useMemo } from 'react';
 import type { Object3D } from 'three';
 import { useSceneFrameElapsedTimeReader } from '../../scene/SceneTime';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import {
     previewActorMeshes,
     registerPreviewFauna,
 } from '../../scene/webgpu/previewFaunaSources';
 import { useGardenProjectionEnabled } from '../../scene/webgpu/staticPacketPreviewContext';
 import { useGameState } from '../../useGameState';
+import { EntityPreviewContext } from '../helpers/EntityPreviewContext';
 import { configureFaunaActorCulling } from './faunaActorCulling';
 import { acquireRigidFaunaBatches } from './rigidFaunaBatches';
+import { acquireRigidFaunaSkin } from './rigidFaunaSkin';
 
 /**
  * Enables conservative renderer culling for one actor model and returns a
@@ -35,6 +38,8 @@ export function useFaunaActorCulling(
     const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const scene = useThree((state) => state.scene);
     const project = useGardenProjectionEnabled();
+    const renderer = useThree((state) => state.renderer);
+    const preview = useContext(EntityPreviewContext);
     const meshes = useMemo(
         () => (project && previewActor ? previewActorMeshes(root) : undefined),
         [previewActor, project, root],
@@ -50,7 +55,16 @@ export function useFaunaActorCulling(
     const culling = useMemo(() => configureFaunaActorCulling(root), [root]);
     useLayoutEffect(() => {
         // The opaque renderer comparison tracks each original mesh by name.
-        if (meshes || !rigidSource || !rigidParents) return;
+        if (meshes || !rigidSource) return;
+        // The skin's shader is GLSL, and previews copy or fade plain meshes.
+        if (!isWebGpuRenderer(renderer) && !preview)
+            return acquireRigidFaunaSkin(
+                root,
+                rigidSource,
+                renderer,
+                culling.markRendered,
+            ).release;
+        if (!rigidParents) return;
         return acquireRigidFaunaBatches(
             root,
             rigidSource,
@@ -58,7 +72,16 @@ export function useFaunaActorCulling(
             culling.markRendered,
             smallPartsOnly,
         ).release;
-    }, [culling, meshes, rigidParents, rigidSource, root, smallPartsOnly]);
+    }, [
+        culling,
+        meshes,
+        preview,
+        renderer,
+        rigidParents,
+        rigidSource,
+        root,
+        smallPartsOnly,
+    ]);
 
     return useCallback(() => {
         const rendered = culling.consumeRendered();

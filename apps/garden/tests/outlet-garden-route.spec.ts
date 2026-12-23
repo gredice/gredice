@@ -1055,6 +1055,8 @@ async function runOutletGardenListTest({ page }: { page: Page }) {
     const paprikaOffer = page.getByRole('button', {
         name: /Paprika Zlata Snack/u,
     });
+    // The list grows into place, and a forced hover does not wait for it.
+    await expect(offerDialog).toHaveCSS('scale', 'none');
     await paprikaOffer.hover({ force: true });
     await expect(page.locator('[data-outlet-garden]')).toHaveAttribute(
         'data-outlet-garden-hovered-offer',

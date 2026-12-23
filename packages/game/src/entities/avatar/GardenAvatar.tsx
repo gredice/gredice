@@ -1,4 +1,4 @@
-import { Html, PerspectiveCamera } from '@react-three/drei';
+import { Html, PerspectiveCamera } from '@react-three/drei/legacy';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type RefObject,
@@ -1160,7 +1160,7 @@ function WornGardenAvatar({
     useSceneTimeInvalidation(
         'garden-avatar',
         true,
-        sceneFrameRates.interactive,
+        avatarActive ? sceneFrameRates.interactive : undefined,
     );
 
     useEffect(() => {
