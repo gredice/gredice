@@ -15,8 +15,16 @@ export function groupStaticRenderPacketsForCache(
         const surface = packet.contributions[0]?.blockSurface
             ? ':surfaces'
             : '';
+        // Frost takes ground that wears weather out of the cache and lets it
+        // back in, without a new packet. In a group of its own it leaves the
+        // bare ground cached. A key that named the state would mount it again.
+        const partition = packet.material.userData.grediceWeatherSurface
+            ? 'weather'
+            : replayable
+              ? 'replay'
+              : 'live';
         const key = packet.cacheGroup
-            ? `${packet.cacheGroup}:${replayable ? 'replay' : 'live'}${surface}`
+            ? `${packet.cacheGroup}:${partition}${surface}`
             : 'live';
         const group = next.get(key);
         if (group) group.push(packet);

@@ -32,6 +32,21 @@ export function createFrostSurfaceUniforms(): FrostSurfaceUniforms {
     };
 }
 
+/** The shader draws no frost at or below this intensity. */
+const minimumFrostIntensity = 0.001;
+
+/**
+ * The values frost draws with, for a picture that is kept and drawn again.
+ * Undefined while its sparkles twinkle, because then no two frames are equal.
+ */
+export function readStillFrostValues({
+    intensity,
+    sparkleAmount,
+}: FrostSurfaceUniforms): readonly number[] | undefined {
+    if (intensity.value <= minimumFrostIntensity) return [];
+    return sparkleAmount.value > 0 ? undefined : [intensity.value];
+}
+
 export function bindFrostSurfaceUniforms(
     uniforms: Record<string, IUniform>,
     frost: FrostSurfaceUniforms,
@@ -169,7 +184,7 @@ export function frostSurfaceFragment({
     return `
 float grediceFrostAmount = 0.0;
 float grediceFrostSparkle = 0.0;
-if (uGrediceFrostIntensity > 0.001) {
+if (uGrediceFrostIntensity > ${minimumFrostIntensity}) {
     float frostIntensity = clamp(uGrediceFrostIntensity, 0.0, 1.0);
     // Tops, bevels and banks frost; the soil sides stay bare.
     float frostTop = smoothstep(0.3, 0.75, ${normalY});

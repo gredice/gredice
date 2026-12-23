@@ -257,6 +257,11 @@ export function SnowFootprints({
                 transparent
                 toneMapped={false}
                 depthWrite={false}
+                // Seen from afar, one pixel of ground spans more depth than
+                // the gap below a print.
+                polygonOffset
+                polygonOffsetFactor={-1}
+                polygonOffsetUnits={-1}
             />
         </instancedMesh>
     );

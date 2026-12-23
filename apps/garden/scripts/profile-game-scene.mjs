@@ -436,8 +436,9 @@ const highTargetStaticSceneCacheMaximumVisualP99ByteError = 8;
 const highTargetStaticSceneCacheOcclusionMaximumLeakRatio = 0.04;
 const highTargetStaticSceneCacheOcclusionMinimumMatchRatio = 0.96;
 const highTargetStaticSceneCacheOcclusionVerifiedHitCount = 3;
-// The cache's first trial takes 60 hits and captures, two seconds at 30 FPS.
-const staticSceneCacheTrialMs = 4_000;
+// The cache's first trial takes 60 hits and captures, two seconds at 30 FPS,
+// and as many again when it loses the first time.
+const staticSceneCacheTrialMs = 6_000;
 const highTargetStaticSceneCachePairedRunCount = 5;
 const highTargetStaticSceneCacheComparisonPairs = new Set([
     'static-opaque-scene-cache',
@@ -3536,7 +3537,7 @@ function installLifecycleSuspensionBoundaryTracker({ measurementMode }) {
     });
 }
 
-function beginInteractiveProfileSample() {
+function beginInteractiveProfileSample({ recordRenderRequests = false } = {}) {
     const requestProfileAnimationFrame =
         globalThis.__gameProfileRequestNativeAnimationFrame ??
         globalThis.requestAnimationFrame.bind(globalThis);
@@ -3593,13 +3594,35 @@ function beginInteractiveProfileSample() {
         running: true,
         startedAt,
     };
+    if (recordRenderRequests) {
+        sample.renderRequestedMs = 0;
+        sample.renderRequestedReasons = [];
+    }
     globalThis.__gameProfileInteractiveSample = sample;
+    let renderRequested = false;
     const step = (timestamp) => {
         if (!sample.running) {
             return;
         }
-        sample.intervals.push(timestamp - sample.lastFrameAt);
+        const intervalMs = timestamp - sample.lastFrameAt;
+        sample.intervals.push(intervalMs);
         sample.lastFrameAt = timestamp;
+        if (recordRenderRequests) {
+            const frameLoop = globalThis.__grediceGameProfile?.runtimeFrameLoop;
+            const reasons = frameLoop?.loopActive
+                ? (frameLoop.renderRequestReasons ?? [])
+                : [];
+            // A request can arrive or end anywhere between two display frames.
+            if (renderRequested || reasons.length > 0) {
+                sample.renderRequestedMs += intervalMs;
+            } else {
+                sample.leadingRenderRequestedMs ??= sample.renderRequestedMs;
+            }
+            renderRequested = reasons.length > 0;
+            sample.renderRequestedReasons = [
+                ...new Set([...sample.renderRequestedReasons, ...reasons]),
+            ];
+        }
         requestProfileAnimationFrame(step);
     };
     requestProfileAnimationFrame(step);
@@ -3803,6 +3826,15 @@ async function finishInteractiveProfileSample() {
         p99FrameMs: percentile(0.99),
         renderedFps: renderedFrames / safeElapsedSeconds,
         renderedFrames,
+        ...(sample.renderRequestedReasons
+            ? {
+                  leadingRenderRequestedMs:
+                      sample.leadingRenderRequestedMs ??
+                      sample.renderRequestedMs,
+                  renderRequestedMs: sample.renderRequestedMs,
+                  renderRequestedReasons: sample.renderRequestedReasons,
+              }
+            : {}),
         rendererShaders: metrics?.rendererShaders ?? null,
         rendererTextures: metrics?.rendererTextures ?? null,
         submittedTriangles,
@@ -5741,6 +5773,9 @@ const runtimeFrameLoopCounterFields = [
     'resumeCount',
 ];
 const allowedCoalescedRenderRequestReasons = new Set(['r3f-root-update']);
+// A model that fades to another detail level asks again on every frame of its
+// fade, and the fade can outlast the resume transition.
+const modelFadeRenderRequestReason = 'model-lod-fade';
 const hiddenDeferredCoalescedRenderRequestCounterField =
     'hiddenDeferredCoalescedRenderRequestCount';
 const hiddenCoalescedRenderRequestCounterField =
@@ -5940,7 +5975,19 @@ function runtimeFrameLoopNumberDelta(before, after, field) {
         : null;
 }
 
-function buildLifecycleResumeWindowEvidence(window) {
+function readRenderRequestReasonsBesidesModelFade(snapshot) {
+    return snapshot?.renderRequestReasons?.filter(
+        (reason) => reason !== modelFadeRenderRequestReason,
+    );
+}
+
+// A fade can outlast the resume transition, so the wait that a settled window
+// begins with is allowed for. A garden that asks for frames again later is not
+// settled.
+function buildLifecycleResumeWindowEvidence(
+    window,
+    renderRequestedMs = window?.sample?.leadingRenderRequestedMs,
+) {
     const sample = window?.sample ?? null;
     const start = sample?.runtimeFrameLoopAtStart ?? null;
     const end = sample?.runtimeFrameLoopAtEnd ?? null;
@@ -5958,16 +6005,27 @@ function buildLifecycleResumeWindowEvidence(window) {
             : 0,
     );
     const elapsedSeconds = Math.max(0, sample?.elapsedMs ?? 0) / 1_000;
+    // While a render request waits, the scene draws at the request's rate.
+    const requestedSeconds = Math.min(
+        elapsedSeconds,
+        Math.max(0, renderRequestedMs ?? 0) / 1_000,
+    );
+    const maximumExpectedFrames =
+        Math.ceil(
+            targetFramesPerSecond * (elapsedSeconds - requestedSeconds) +
+                Math.max(
+                    targetFramesPerSecond,
+                    runtimeOwnerRequestedFramesPerSecond,
+                ) *
+                    requestedSeconds,
+        ) + 2;
 
     return {
         ...window,
         counterDeltas,
-        maximumExpectedOwnedInvalidations:
-            Math.ceil(targetFramesPerSecond * elapsedSeconds) + 2,
-        maximumExpectedR3fFrameCallbacks:
-            Math.ceil(targetFramesPerSecond * elapsedSeconds) + 2,
-        maximumExpectedRenderedFrames:
-            Math.ceil(targetFramesPerSecond * elapsedSeconds) + 2,
+        maximumExpectedOwnedInvalidations: maximumExpectedFrames,
+        maximumExpectedR3fFrameCallbacks: maximumExpectedFrames,
+        maximumExpectedRenderedFrames: maximumExpectedFrames,
         sceneTimeDeltaSeconds: runtimeFrameLoopNumberDelta(
             start,
             end,
@@ -5978,7 +6036,10 @@ function buildLifecycleResumeWindowEvidence(window) {
 }
 
 function buildLifecycleResumeTransitionEvidence(window) {
-    const evidence = buildLifecycleResumeWindowEvidence(window);
+    const evidence = buildLifecycleResumeWindowEvidence(
+        window,
+        window?.sample?.renderRequestedMs,
+    );
     const browserFrameBoundary = Math.max(0, evidence.sample?.frames ?? 0) + 1;
     const maximumExpectedR3fOwnedInvalidationSurplus =
         Math.ceil(
@@ -6298,7 +6359,9 @@ async function waitForStaticIdleStabilization(page) {
 
 async function measureLifecycleWindow({ cdp, durationMs, page, transition }) {
     const before = metricsByName(await cdp.send('Performance.getMetrics'));
-    await page.evaluate(beginInteractiveProfileSample);
+    await page.evaluate(beginInteractiveProfileSample, {
+        recordRenderRequests: true,
+    });
     const startedAt = Date.now();
     await transition?.();
     const remainingMs = durationMs - (Date.now() - startedAt);
@@ -7675,7 +7738,9 @@ function evaluateLifecycleAcceptance({
             ),
             equivalent(
                 `${prefix}RenderRequestsDrained`,
-                transition?.sample?.runtimeFrameLoopAtEnd?.renderRequestReasons,
+                readRenderRequestReasonsBesidesModelFade(
+                    transition?.sample?.runtimeFrameLoopAtEnd,
+                ),
                 [],
             ),
             ...coalescedRenderRequestChecks(
@@ -7778,8 +7843,9 @@ function evaluateLifecycleAcceptance({
             ),
             equivalent(
                 `${prefix}RenderRequestsEmptyAtStart`,
-                resumeWindow?.sample?.runtimeFrameLoopAtStart
-                    ?.renderRequestReasons,
+                readRenderRequestReasonsBesidesModelFade(
+                    resumeWindow?.sample?.runtimeFrameLoopAtStart,
+                ),
                 [],
             ),
             equivalent(
@@ -13013,6 +13079,7 @@ function roundSample(sample) {
               }
             : undefined,
         jsHeapMb: round(sample.jsHeapMb, 1),
+        leadingRenderRequestedMs: round(sample.leadingRenderRequestedMs, 1),
         longTaskMaxMs: round(sample.longTaskMaxMs, 1),
         longTaskTotalMs: round(sample.longTaskTotalMs, 1),
         maxFrameMs: round(sample.maxFrameMs),
@@ -13021,6 +13088,7 @@ function roundSample(sample) {
         p99FrameMs: round(sample.p99FrameMs),
         rainUnmountMs: round(sample.rainUnmountMs),
         renderedFps: round(sample.renderedFps, 1),
+        renderRequestedMs: round(sample.renderRequestedMs, 1),
         staticOpaqueSceneCacheHitRatio: round(
             sample.staticOpaqueSceneCacheHitRatio,
             4,

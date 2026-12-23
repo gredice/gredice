@@ -93,6 +93,7 @@ import {
     createStaticOpaqueSceneCacheFinder,
     createStaticOpaqueSceneCacheMarker,
     createStaticOpaqueSceneCacheReplay,
+    readStaticOpaqueSceneCacheShaderValues,
     type StaticOpaqueSceneCacheReplay,
 } from './staticOpaqueSceneCacheReplay';
 import {
@@ -562,7 +563,10 @@ function mixMaterialSignature(
         hash = mixRuntimeSignature(hash, texture?.id ?? 0);
         hash = mixRuntimeSignature(hash, texture?.version ?? 0);
     }
-    return hash;
+    return mixNumbersSignature(
+        hash,
+        readStaticOpaqueSceneCacheShaderValues(material) ?? [],
+    );
 }
 
 type SignatureRenderable = Object3D & {
@@ -1365,9 +1369,9 @@ function StaticOpaqueSceneCacheRenderer({
         const boundaries = registrySnapshot.boundaries;
         const liveBoundaries = registrySnapshot.liveBoundaries;
         // Layers are independently dirty: a boundary whose materials stop
-        // being cacheable (for example base ground swapping to its integrated
-        // rain, snow, or frost material) moves to the live path and the rest
-        // stay cached. A boundary that becomes cacheable again rejoins.
+        // being cacheable (for example base ground whose frost starts to
+        // twinkle) moves to the live path and the rest stay cached. A boundary
+        // that becomes cacheable again rejoins.
         // Recheck material eligibility on the first frame that can use the
         // cache. A moving or unsupported view always draws all layers live.
         const layerChanges =

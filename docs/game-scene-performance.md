@@ -527,11 +527,12 @@ winter round tree is bare.
 - A garden with a magic snow block (`Block_Snow_Falling`) keeps its
   base ground on the weather-integrated material at all times, as on a
   rainy, snowy or frosty day: the ground draws the block's local snow cover
-  itself (`snow/localSnowCover.ts`), so it stays out of the static cache and
-  its packets while the block is placed, and draws no snow overlays of its
-  own (it also draws sparse weather snow itself there). That ground keeps
-  its authored tiles too: the merged block surface with hidden faces culled
-  (`GreedyBlockMesh.tsx`) is not used while the material draws snow. A model
+  itself (`snow/localSnowCover.ts`) and no snow overlays of its own (it also
+  draws sparse weather snow itself there). It stays in its static packets and,
+  once the cover has settled, in the static cache. The chunks within the
+  cover's reach keep their authored tiles, because the cover is deeper toward
+  its patch: they do not use the merged block surface with hidden faces culled
+  (`GreedyBlockMesh.tsx`). A model
   type with a copy within the cover's reach keeps its authored geometry at
   every distance, as under weather snow ("Model detail"). Local cover is
   uniforms only (up to 12 rectangles shared by every snow material: 8 live,
@@ -637,8 +638,7 @@ of the sample. So on a garden this full the cache does not hide the edges:
 players with it draw the terrain live too, at these costs. Where the cache
 holds, the terrain, edges included, is drawn live only on camera moves and
 cache captures. (Since 2026-12-23 the cache stays on in this garden, and only
-terrain tops that wear rain, snow or frost are drawn live; see "Engine pass"
-below.)
+terrain tops that wear frost are drawn live; see "Engine pass" below.)
 
 The build before the party style, `32f6305e9`, was measured in three more
 rounds on the quiet machine against both builds above, at the low tier at
@@ -886,10 +886,13 @@ What changed, largest effect first:
   edit, and never turned on at High. It now stays on while somebody plays, and
   the edges of its picture keep both surfaces of a pixel, so water no longer
   has a dotted brown rim ([layered static cache](./game-layered-static-cache.md)).
-  Contact shadows used to break into streaks when the garden was far away.
-  They now stay whole, in cached and in live frames. Its gate compares a live
-  probe with the cached frames right before it, which ran at the same GPU
-  clock. Checking what a cached frame holds takes less than half the time.
+  It also holds wet and snowy ground, which used to be drawn live and cost the
+  cache its admission in rain and snow. Only ground with twinkling frost stays
+  live. Contact shadows used to break into streaks when the garden was far
+  away. They now stay whole, in cached and in live frames. Its gate compares a
+  live probe with the cached frames right before it, which ran at the same GPU
+  clock, and one losing window alone no longer turns the cache off. Checking
+  what a cached frame holds takes less than half the time.
 - **Animals.** The opaque parts of an animal are drawn as one skinned mesh
   per kind of surface ([fauna world](./game-fauna-world.md#one-draw-per-animal)).
 - **Shader links.** Programs outlive the last material that uses them, link
@@ -914,9 +917,92 @@ What changed, largest effect first:
   longer matched the garden were corrected ("Repeatable profiling reports"
   below).
 
-Measured on the Mac mini named under "Terrain edges", headless Chromium
-151.0.7922.34 on ANGLE Metal. No physical phone and no integrated GPU was
-measured.
+Before is `main` at `17ed3e001`, after is this pass. Machine: the Mac mini
+named under "Terrain edges" (Apple M4 Pro, 12 CPU cores, 16 GPU cores,
+24 GB), macOS 27.2, headless Chromium 151.0.7922.34 (Playwright 1.62.1) on
+ANGLE Metal, with no build or test beside a measurement. High is 2560 × 1440.
+Automatic quality gives this desktop Medium at 1920 × 1080. The phone is
+emulated on the same GPU: 390 × 844, mobile and touch. No physical phone, no
+integrated GPU and no Windows computer was measured.
+
+A frame's time runs until the GPU is done. These frames are drawn without the
+static cache, as while the camera moves:
+
+| Frame, drawn live | Time, ms | Main thread, ms | Draws | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Large garden, High, 2560 × 1440 | 10.0 → 3.7 | 1.03 → 0.59 | 276 → 131 | 60,490 → 65,348 |
+| Dense garden, High, 2560 × 1440 | 9.8 → 3.4 | 0.80 → 0.47 | 202 → 144 | 61,822 → 62,202 |
+| Default garden, High, 2560 × 1440 | 2.1 → 1.6 | 0.44 → 0.27 | 139 → 47 | 12,492 → 13,400 |
+| Many animals, High, 2560 × 1440 | 8.8 → 3.5 | 1.77 → 0.80 | 544 → 170 | 99,443 → 102,287 |
+| Large garden, automatic, 1920 × 1080 | 6.7 → 2.6 | 1.05 → 0.61 | 276 → 131 | 54,776 → 59,562 |
+| Dense garden, automatic, 1920 × 1080 | 6.4 → 2.4 | 0.73 → 0.46 | 200 → 143 | 58,970 → 58,920 |
+| Default garden, automatic, 1920 × 1080 | 1.7 → 1.2 | 0.44 → 0.27 | 139 → 47 | 10,674 → 11,682 |
+| Many animals, automatic, 1920 × 1080 | 6.4 → 2.6 | 1.74 → 0.78 | 525 → 168 | 78,832 → 81,520 |
+| Large garden in rain, High, 2560 × 1440 | 12.4 → 5.4 | 1.40 → 1.07 | 195 → 148 | 59,450 → 62,366 |
+| Large garden in snow, High, 2560 × 1440 | 3.7 → 3.4 | 0.88 → 0.73 | 149 → 112 | 56,614 → 59,684 |
+| Dense garden, phone, 390 × 844 | 2.0 → 1.0 | 0.56 → 0.35 | 110 → 91 | 42,308 → 42,344 |
+| Dense garden, phone, 780 × 1688 | 3.8 → 1.7 | 0.53 → 0.36 | 110 → 91 | 42,308 → 42,344 |
+| Default garden, phone, 390 × 844 | 1.6 → 1.0 | 0.56 → 0.35 | 139 → 47 | 10,614 → 11,622 |
+| Many animals, phone, 390 × 844 | 3.4 → 1.8 | 1.19 → 0.76 | 210 → 94 | 37,786 → 42,190 |
+| Dense garden in snow, phone, 390 × 844 | 0.9 → 0.9 | 0.31 → 0.26 | 45 → 34 | 7,264 → 7,448 |
+
+Under clouds and in fog, light rain and frost the large garden's frame takes
+53 to 57 % less time. On the phone the dense garden's takes 36 to 68 % less in
+fog, light rain and frost.
+
+These frames are timed one at a time. Two other methods show a larger gain:
+with one pixel read after 16 frames, the large garden at High takes
+9.7 → 2.8 ms, and with a `gl.flush()` after each of the 16, 7.7 → 2.0 ms.
+
+With a still camera the static cache holds what stands still. Production High
+drew at a lowered resolution before, because its frames took too long. The rain
+and snow rows here, like the automatic rows above, are a later build, with wet
+and snowy ground in the cache:
+
+| Still camera | Time, ms | Main thread, ms | Draws | Canvas |
+| --- | ---: | ---: | ---: | --- |
+| Large garden, High | 10.2 → 2.5 | 1.73 → 0.80 | 276 → 56 | 1920 × 1080, 2240 × 1260 → 2560 × 1440 |
+| Dense garden, High | 8.9 → 2.3 | 1.40 → 0.76 | 238 → 36 | 1920 × 1080 → 2560 × 1440 |
+| Large garden in rain, High | 9.9 → 3.0 | 0.85 → 0.52 | 196 → 50 | 1920 × 1080, 2240 × 1260 → 2560 × 1440 |
+| Large garden in snow, High | 3.1 → 2.6 | 0.57 → 0.44 | 151 → 66 | 2240 × 1260 → 2560 × 1440 |
+
+At automatic quality the cache already held a still garden before, so there is
+less to gain: the large garden takes 3.7 → 2.9 ms with 204 → 56 draws, the
+dense one 2.9 → 2.2 ms with 89 → 32.
+
+Starts, medians of four first and six later visits. "Freeze" is the longest
+task of the main thread:
+
+| Start | Garden shows, ms | Longest freeze, ms | Waiting for shaders, ms |
+| --- | ---: | ---: | ---: |
+| Large garden, High, first visit | 5,859 → 2,318 | 2,391 → 294 | 3,725 → 228 |
+| Default garden, phone, first visit | 2,487 → 1,534 | 872 → 286 | 1,366 → 220 |
+| Large garden, High, later visit | 1,427 → 1,162 | 143 → 145 | 192 → 44 |
+| Default garden, phone, later visit | 1,019 → 877 | 122 → 92 | 80 → 24 |
+
+Also measured:
+
+- The first four zooms of a visit wait for shaders 141 to 295 ms each in the
+  large garden, and 19 to 130 ms on the phone. After: 0 to 1 ms.
+- The first raised bed of a visit freezes Chromium for 966 to 1,066 ms and
+  Firefox for 256 to 397 ms. After: 0, and 0 to 42 ms.
+- A held block is drawn at 30 FPS without an avatar in the garden. After: 58
+  to 60 FPS on Medium, Low and the phone.
+- An idle garden with an avatar draws 60 frames per second and keeps the main
+  thread busy for 147 ms per second on the phone and 182 ms at Medium. After:
+  33 frames, 101 and 121 ms.
+- The garden page downloads 2,411 KB of compressed JavaScript. After:
+  2,052 KB.
+- While somebody pans every five seconds, the static cache supplies 4 % of the
+  frames at production High and 12 to 23 % at Medium. After: 76 to 81 %.
+- Browsers without a GPU timer never use that cache. A frame of the large
+  garden at High takes WebKit 10.4 ms and Firefox 12.0 ms. After: 3.7 and
+  5.8 ms.
+- The first visit to it takes WebKit 5.5 s. After: 2.4 s.
+- With a main thread four times slower, a first visit on the phone takes 4.4 s
+  in the default garden and 5.9 s in the large one. After: 2.4 and 3.0 s.
+- On a software renderer the dense garden takes 56 ms per frame on the phone.
+  After: 43 ms.
 
 Looked at and left alone, so nobody has to repeat it:
 
@@ -1090,7 +1176,9 @@ sample (`scripts/game-profile-fenced-frames.mjs`):
   per fenced frame in a warm burst and 1.9 ms right after a pause of 0.4 s, so
   a lighter build can look slower. Compare two builds of such a view in one
   browser, in turns and without idle gaps, with one fence per batch of about
-  30 frames.
+  30 frames. A frame from the static scene cache is as light: that day the
+  large garden at High took 2.2 ms per fenced frame in some loads of a build
+  and 5.0 ms in others, for the same 56 draws.
 - **Edge probe.** It then draws the plain scene three ways with the same
   fence: everything, only the terrain edge pieces (meshes whose material
   name carries `:TerrainEdge`, the rim lips and grass verges drawn with

@@ -706,9 +706,9 @@ accumulation removes it. Rendered wetness additionally masks residual frost (on
 raised beds, the watered soil patches), and
 snow-covered fragments retain their existing snow rendering. Existing leaves
 remain above the ground. The legacy weather-surface feature-flag fallback omits
-frost on the ground. Active frost moves the integrated base-ground layer of the
-static opaque scene cache to live rendering, while other cached layers stay
-cached (see [game-layered-static-cache.md](./game-layered-static-cache.md)).
+frost on the ground. While its sparkles twinkle, the ground that wears it is
+drawn live, and the rest of the static opaque scene cache stays cached (see
+[game-layered-static-cache.md](./game-layered-static-cache.md)).
 The raised-bed soil already renders live and, like the ground, carries the
 frost shader only while frost shows. The sparkle clock
 (`FrostSparkleClock.tsx`, mounted with the weather layers) holds no render

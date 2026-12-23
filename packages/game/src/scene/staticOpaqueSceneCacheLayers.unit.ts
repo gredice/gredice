@@ -7,6 +7,7 @@ import {
     Fog,
     Group,
     InstancedMesh,
+    type IUniform,
     type Material,
     Mesh,
     MeshStandardMaterial,
@@ -14,11 +15,17 @@ import {
     PlaneGeometry,
     PointLight,
     Scene,
+    ShaderLib,
     ShaderMaterial,
     SphereGeometry,
     Texture,
 } from 'three';
+import { applyGroundPatchMaterial } from '../entities/helpers/groundPatchMaterial';
+import { getRainWetSheenColorUniform } from '../rain/rainWetSheen';
+import { createLocalSnowCoverUniforms } from '../snow/localSnowCover';
 import { CameraFrame } from '../spatial/cameraFrame';
+import { createFrostSurfaceUniforms } from './cold/frostSurfaceShader';
+import { createWeatherSurfaceMaterialWithInactiveShader } from './inactiveMaterialShader';
 import { registerModelLodSource } from './modelLod/modelLod';
 import { trackModelLodGroup } from './modelLod/modelLodGraph';
 import { getModelLodGeometries } from './modelLodGeometries';
@@ -31,6 +38,41 @@ import {
     StaticOpaqueSceneCacheRegistry,
 } from './StaticOpaqueSceneCache';
 import { countGeometryTriangles } from './weatherSurfaceGeometry';
+
+function createWeatherGround({
+    rain = true,
+    snow = true,
+    source = applyGroundPatchMaterial(new MeshStandardMaterial(), 'grass', {}),
+} = {}) {
+    const frost = createFrostSurfaceUniforms();
+    const localSnow = createLocalSnowCoverUniforms();
+    const snowAmount = { value: 0.5 };
+    const wetness = { value: 0.75 };
+    const material = createWeatherSurfaceMaterialWithInactiveShader(source, {
+        frost,
+        rain: {
+            bounds: { max: [1, 1, 1], min: [0, 0, 0] },
+            darkness: 1,
+            enabled: rain,
+            glossiness: 0.7,
+            puddleStrengthUniform: { value: 0 },
+            topSurfaceBias: 1.8,
+            wetnessUniform: wetness,
+        },
+        snow: {
+            amountUniform: snowAmount,
+            color: '#f7f7ff',
+            enabled: snow,
+            lift: 0.01,
+            localCover: { multiplier: 1, uniforms: localSnow },
+            maxThickness: 0.1,
+            noiseInfluence: 0.15,
+            noiseScale: 0.2,
+            slopeExponent: 2.4,
+        },
+    });
+    return { frost, localSnow, material, snowAmount, wetness };
+}
 
 function createBoundary(
     group: StaticOpaqueSceneCacheGroup,
@@ -166,6 +208,126 @@ describe('layered static opaque scene cache', () => {
         // A shared material must never exempt a second mesh from its own checks.
         props.mesh.onBeforeRender = () => {};
         assert.deepEqual(changes(), { becameCached: 0, becameLive: 1 });
+    });
+
+    it('holds wet and snowy ground and follows every input of its shader', (t) => {
+        const { registry, terrain } = createLayeredScene();
+        const { frost, localSnow, material } = createWeatherGround({
+            source: new MeshStandardMaterial(),
+        });
+        // Reduced motion hides the sparkles, so the rime lies still.
+        frost.intensity.value = 0.5;
+        frost.sparkleAmount.value = 0;
+        localSnow.uGrediceLocalSnowAreaCount.value = 1;
+        const sheen = getRainWetSheenColorUniform().value;
+        const midday = sheen.clone();
+        t.after(() => sheen.copy(midday));
+        terrain.mesh.material = material;
+        const cached = registry.getSnapshot();
+        assert.deepEqual(
+            countBoundaryLayerChanges(cached.boundaries, cached.liveBoundaries),
+            { becameCached: 0, becameLive: 0 },
+        );
+
+        const readUniforms = (): Record<string, IUniform> => {
+            const { fragmentShader, vertexShader } = ShaderLib.standard;
+            const shader = { fragmentShader, uniforms: {}, vertexShader };
+            Reflect.apply(material.onBeforeCompile, material, [shader]);
+            return shader.uniforms;
+        };
+        // The others belong to one program and keep their values.
+        const compiled = readUniforms();
+        const shared = Object.entries(readUniforms()).filter(
+            ([name, uniform]) =>
+                compiled[name] === uniform &&
+                !name.startsWith('uGrediceFrostSparkle'),
+        );
+        assert.ok(shared.length > 0);
+        const signature = () =>
+            buildBoundaryRuntimeSignature(cached.renderables);
+        for (const [name, uniform] of shared) {
+            const before = signature();
+            assert.equal(signature(), before);
+            if (typeof uniform.value === 'number') uniform.value++;
+            else if (uniform.value === sheen) sheen.offsetHSL(0, 0, 0.1);
+            else uniform.value.fill(3);
+            assert.notEqual(signature(), before, name);
+        }
+        const before = signature();
+        frost.sparkleTime.value++;
+        assert.equal(signature(), before);
+    });
+
+    it('keeps the capture when weather changes that its ground does not wear', () => {
+        for (const { ground, other } of [
+            {
+                ground: createWeatherGround({ snow: false }),
+                other: 'snowAmount',
+            },
+            { ground: createWeatherGround({ rain: false }), other: 'wetness' },
+        ] as const) {
+            const mesh = new Mesh(new BoxGeometry(), ground.material);
+            const before = buildBoundaryRuntimeSignature([mesh]);
+            ground[other].value++;
+            assert.equal(buildBoundaryRuntimeSignature([mesh]), before);
+        }
+    });
+
+    it('draws frosted ground live while its sparkles twinkle', () => {
+        const ground = createWeatherGround();
+        const soilFrost = createFrostSurfaceUniforms();
+        const soil = applyGroundPatchMaterial(
+            new MeshStandardMaterial(),
+            'raisedBedSoil',
+            { frost: soilFrost },
+        );
+        for (const { frost, material } of [
+            ground,
+            { frost: soilFrost, material: soil },
+        ]) {
+            const { registry, terrain } = createLayeredScene();
+            terrain.mesh.material = material;
+            const cached = registry.getSnapshot();
+            const changes = () =>
+                countBoundaryLayerChanges(
+                    cached.boundaries,
+                    cached.liveBoundaries,
+                );
+            const signature = () =>
+                buildBoundaryRuntimeSignature(cached.renderables);
+            const bare = signature();
+            assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
+
+            frost.intensity.value = 0.5;
+            assert.deepEqual(changes(), { becameCached: 0, becameLive: 1 });
+
+            // Reduced motion hides the sparkles, and the rime lies still.
+            frost.sparkleAmount.value = 0;
+            assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
+            const frosted = signature();
+            assert.notEqual(frosted, bare);
+            frost.intensity.value = 1;
+            assert.notEqual(signature(), frosted);
+        }
+    });
+
+    it('draws ground live when it does not know the shader under or over the weather', () => {
+        const unknown = new MeshStandardMaterial();
+        unknown.onBeforeCompile = () => {};
+        const under = createWeatherGround({ source: unknown }).material;
+        const over = createWeatherGround().material;
+        const { onBeforeCompile } = over;
+        over.onBeforeCompile = (...hooked) =>
+            onBeforeCompile.call(over, ...hooked);
+        for (const material of [under, over]) {
+            const { registry, terrain } = createLayeredScene();
+            terrain.mesh.material = material;
+            const { boundaries, liveBoundaries } = registry.getSnapshot();
+            assert.deepEqual(
+                countBoundaryLayerChanges(boundaries, liveBoundaries),
+                { becameCached: 0, becameLive: 1 },
+            );
+        }
     });
 
     it('keeps per-mesh bindings, geometry edits and individual transforms in the signature', () => {
@@ -351,8 +513,7 @@ describe('layered static opaque scene cache', () => {
         const { invalidations, props, registry, terrain } =
             createLayeredScene();
         const cachedMaterial = terrain.mesh.material;
-        // Integrated rain, snow, and frost surfaces swap base ground to a
-        // custom shader material, which the cache cannot replay.
+        // The cache cannot replay a custom shader that it does not know.
         terrain.mesh.material = new ShaderMaterial();
 
         const before = registry.getSnapshot();

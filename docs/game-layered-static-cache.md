@@ -68,28 +68,33 @@ Boundaries register under a layer group: `base-terrain` or `static-props`.
 #4721 renders each group's static render packets under material-compatible
 boundaries. Opaque replayable packets and unsupported/cutout packets have
 separate boundaries, so one unsupported shader does not exclude the layer's
-other packets. Unchanged partitions retain their packet and compiler identities.
-Each
-frame, every mounted boundary is either:
+other packets. Ground that wears weather has its own too, because frost can take
+it out of the cache without a new packet. Unchanged partitions retain their
+packet and compiler identities. Each frame, every mounted boundary is either:
 
 - **cached**: all of its renderables pass the opaque material and replay
   checks; or
 - **live**: at least one renderable needs shader behavior the cache cannot
-  replay. Examples are an integrated rain, snow, or frost material, a
-  transparent overlay, or a custom shader hook. A live boundary renders
-  normally over the replay.
+  replay. Examples are ground with twinkling frost, a transparent overlay, or
+  an unknown shader hook. A live boundary renders normally over the replay.
 
 When a boundary changes between cached and live, the registry invalidates
 with `layer-change`. That frame renders live, and the next stable frame
 captures only the boundaries that are still cacheable. A boundary that becomes
 cacheable again rejoins the same way. Only the boundaries that changed leave
-the cache. Static props stay cached while the base ground swaps to its
-integrated weather material.
+the cache. Static props stay cached while the base ground wears frost.
 
 Weather no longer bypasses the whole cache. Every weather input that can
 change a cached layer's pixels is already covered elsewhere:
 
-- integrated weather surfaces swap materials, so their boundary goes live;
+- wet and snowy ground is cached. Its material is part of the signature, and so
+  are the values its shader draws with: the wetness, the color of the sheen, and
+  the snow of the weather and of magic snow blocks
+  (`readStillWeatherValues`). The scene is drawn live while they settle, and
+  captured once they have arrived. A shader input that changes later must be
+  read there too, or the cache shows old ground;
+- frosted ground is live while its sparkles twinkle. Under reduced motion it
+  has none, and it is cached like the rest;
 - light, fog, and environment changes are part of the lighting signature;
 - static-shadow refreshes bypass through `shadow-update`;
 - rain, snow, splashes, and overlays render live and are depth-tested against
@@ -134,9 +139,13 @@ for the garden avatar. Each frame checks these gates in order:
 3. **Benefit**: `staticOpaqueSceneCacheBenefit.ts` judges an initial window of
    60 hits and captures, then admitted windows of 120, or ends a window early
    after 8 captures. An admitted window that reaches 8 captures first waits for
-   its samples. A window spans camera moves, edits, shadow refreshes and the
-   light's minute step: each costs a capture, and the window asks whether the
-   hits between them paid for it:
+   its samples. One losing window only raises a doubt. The next one decides: a
+   gain clears it, and a second loss in a row turns the cache off. A window
+   without a single result turns it off at once: another owner holds the timer,
+   and the next window would get none either. Results that a break of the timer
+   dropped count as results here. A window spans camera moves, edits, shadow
+   refreshes and the light's minute step: each costs a capture, and the window
+   asks whether the hits between them paid for it:
    - **Measured GPU time.** Used when `EXT_disjoint_timer_query_webgl2` is
      available and no other owner holds the only timer query. The profiler's
      external timer holds it for good, so profiler scenarios that need an
@@ -155,7 +164,10 @@ for the garden avatar. Each frame checks these gates in order:
      it in the same frame, so a still garden does not flash.
      The window keeps the cache only when
      `hits × (live − hit) − captures × (capture − live)` is positive. Here
-     `live − hit` compares each probe with the two hits right before it. A
+     `live − hit` compares each probe with the two hits right before it, and
+     the median of the window's probes counts. With their average, one slow
+     frame while a garden settles outweighed the others: in snow the cache then
+     stayed off for 30 seconds after about one load in six (2026-12-23). A
      probe is heavy enough to raise the clock of the GPU, so the hits after it
      run up to four times faster, while most of the window runs at the resting
      clock. Averages over the window compared the two clocks as often as the
@@ -171,9 +183,10 @@ for the garden avatar. Each frame checks these gates in order:
      `gpu-cost` and release targets rather than retaining memory for marginal
      timing differences. Diagnostics keep the actual net estimate.
    - **Submitted work diagnostic.** It estimates static work from submissions,
-     triangles, and a full-screen shading term. Negative work can reject capture
-     churn, but positive work does not establish a GPU saving. A window that
-     ends with fewer than three compared probes disables caching with
+     triangles, and a full-screen shading term. It decides nothing: positive
+     work does not establish a GPU saving, and negative work only turns the
+     reason of a loss without GPU evidence into `work-cost`. A window that ends
+     with fewer than three compared probes is otherwise lost with
      `gpu-unavailable`. This includes external timer ownership and disjoint
      results.
    - **No timer queries.** Where the extension is missing, or a query timed
@@ -185,8 +198,10 @@ for the garden avatar. Each frame checks these gates in order:
    Query samples carry the benefit window that started them. Results arriving
    after a window or context change cannot enter a later decision. Disjoint
    results clear GPU evidence and its matching frame counts without extending
-   the probe. The net GPU rate is per cached frame; paired timing also includes
-   live probes.
+   the probe. The timer then rests for half a second, which is half a window at
+   60 FPS. A longer rest could leave two windows in a row without evidence, so
+   one break of the timer would turn the cache off. The net GPU rate is per
+   cached frame; paired timing also includes live probes.
    Sample arrays are bounded to their 60- or 120-frame window. Unsupported render paths
    and the diagnostic legacy path retain 1×1 targets.
 
@@ -196,14 +211,14 @@ for the garden avatar. Each frame checks these gates in order:
    five seconds 0–10% of the frames came from the cache, and a garden nobody
    touched lost it at the next minute step.
 
-   A losing window disables the cache with `low-benefit` and shrinks its targets
-   to 1×1 in that same frame. Their release does not depend on another demanded
-   frame. Captured contents are invalidated before shrinking, so a later probe
-   must capture fresh data. Cooldown frames render live without registry-tree,
-   lighting, geometry or material signature scans, while diagnostic query
-   ownership and cumulative counters are preserved. The first cooldown lasts
-   30 seconds. Each consecutive
-   loss doubles that cooldown, up to 5 minutes. The cache then probes again.
+   The second losing window in a row disables the cache with `low-benefit` and
+   shrinks its targets to 1×1 in that same frame. Their release does not depend
+   on another demanded frame. Captured contents are invalidated before
+   shrinking, so a later probe must capture fresh data. Cooldown frames render
+   live without registry-tree, lighting, geometry or material signature scans,
+   while diagnostic query ownership and cumulative counters are preserved. The
+   first cooldown lasts 30 seconds. It doubles every time the cache turns off
+   again before a window has paid, up to 5 minutes. The cache then probes again.
 4. **Programs**: the cache's own three passes are linked. Every frame draws live
    until then ([Garden startup](./game-scene-performance.md#garden-startup)).
 
@@ -299,9 +314,9 @@ error ≤8. Depth keeps match ≥0.96, leak ≤0.04 and three verified hits. A p
 counts as the cache's when every cached run holds its sources and no uncached
 run does: two runs of the same garden already differ by up to five programs. A
 failed savings comparison remains a negative result even when the safe live
-no-op passes its ownership checks. Expect one in rain and snow: the ground wears
-the weather and is drawn live, the rest saves too little, and the gate turns the
-cache off (High rain and Medium snow on an Apple M4 Pro, 2026-12-23).
+no-op passes its ownership checks. High rain and Medium snow pass since wet and
+snowy ground is cached, with a median GPU ratio of 0.55 and 0.79 (Apple M4 Pro,
+2026-12-23). A failure there can mean that this ground is drawn live again.
 
 The observer also times cold, shadow-refresh and layer-change live renders,
 but those diagnostic samples carry window `-1` and cannot enter admission or
@@ -341,9 +356,10 @@ that receipt before sampling; a non-cancelled dispatch is insufficient. Weather
 visual rows additionally require actual cloud/rain/snow effect counters. Layer
 rows require integrated snow to enter and return to sparse snow: high keeps the
 dusting on the same ground pieces and in prop shells, and the other tiers draw
-none. Frost must follow the resolved tier policy and clear, and terrain tops
-must be live while they wear rain, snow, the dusting or frost. The banks below
-them wear none, so an admitted cache keeps those and reports `mixed`. Low and
+none. Frost must follow the resolved tier policy and clear. An admitted cache
+must hold all terrain (`cached`), except in frost: the tops are then live
+because of their sparkles, and the banks below them wear none and stay cached
+(`mixed`). Without an admitted cache all terrain must be `live`. Low and
 constrained frost's deliberate zero still needs the fresh cold input receipt.
 Ignored events, stale receipts, wrong modes, legacy cache rows and missing
 rendered effects fail clearance.

@@ -91,6 +91,22 @@ function clampUnit(value: number) {
     return Math.min(1, Math.max(0, value));
 }
 
+/**
+ * Damps toward the target and arrives there. Damping alone never does, and the
+ * static scene cache takes a new picture for every change it can tell.
+ */
+function settleToward(
+    value: number,
+    target: number,
+    speed: number,
+    delta: number,
+) {
+    const next = MathUtils.damp(value, target, speed, delta);
+    return Math.abs(next - target) > weatherSurfaceUniformVisualThreshold
+        ? next
+        : target;
+}
+
 function snowEntryKey(options: SnowSurfaceUniformOptions) {
     const overrideKey =
         options.overrideSnow === undefined
@@ -282,7 +298,7 @@ export class WeatherSurfaceUniformRegistry {
                 continue;
             }
 
-            entry.uniform.value = MathUtils.damp(
+            entry.uniform.value = settleToward(
                 entry.uniform.value,
                 resolveSnowSurfaceTarget(values.snowCoverage, entry),
                 snowDampingSpeed,
@@ -299,7 +315,7 @@ export class WeatherSurfaceUniformRegistry {
             const target = resolveRainSurfaceTarget(values.rainAmount, entry);
             const speed =
                 target > entry.uniform.value ? entry.wetSpeed : entry.drySpeed;
-            entry.uniform.value = MathUtils.damp(
+            entry.uniform.value = settleToward(
                 entry.uniform.value,
                 target,
                 speed,
