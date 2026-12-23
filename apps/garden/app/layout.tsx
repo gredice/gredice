@@ -87,10 +87,13 @@ export default function RootLayout({
                                 capture_exceptions: true,
                                 debug: process.env.NODE_ENV === 'development',
                                 defaults: '2026-01-30',
-                                // The garden canvas dominates replay payloads
-                                // that the SDK compresses again on pagehide.
+                                // Replays leave the 3D garden out. Pictures of a
+                                // full garden added about 3 MB a minute, and the
+                                // recorder made the canvas keep its drawing
+                                // buffer. Without `false`, the setting of the
+                                // PostHog project applies.
                                 session_recording: {
-                                    canvasCapture: { resolutionScale: 0.5 },
+                                    captureCanvas: { recordCanvas: false },
                                 },
                                 ui_host: postHogUiHost ?? null,
                             }}
