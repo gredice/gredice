@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { AnimationMixer, type Group } from 'three';
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useSyncExternalStore,
+} from 'react';
+import type { Group } from 'three';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
@@ -10,6 +16,10 @@ import {
 import { useGameStateStore } from '../../useGameState';
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
+import {
+    type ActorAnimationRig,
+    createActorAnimationRig,
+} from '../animals/actorAnimationRig';
 import { isFreshGardenAvatarPresence } from '../animals/animalAvatarFollowing';
 import { createHedgehogFright, createHedgehogPoser } from './hedgehogActs';
 import type { HedgehogHabitat } from './hedgehogHabitat';
@@ -39,21 +49,10 @@ export function Hedgehog({
 }) {
     const gltf = useGameGLTF('Hedgehog');
     const model = useMemo(() => cloneHedgehogModel(gltf.scene), [gltf.scene]);
-    const mixer = useMemo(() => new AnimationMixer(model), [model]);
     const poser = useMemo(() => createHedgehogPoser(model), [model]);
     const fright = useMemo(createHedgehogFright, []);
     const store = useGameStateStore();
     const readSceneTime = useSceneFrameElapsedTimeReader();
-    const actions = useMemo(
-        () =>
-            new Map(
-                gltf.animations.map((clip) => [
-                    clip.name,
-                    mixer.clipAction(clip),
-                ]),
-            ),
-        [gltf.animations, mixer],
-    );
     const route = useMemo(
         () => planHedgehogVisit(habitat, sequence),
         [habitat, sequence],
@@ -107,16 +106,25 @@ export function Hedgehog({
             }
         }
     }, [visible, updateShadow]);
-    useEffect(
-        () => () => {
-            mixer.stopAllAction();
-            mixer.uncacheRoot(model);
-        },
-        [mixer, model],
-    );
+    // The mixer and its actions are made and disposed together. Next.js runs
+    // the cleanup when the player leaves the page and keeps the hedgehog, so
+    // its visit goes on with a new mixer from the moment the player returns.
+    const animationRig = useRef<ActorAnimationRig | null>(null);
+    useLayoutEffect(() => {
+        const rig = createActorAnimationRig(model, gltf.animations);
+        animationRig.current = rig;
+        return () => {
+            animationRig.current = null;
+            rig.dispose();
+            state.current.clip = '';
+            state.current.last = null;
+        };
+    }, [model, gltf.animations]);
     useSceneFrame(() => {
         const root = group.current;
-        if (!root || state.current.complete) return;
+        const rig = animationRig.current;
+        if (!root || !rig || state.current.complete) return;
+        const { actions, mixer } = rig;
         root.visible = visible;
         if (!visible) {
             state.current.last = null;
