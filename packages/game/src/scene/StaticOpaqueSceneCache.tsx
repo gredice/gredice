@@ -39,6 +39,7 @@ import {
     type WebGLRenderer,
     WebGLRenderTarget,
 } from 'three';
+import { useGameFlags } from '../GameFlagsContext';
 import { useOptionalGameState } from '../useGameState';
 import {
     type CloudShadowMaterialUniforms,
@@ -58,7 +59,11 @@ import {
     updateGameProfileMetadata,
 } from './gameProfileMetadata';
 import { linkMeshesAhead } from './rendererPrograms';
-import { useSceneRenderRequest, useSceneResume } from './SceneTime';
+import {
+    useSceneFrameRateSampleSkip,
+    useSceneRenderRequest,
+    useSceneResume,
+} from './SceneTime';
 import {
     createStaticOpaqueSceneCacheBenefitState,
     invalidateStaticOpaqueSceneCacheBenefitGpuSamples,
@@ -74,6 +79,7 @@ import {
 } from './staticOpaqueSceneCacheBenefit';
 import {
     readNavigatorDeviceMemoryGiB,
+    readNavigatorIsComputer,
     resolveStaticOpaqueSceneCacheBudget,
 } from './staticOpaqueSceneCacheBudget';
 import {
@@ -85,6 +91,7 @@ import {
     staticOpaqueSceneCacheObserverWindowId,
 } from './staticOpaqueSceneCacheFrame';
 import {
+    hasTimerQueries,
     type StaticOpaqueSceneCacheGpuSample,
     StaticOpaqueSceneCacheGpuTimer,
 } from './staticOpaqueSceneCacheGpuTimer';
@@ -104,6 +111,7 @@ import {
     type StaticOpaqueSceneCacheRuntime,
     transitionStaticOpaqueSceneCache,
 } from './staticOpaqueSceneCacheState';
+import { StaticOpaqueSceneCacheWaitTimer } from './staticOpaqueSceneCacheWaitTimer';
 import { useSceneFrameJob } from './useSceneFrameJob';
 import {
     getGroundMistUniforms,
@@ -1212,14 +1220,25 @@ function StaticOpaqueSceneCacheRenderer({
         () =>
             resolveStaticOpaqueSceneCacheBudget({
                 deviceMemoryGiB: readNavigatorDeviceMemoryGiB(),
+                isComputer: readNavigatorIsComputer(),
             }),
         [],
     );
     const peakTargetBytesRef = useRef(0);
+    const { enableGardenStaticCacheEverywhereFlag: waitForGpu } =
+        useGameFlags();
+    const skipFrameRateSample = useSceneFrameRateSampleSkip();
+    const gpuTimer = useMemo(() => {
+        const context = gl.getContext();
+        return waitForGpu &&
+            isWebGl2Context(context) &&
+            !hasTimerQueries(context)
+            ? new StaticOpaqueSceneCacheWaitTimer(skipFrameRateSample)
+            : new StaticOpaqueSceneCacheGpuTimer();
+    }, [gl, skipFrameRateSample, waitForGpu]);
     const benefitRef = useRef<StaticOpaqueSceneCacheBenefitState>(
-        createStaticOpaqueSceneCacheBenefitState(),
+        createStaticOpaqueSceneCacheBenefitState(gpuTimer.cadence),
     );
-    const gpuTimer = useMemo(() => new StaticOpaqueSceneCacheGpuTimer(), []);
     const gpuSampleCountRef = useRef(0);
     const gpuEvidenceEpochRef = useRef(0);
     const cacheWasEnabledRef = useRef(false);
@@ -1244,7 +1263,9 @@ function StaticOpaqueSceneCacheRenderer({
         };
         const handleContextRestored = () => {
             cachePathSupportedRef.current = true;
-            benefitRef.current = createStaticOpaqueSceneCacheBenefitState();
+            benefitRef.current = createStaticOpaqueSceneCacheBenefitState(
+                gpuTimer.cadence,
+            );
             gpuTimer.dispose();
             const restoredContext = gl.getContext();
             gpuTimer.attach(

@@ -70,10 +70,12 @@ their own caps.
 After the interactive Garden reveals, standard Auto can raise an existing
 30 FPS ambient request to 60 FPS. A second at 28 FPS or better starts the
 trial. A second below 54 FPS at the higher target restores 30 FPS and delays
-the next trial by 30 seconds. Camera interaction pauses sampling. This adds
-no wakeups to an idle scene and leaves fixed simulation steps alone. Hidden
-scenes lose the boost. Reduced motion, fixed-time captures, embedded scenes
-and the sign-in preview keep the original cadence.
+the next trial by 30 seconds. Camera interaction pauses sampling. A frame that
+[waits for the GPU](./game-layered-static-cache.md#browsers-without-timer-queries)
+does not count, and neither does the next one. This adds no wakeups to an idle
+scene and leaves fixed simulation steps alone. Hidden scenes lose the boost.
+Reduced motion, fixed-time captures, embedded scenes and the sign-in preview
+keep the original cadence.
 
 To exercise both policies use the dense profile with `quality=auto`,
 `controls=1` and `deferDetails=1` on a high-density display. Record the

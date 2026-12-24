@@ -130,8 +130,12 @@ for the garden avatar. Each frame checks these gates in order:
    | --- | --- |
    | under 2 GiB | disabled (`low-device-memory`) |
    | 2 GiB | 40 MiB |
-   | 4 GiB, or not reported | 80 MiB |
-   | 8 GiB or more | 160 MiB |
+   | 4 GiB, or not reported by a phone or tablet | 80 MiB |
+   | 8 GiB or more, or not reported by a computer | 160 MiB |
+
+   Safari and Firefox never report it. A device with eight cores and no touch
+   screen counts as a computer (`readNavigatorIsComputer`). Without that rule
+   the 87 MiB of a 1920×1080 garden were refused there.
 
    The target estimate includes resolved RGBA8 color and cloud response, D24
    depth, and 8 bytes per pixel for each MSAA sample. A drawing buffer above
@@ -165,9 +169,10 @@ for the garden avatar. Each frame checks these gates in order:
      The window keeps the cache only when
      `hits × (live − hit) − captures × (capture − live)` is positive. Here
      `live − hit` compares each probe with the two hits right before it, and
-     the median of the window's probes counts. With their average, one slow
-     frame while a garden settles outweighed the others: in snow the cache then
-     stayed off for 30 seconds after about one load in six (2026-12-23). A
+     the average of the middle half of the window's probes counts: the median,
+     for up to six of them. With the average of all, one slow frame while a
+     garden settles outweighed the others: in snow the cache then stayed off
+     for 30 seconds after about one load in six (2026-12-23). A
      probe is heavy enough to raise the clock of the GPU, so the hits after it
      run up to four times faster, while most of the window runs at the resting
      clock. Averages over the window compared the two clocks as often as the
@@ -193,7 +198,8 @@ for the garden avatar. Each frame checks these gates in order:
      out, no trial starts at all: the scene draws live, the targets stay at
      1×1 and diagnostics report `gpu-unavailable`. That is nearly every phone,
      Safari and Firefox. Such browsers used to repeat a 60-frame trial that
-     could not succeed after every cooldown.
+     could not succeed after every cooldown. A flag lets them
+     [wait for the GPU](#browsers-without-timer-queries) instead.
 
    Query samples carry the benefit window that started them. Results arriving
    after a window or context change cannot enter a later decision. Disjoint
@@ -221,6 +227,54 @@ for the garden avatar. Each frame checks these gates in order:
    again before a window has paid, up to 5 minutes. The cache then probes again.
 4. **Programs**: the cache's own three passes are linked. Every frame draws live
    until then ([Garden startup](./game-scene-performance.md#garden-startup)).
+
+## Browsers without timer queries
+
+The flag `enableGardenStaticCacheEverywhere` lets the gate measure without the
+timer extension. It is off by default, because nobody has tried it on a real
+phone yet. Turn it on at `/debug/flags`, or with `staticSceneCache=everywhere`
+on the profile page.
+
+`StaticOpaqueSceneCacheWaitTimer` reads one pixel of the canvas before and
+after a frame. The browser can only answer once the GPU is done, so the time
+between the two is what the frame took, together with the time the page needed
+to submit it. The page stands still meanwhile, and these browsers count whole
+milliseconds. That changes four things:
+
+- Only the samples the gate cannot do without are timed: the live probes and
+  the two hits before each. A capture follows a camera move, where a wait would
+  show, so it always counts as the most it can draw. While the profiler times
+  every frame itself, nothing is timed.
+- The gate compares six probes instead of three and takes them further apart: a
+  trial has 90 frames with a probe every 12, an admitted window 840 frames with
+  a probe every 120 (`staticOpaqueSceneCacheWaitCadence`).
+- It recognizes a gain or a loss of 1 ms. Below that it can decide either way,
+  which costs next to nothing.
+- A frame that waits can be late, and so can the next one. Neither counts in the
+  rule that lets a resting garden run at 60 FPS
+  (`AdaptiveAmbientCadence.skipFrame`). While they did, one of two test loads
+  in Firefox fell back to 30 FPS for 30 seconds. Since then none of six did.
+  Adaptive High needs no such rule: at rest it draws 30 times a second, which
+  leaves room for a wait.
+
+A garden nobody touches (Apple M4 Pro, 2026-12-24, share of the time the GPU was
+busy, and the time the page waited for it):
+
+| Browser and drawing buffer | FPS | Live | Cached | Waits |
+| --- | --- | --- | --- | --- |
+| WebKit, phone, 390×843 | 30 | 7% | 0% | 2 ms a second, 3 ms at most |
+| WebKit, Medium, 1920×1080 | 30 | 24% | 11% | 4 ms a second, 6 ms at most |
+| WebKit, Medium, 1920×1080 | 60 | 41% | 19% | 7 ms a second, 7 ms at most |
+| WebKit, High, 2560×1440 | 30 | 38% | 15% | 5 ms a second, 11 ms at most |
+| Firefox, Medium, 1920×1080 | 30 | 20% | 12% | 5 ms a second, 8 ms at most |
+| Firefox, Medium, 1920×1080 | 60 | 35% | 22% | 12 ms a second, 8 ms at most |
+| Firefox, High, 2560×1440 | 30 | 33% | 18% | 7 ms a second, 10 ms at most |
+
+The trial ends about four to six seconds after the page opens. Until then the
+page waits 42 to 76 times, for up to 23 ms. The frame rate stays the same, and
+so does the processor time within the noise. In Chromium with the extension
+hidden, the gate decides as with it in six gardens from Low to High, all of
+which gain.
 
 ## Diagnostics
 

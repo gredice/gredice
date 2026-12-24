@@ -1,5 +1,9 @@
-import type { StaticOpaqueSceneCacheBenefitSampleKind } from './staticOpaqueSceneCacheBenefit';
+import {
+    type StaticOpaqueSceneCacheBenefitSampleKind,
+    staticOpaqueSceneCacheQueryCadence,
+} from './staticOpaqueSceneCacheBenefit';
 
+const timerQueryExtensionName = 'EXT_disjoint_timer_query_webgl2';
 const maximumPendingQueries = 4;
 const queryTimeoutMs = 2_000;
 // Half a benefit window at 60 FPS. The gate forgives one window without
@@ -50,11 +54,19 @@ function isTimerExtension(
     );
 }
 
+/** Safari, Firefox and many phones have no timer queries. */
+export function hasTimerQueries(
+    context: Pick<TimerQueryContext, 'getExtension'>,
+) {
+    return isTimerExtension(context.getExtension(timerQueryExtensionName));
+}
+
 function isQueryYielding(open: WebGLQuery | null, interrupt: boolean) {
     return open === null || (interrupt && interruptibleQueries.has(open));
 }
 
-function hasExternalGpuTimer() {
+/** The profiler times every frame itself. */
+export function hasExternalGpuTimer() {
     return (
         typeof window !== 'undefined' &&
         Reflect.get(window, '__gameProfileGpuTimer') !== undefined
@@ -88,6 +100,7 @@ export class StaticOpaqueSceneCacheGpuTimer {
     private extension: DisjointTimerQueryWebGl2Extension | null = null;
     private pending: PendingQuery[] = [];
     private quarantinedUntilMs = 0;
+    readonly cadence = staticOpaqueSceneCacheQueryCadence;
     supported: boolean | null = null;
     evidenceEpoch = 0;
 
@@ -98,9 +111,7 @@ export class StaticOpaqueSceneCacheGpuTimer {
         this.dispose();
         this.context = context;
         this.contextLost = false;
-        const extension = context?.getExtension(
-            'EXT_disjoint_timer_query_webgl2',
-        );
+        const extension = context?.getExtension(timerQueryExtensionName);
         this.extension = isTimerExtension(extension) ? extension : null;
         this.supported = this.extension !== null;
         this.observeProfile({ type: 'supported', supported: this.supported });

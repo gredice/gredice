@@ -13,6 +13,7 @@ import {
     enableGardenPlantDetailsFlag,
     enableGardenSandDetailsFlag,
     enableGardenSoilDetailsFlag,
+    enableGardenStaticCacheEverywhereFlag,
     enableGardenStoneDetailsFlag,
     enableGardenSwampDetailsFlag,
     enableGardenTreeDetailsFlag,
@@ -36,6 +37,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         enableGardenTreeDetails,
         enableGardenPlantDetails,
         enableGardenWebGpu,
+        enableGardenStaticCacheEverywhere,
         enableSuncokretDebug,
         enableAdventCalendarRedesign,
         enableAdventCalendarDateSimulation,
@@ -52,6 +54,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
             enableGardenTreeDetailsFlag,
             enableGardenPlantDetailsFlag,
             enableGardenWebGpuFlag,
+            enableGardenStaticCacheEverywhereFlag,
             enableSuncokretDebugFlag,
             enableAdventCalendarRedesignFlag,
             enableAdventCalendarDateSimulationFlag,
@@ -74,6 +77,8 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         enableGardenTreeDetailsFlag: enableGardenTreeDetails,
         enableGardenPlantDetailsFlag: enableGardenPlantDetails,
         enableGardenWebGpuFlag: enableGardenWebGpu,
+        enableGardenStaticCacheEverywhereFlag:
+            enableGardenStaticCacheEverywhere,
         enableSuncokretDebugFlag: enableSuncokretDebug,
         enableAdventCalendarRedesignFlag:
             enableAdventCalendarRedesign || enableAdventEpicTesting,

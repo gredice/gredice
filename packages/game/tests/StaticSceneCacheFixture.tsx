@@ -35,6 +35,8 @@ type StaticSceneCacheFrame = {
 
 declare global {
     interface Window {
+        /** The browser has no timer queries, as Safari and Firefox. */
+        staticSceneCacheWithoutTimer?: boolean;
         staticSceneCacheFrames?: StaticSceneCacheFrame[];
     }
 }
@@ -81,6 +83,29 @@ function installGpuTimer(gl: WebGLRenderer) {
     });
 }
 
+/**
+ * Without a timer the game waits for the GPU by reading one pixel. Here that
+ * takes a fixed time for each draw, on top of the real one.
+ */
+function installSlowGpu(gl: WebGLRenderer) {
+    const context = gl.getContext();
+    const read = context.readPixels.bind(context);
+    context.readPixels = (
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        format: number,
+        type: number,
+        pixels: ArrayBufferView | null,
+    ) => {
+        read(x, y, width, height, format, type, pixels);
+        if (width > 1) return;
+        const readyAt = performance.now() + gl.info.render.calls * 0.05;
+        while (performance.now() < readyAt);
+    };
+}
+
 function readPixels(gl: WebGLRenderer) {
     const context = gl.getContext();
     const { drawingBufferHeight, drawingBufferWidth } = context;
@@ -118,7 +143,8 @@ function FrameRecorder() {
 
     // Before the cache looks for a timer, in an effect of its own.
     useLayoutEffect(() => {
-        installGpuTimer(gl);
+        if (window.staticSceneCacheWithoutTimer) installSlowGpu(gl);
+        else installGpuTimer(gl);
     }, [gl]);
 
     useEffect(() => {

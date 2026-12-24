@@ -202,6 +202,21 @@ Restore **Zadana vrijednost** and reload to end the override early.
 The [renderer checks](./docs/game-scene-performance.md#native-webgpu-testing)
 also cover the flag without changing the environment default.
 
+#### Testing the static cache in Safari, Firefox or on a phone
+
+Without a GPU timer these browsers draw a still garden anew in every frame. In
+Garden, set `enableGardenStaticCacheEverywhere` to **On** in `/debug/flags`,
+save and reload the 3D garden. Expand the Debug HUD, leave the camera alone for
+about six seconds and read **Static cache** under Performance: **on** with the
+time it saves, or **off** with the reason. The garden must look the same either
+way; outlines, water and shadows show a mistake first. Restore
+**Zadana vrijednost** after testing.
+
+For a fixed garden without the flag, open
+`/debug/profile/game?mode=details&profile=high-target&controls=1&debugHud=1&legend=0&staticSceneCache=everywhere`.
+The [cache guide](./docs/game-layered-static-cache.md#browsers-without-timer-queries)
+explains how it measures.
+
 #### Comparing 3D terrain and plants on a device
 
 The Garden flag `enableGardenMeadow` defaults to **Off**. As an administrator,

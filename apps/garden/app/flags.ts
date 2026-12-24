@@ -92,6 +92,17 @@ export const enableGardenWebGpuFlag = flag<boolean>({
     options: booleanFlagOptions,
 });
 
+export const enableGardenStaticCacheEverywhereFlag = flag<boolean>({
+    key: 'enableGardenStaticCacheEverywhere',
+    description:
+        'Mirni dio 3D vrta iz spremljene slike i u Safariju, Firefoxu i na mobitelima.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
 export const enableGardenMeadowFlag = flag<boolean>({
     key: 'enableGardenMeadow',
     description:

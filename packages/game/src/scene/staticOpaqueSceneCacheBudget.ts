@@ -4,8 +4,10 @@ const mebibyte = 1024 * 1024;
 // Each reported GiB of device memory may hold 20 MiB of cache attachments, so
 // 8 GiB devices (Chrome's reported maximum) keep the original 160 MiB ceiling.
 const staticOpaqueSceneCacheBytesPerDeviceGiB = 20 * mebibyte;
-// Browsers that hide device memory get the budget of a 4 GiB device.
+// Browsers that hide device memory get the budget of a 4 GiB phone or an 8 GiB
+// computer.
 const staticOpaqueSceneCacheUnknownDeviceMemoryGiB = 4;
+const staticOpaqueSceneCacheUnknownComputerMemoryGiB = 8;
 const staticOpaqueSceneCacheMinimumDeviceMemoryGiB = 2;
 
 export type StaticOpaqueSceneCacheBudgetSource =
@@ -21,9 +23,11 @@ export type StaticOpaqueSceneCacheBudget = {
 
 export function resolveStaticOpaqueSceneCacheBudget({
     deviceMemoryGiB,
+    isComputer = false,
     maximumBytes = staticOpaqueSceneCacheMaximumBytes,
 }: {
     deviceMemoryGiB?: number | null;
+    isComputer?: boolean;
     maximumBytes?: number;
 }): StaticOpaqueSceneCacheBudget {
     const knownDeviceMemory =
@@ -49,7 +53,10 @@ export function resolveStaticOpaqueSceneCacheBudget({
     }
 
     const budgetDeviceMemory =
-        knownDeviceMemory ?? staticOpaqueSceneCacheUnknownDeviceMemoryGiB;
+        knownDeviceMemory ??
+        (isComputer
+            ? staticOpaqueSceneCacheUnknownComputerMemoryGiB
+            : staticOpaqueSceneCacheUnknownDeviceMemoryGiB);
     return {
         bytes: Math.min(
             safeMaximumBytes,
@@ -63,6 +70,18 @@ export function resolveStaticOpaqueSceneCacheBudget({
                 ? 'unknown-device-memory'
                 : 'device-memory',
     };
+}
+
+/**
+ * Safari and Firefox hide the memory of a device. One with eight cores and no
+ * touch screen is a computer, and has 8 GiB or more.
+ */
+export function readNavigatorIsComputer() {
+    return (
+        typeof navigator !== 'undefined' &&
+        navigator.maxTouchPoints === 0 &&
+        navigator.hardwareConcurrency >= 8
+    );
 }
 
 export function readNavigatorDeviceMemoryGiB() {

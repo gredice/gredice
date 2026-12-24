@@ -416,6 +416,37 @@ describe('GameRuntimeScheduler idle and cadence', () => {
         release();
     });
 
+    it('judges the device without the frames that wait for the GPU', () => {
+        const rest = (excused: boolean, displayFramesPerSecond = 60) => {
+            const queue = new FakeRuntimeQueue(60);
+            let frame = 0;
+            const { scheduler } = createScheduler({
+                // Three frames in thirteen wait past a refresh of the display.
+                beforeFrameCallback: (runtime) => {
+                    frame += 1;
+                    if (frame % 13 > 2) return;
+                    if (excused) runtime.skipFrameRateSample();
+                    queue.currentTime += 17;
+                },
+                queue,
+                simulateFrameCallbacks: true,
+            });
+            scheduler.setAdaptiveAmbientEnabled(true);
+            const release = scheduler.acquireRenderLease('ambient');
+            queue.runUntil(1_600);
+            assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
+            queue.displayFramesPerSecond = displayFramesPerSecond;
+            queue.runUntil(6_000);
+            const { targetFramesPerSecond } = scheduler.getSnapshot();
+            release();
+            return targetFramesPerSecond;
+        };
+        assert.equal(rest(true), 60);
+        assert.equal(rest(false), 30);
+        // A slow device shows between the waits as well.
+        assert.equal(rest(true, 45), 30);
+    });
+
     it('does not boost an overloaded scene, a low-rate lease or a resumed scene', () => {
         const queue = new FakeRuntimeQueue(20);
         const { scheduler } = createScheduler({

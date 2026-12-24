@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+    hasTimerQueries,
     markGpuTimerQueryInterruptible,
     StaticOpaqueSceneCacheGpuTimer,
 } from './staticOpaqueSceneCacheGpuTimer';
@@ -65,6 +66,13 @@ function createTimer(options?: { extension?: boolean }) {
 }
 
 describe('static opaque scene cache GPU timer', () => {
+    it('tells whether a browser has timer queries', () => {
+        for (const extension of [true, false]) {
+            const { context } = createFakeContext({ extension });
+            assert.equal(hasTimerQueries(context), extension);
+        }
+    });
+
     it('reports unsupported without the timer extension', () => {
         const { timer } = createTimer({ extension: false });
         assert.equal(timer.supported, false);

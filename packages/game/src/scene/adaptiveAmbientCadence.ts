@@ -8,7 +8,9 @@ const minimumSustainedFps = 54;
 export class AdaptiveAmbientCadence {
     private windowStartMs: number | undefined;
     private intervalCount = 0;
+    private lastFrameMs = 0;
     private retryAtMs = 0;
+    private skippedIntervals = 0;
     boosted = false;
 
     /** A camera lease pauses sampling. A suspended scene starts cold. */
@@ -20,10 +22,26 @@ export class AdaptiveAmbientCadence {
         }
     }
 
+    /**
+     * This frame waited for the GPU to time it. That delays it and the next
+     * one, which says nothing about the device.
+     */
+    skipFrame() {
+        this.skippedIntervals = 2;
+    }
+
     recordFrame(nowMs: number) {
+        const intervalMs = nowMs - this.lastFrameMs;
+        const skipped = this.skippedIntervals > 0;
+        this.lastFrameMs = nowMs;
+        if (skipped) this.skippedIntervals -= 1;
         if (nowMs < this.retryAtMs) return;
         if (this.windowStartMs === undefined) {
             this.windowStartMs = nowMs;
+            return;
+        }
+        if (skipped) {
+            this.windowStartMs += intervalMs;
             return;
         }
 

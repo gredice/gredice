@@ -1087,6 +1087,16 @@ export function DebugHud({
                                     }
                                 />
                                 <InfoRow
+                                    icon={Layers}
+                                    label="Static cache"
+                                    value={
+                                        profileSnapshot?.staticOpaqueSceneCacheBenefitStatus ===
+                                        'enabled'
+                                            ? `on · saves ${formatMetric(profileSnapshot.staticOpaqueSceneCacheBenefitNetGpuMsPerFrame)} ms per frame`
+                                            : `off · ${profileSnapshot?.staticOpaqueSceneCacheBenefitReason ?? 'n/a'}`
+                                    }
+                                />
+                                <InfoRow
                                     icon={FullWidth}
                                     label="Canvas"
                                     value={canvasSize}
