@@ -52,6 +52,12 @@ compatibility, and dependency-audit decisions.
 - Use Server Actions where the app already uses them for mutations, and revalidate the affected routes with `revalidatePath` or the established cache pattern.
 - Keep client state scoped. Use React Query or existing state helpers where the local app already does.
 - Preserve existing route, layout, error boundary, and loading conventions.
+- `apps/garden` sets `cacheComponents`, so Next.js only hides the page a player
+  leaves and runs its effect cleanups. When the player goes back, the same
+  effects run again with the same state, refs and memos. A cleanup must not
+  dispose something that outlives its effect unless the setup brings it back,
+  as `SceneTimeProvider` and `useDisposeGameStateStore` do. Cover it with a test
+  that hides and shows the component in React's `<Activity>`.
 - WWW public profiles (`/korisnici/[publicId]`) read the API’s public response cache on the server. Keep the HTML and fetch request-scoped so a renamed gardener or an unpublished garden disappears on the next visit. Keep `loading.tsx` out of that route and its parent segment: the leaderboard's loading state lives in the `korisnici/(ljestvica)` route group so the profile response waits for its data, shows no loading text and answers a missing profile with a real `404`.
 - Use `prefetch={false}` on links to individual public profiles. Next.js can request each visible gardener’s profile from the API while someone scrolls through a list. Keep the canonical `href` for keyboard navigation and crawlers. `UserAvatarLink` already handles this for avatars.
 - Links between WWW and News cross a Next.js app boundary even on the same domain. Use native anchors (or `Button` with `navigation="document"`) across that boundary; keep Next.js links for routes within the same app. Disabling prefetch alone still allows an incompatible RSC navigation on click.

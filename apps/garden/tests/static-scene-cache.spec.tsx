@@ -110,6 +110,24 @@ test('a garden drawn from the cache looks live and never flickers', async ({
     );
 });
 
+test('a garden on a page that was hidden draws from the cache as before', async ({
+    mount,
+    page,
+}) => {
+    const scene = await mount(<StaticSceneCacheFixture contentKey="green" />);
+    await readFramesWithProbes(page, 1);
+
+    await scene.update(<StaticSceneCacheFixture contentKey="green" hidden />);
+    await page.waitForFunction(() => !window.staticSceneCacheFrames);
+    await scene.update(<StaticSceneCacheFixture contentKey="green" />);
+
+    const frames = await readFramesWithProbes(page, 1);
+    expect(frames[0]?.action).toBe('capture');
+    expect(
+        Math.max(...frames.map(({ largestDifference }) => largestDifference)),
+    ).toBeLessThanOrEqual(3);
+});
+
 test('a restored graphics context gets the cache back without a GL error', async ({
     mount,
     page,

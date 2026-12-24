@@ -1264,8 +1264,12 @@ function StaticOpaqueSceneCacheRenderer({
         };
     }, [cacheTargets, gl, gpuTimer, registry]);
 
+    // Next.js also runs this when it hides the page a player leaves, and shows
+    // the same garden again later. The next draw uploads these objects again,
+    // but the captured picture is gone.
     useEffect(
         () => () => {
+            runtimeRef.current = createStaticOpaqueSceneCacheRuntime();
             cloudFullResponseTarget.dispose();
             cacheFinder.dispose();
             cacheMarker.dispose();

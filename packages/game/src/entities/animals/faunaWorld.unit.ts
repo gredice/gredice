@@ -495,6 +495,19 @@ test('disposed worlds stop publishing and cancel trailing work', () => {
     assert.equal(world.getSpeciesPresences('Cow').length, 0);
 });
 
+test('a world connected again after dispose takes reports', () => {
+    const { published, timers, world } = createTestWorld();
+    world.dispose();
+    world.connect();
+
+    world.reportDebug(debugEntry('cow:a', { updatedAt: 0 }));
+    world.reportDebug(debugEntry('cow:b', { updatedAt: 0.1 }));
+    world.reportPresence(presence('cow:a', 'Cow', 0, 0, 0));
+    assert.equal(published.length, 1);
+    assert.equal(timers.pendingCount(), 1);
+    assert.equal(world.getSpeciesPresences('Cow').length, 1);
+});
+
 test('stats publish once per membership burst', () => {
     const timers = createManualTimers();
     const snapshots: number[] = [];
