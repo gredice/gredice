@@ -58,9 +58,10 @@ function harness(t: TestContext, missing = false) {
     const gains: Gain[] = [];
     const sources: Source[] = [];
     const documentValue = Object.assign(new EventTarget(), { hidden: false });
-    const context = { currentTime: 0 };
+    const context = { currentTime: 0, waitsForTap: false };
+    const waiting: (() => void)[] = [];
     class Context extends EventTarget {
-        state = 'running';
+        state = context.waitsForTap ? 'suspended' : 'running';
         get currentTime() {
             return context.currentTime;
         }
@@ -79,7 +80,12 @@ function harness(t: TestContext, missing = false) {
             return { duration: 6 };
         }
         async resume() {
+            // Browsers keep a request from before a tap waiting. Only another
+            // one during a tap starts the sound, and that answers both.
+            if (context.waitsForTap)
+                return new Promise<void>((resolve) => waiting.push(resolve));
             this.state = 'running';
+            for (const resolve of waiting.splice(0)) resolve();
         }
         async suspend() {
             this.state = 'suspended';
@@ -183,6 +189,19 @@ test('one-shots end on backgrounding and dispose; missing optional foley is atte
         });
     assert.equal(fetch.mock.callCount() - calls, 1);
     assert.equal(warn.mock.callCount(), 0);
+});
+
+test('the first tap starts a loop that was requested before it', async (t) => {
+    const { audio, context, sources } = harness(t);
+    context.waitsForTap = true;
+    audio.setLoopTargetVolume('rustle', 0.1);
+    await setImmediate();
+    assert.equal(sources.length, 0);
+    context.waitsForTap = false;
+    window.dispatchEvent(new Event('pointerdown'));
+    await setImmediate();
+    assert.equal(sources.length, 1);
+    assert.equal(audio.getState().isSuspended, false);
 });
 
 test('gain changes converge continuously while keeping one cached loop source', async (t) => {

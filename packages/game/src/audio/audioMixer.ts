@@ -327,6 +327,11 @@ class GameAudioManager {
         }
 
         if (this.resumePromise) {
+            // Browsers keep a request from before the first tap waiting. Only
+            // a new one during a tap starts the sound, and answers both.
+            if (context.state !== 'running') {
+                void context.resume().catch(() => {});
+            }
             await this.resumePromise;
             return;
         }
