@@ -3,11 +3,15 @@ import type { getFeaturedPublicGardenSummaries } from '@gredice/storage';
 import 'server-only';
 import { cache } from 'react';
 import {
+    isPublicApiChallenge,
+    publicApiDiagnostics,
+    publicReadTimeoutMs,
+    readWithinDeadline,
+} from '../lib/publicApiRead';
+import {
     type LandingFeaturedGarden,
     landingFeaturedGardenLimit,
 } from './landingGardenCarousel';
-
-const landingFeaturedGardensListTimeoutMs = 3_000;
 
 function selectLandingFeaturedGardens(
     items: Awaited<ReturnType<typeof getFeaturedPublicGardenSummaries>>,
@@ -27,51 +31,13 @@ function selectLandingFeaturedGardens(
     }));
 }
 
-async function readWithinDeadline<Result>(
-    signal: AbortSignal,
-    load: () => Promise<Result>,
-) {
-    signal.throwIfAborted();
-    const aborted = Promise.withResolvers<never>();
-    const onAbort = () => aborted.reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    try {
-        return await Promise.race([load(), aborted.promise]);
-    } finally {
-        signal.removeEventListener('abort', onAbort);
-    }
-}
-
 function featuredResponseDiagnostics(traceId: string, response?: Response) {
-    const contentType = response?.headers
-        .get('content-type')
-        ?.split(';')[0]
-        ?.trim()
-        .toLowerCase();
-    const errorCode = response?.headers.get('x-vercel-error');
-    const mitigation = response?.headers.get('x-vercel-mitigated');
     return {
+        ...publicApiDiagnostics(response),
         apiTiming: response?.headers.get('server-timing') ?? null,
-        apiRequestId: response?.headers.get('x-vercel-id') ?? null,
         apiCacheStatus: response?.headers.get('x-vercel-cache') ?? null,
-        apiContentType: contentType
-            ? ['application/json', 'text/html', 'text/plain'].includes(
-                  contentType,
-              )
-                ? contentType
-                : 'other'
-            : null,
-        apiErrorCode:
-            errorCode && /^[A-Z][A-Z0-9_]{0,99}$/u.test(errorCode)
-                ? errorCode
-                : null,
-        apiMitigation:
-            mitigation === 'challenge' || mitigation === 'deny'
-                ? mitigation
-                : null,
         apiTraceMatched:
             response?.headers.get('x-gredice-featured-trace') === traceId,
-        apiRedirected: response?.redirected ?? false,
     };
 }
 
@@ -97,7 +63,7 @@ export async function getLandingFeaturedGardens(): Promise<
 
     const startedAt = Date.now();
     const traceId = crypto.randomUUID();
-    const listSignal = AbortSignal.timeout(landingFeaturedGardensListTimeoutMs);
+    const listSignal = AbortSignal.timeout(publicReadTimeoutMs);
     let listPhase = 'headers';
     let listHeadersMs: number | undefined;
     let apiHost: string | undefined;
@@ -117,15 +83,7 @@ export async function getLandingFeaturedGardens(): Promise<
         listHeadersMs = Date.now() - startedAt;
         apiDiagnostics = featuredResponseDiagnostics(traceId, response);
         if (!response.ok) {
-            if (
-                [403, 429].includes(response.status) &&
-                apiDiagnostics.apiMitigation === 'challenge' &&
-                apiDiagnostics.apiContentType === 'text/html' &&
-                !response.headers.has('x-vercel-error') &&
-                !response.headers.has('x-gredice-featured-trace') &&
-                apiDiagnostics.apiTiming === null &&
-                !response.redirected
-            ) {
+            if (isPublicApiChallenge(response, apiDiagnostics)) {
                 // Recover this public read using the API's visibility gate.
                 listPhase = 'storage-fallback';
                 const items = await readWithinDeadline(listSignal, async () => {
