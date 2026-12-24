@@ -1,4 +1,4 @@
-import { Html, PerspectiveCamera } from '@react-three/drei/legacy';
+import { PerspectiveCamera } from '@react-three/drei/legacy';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type RefObject,
@@ -32,6 +32,7 @@ import {
     getGameQualityAutoProfileMetrics,
 } from '../../scene/gameQuality';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
+import { SceneHtml } from '../../scene/SceneHtml';
 import {
     sceneFrameRates,
     useSceneFrameElapsedTimeReader,
@@ -2364,7 +2365,11 @@ function WornGardenAvatar({
                     <primitive object={model.scene} />
                 </group>
                 {view === 'overview' && showActivationPrompt ? (
-                    <Html center position={[0, 1.43, 0]} zIndexRange={[30, 20]}>
+                    <SceneHtml
+                        center
+                        position={[0, 1.43, 0]}
+                        zIndexRange={[30, 20]}
+                    >
                         <button
                             type="button"
                             className="whitespace-nowrap rounded-full border border-border/60 bg-background/85 px-2.5 py-1 text-xs font-medium shadow-md backdrop-blur-sm transition-transform hover:scale-105 hover:bg-muted"
@@ -2375,7 +2380,7 @@ function WornGardenAvatar({
                         >
                             Prošetaj vrtom
                         </button>
-                    </Html>
+                    </SceneHtml>
                 ) : null}
             </group>
             {view === 'overview' && speechMessage ? (

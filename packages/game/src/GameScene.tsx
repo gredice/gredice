@@ -348,6 +348,9 @@ function useAdaptiveHighInteractionActivity(enabled: boolean) {
                 cameraActivityTimeoutRef.current = null;
             }
             cameraActiveRef.current = false;
+            // Its timer is gone, so nothing else would end the activity of a
+            // page that Next.js hides and shows again.
+            setCameraActive(false);
         };
     }, [enabled, snapshots]);
 

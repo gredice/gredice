@@ -21,6 +21,7 @@ import {
     useCallback,
     useContext,
     useEffect,
+    useInsertionEffect,
     useMemo,
     useRef,
     useState,
@@ -1165,12 +1166,15 @@ export function PublicGardenViewer({
 
     const clientRef = useRef<QueryClient>(null);
     if (!clientRef.current) {
-        clientRef.current = new QueryClient();
+        clientRef.current = new QueryClient({
+            // The data goes when this viewer goes, not five minutes after the
+            // player left its page.
+            defaultOptions: { queries: { gcTime: Number.POSITIVE_INFINITY } },
+        });
         if (renderOnlyBlockData) {
             // The display snapshot remains local even after a long-lived tab becomes stale.
             clientRef.current.setQueryDefaults(['blocks'], {
                 enabled: false,
-                // Strict Mode can clear the cache before the capture mounts.
                 initialData: renderOnlyBlockData,
             });
             clientRef.current.setQueryData(['blocks'], renderOnlyBlockData);
@@ -1182,7 +1186,9 @@ export function PublicGardenViewer({
             clientRef.current.setQueryData(['operations'], []);
         }
     }
-    useEffect(() => {
+    // Unlike other effects, this one does not clean up when Next.js hides the
+    // page. Without the block catalogue the whole scene is built again on Back.
+    useInsertionEffect(() => {
         const client = clientRef.current;
         return () => client?.clear();
     }, []);

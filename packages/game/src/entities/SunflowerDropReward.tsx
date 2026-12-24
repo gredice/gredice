@@ -111,6 +111,7 @@ function SunflowerDropAtPlacement({
     const rewardRef = useRef<Group>(null);
     const [hovered, setHovered] = useState(false);
     const [hasLanded, setHasLanded] = useState(reduceMotion);
+    const landedRef = useRef(reduceMotion);
     const fixedTimeSeconds = useSceneFixedTimeSeconds();
     const stackHeight = useStackHeight(placement.stack, placement.block);
     const drop = useMemo(() => {
@@ -134,21 +135,19 @@ function SunflowerDropAtPlacement({
     );
 
     useEffect(() => {
-        let active = true;
-        setHasLanded(reduceMotion);
-
-        if (reduceMotion) {
+        // It landed before the player left the page and came back.
+        if (landedRef.current) {
             landingApi.set({ dropOffsetY: 0 });
-            return () => {
-                active = false;
-            };
+            return;
         }
 
+        let active = true;
         landingApi.set({ dropOffsetY: sunflowerDropLandingHeight });
         void landingApi.start({
             dropOffsetY: 0,
             onRest: () => {
                 if (active) {
+                    landedRef.current = true;
                     setHasLanded(true);
                 }
             },
@@ -158,7 +157,7 @@ function SunflowerDropAtPlacement({
             active = false;
             landingApi.stop();
         };
-    }, [landingApi, reduceMotion]);
+    }, [landingApi]);
 
     useSceneFrame(({ elapsed: frameElapsed }) => {
         const reward = rewardRef.current;

@@ -2,7 +2,6 @@
 
 import type { BlockData } from '@gredice/client';
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei/legacy';
 import {
     type CSSProperties,
     type ReactNode,
@@ -15,6 +14,7 @@ import { useHoveredBlockStore } from '../controls/useHoveredBlockStore';
 import type { CurrentGarden } from '../hooks/useCurrentGarden';
 import { readReducedMotion } from '../hooks/usePrefersReducedMotion';
 import type { SelectedRaisedBedGardenNotification } from '../raisedBedNotifications';
+import { SceneHtml } from '../scene/SceneHtml';
 import {
     gameMotionExitMs,
     gameMotionIndex,
@@ -318,7 +318,7 @@ export function RaisedBedNotificationBubble({
     // Drei writes depth to the outer element's inline z-index every time
     // the camera moves. Lift that stacking context, including its tail.
     return (
-        <Html
+        <SceneHtml
             position={position}
             zIndexRange={[45, 31]}
             wrapperClass="hover:z-[48]! has-[:focus-visible]:z-[47]!"
@@ -344,7 +344,7 @@ export function RaisedBedNotificationBubble({
                     <RaisedBedNotificationBubbleContent {...props} />
                 </RaisedBedNotificationCardMotion>
             </div>
-        </Html>
+        </SceneHtml>
     );
 }
 
@@ -405,12 +405,12 @@ export function RaisedBedNotificationBubbles({
                 ) : null;
             })}
             {viewerImage ? (
-                <Html position={[0, 0, 0]} zIndexRange={[100, 100]}>
+                <SceneHtml position={[0, 0, 0]} zIndexRange={[100, 100]}>
                     <RaisedBedNotificationImageViewer
                         image={viewerImage}
                         onClose={closeImageViewer}
                     />
-                </Html>
+                </SceneHtml>
             ) : null}
         </>
     );

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { HiddenPageFixture } from './HiddenPageFixture';
 import { settleMotion } from './motionTestSupport';
 import { RaisedBedCloseupSceneFixture } from './RaisedBedCloseupSceneFixture';
 import { RaisedBedNotificationBubbleFixture } from './RaisedBedNotificationBubbleFixture';
@@ -601,4 +602,32 @@ test("each card's exit keeps its own time when another bed's card leaves", async
     });
     // The exit takes 140 ms; the second dismissal must not restart it.
     expect(times.firstGone - times.firstDismissed).toBeLessThan(220);
+});
+
+test('a card is back over its bed when a hidden garden is shown again', async ({
+    mount,
+    page,
+}) => {
+    const garden = (
+        <HiddenPageFixture>
+            <RaisedBedNotificationBubbleFixture />
+        </HiddenPageFixture>
+    );
+    const component = await mount(garden);
+    const card = component.locator('[data-raised-bed-notification-bubble]');
+    await expect(card).toBeInViewport();
+    await waitForCardEntrances(page);
+    const place = await card.boundingBox();
+
+    await component.update(
+        <HiddenPageFixture hidden>
+            <RaisedBedNotificationBubbleFixture />
+        </HiddenPageFixture>,
+    );
+    await expect(card).toHaveCount(0);
+    await component.update(garden);
+
+    await expect(card).toBeInViewport();
+    await waitForCardEntrances(page);
+    expect(await card.boundingBox()).toEqual(place);
 });

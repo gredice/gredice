@@ -1,7 +1,13 @@
 'use client';
 
 import { useThree } from '@react-three/fiber';
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import {
+    createContext,
+    useContext,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+} from 'react';
 import type { Camera } from 'three';
 import { createCoveredShaderGate } from './coveredShaderGate';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
@@ -28,12 +34,20 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
     const initialReveal = useContext(GardenInitialRevealContext);
     const grid = useContext(EntityGridStreamContext);
     const shadersRef = useRef<StartupShaders | null>(null);
+    const startup = useMemo(
+        () => ({ grid, initialReveal }),
+        [grid, initialReveal],
+    );
+    const shownStartupRef = useRef<typeof startup | null>(null);
 
     useLayoutEffect(() => {
         if (
             !enabled ||
             isWebGpuRenderer(gl) ||
-            !gl.extensions.has('KHR_parallel_shader_compile')
+            !gl.extensions.has('KHR_parallel_shader_compile') ||
+            // The page was hidden and is shown again. Its programs are still
+            // linked, so nothing has to stay out of a draw.
+            shownStartupRef.current === startup
         )
             return;
         // A preview can open inside a garden that is already revealed.
@@ -67,7 +81,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             shaders.stop();
             shadersRef.current = null;
         };
-    }, [enabled, gl, grid, initialReveal, requestRender, scene]);
+    }, [enabled, gl, grid, initialReveal, requestRender, scene, startup]);
 
     return (now: number) => {
         if (
@@ -81,6 +95,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             shadersRef.current?.stop();
             return null;
         }
+        if (!initialReveal?.covered) shownStartupRef.current = startup;
         const maskObjects = shadersRef.current?.prepareFrame(camera, now);
         // The reveal waits for a frame that draws every object.
         if (maskObjects) initialReveal?.maskShaderFrame();

@@ -1,5 +1,4 @@
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei/legacy';
 import {
     type MouseEventHandler,
     type RefObject,
@@ -9,6 +8,7 @@ import {
     useState,
 } from 'react';
 import { type Camera, type Group, type Object3D, Vector3 } from 'three';
+import { SceneHtml } from '../../scene/SceneHtml';
 import {
     actorSpeechDurationMs,
     pickActorSpeechMessage,
@@ -61,7 +61,8 @@ export function useActorHoverSpeech(
         }, durationMs);
     }, [clearDismissTimeout, durationMs, messages]);
 
-    useEffect(() => clearDismissTimeout, [clearDismissTimeout]);
+    // Nobody would end the message once its timer is gone with a hidden page.
+    useEffect(() => dismissMessage, [dismissMessage]);
 
     return { dismissMessage, message, showMessage };
 }
@@ -108,7 +109,7 @@ export function ActorSpeechBubble({
     );
 
     return (
-        <Html
+        <SceneHtml
             calculatePosition={calculateActorPosition}
             style={{ pointerEvents: onClick ? 'auto' : 'none' }}
             zIndexRange={[50, 31]}
@@ -141,6 +142,6 @@ export function ActorSpeechBubble({
                     <span className="absolute top-full left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-r border-b border-emerald-200 bg-white/95 dark:border-emerald-800/80 dark:bg-neutral-950/95" />
                 </div>
             )}
-        </Html>
+        </SceneHtml>
     );
 }

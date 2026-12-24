@@ -313,6 +313,35 @@ describe('WeatherSurfaceUniformRegistry', () => {
         assert.equal(entry.uniform.value, 0);
     });
 
+    it('gives a surface that joins later the weather that lies already', () => {
+        const registry = new WeatherSurfaceUniformRegistry();
+        const rain = registry.getRainEntry({
+            drySpeed: 1.8,
+            intensityMultiplier: 0.5,
+            wetSpeed: 5,
+        });
+        const snow = registry.getSnowEntry({
+            coverageMultiplier: 1.5,
+            overrideSnow: undefined,
+        });
+        // Hiding the page releases every surface and showing it takes them back.
+        const releases = [registry.retain(rain), registry.retain(snow)];
+        registry.advance({ rainAmount: 0.8, snowCoverage: 0.6 }, 0);
+        for (const release of releases) release();
+        registry.retain(rain);
+        registry.retain(snow);
+
+        assert.deepEqual(
+            [rain.uniform.value, snow.uniform.value],
+            [
+                resolveRainSurfaceTarget(0.8, rain),
+                resolveSnowSurfaceTarget(0.6, snow),
+            ],
+        );
+        const { rainSettling, snowSettling } = registry.getActivitySnapshot();
+        assert.deepEqual([rainSettling, snowSettling], [false, false]);
+    });
+
     it('publishes consumer and distinct-uniform counts on retain and release', () => {
         const snapshots: WeatherSurfaceUniformStats[] = [];
         const registry = new WeatherSurfaceUniformRegistry((stats) => {

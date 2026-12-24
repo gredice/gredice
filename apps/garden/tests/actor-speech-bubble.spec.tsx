@@ -1,4 +1,5 @@
 import { ActorSpeechBubbleFixture } from './ActorSpeechBubbleFixture';
+import { HiddenPageFixture } from './HiddenPageFixture';
 import { expect, test } from './webglComponentTest';
 
 test('keeps one speech bubble attached to the actor and refreshes its lifetime', async ({
@@ -141,4 +142,32 @@ test('keeps the bubble body above its head anchor when zoomed out', async ({
 
     const headAnchorY = canvasBox.y + canvasBox.height / 2 - 1.2 * cameraZoom;
     expect(bubbleBox.y + bubbleBox.height).toBeLessThan(headAnchorY - 3);
+});
+
+test('an animal is done speaking when a hidden garden is shown again', async ({
+    mount,
+}) => {
+    const garden = (
+        <HiddenPageFixture>
+            <ActorSpeechBubbleFixture />
+        </HiddenPageFixture>
+    );
+    const component = await mount(garden);
+    const fixture = component.getByTestId('actor-speech-bubble-fixture');
+    await expect(fixture).toHaveAttribute('data-render-ready', 'true');
+    await fixture.locator('canvas').hover();
+    const bubble = fixture.locator('[data-actor-speech-bubble]');
+    await expect(bubble).toBeVisible();
+
+    await component.update(
+        <HiddenPageFixture hidden>
+            <ActorSpeechBubbleFixture />
+        </HiddenPageFixture>,
+    );
+    await expect(fixture).toBeHidden();
+    await component.update(garden);
+
+    await expect(fixture).toBeVisible();
+    await expect(fixture).toHaveAttribute('data-message', '');
+    await expect(bubble).toHaveCount(0);
 });

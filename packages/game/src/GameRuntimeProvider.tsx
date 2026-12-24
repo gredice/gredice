@@ -107,8 +107,15 @@ export function GameRuntimeProvider({
             .setMockGardenProfile(mockGardenProfile ?? 'default');
     }, [mockGardenProfile]);
 
+    const appliedFreezeTimeRef = useRef(freezeTime);
     useEffect(() => {
-        storeRef.current?.getState().setFreezeTime(freezeTime ?? null);
+        const game = storeRef.current?.getState();
+        // The time a player chose in a sandbox garden stays when they leave
+        // the page and come back.
+        if (appliedFreezeTimeRef.current === freezeTime && game?.freezeTime)
+            return;
+        appliedFreezeTimeRef.current = freezeTime;
+        game?.setFreezeTime(freezeTime ?? null);
     }, [freezeTime]);
 
     useEffect(() => {

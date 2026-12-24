@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo } from 'react';
+import { useInsertionEffect, useMemo } from 'react';
 import {
     BatchedMesh,
     type BufferGeometry,
@@ -77,7 +77,9 @@ export function RendererProgramRetention() {
                 : createProgramRetention(renderer),
         [renderer],
     );
-    useLayoutEffect(() => () => retention?.release(), [retention]);
+    // Unlike the other effects, this one does not clean up when Next.js hides
+    // the page. Its materials close then, and return with it on Back.
+    useInsertionEffect(() => () => retention?.release(), [retention]);
     useSceneFrameJob(() => retention?.retain(), { phase: 'finish' });
     return null;
 }

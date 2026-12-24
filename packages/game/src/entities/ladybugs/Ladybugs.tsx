@@ -1335,7 +1335,10 @@ function LadybugActor({
         }
     }, [assignment]);
     useEffect(
-        () => () => onRuntimeActiveChange(slot, false),
+        () => () => {
+            runtimeActiveRef.current = false;
+            onRuntimeActiveChange(slot, false);
+        },
         [onRuntimeActiveChange, slot],
     );
 

@@ -1,3 +1,4 @@
+import { HiddenPageFixture } from './HiddenPageFixture';
 import { RaisedBedCloseupSceneFixture } from './RaisedBedCloseupSceneFixture';
 import {
     readRaisedBedCloseupFrame,
@@ -176,4 +177,34 @@ test('the close-up camera keeps the bed under its fields as the screen changes',
     await expect(
         page.locator('[data-raised-bed-field-grid] [data-field-appearance]'),
     ).toHaveCount(18);
+});
+
+test('an open bed is still open when a hidden garden is shown again', async ({
+    mount,
+    page,
+}) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ height: 844, width: 390 });
+    await routeRaisedBedCloseupRequests(page);
+    const garden = (
+        <HiddenPageFixture>
+            <RaisedBedCloseupSceneFixture />
+        </HiddenPageFixture>
+    );
+    const component = await mount(garden);
+    await waitForRaisedBedCloseup(page);
+    const camera = component.locator('[data-closeup-camera-zoom]');
+
+    await component.update(
+        <HiddenPageFixture hidden>
+            <RaisedBedCloseupSceneFixture />
+        </HiddenPageFixture>,
+    );
+    await expect(component.locator('canvas')).toBeHidden();
+    await component.update(garden);
+
+    await expect(component.locator('canvas')).toBeVisible();
+    // The sky stays plain behind it and its plants keep their detail.
+    await expect(camera).toHaveAttribute('data-closeup-camera-active', 'true');
+    await expect(camera).toHaveAttribute('data-closeup-camera-settled', 'true');
 });

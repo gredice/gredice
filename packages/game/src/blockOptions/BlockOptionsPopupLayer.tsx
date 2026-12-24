@@ -1,7 +1,6 @@
 'use client';
 
 import { normalizeGardenBlockRotation } from '@gredice/js/gardenBlocks';
-import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { useIsMutating } from '@tanstack/react-query';
 import {
@@ -20,6 +19,7 @@ import { instancedBlockNames } from '../entities/EntityInstances';
 import { useBlockData } from '../hooks/useBlockData';
 import { useBlockRotate } from '../hooks/useBlockRotate';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import { SceneHtml } from '../scene/SceneHtml';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import {
     GameStateContext,
@@ -557,7 +557,7 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
     }
 
     return (
-        <Html
+        <SceneHtml
             calculatePosition={calculatePosition}
             position={view.anchor.top}
             // While it leaves, presses go through to the garden behind it.
@@ -585,6 +585,6 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
                     />
                 </GameStateContext.Provider>
             </div>
-        </Html>
+        </SceneHtml>
     );
 });

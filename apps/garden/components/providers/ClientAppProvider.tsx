@@ -60,8 +60,20 @@ async function currentUserFactory() {
     return user;
 }
 
+/**
+ * Next.js keeps the page a player leaves and shows it again on Back. Keep its
+ * data as well: after the default five minutes the signed-in user is gone, and
+ * the garden closes and loads from the start.
+ */
+const leftPageDataMs = 60 * 60_000;
+
 export function ClientAppProvider({ children }: PropsWithChildren) {
-    const [queryClient] = useState(() => new QueryClient());
+    const [queryClient] = useState(
+        () =>
+            new QueryClient({
+                defaultOptions: { queries: { gcTime: leftPageDataMs } },
+            }),
+    );
     const pathname = usePathname();
     const publicSample =
         isKestenijadaPublicSamplePath(pathname) ||

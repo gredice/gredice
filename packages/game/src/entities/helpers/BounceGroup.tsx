@@ -145,14 +145,23 @@ export function BounceGroup({
     const reducedMotion = usePrefersReducedMotion();
     const { driver, values } = useBounceSpring(pivot);
     const startedKey = useRef<number | null>(null);
+    // Next.js runs the effects again when a player comes back to the page. What
+    // has landed by then stays where it is.
+    const finishedKey = useRef<number | null>(null);
 
     // Layout timing sets the start pose before the next frame, so something
     // that mounts already bouncing never shows its rest pose first.
     useLayoutEffect(() => {
-        if (playKey <= 0 || startedKey.current === playKey) return;
+        if (
+            playKey <= 0 ||
+            startedKey.current === playKey ||
+            finishedKey.current === playKey
+        )
+            return;
         startedKey.current = playKey;
         if (reducedMotion) {
             driver.set(restPose);
+            finishedKey.current = playKey;
             return;
         }
         const isCurrent = () => startedKey.current === playKey;
@@ -160,6 +169,8 @@ export function BounceGroup({
             driver,
             isCurrent,
             motion: bounceMotions[kind],
+        }).then((finished) => {
+            if (finished) finishedKey.current = playKey;
         });
     }, [driver, kind, playKey, reducedMotion]);
 

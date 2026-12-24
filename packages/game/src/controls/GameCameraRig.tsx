@@ -1305,6 +1305,9 @@ export function GameCameraRig({
                 previousView === 'closeup' &&
                 closeupTransitionKeyRef.current === closeupTarget.key
             ) {
+                // Hiding the page cleared these while the bed stayed open.
+                setCloseupCameraActive(true);
+                setCloseupCameraSettled(animationRef.current === null);
                 return;
             }
 

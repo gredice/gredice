@@ -2,7 +2,6 @@
 
 import { FullWidth } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import {
     type KeyboardEvent as ReactKeyboardEvent,
@@ -16,6 +15,7 @@ import {
     useState,
 } from 'react';
 import { Vector3 } from 'three';
+import { SceneHtml } from '../../scene/SceneHtml';
 import {
     sceneFrameRates,
     useSceneRenderRequest,
@@ -685,7 +685,7 @@ export function ExpandHandle({
     }, []);
 
     return (
-        <Html
+        <SceneHtml
             center
             name="BlockExpand:Handle"
             position={[corner.x, handleHeight, corner.z]}
@@ -783,6 +783,6 @@ export function ExpandHandle({
                     </span>
                 ) : null}
             </div>
-        </Html>
+        </SceneHtml>
     );
 }

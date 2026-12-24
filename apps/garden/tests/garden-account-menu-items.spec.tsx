@@ -10,6 +10,7 @@ import {
     SandboxFirstGardenAccountMenuItemsStory,
     SingleRealGardenAccountMenuItemsStory,
 } from './GardenAccountMenuItemsStory';
+import { HiddenPageFixture } from './HiddenPageFixture';
 
 const accountGroupsWithOtherDefault = [
     {
@@ -725,6 +726,68 @@ test.describe('Garden account menu items', () => {
         expect(accountSwitchRequests).toEqual([
             JSON.stringify({ accountId: 'other-account' }),
         ]);
+    });
+
+    test('opens the garden after an account switch that ended on a hidden page', async ({
+        mount,
+        page,
+    }) => {
+        let completeAccountSwitch: () => void = () => undefined;
+        const accountSwitchCanComplete = new Promise<void>((resolve) => {
+            completeAccountSwitch = resolve;
+        });
+        await page.route(
+            '**/api/gredice/api/accounts/switch',
+            async (route) => {
+                await accountSwitchCanComplete;
+                await route.fulfill({
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        success: true,
+                        accountId: 'other-account',
+                    }),
+                });
+            },
+        );
+        await page.route('**/api/gredice/api/gardens/3', (route) =>
+            route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify(otherAccountGardenDetail),
+            }),
+        );
+        await page.route('**/api/gredice/api/gardens', (route) =>
+            route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    items: otherAccountGardenList,
+                    nextCursor: null,
+                }),
+            }),
+        );
+        const switching = page.waitForRequest('**/accounts/switch');
+        const switched = page.waitForResponse('**/accounts/switch');
+
+        const fixture = await mount(
+            <HiddenPageFixture>
+                <DefaultGardenSelectionGateStory />
+            </HiddenPageFixture>,
+        );
+        await switching;
+        await fixture.update(
+            <HiddenPageFixture hidden>
+                <DefaultGardenSelectionGateStory />
+            </HiddenPageFixture>,
+        );
+        completeAccountSwitch();
+        await (await switched).finished();
+        await fixture.update(
+            <HiddenPageFixture>
+                <DefaultGardenSelectionGateStory />
+            </HiddenPageFixture>,
+        );
+
+        await expect(page.getByTestId('default-garden-ready')).toBeVisible();
+        await expect(page.getByTestId('current-garden-id')).toHaveText('3');
     });
 
     test('switches accounts after a post-startup cross-account URL change', async ({
