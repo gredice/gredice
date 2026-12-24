@@ -9,6 +9,9 @@ export default defineConfig({
     workers: 1,
     retries: 0,
     timeout: 60000,
+    // A page the visitor returns to draws its garden again. Without a GPU that
+    // keeps the page busy for seconds, so the next page can take a while.
+    expect: { timeout: 20_000 },
     reporter: 'list',
     use: {
         baseURL,

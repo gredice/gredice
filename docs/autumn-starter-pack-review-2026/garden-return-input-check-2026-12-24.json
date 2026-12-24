@@ -1,0 +1,42 @@
+{
+  "recordedAt": "2026-12-24T00:37:41.852Z",
+  "scope": "Verify the three autumn arrangements after the garden runs again when a player comes back to it. The previews, layouts and publication settings stay unchanged.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/engine-pass-input-check-2026-12-23.json",
+      "commit": "182a7f4384025a3f3c3947ba893548f7ff475aaf"
+    },
+    "candidate": {
+      "parent": "182a7f4384025a3f3c3947ba893548f7ff475aaf",
+      "tree": "50d57183cc8abd2f08cf31c8885ed76a6e07a671",
+      "note": "The tree of the change on top of the parent, before this record and the refreshed pins."
+    }
+  },
+  "capture": {
+    "command": "pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=3 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "baseTestsPassed": 6,
+    "method": "Render the 72 scenes and three public previews from the candidate and from its base. Compare each PNG byte by byte, and the six capture records apart from the top-level source field."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only Git provenance changed in the six records. The archive retains the original images and records.",
+    "manifestSha256": "6c4961d0e07d04939ffc4a16fcaffc4dddc74bf652bd7d3b663370966874d096",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF.",
+    "manifestNote": "The same manifest as in the last check."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/useGameState.ts",
+      "previousSha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb",
+      "currentSha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723",
+      "note": "Connect the sound and the animal world again when a player returns to the garden."
+    }
+  ]
+}

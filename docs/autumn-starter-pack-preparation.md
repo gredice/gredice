@@ -573,6 +573,13 @@ archived images, approvals and publication settings are unchanged. Until the
 archive is captured again, compare a later change with a fresh capture of its
 base instead of expecting the archived bytes.
 
+The [garden return comparison](autumn-starter-pack-review-2026/garden-return-input-check-2026-12-24.json)
+covers `useGameState.ts`, which connects the sound and the animals again when
+a player comes back to the garden. Fresh captures of the change and of its
+base matched byte for byte in all 72 scenes and the three public previews.
+Only Git provenance changed in the six capture records. The evidence and
+pilot selection track the new hash.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

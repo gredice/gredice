@@ -1518,6 +1518,10 @@ export function useDisposeGameStateStore(store: GameStateStore | null) {
             clearTimeout(pendingDispose);
             pendingStoreDisposals.delete(store);
         }
+        // Next.js keeps the page a player leaves and only runs its cleanups.
+        // When the player goes back, the page uses the disposed store again.
+        store.getState().audio.connect();
+        store.getState().faunaWorld.connect();
 
         return () => {
             const disposeTimeout = setTimeout(() => {

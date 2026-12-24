@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout } from 'node:timers/promises';
+import { createRoot } from '@react-three/fiber/legacy';
+import { Activity, act, createElement } from 'react';
 import { createActiveDragPreviewTarget } from './dragPreviewIdentity';
 import { getSeasonState } from './scene/seasonState';
-import type { ActiveDragPreview, GameState } from './useGameState';
+import type {
+    ActiveDragPreview,
+    GameState,
+    GameStateStore,
+} from './useGameState';
 import {
     activeDragPreviewsEqual,
     createGameState,
@@ -10,6 +17,7 @@ import {
     isInPlaceBlockAnimation,
     isStagedScene,
     resolveBlockPlacementDropAnimationRenderIdentity,
+    useDisposeGameStateStore,
 } from './useGameState';
 import {
     createDateForGameDayOfYear,
@@ -1205,4 +1213,72 @@ test('terrain comparison stays in the current runtime and resets to the supplied
         a.getState().audio.dispose();
         b.getState().audio.dispose();
     }
+});
+
+function GamePage({ store }: { store: GameStateStore }) {
+    useDisposeGameStateStore(store);
+    return null;
+}
+
+test('a page that Next.js hides uses its store again when it returns', async (t) => {
+    const store = createGameState({
+        appBaseUrl: '',
+        freezeTime: null,
+        isMock: true,
+    });
+    const { audio, faunaWorld } = store.getState();
+    const connectAudio = t.mock.method(audio, 'connect');
+    const disposeAudio = t.mock.method(audio, 'dispose');
+    const root = createRoot(new EventTarget() as OffscreenCanvas);
+    const gl = {
+        render: () => undefined,
+        setPixelRatio: () => undefined,
+        setSize: () => undefined,
+    };
+    await root.configure({
+        frameloop: 'never',
+        gl,
+        size: { height: 1, left: 0, top: 0, width: 1 },
+    });
+    const previous = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+    // A page that leaves disposes its store in a later task.
+    const disposal = () => setTimeout(5);
+    t.after(async () => {
+        await act(async () => root.unmount());
+        if (previous === undefined)
+            Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+        else Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previous);
+        await disposal();
+    });
+
+    const show = async (mode: 'hidden' | 'visible') => {
+        const children = createElement(GamePage, { store });
+        await act(async () =>
+            root.render(createElement(Activity, { children, mode })),
+        );
+        await disposal();
+    };
+    const canReportAnimal = () => {
+        faunaWorld.reportPresence({
+            behavior: 'idle',
+            id: 'cow',
+            position: { x: 0, y: 0, z: 0 },
+            species: 'Cow',
+            updatedAt: 0,
+        });
+        const reported = faunaWorld.hasActor('cow');
+        faunaWorld.removeActor('cow');
+        return reported;
+    };
+
+    await show('visible');
+    assert.equal(canReportAnimal(), true);
+    await show('hidden');
+    assert.equal(canReportAnimal(), false);
+    assert.equal(disposeAudio.mock.callCount(), 1);
+    const connections = connectAudio.mock.callCount();
+    await show('visible');
+    assert.equal(canReportAnimal(), true);
+    assert.equal(connectAudio.mock.callCount(), connections + 1);
 });

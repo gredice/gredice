@@ -91,8 +91,9 @@ describe('static opaque scene cache replay', () => {
             [-1, 3, 0, -1, -1, 0, 3, -1, 0, -1, 3, 1, -1, -1, 1, 3, -1, 1],
         );
 
+        // A garden that Next.js hides draws with it again when it returns.
         dispose();
-        assert.equal(replay.scene.children.length, 0);
+        assert.deepEqual(replay.scene.children, [mesh]);
     });
 
     it('marks the samples behind a near surface in alpha alone', () => {

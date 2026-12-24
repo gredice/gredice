@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "5a824158b36f6aea360e8ed52b6549da22681d489538e42a188288cd89ed75b9"
+      "sha256": "7f1871c7cbe69676324eab24260b740fc281f9a51061d21f20d11e6277f06bc0"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -530,7 +530,7 @@
     },
     {
       "path": "packages/game/src/useGameState.ts",
-      "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
+      "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
     },
     {
       "path": "packages/game/src/controls/cameraSnapshots.ts",

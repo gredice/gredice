@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { HedgehogShelterFixture } from '../../../packages/game/tests/HedgehogShelterFixture';
+import { HiddenPageFixture } from './HiddenPageFixture';
 import { drainWebglCanvases } from './webglCapture';
 import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
@@ -217,6 +218,46 @@ test('hedgehog live visit pauses offscreen then returns and enters cooldown', as
     await expect
         .poll(async () => (await report(fixture)).actors[0]?.sequence)
         .toBe(1);
+});
+test('hedgehog goes on with its visit after the player was on another page', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const fixture = await mount(
+        <HiddenPageFixture>
+            <HedgehogShelterFixture rotation={0} runtime live small />
+        </HiddenPageFixture>,
+    );
+    const garden = fixture.getByTestId('hedgehog-shelter');
+    await expect
+        .poll(async () => (await report(garden)).actors[0]?.clip)
+        .toBe('HedgehogWalk');
+    await fixture.update(
+        <HiddenPageFixture hidden>
+            <HedgehogShelterFixture rotation={0} runtime live small />
+        </HiddenPageFixture>,
+    );
+    const before = (await report(garden)).actors[0];
+    // Longer than the rest of the walk. It must not count as visiting time.
+    await page.clock.fastForward(20_000);
+    await fixture.update(
+        <HiddenPageFixture>
+            <HedgehogShelterFixture rotation={0} runtime live small />
+        </HiddenPageFixture>,
+    );
+    await expect
+        .poll(async () => (await report(garden)).actors[0]?.elapsed)
+        .toBeGreaterThan(before.elapsed);
+    expect((await report(garden)).actors[0].elapsed).toBeLessThan(
+        before.elapsed + 10,
+    );
+    await expect
+        .poll(async () => (await report(garden)).actors[0]?.clip)
+        .toBe('HedgehogSniff');
+    expect(errors).toEqual([]);
 });
 test('hedgehog reduced motion keeps a static visitor and still finishes its visit', async ({
     mount,

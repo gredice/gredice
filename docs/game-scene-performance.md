@@ -990,7 +990,9 @@ Also measured:
   to 60 FPS on Medium, Low and the phone.
 - An idle garden with an avatar draws 60 frames per second and keeps the main
   thread busy for 147 ms per second on the phone and 182 ms at Medium. After:
-  33 frames, 101 and 121 ms.
+  33 frames, 101 and 121 ms. That is with a chosen quality. Auto still raises
+  a resting garden to 60 FPS where the device keeps up ("Auto quality and frame
+  pacing" above).
 - The garden page downloads 2,411 KB of compressed JavaScript. After:
   2,052 KB.
 - While somebody pans every five seconds, the static cache supplies 4 % of the

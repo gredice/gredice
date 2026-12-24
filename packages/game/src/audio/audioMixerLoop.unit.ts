@@ -249,6 +249,32 @@ test('master/ambient mute and background lifecycle use existing mixer controls',
     audio.unregisterLoop('rustle');
     assert.equal(sources[1].stops, 1);
 });
+test('a mixer connected again after dispose follows its tab', async (t) => {
+    const { audio, sources, document } = harness(t);
+    audio.dispose();
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(audio.getState().isBackgrounded, false);
+    audio.connect();
+    assert.equal(audio.getState().isBackgrounded, true);
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(audio.getState().isBackgrounded, false);
+
+    audio.registerLoop({
+        id: 'rustle',
+        channel: 'ambient',
+        src: '/rustle.wav',
+        loop: true,
+        volume: 0,
+    });
+    audio.setLoopTargetVolume('rustle', 0.1);
+    await setImmediate();
+    assert.equal(sources.length, 1);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(sources[0].stops, 1);
+});
 test('missing rustle asset stays silent without repeated weather-driven fetches', async (t) => {
     const { audio, sources, fetch } = harness(t, true);
     const warn = t.mock.method(console, 'warn', () => {});

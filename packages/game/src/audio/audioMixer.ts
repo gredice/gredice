@@ -181,6 +181,7 @@ class GameAudioManager {
     private readonly failedSilentEffects = new Set<string>();
     private resumePromise: Promise<void> | null = null;
     private hasUnlockedAudio = false;
+    private connected = false;
     private config: GameAudioConfig;
     private enabled = true;
     private stateSnapshot: GameAudioState;
@@ -551,6 +552,13 @@ class GameAudioManager {
         this.stopLoopSource(loop);
     };
 
+    /** Follows taps, focus and tab changes again after `dispose`. */
+    connect = () => {
+        if (this.connected) return;
+        this.attachBrowserListeners();
+        this.emit();
+    };
+
     dispose = () => {
         for (const stop of this.activeOneShots) stop();
         this.activeOneShots.clear();
@@ -887,6 +895,7 @@ class GameAudioManager {
             return;
         }
 
+        this.connected = true;
         for (const eventName of unlockEvents) {
             window.addEventListener(eventName, this.handleUserActivation, {
                 passive: true,
@@ -907,6 +916,7 @@ class GameAudioManager {
             return;
         }
 
+        this.connected = false;
         for (const eventName of unlockEvents) {
             window.removeEventListener(eventName, this.handleUserActivation);
         }

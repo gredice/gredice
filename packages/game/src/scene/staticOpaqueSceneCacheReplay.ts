@@ -559,10 +559,11 @@ export function createStaticOpaqueSceneCacheReplay({
     scene.updateMatrixWorld(true);
 
     return {
+        // The mesh stays in its scene. A garden that Next.js hides draws with
+        // this same replay when it returns.
         dispose: () => {
             mesh.geometry.dispose();
             material.dispose();
-            scene.clear();
         },
         estimatedBytes: layers * 9 * Float32Array.BYTES_PER_ELEMENT,
         mesh,

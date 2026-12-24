@@ -696,6 +696,11 @@ export function createFaunaWorld({
         requestStatsPublishForReport(now);
     }
 
+    /** Takes reports again after `dispose`. */
+    function connect() {
+        disposed = false;
+    }
+
     function dispose() {
         cancelTrailingDebugPublish();
         cancelStatsPublish?.();
@@ -704,6 +709,7 @@ export function createFaunaWorld({
     }
 
     return {
+        connect,
         dispose,
         flushDebugEntries,
         getDebugEntries,

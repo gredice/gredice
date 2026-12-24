@@ -806,7 +806,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
+                "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -1814,7 +1814,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
+                "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -2819,7 +2819,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
+                "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",

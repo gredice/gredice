@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber/legacy';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
     CircleGeometry,
     DataTexture,
@@ -189,9 +189,12 @@ function createPaint() {
  */
 export function StaticSceneCacheFixture({
     contentKey,
+    hidden = false,
     pink = false,
 }: {
     contentKey: string;
+    /** As Next.js hides the page a player leaves. */
+    hidden?: boolean;
     pink?: boolean;
 }) {
     const store = useMemo(
@@ -229,45 +232,51 @@ export function StaticSceneCacheFixture({
 
     return (
         <GameStateContext.Provider value={store}>
-            <div style={{ height: 180, width: 240 }}>
-                <Scene
-                    pixelRatio={1}
-                    position={[0, 0, 100]}
-                    profileStats
-                    quality={gameQualityProfiles.low}
-                    rendererOptions={{ antialias: true }}
-                    staticOpaqueCacheEnabled
-                    zoom={30}
-                >
-                    <mesh
-                        geometry={plane}
-                        material={sky}
-                        position-z={-4}
-                        renderOrder={-1000}
-                    />
-                    <mesh geometry={plane} material={water} />
-                    <StaticOpaqueSceneCacheBoundary
-                        contentKey={contentKey}
-                        group="static-props"
-                        instanceCount={0}
-                        submissionCount={islands.length * 2 + 1}
-                        triangleCount={islands.length * 144 + 2}
+            <Activity mode={hidden ? 'hidden' : 'visible'}>
+                <div style={{ height: 180, width: 240 }}>
+                    <Scene
+                        pixelRatio={1}
+                        position={[0, 0, 100]}
+                        profileStats
+                        quality={gameQualityProfiles.low}
+                        rendererOptions={{ antialias: true }}
+                        staticOpaqueCacheEnabled
+                        zoom={30}
                     >
-                        <mesh geometry={plane} material={bed} position-z={-1} />
-                        {islands.map(({ x, y }) => (
-                            <group key={`${x}:${y}`} position={[x, y, 1]}>
-                                <mesh geometry={circle} material={island} />
-                                <mesh
-                                    geometry={ring}
-                                    material={rim}
-                                    position-z={0.1}
-                                />
-                            </group>
-                        ))}
-                    </StaticOpaqueSceneCacheBoundary>
-                    <FrameRecorder />
-                </Scene>
-            </div>
+                        <mesh
+                            geometry={plane}
+                            material={sky}
+                            position-z={-4}
+                            renderOrder={-1000}
+                        />
+                        <mesh geometry={plane} material={water} />
+                        <StaticOpaqueSceneCacheBoundary
+                            contentKey={contentKey}
+                            group="static-props"
+                            instanceCount={0}
+                            submissionCount={islands.length * 2 + 1}
+                            triangleCount={islands.length * 144 + 2}
+                        >
+                            <mesh
+                                geometry={plane}
+                                material={bed}
+                                position-z={-1}
+                            />
+                            {islands.map(({ x, y }) => (
+                                <group key={`${x}:${y}`} position={[x, y, 1]}>
+                                    <mesh geometry={circle} material={island} />
+                                    <mesh
+                                        geometry={ring}
+                                        material={rim}
+                                        position-z={0.1}
+                                    />
+                                </group>
+                            ))}
+                        </StaticOpaqueSceneCacheBoundary>
+                        <FrameRecorder />
+                    </Scene>
+                </div>
+            </Activity>
         </GameStateContext.Provider>
     );
 }
