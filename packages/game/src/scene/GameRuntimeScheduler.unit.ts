@@ -417,26 +417,36 @@ describe('GameRuntimeScheduler idle and cadence', () => {
     });
 
     it('judges the device without the frames that wait for the GPU', () => {
+        // The garden soon rests at 60 FPS. From then on, three frames in
+        // thirteen wait past a refresh of the display, and the next one starts
+        // two refreshes late.
+        const firstWait = 130;
+        const waits = (frame: number) => frame >= firstWait && frame % 13 < 3;
         const rest = (excused: boolean, displayFramesPerSecond = 60) => {
-            const queue = new FakeRuntimeQueue(60);
+            const queue = new FakeRuntimeQueue(
+                60,
+                Array.from({ length: 600 }, (_, frame) =>
+                    waits(frame - 1) && !waits(frame) ? 3 : 1,
+                ),
+            );
             let frame = 0;
             const { scheduler } = createScheduler({
-                // Three frames in thirteen wait past a refresh of the display.
                 beforeFrameCallback: (runtime) => {
+                    if (waits(frame)) {
+                        if (excused) runtime.skipFrameRateSample();
+                        queue.currentTime += 17;
+                    }
                     frame += 1;
-                    if (frame % 13 > 2) return;
-                    if (excused) runtime.skipFrameRateSample();
-                    queue.currentTime += 17;
                 },
                 queue,
                 simulateFrameCallbacks: true,
             });
             scheduler.setAdaptiveAmbientEnabled(true);
             const release = scheduler.acquireRenderLease('ambient');
-            queue.runUntil(1_600);
+            while (frame < firstWait) queue.runNext();
             assert.equal(scheduler.getSnapshot().targetFramesPerSecond, 60);
             queue.displayFramesPerSecond = displayFramesPerSecond;
-            queue.runUntil(6_000);
+            queue.runUntil(queue.currentTime + 4_000);
             const { targetFramesPerSecond } = scheduler.getSnapshot();
             release();
             return targetFramesPerSecond;

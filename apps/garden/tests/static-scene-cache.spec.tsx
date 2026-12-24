@@ -151,12 +151,12 @@ for (const waits of [false, true]) {
     });
 }
 
-test('without timer queries the garden is drawn live unless a flag allows the wait', async ({
+test('without timer queries the garden is drawn live until a flag allows the wait', async ({
     mount,
     page,
 }) => {
     await hideTimerQueries(page);
-    await mount(
+    const scene = await mount(
         <StaticSceneCacheEverywhereFixture
             allowed={false}
             contentKey="green"
@@ -172,6 +172,18 @@ test('without timer queries the garden is drawn live unless a flag allows the wa
     }));
     expect(new Set(actions)).toEqual(new Set(['live']));
     expect(reason).toBe('gpu-unavailable');
+
+    // The flag can change while the garden stays open. The page waits for each
+    // probe, so they come less often than the four frames of a GPU timer.
+    await scene.update(
+        <StaticSceneCacheEverywhereFixture allowed contentKey="green" />,
+    );
+    const frames = await readFramesWithProbes(page, 3);
+    const probes = frames.flatMap(({ action }, index) =>
+        action === 'probe' ? [index] : [],
+    );
+    const pauses = probes.slice(1).map((at, index) => at - probes[index]);
+    expect(Math.min(...pauses)).toBeGreaterThanOrEqual(10);
 });
 
 test('a restored graphics context gets the cache back without a GL error', async ({

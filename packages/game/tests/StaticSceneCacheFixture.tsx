@@ -85,7 +85,8 @@ function installGpuTimer(gl: WebGLRenderer) {
 
 /**
  * Without a timer the game waits for the GPU by reading one pixel. Here that
- * takes a fixed time for each draw, on top of the real one.
+ * takes at least a millisecond for each draw. A slow software renderer needs
+ * longer to replay these few islands than to draw them, and must not decide.
  */
 function installSlowGpu(gl: WebGLRenderer) {
     const context = gl.getContext();
@@ -99,10 +100,9 @@ function installSlowGpu(gl: WebGLRenderer) {
         type: number,
         pixels: ArrayBufferView | null,
     ) => {
+        const readyAt = performance.now() + gl.info.render.calls;
         read(x, y, width, height, format, type, pixels);
-        if (width > 1) return;
-        const readyAt = performance.now() + gl.info.render.calls * 0.05;
-        while (performance.now() < readyAt);
+        while (width === 1 && performance.now() < readyAt);
     };
 }
 

@@ -25,8 +25,8 @@ type WaitContext = Pick<
  *
  * The page stands still while it waits. So this only times the frames the
  * benefit gate cannot do without: a live probe and the hits right before it. A
- * capture mostly follows a camera move, where a wait would show. The gate
- * assumes the most for it.
+ * capture mostly follows a camera move, where a wait would show. The gate has a
+ * fixed cost for it.
  */
 export class StaticOpaqueSceneCacheWaitTimer {
     private active:

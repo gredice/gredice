@@ -198,8 +198,8 @@ for the garden avatar. Each frame checks these gates in order:
      out, no trial starts at all: the scene draws live, the targets stay at
      1×1 and diagnostics report `gpu-unavailable`. That is nearly every phone,
      Safari and Firefox. Such browsers used to repeat a 60-frame trial that
-     could not succeed after every cooldown. A flag lets them
-     [wait for the GPU](#browsers-without-timer-queries) instead.
+     could not succeed after every cooldown. A flag lets browsers without the
+     extension [wait for the GPU](#browsers-without-timer-queries) instead.
 
    Query samples carry the benefit window that started them. Results arriving
    after a window or context change cannot enter a later decision. Disjoint
@@ -239,15 +239,22 @@ on the profile page.
 after a frame. The browser can only answer once the GPU is done, so the time
 between the two is what the frame took, together with the time the page needed
 to submit it. The page stands still meanwhile, and these browsers count whole
-milliseconds. That changes four things:
+milliseconds. That changes five things:
 
 - Only the samples the gate cannot do without are timed: the live probes and
-  the two hits before each. A capture follows a camera move, where a wait would
-  show, so it always counts as the most it can draw. While the profiler times
-  every frame itself, nothing is timed.
+  the two hits before each. While the profiler times every frame itself, nothing
+  is timed.
+- A capture follows a camera move, where a wait would show. It counts as one and
+  a half live frames on top of its own. With Chromium's timer it cost 0.75 to
+  1.5 in seven gardens, and 2.35 in a small one whose live frame only takes
+  1.5 ms.
 - The gate compares six probes instead of three and takes them further apart: a
-  trial has 90 frames with a probe every 12, an admitted window 840 frames with
-  a probe every 120 (`staticOpaqueSceneCacheWaitCadence`).
+  trial has 90 frames with a probe every 10, an admitted window 840 frames with
+  a probe every 120 (`staticOpaqueSceneCacheWaitCadence`). Captures end a window
+  early after 30 instead of 8. Between eight captures there is no room for six
+  probes when a player pans right after opening the garden and stops for half a
+  second at a time. The cache would then stay off for 30 seconds or more, even
+  once the camera rests.
 - It recognizes a gain or a loss of 1 ms. Below that it can decide either way,
   which costs next to nothing.
 - A frame that waits can be late, and so can the next one. Neither counts in the
@@ -263,18 +270,20 @@ busy, and the time the page waited for it):
 | Browser and drawing buffer | FPS | Live | Cached | Waits |
 | --- | --- | --- | --- | --- |
 | WebKit, phone, 390×843 | 30 | 7% | 0% | 2 ms a second, 3 ms at most |
-| WebKit, Medium, 1920×1080 | 30 | 24% | 11% | 4 ms a second, 6 ms at most |
+| WebKit, Medium, 1920×1080 | 30 | 24% | 11% | 4 ms a second, 7 ms at most |
 | WebKit, Medium, 1920×1080 | 60 | 41% | 19% | 7 ms a second, 7 ms at most |
 | WebKit, High, 2560×1440 | 30 | 38% | 15% | 5 ms a second, 11 ms at most |
-| Firefox, Medium, 1920×1080 | 30 | 20% | 12% | 5 ms a second, 8 ms at most |
+| Firefox, Medium, 1920×1080 | 30 | 20% | 12% | 6 ms a second, 9 ms at most |
 | Firefox, Medium, 1920×1080 | 60 | 35% | 22% | 12 ms a second, 8 ms at most |
-| Firefox, High, 2560×1440 | 30 | 33% | 18% | 7 ms a second, 10 ms at most |
+| Firefox, High, 2560×1440 | 30 | 33% | 18% | 9 ms a second, 13 ms at most |
 
-The trial ends about four to six seconds after the page opens. Until then the
-page waits 42 to 76 times, for up to 23 ms. The frame rate stays the same, and
-so does the processor time within the noise. In Chromium with the extension
-hidden, the gate decides as with it in six gardens from Low to High, all of
-which gain.
+The trial ends about three to seven seconds after the page opens. Until then the
+page waits 36 times, or twice as often if the first trial loses, for up to
+23 ms. The frame rate stays the same, and so does the processor time within the
+noise. In Chromium with the extension hidden, the gate decides as with it in six
+gardens from Low to High, all of which gain. A player who pans for 20 seconds
+right after opening the garden and stops for about 600 ms at a time gets the
+cached picture for the next rest in WebKit and in Firefox.
 
 ## Diagnostics
 

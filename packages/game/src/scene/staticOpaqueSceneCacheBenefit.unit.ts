@@ -911,13 +911,36 @@ describe('static opaque scene cache benefit gate without timer queries', () => {
         assert.ok(waits <= 3 * (7 + 3_000 / 120));
     });
 
-    for (const hitsPerStop of [8, 20, 100, 500]) {
-        it(`stays on while the camera stops for ${hitsPerStop} hits at a time`, () => {
-            const state = play({ frames: 5_000, hitsPerStop, waits: true });
-            assert.equal(state.status, 'enabled', state.reason);
-            assert.ok(state.evaluations >= 5);
+    it('is admitted and stays on however long the camera stops', () => {
+        // A full garden at Medium, on a GPU that takes half as long again.
+        const gpuMs = { capture: 14, hit: 3, live: 8 };
+        for (let hitsPerStop = 3; hitsPerStop <= 500; hitsPerStop += 1) {
+            const { evaluations, reason, status } = play({
+                frames: 1_000,
+                gpuMs,
+                hitsPerStop,
+                waits: true,
+            });
+            assert.equal(
+                status,
+                'enabled',
+                `${reason} with ${hitsPerStop} hits per stop`,
+            );
+            assert.equal(evaluations, 2);
+        }
+    });
+
+    it('turns off when captures it cannot time cost more than the hits save', () => {
+        // Four hits save 8 ms, a capture counts as 12 ms on top of a draw.
+        const state = play({
+            frames: 1_000,
+            gpuMs: { capture: 20, hit: 6, live: 8 },
+            hitsPerStop: 4,
+            waits: true,
         });
-    }
+        assert.equal(state.status, 'disabled');
+        assert.equal(state.reason, 'gpu-cost');
+    });
 
     it('keeps its rhythm when a trial starts again', () => {
         const lost = play({

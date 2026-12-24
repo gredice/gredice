@@ -82,6 +82,7 @@ import { clampTimeOfDay, createDateForGameTimeOfDay } from '../utils/timeOfDay';
 import { AdventDateControl } from './components/AdventDateControl';
 import { SeasonDateControl } from './components/SeasonDateControl';
 import { TimeOfDayVisualization } from './components/TimeOfDayVisualization';
+import { describeStaticCache } from './describeStaticCache';
 import {
     getSpecialEntityDebugEntries,
     type SpecialEntityDebugEntry,
@@ -1089,12 +1090,7 @@ export function DebugHud({
                                 <InfoRow
                                     icon={Layers}
                                     label="Static cache"
-                                    value={
-                                        profileSnapshot?.staticOpaqueSceneCacheBenefitStatus ===
-                                        'enabled'
-                                            ? `on · saves ${formatMetric(profileSnapshot.staticOpaqueSceneCacheBenefitNetGpuMsPerFrame)} ms per frame`
-                                            : `off · ${profileSnapshot?.staticOpaqueSceneCacheBenefitReason ?? 'n/a'}`
-                                    }
+                                    value={describeStaticCache(profileSnapshot)}
                                 />
                                 <InfoRow
                                     icon={FullWidth}

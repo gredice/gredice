@@ -1256,6 +1256,13 @@ function StaticOpaqueSceneCacheRenderer({
         const canvas = gl.domElement;
         const context = gl.getContext();
         gpuTimer.attach(isWebGl2Context(context) ? context : null);
+        // The flag can change under a garden that stays open. The gate then has
+        // to measure as often as its new timer allows.
+        if (benefitRef.current.cadence !== gpuTimer.cadence) {
+            benefitRef.current = createStaticOpaqueSceneCacheBenefitState(
+                gpuTimer.cadence,
+            );
+        }
         const handleContextLost = () => {
             gpuTimer.markContextLost();
             // The restored context could not delete the lost one's textures.
