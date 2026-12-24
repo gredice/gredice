@@ -40,7 +40,7 @@ export function GardenSelectionGate({
         selectedGardenId,
         winterMode,
     });
-    const { mutate: switchGardenAccount } = useSwitchGardenAccount();
+    const { mutateAsync: switchGardenAccount } = useSwitchGardenAccount();
 
     useEffect(() => {
         pendingStore.getState().prunePurchases();
@@ -136,29 +136,29 @@ export function GardenSelectionGate({
         }
         switchingAccountIdRef.current = targetAccountId;
 
-        switchGardenAccount(
-            { accountId: targetAccountId },
-            {
-                onError: (error) => {
-                    console.error(
-                        'Failed to switch to the preferred garden account:',
-                        error,
-                    );
-                    switchingAccountIdRef.current = null;
-                    setSelectionResolved(true);
-                },
-                onSuccess: () => {
-                    queryClient.setQueryData<GardenAccountGroups>(
-                        gardenAccountGroupsKeys,
-                        (groups) =>
-                            groups?.map((group) => ({
-                                ...group,
-                                isCurrent: group.accountId === targetAccountId,
-                            })),
-                    );
-                    switchingAccountIdRef.current = null;
-                    setSelectionResolved(true);
-                },
+        // Not `mutate`: its callbacks are lost when the request ends while
+        // Next.js hides this page, and the player would return to a loader
+        // that never ends.
+        void switchGardenAccount({ accountId: targetAccountId }).then(
+            () => {
+                queryClient.setQueryData<GardenAccountGroups>(
+                    gardenAccountGroupsKeys,
+                    (groups) =>
+                        groups?.map((group) => ({
+                            ...group,
+                            isCurrent: group.accountId === targetAccountId,
+                        })),
+                );
+                switchingAccountIdRef.current = null;
+                setSelectionResolved(true);
+            },
+            (error) => {
+                console.error(
+                    'Failed to switch to the preferred garden account:',
+                    error,
+                );
+                switchingAccountIdRef.current = null;
+                setSelectionResolved(true);
             },
         );
     }, [

@@ -1,11 +1,11 @@
 'use client';
 
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei/legacy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Camera, type Object3D, Vector3 } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import { SceneHtml } from '../scene/SceneHtml';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { gamePopCardClassName } from '../shared-ui/game-motion';
 import {
@@ -153,7 +153,7 @@ export function BlockMoveCarryBubble() {
     }
 
     return (
-        <Html
+        <SceneHtml
             calculatePosition={calculatePosition}
             position={position}
             style={{ pointerEvents: 'none' }}
@@ -191,6 +191,6 @@ export function BlockMoveCarryBubble() {
                     )}
                 />
             </div>
-        </Html>
+        </SceneHtml>
     );
 }

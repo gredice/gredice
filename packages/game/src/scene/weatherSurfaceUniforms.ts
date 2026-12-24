@@ -252,9 +252,13 @@ export class WeatherSurfaceUniformRegistry {
         return entry;
     }
 
+    /** A surface joins with the snow or rain that already lies on the others. */
     retain(entry: WeatherSurfaceUniformEntry) {
         if (entry.consumerCount === 0) {
-            entry.uniform.value = 0;
+            entry.uniform.value =
+                entry.kind === 'snow'
+                    ? resolveSnowSurfaceTarget(this.snowCoverage, entry)
+                    : resolveRainSurfaceTarget(this.rainAmount, entry);
             this.refreshTransitionTrackers(entry);
         }
         entry.consumerCount += 1;

@@ -13,8 +13,8 @@ export function useDeferredSceneDetails(deferDetails = false) {
             return;
         }
 
-        setRenderDetails(false);
-
+        // Details that are already drawn stay. This effect also runs again when
+        // Next.js shows a page the player had left.
         let firstFrame = 0;
         let secondFrame = 0;
         let timeout: number | undefined;

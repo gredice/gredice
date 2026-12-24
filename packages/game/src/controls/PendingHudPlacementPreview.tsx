@@ -2,7 +2,6 @@
 
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { cx } from '@gredice/ui/utils';
-import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import {
     type KeyboardEvent as ReactKeyboardEvent,
@@ -28,6 +27,7 @@ import {
     usePendingHudPlacementStore,
 } from '../hud/pendingHudPlacement';
 import { pendingHudPlacementCopy } from '../hud/pendingHudPlacementCopy';
+import { SceneHtml } from '../scene/SceneHtml';
 import { useSceneRenderRequest } from '../scene/SceneTime';
 import { useGameState } from '../useGameState';
 import { resolveVisibleBlockSurfaceCell } from './BlockInteractionResolver';
@@ -482,7 +482,7 @@ function PendingHudPlacementHandle({
     );
 
     return (
-        <Html
+        <SceneHtml
             center
             name="PendingHudPlacement:Handle"
             position={[
@@ -518,6 +518,6 @@ function PendingHudPlacementHandle({
                 onPointerUp={handlePointerEnd}
                 onWheel={handleWheel}
             />
-        </Html>
+        </SceneHtml>
     );
 }

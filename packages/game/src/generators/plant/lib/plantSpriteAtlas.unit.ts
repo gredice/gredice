@@ -201,6 +201,27 @@ test('queued work is cancellable and stale worker responses cannot overwrite a r
     atlas.dispose();
 });
 
+test('finished sprites stay while Next.js hides the page', async () => {
+    const { atlas, complete, pending } = workerHarness();
+    const lease = atlas.acquire(request, () => {});
+    await Promise.resolve();
+    complete();
+    const { tile } = lease;
+    assert.ok(tile);
+
+    lease.release();
+    atlas.dispose();
+    const returned = atlas.acquire(request, () => {});
+    await Promise.resolve();
+    assert.equal(returned.tile, tile);
+    assert.equal(pending.length, 0);
+    const { data, width } = atlas.texture.image;
+    const index =
+        Math.round(tile.u * width) + Math.round(tile.v * width) * width;
+    assert.equal(data?.[index * 4], 1);
+    atlas.dispose();
+});
+
 test('unsupported or failed workers leave the billboard fallback active', async () => {
     const unavailable = createPlantSpriteAtlas(() => {
         throw new Error('unsupported');

@@ -1,4 +1,3 @@
-import { Html } from '@react-three/drei/legacy';
 import { useThree } from '@react-three/fiber';
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import {
@@ -19,6 +18,7 @@ import type { GLTFResult } from '../models/GameAssets';
 import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import type { GameQualityProfileTier } from '../scene/gameQuality';
 import { IdleBreathingGroup } from '../scene/IdleBreathingMotion';
+import { SceneHtml } from '../scene/SceneHtml';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useActiveFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
 import { nativeGarden } from '../scene/webgpu/nativeGarden';
@@ -2147,7 +2147,7 @@ function GardenBoxTooltip({ instances }: { instances: EntityBlockInstance[] }) {
     ];
 
     return (
-        <Html
+        <SceneHtml
             center
             position={position}
             style={{ pointerEvents: 'none' }}
@@ -2161,7 +2161,7 @@ function GardenBoxTooltip({ instances }: { instances: EntityBlockInstance[] }) {
                 {tooltip.message}
                 <span className="absolute top-full left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border-r border-b border-red-200 bg-white/95 dark:border-red-800/80 dark:bg-neutral-950/95" />
             </div>
-        </Html>
+        </SceneHtml>
     );
 }
 

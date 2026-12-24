@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createElement } from 'react';
 import {
     BoxGeometry,
     DirectionalLight,
@@ -11,10 +12,12 @@ import {
     ShaderMaterial,
 } from 'three';
 import { createFakeWebGlRenderer } from './fakeWebGlRenderer.fixture';
+import { openHidablePage } from './hidablePage.fixture';
 import {
     createProgramRetention,
     linkMeshesAhead,
     linkObjectPrograms,
+    RendererProgramRetention,
     readMaterialsOnceLinked,
     readObjectPrograms,
 } from './rendererPrograms';
@@ -120,6 +123,33 @@ test('a closing scene frees the programs its materials still use', () => {
     assert.equal(renderer.info.programs?.[0]?.usedTimes, 1);
     mesh.material.dispose();
     assert.equal(state.deleted, 1);
+});
+
+test('programs outlast a hidden page and go with a closed one', async (t) => {
+    const { renderer, state } = createFakeWebGlRenderer();
+    const page = await openHidablePage(
+        t,
+        renderer,
+        createElement(RendererProgramRetention),
+    );
+    const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    page.scene.add(new DirectionalLight(), mesh);
+    renderer.render(page.scene, new OrthographicCamera());
+    page.drawFrame();
+    const { linked } = state;
+
+    // The scene's owners dispose their materials and create them again.
+    await page.hide();
+    mesh.material.dispose();
+    await page.show();
+    mesh.material = new MeshStandardMaterial();
+    renderer.render(page.scene, new OrthographicCamera());
+    page.drawFrame();
+    assert.deepEqual([state.linked, state.deleted], [linked, 0]);
+
+    await page.close();
+    mesh.material.dispose();
+    assert.equal(state.deleted, linked);
 });
 
 test('meshes linked ahead ask the driver nothing at their first draw', () => {

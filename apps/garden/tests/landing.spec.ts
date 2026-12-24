@@ -171,6 +171,29 @@ const onboardingPlantSorts = [
     store: { availableInStore: true },
 }));
 
+const outletOffer = {
+    comparePrice: 3.99,
+    endAt: '2026-08-20T00:00:00.000Z',
+    id: 302,
+    imageUrls: [],
+    initialPlantStatus: 'sprouted',
+    outletPrice: 2.99,
+    plantSort: {
+        description: 'Slatka snack paprika.',
+        id: 102,
+        imageUrl: null,
+        name: 'Paprika Zlata Snack',
+        plant: { id: 2, name: 'Paprika' },
+    },
+    quantity: 3,
+    remainingQuantity: 3,
+    reservedQuantity: 0,
+    soldQuantity: 0,
+    sowingDate: '2026-05-20T00:00:00.000Z',
+    startAt: '2026-08-10T00:00:00.000Z',
+    url: 'https://www.gredice.test/outlet?offer=302',
+};
+
 const crashPatterns = [
     /Maximum update depth exceeded/u,
     /The result of getSnapshot should be cached/u,
@@ -1041,6 +1064,58 @@ test('loads the signed-out React-only garden page behind the login prompt', asyn
             .getByRole('button', { name: 'Nastavi s emailom' }),
     ).toBeVisible();
     await expect(page.locator('canvas')).toHaveCount(0);
+    await expectNoImmediateRuntimeFailures(page, failures);
+});
+
+test('the garden and the Outlet are still there after a long visit to the other', async ({
+    context,
+    page,
+}) => {
+    // Two gardens load here, and CI draws them without a graphics card.
+    test.setTimeout(100_000);
+    const drawn = { timeout: 30_000 };
+    const failures = collectRuntimeFailures(page);
+    // Without the first bed's plan, which would cover the link.
+    await context.addCookies([
+        {
+            domain: '127.0.0.1',
+            name: 'gredice_impersonating',
+            path: '/',
+            value: '1',
+        },
+    ]);
+    await page.clock.install();
+    await mockGardenApi(page, true, { withBlockData: true, withGarden: true });
+    // The link to the Outlet shows while it has something to sell.
+    await page.route('**/api/outlet/offers**', (route) =>
+        route.fulfill({ json: { items: [outletOffer], nextCursor: null } }),
+    );
+    await page.goto('/');
+    const garden = page.locator('canvas[data-garden-initial-reveal="ready"]');
+    await expect(garden).toBeVisible(drawn);
+    const canvas = await garden.elementHandle();
+
+    await page.getByRole('link', { name: 'Outlet sadnica' }).click();
+    await expect(page).toHaveURL(/\/outlet/u);
+    await expect(garden).toBeHidden();
+    const outlet = page.locator('[data-outlet-garden] canvas');
+    await expect(outlet).toBeVisible(drawn);
+    const outletCanvas = await outlet.elementHandle();
+    await page.clock.fastForward('30:00');
+    const currentUserAgain = page.waitForResponse('**/api/auth/current-claims');
+    await page.goBack();
+    await currentUserAgain;
+
+    await expect(garden).toBeVisible(drawn);
+    expect(await canvas?.evaluate((element) => element.isConnected)).toBe(true);
+
+    // The Outlet stays as well.
+    await page.clock.fastForward('30:00');
+    await page.goForward();
+    await expect(outlet).toBeVisible(drawn);
+    expect(await outletCanvas?.evaluate((element) => element.isConnected)).toBe(
+        true,
+    );
     await expectNoImmediateRuntimeFailures(page, failures);
 });
 

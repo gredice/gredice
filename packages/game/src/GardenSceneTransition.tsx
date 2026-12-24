@@ -169,10 +169,14 @@ export function useGardenSceneTransition<TGarden extends GardenIdentity>(
         () => () => {
             if (transitionTimeoutRef.current !== null) {
                 window.clearTimeout(transitionTimeoutRef.current);
+                transitionTimeoutRef.current = null;
             }
             if (transitionFrameRef.current !== null) {
                 window.cancelAnimationFrame(transitionFrameRef.current);
+                transitionFrameRef.current = null;
             }
+            // A page that Next.js hides and shows again starts the switch over.
+            transitionTargetIdRef.current = undefined;
         },
         [],
     );

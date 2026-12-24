@@ -392,16 +392,22 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
                 bakeMs,
             };
         },
+        /**
+         * Stops the worker and frees the GPU copy of the sheet. Next.js also
+         * runs this when it hides the page a player leaves, so the finished
+         * tiles stay and the plants look the same when the player returns.
+         */
         dispose() {
             worker?.dispose();
             worker = null;
             unavailable = false;
             inFlight = [];
-            baked = bakeMs = 0;
-            for (const entry of entries.values()) entry.listeners.clear();
-            entries.clear();
-            // Strict-mode effect replays can keep materials referencing this
-            // texture. Release its GPU allocation but preserve its identity.
+            for (const entry of entries.values()) {
+                entry.listeners.clear();
+                entry.failed = false;
+            }
+            // Materials can still reference this texture. Three uploads the
+            // whole sheet again when one of them is drawn.
             sheet?.dispose();
         },
     };

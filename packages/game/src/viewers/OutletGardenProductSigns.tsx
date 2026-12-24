@@ -1,6 +1,5 @@
 'use client';
 import { GameSeedlingIcon as Sprout } from '@gredice/ui/GameIcons';
-import { Html } from '@react-three/drei/legacy';
 import {
     type ComponentProps,
     useLayoutEffect,
@@ -21,6 +20,7 @@ import { useBlockData } from '../hooks/useBlockData';
 import type { OutletOfferData } from '../hooks/useOutletOffers';
 import type { GLTFResult } from '../models/GameAssets';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
+import { SceneHtml } from '../scene/SceneHtml';
 import { getStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import {
@@ -279,7 +279,7 @@ function OutletGardenProductSignFaces({
     occlude,
     product,
 }: {
-    occlude: ComponentProps<typeof Html>['occlude'];
+    occlude: ComponentProps<typeof SceneHtml>['occlude'];
     product: OutletGardenProductSignProduct;
 }) {
     const groupRef = useRef<Group>(null);
@@ -325,7 +325,7 @@ function OutletGardenProductSignFaces({
     const priceFontSize = outletProductSignPriceFontSize(product.priceLabel);
     return (
         <group ref={groupRef}>
-            <Html
+            <SceneHtml
                 transform
                 distanceFactor={outletProductSignFaceDistanceFactor}
                 occlude={occlude}
@@ -350,8 +350,8 @@ function OutletGardenProductSignFaces({
                     face={visibleFace}
                     product={product}
                 />
-            </Html>
-            <Html
+            </SceneHtml>
+            <SceneHtml
                 transform
                 distanceFactor={outletProductSignFaceDistanceFactor}
                 occlude={occlude}
@@ -394,7 +394,7 @@ function OutletGardenProductSignFaces({
                 >
                     {product.priceLabel}
                 </span>
-            </Html>
+            </SceneHtml>
         </group>
     );
 }

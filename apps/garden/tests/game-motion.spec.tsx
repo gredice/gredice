@@ -8,6 +8,8 @@ import {
     GameMotionPiecesFixture,
     GameMotionRegionFixture,
 } from './GameMotionFixture';
+import { GameMotionLoaderFixture } from './GameMotionLoaderFixture';
+import { HiddenPageFixture } from './HiddenPageFixture';
 import { settleMotion } from './motionTestSupport';
 
 /** The CSS animations on an element: keyframe name, state and delay. */
@@ -356,4 +358,43 @@ test('a game modal only fades under reduced motion', async ({
     await expect(dialog).toBeVisible();
     await settleMotion(dialog);
     expect(await readStarted()).not.toContain('scale');
+});
+
+test('the loader stays away when a hidden garden is shown again', async ({
+    mount,
+    page,
+}) => {
+    // Every frame in which somebody could see the loader.
+    await page.evaluate(() => {
+        const look = () => {
+            if (
+                document
+                    .querySelector('[data-testid="loader"]')
+                    ?.checkVisibility()
+            )
+                document.body.dataset.loaderSeen = 'true';
+            requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+    });
+    const garden = (
+        <HiddenPageFixture>
+            <GameMotionLoaderFixture />
+        </HiddenPageFixture>
+    );
+    const component = await mount(garden);
+    await expect(component.getByTestId('garden')).toBeAttached();
+
+    await component.update(
+        <HiddenPageFixture hidden>
+            <GameMotionLoaderFixture />
+        </HiddenPageFixture>,
+    );
+    // The hidden garden is no longer ready, so its loader waits with it.
+    await expect(component.getByTestId('loader')).toBeAttached();
+    await expect(component.getByTestId('loader')).toBeHidden();
+    await component.update(garden);
+
+    await expect(component.getByTestId('loader')).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveAttribute('data-loader-seen');
 });

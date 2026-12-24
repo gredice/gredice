@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { GardenSceneTransitionFixture } from './GardenSceneTransitionFixture';
+import { HiddenPageFixture } from './HiddenPageFixture';
 
 test('animates a garden switch without replacing the canvas', async ({
     mount,
@@ -50,6 +51,39 @@ test('animates a garden switch without replacing the canvas', async ({
             ),
         )
         .toBe(true);
+});
+
+test('finishes a garden switch that the player left in the middle', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    const fixture = await mount(
+        <HiddenPageFixture>
+            <GardenSceneTransitionFixture />
+        </HiddenPageFixture>,
+    );
+    const transition = fixture.getByTestId('garden-scene-transition');
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await fixture.getByRole('button', { name: 'Promijeni vrt' }).click();
+    await expect(transition).toHaveAttribute('data-scene-visible', 'false');
+
+    await fixture.update(
+        <HiddenPageFixture hidden>
+            <GardenSceneTransitionFixture />
+        </HiddenPageFixture>,
+    );
+    await page.clock.runFor(1_000);
+    await expect(transition).toHaveAttribute('data-scene-garden-id', '1');
+    await fixture.update(
+        <HiddenPageFixture>
+            <GardenSceneTransitionFixture />
+        </HiddenPageFixture>,
+    );
+    await page.clock.runFor(1_000);
+
+    await expect(transition).toHaveAttribute('data-scene-garden-id', '2');
+    await expect(transition).toHaveAttribute('data-scene-visible', 'true');
 });
 
 test('switches immediately when reduced motion is preferred', async ({
