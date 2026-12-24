@@ -171,6 +171,12 @@ export default async function RootLayout({
                                 capture_exceptions: true,
                                 debug: process.env.NODE_ENV === 'development',
                                 defaults: '2026-01-30',
+                                // Replays leave the 3D gardens out, as in the
+                                // garden app. Without `false`, the setting of
+                                // the PostHog project applies.
+                                session_recording: {
+                                    captureCanvas: { recordCanvas: false },
+                                },
                                 ui_host: postHogUiHost ?? null,
                             }}
                         >
