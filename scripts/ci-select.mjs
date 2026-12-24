@@ -69,7 +69,10 @@ const sceneRoutes = filePattern(
     'ts',
 );
 const chromium = [
-    ...shards('chromium', `--project=chromium --grep-invert=${sceneRoutes}`, 2),
+    // A passing shard takes 12 minutes, or 15 on a slow runner.
+    ...shards('chromium', `--project=chromium --grep-invert=${sceneRoutes}`, 2, {
+        timeoutMinutes: 20,
+    }),
     { name: 'webgl routes', args: `--project=chromium --grep=${sceneRoutes}` },
 ];
 const routes = [
