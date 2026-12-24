@@ -25,6 +25,7 @@ import {
     resolveGameProfileSandboxEnabled,
     resolveGameProfileStaticIdle,
     resolveGameProfileStaticSceneCache,
+    resolveGameProfileStaticSceneCacheEverywhere,
     resolveGameProfileStaticSceneCacheOcclusionFixture,
     resolveGameProfileWeatherSurface,
 } from './profileFlags';
@@ -405,21 +406,27 @@ export default async function GameProfilePage({
     const gardenAvatar = resolveGameProfileGardenAvatar(
         firstValue(params.avatar),
     );
-    const debugGameFlags = resolveGameProfileFlags(
-        firstValue(params.weatherSurface),
-        firstValue(params.avatar),
-        mockGardenProfile !== 'fauna-heavy',
-        firstValue(params.meadow),
-        {
-            swamp: firstValue(params.swamp),
-            sand: firstValue(params.sand),
-            soil: firstValue(params.soil),
-            trees: firstValue(params.trees),
-            plants: firstValue(params.plants),
-            stone: firstValue(params.stone),
-        },
-        firstValue(params.chunky),
-    );
+    const debugGameFlags = {
+        ...resolveGameProfileFlags(
+            firstValue(params.weatherSurface),
+            firstValue(params.avatar),
+            mockGardenProfile !== 'fauna-heavy',
+            firstValue(params.meadow),
+            {
+                swamp: firstValue(params.swamp),
+                sand: firstValue(params.sand),
+                soil: firstValue(params.soil),
+                trees: firstValue(params.trees),
+                plants: firstValue(params.plants),
+                stone: firstValue(params.stone),
+            },
+            firstValue(params.chunky),
+        ),
+        enableGardenStaticCacheEverywhereFlag:
+            resolveGameProfileStaticSceneCacheEverywhere(
+                firstValue(params.staticSceneCache),
+            ),
+    };
     const staticSceneCacheMode = rendererPreviewActive
         ? 'legacy'
         : resolveGameProfileStaticSceneCache(

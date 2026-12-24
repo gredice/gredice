@@ -70,6 +70,7 @@ type SceneTimeContextValue = {
     ) => () => void;
     getRuntimeVisible: () => boolean;
     readContinuousRender: () => boolean;
+    skipFrameRateSample: () => void;
     subscribeRuntimeVisibility: (
         listener: (visible: boolean) => void,
     ) => () => void;
@@ -448,6 +449,7 @@ export function SceneTimeProvider({
                 scheduler.scheduleDeadline(owner, absoluteTimeMs, callback),
             scheduleDeadlineAfter: (owner, delayMs, callback) =>
                 scheduler.scheduleDeadlineAfter(owner, delayMs, callback),
+            skipFrameRateSample: () => scheduler.skipFrameRateSample(),
             subscribeSceneResume: (listener) =>
                 scheduler.subscribeResume(listener),
             subscribeSceneAfterRender:
@@ -537,6 +539,11 @@ export function useSceneRuntimeVisible() {
  */
 export function useSceneContinuousRenderReader() {
     return useSceneTimeContext().readContinuousRender;
+}
+
+/** For a frame that is late because it waits to time the GPU. */
+export function useSceneFrameRateSampleSkip() {
+    return useContext(SceneTimeContext)?.skipFrameRateSample;
 }
 
 export function useSceneTimeInvalidation(

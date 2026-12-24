@@ -837,6 +837,11 @@ export class GameRuntimeScheduler {
         }
     }
 
+    /** The frame being drawn waits for the GPU, and may be late for it. */
+    skipFrameRateSample() {
+        this.adaptiveAmbient?.skipFrame();
+    }
+
     setVisibility(visibility: Partial<GameRuntimeSchedulerVisibility>) {
         if (this.disposed) {
             return;

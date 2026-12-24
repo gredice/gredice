@@ -56,6 +56,13 @@ export function resolveGameProfileStaticSceneCache(
     return value === 'legacy' ? 'legacy' : 'cache';
 }
 
+/** Browsers without timer queries draw live unless this opts them in. */
+export function resolveGameProfileStaticSceneCacheEverywhere(
+    value: string | undefined,
+) {
+    return value === 'everywhere';
+}
+
 export function resolveGameProfileStaticSceneCacheOcclusionFixture(
     value: string | undefined,
 ) {

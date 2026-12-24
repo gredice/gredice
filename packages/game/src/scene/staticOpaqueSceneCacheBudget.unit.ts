@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveStaticOpaqueSceneCacheBudget } from './staticOpaqueSceneCacheBudget';
+import {
+    readNavigatorIsComputer,
+    resolveStaticOpaqueSceneCacheBudget,
+} from './staticOpaqueSceneCacheBudget';
 import {
     resolveStaticOpaqueSceneCacheTarget,
     staticOpaqueSceneCacheMaximumBytes,
@@ -53,6 +56,62 @@ describe('static opaque scene cache budget', () => {
                     source: 'unknown-device-memory',
                 },
             );
+        }
+    });
+
+    it('gives a computer that hides its memory the budget of 8 GiB', () => {
+        const computer = resolveStaticOpaqueSceneCacheBudget({
+            deviceMemoryGiB: null,
+            isComputer: true,
+        });
+        assert.deepEqual(computer, {
+            bytes: staticOpaqueSceneCacheMaximumBytes,
+            deviceMemoryGiB: null,
+            source: 'unknown-device-memory',
+        });
+        // Safari on a desktop screen, which 80 MiB would refuse.
+        const target = { height: 1080, width: 1920 };
+        for (const [budget, reason] of [
+            [computer, 'ready'],
+            [resolveStaticOpaqueSceneCacheBudget({}), 'target-budget'],
+        ] as const) {
+            assert.equal(
+                resolveStaticOpaqueSceneCacheTarget({
+                    ...target,
+                    maximumBytes: budget.bytes,
+                }).reason,
+                reason,
+            );
+        }
+        // Memory that the browser reports counts more than the guess.
+        assert.equal(
+            resolveStaticOpaqueSceneCacheBudget({
+                deviceMemoryGiB: 2,
+                isComputer: true,
+            }).bytes,
+            40 * mebibyte,
+        );
+    });
+
+    it('takes only a device without a touch screen for a computer', () => {
+        const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+        try {
+            for (const [device, isComputer] of [
+                [{ hardwareConcurrency: 8, maxTouchPoints: 0 }, true],
+                // An iPad calls itself a Mac.
+                [{ hardwareConcurrency: 8, maxTouchPoints: 5 }, false],
+                [{ hardwareConcurrency: 4, maxTouchPoints: 0 }, false],
+                [undefined, false],
+            ] as const) {
+                Object.defineProperty(globalThis, 'navigator', {
+                    configurable: true,
+                    value: device,
+                });
+                assert.equal(readNavigatorIsComputer(), isComputer);
+            }
+        } finally {
+            if (saved) Object.defineProperty(globalThis, 'navigator', saved);
+            else Reflect.deleteProperty(globalThis, 'navigator');
         }
     });
 

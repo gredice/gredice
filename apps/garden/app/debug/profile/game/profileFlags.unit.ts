@@ -11,6 +11,7 @@ import {
     resolveGameProfileSandboxEnabled,
     resolveGameProfileStaticIdle,
     resolveGameProfileStaticSceneCache,
+    resolveGameProfileStaticSceneCacheEverywhere,
     resolveGameProfileStaticSceneCacheOcclusionFixture,
     resolveGameProfileWeatherSurface,
 } from './profileFlags.ts';
@@ -242,6 +243,22 @@ describe('resolveGameProfileStaticSceneCache', () => {
         assert.equal(resolveGameProfileStaticSceneCache('cache'), 'cache');
         assert.equal(resolveGameProfileStaticSceneCache(undefined), 'cache');
         assert.equal(resolveGameProfileStaticSceneCache('unexpected'), 'cache');
+    });
+});
+
+describe('resolveGameProfileStaticSceneCacheEverywhere', () => {
+    it('is on only when asked for by name, which keeps the cache on', () => {
+        assert.equal(
+            resolveGameProfileStaticSceneCacheEverywhere('everywhere'),
+            true,
+        );
+        assert.equal(resolveGameProfileStaticSceneCache('everywhere'), 'cache');
+        for (const value of [undefined, 'cache', 'legacy', '1']) {
+            assert.equal(
+                resolveGameProfileStaticSceneCacheEverywhere(value),
+                false,
+            );
+        }
     });
 });
 

@@ -82,6 +82,7 @@ import { clampTimeOfDay, createDateForGameTimeOfDay } from '../utils/timeOfDay';
 import { AdventDateControl } from './components/AdventDateControl';
 import { SeasonDateControl } from './components/SeasonDateControl';
 import { TimeOfDayVisualization } from './components/TimeOfDayVisualization';
+import { describeStaticCache } from './describeStaticCache';
 import {
     getSpecialEntityDebugEntries,
     type SpecialEntityDebugEntry,
@@ -1085,6 +1086,11 @@ export function DebugHud({
                                             ? `L${profileSnapshot.adaptiveHighLevel ?? 0} · ${formatMetric(profileSnapshot.adaptiveHighFactor)}× · DPR ${formatMetric(profileSnapshot.adaptiveHighDprCap)} · ${profileSnapshot.adaptiveHighAmbientFps ?? 0}fps/${profileSnapshot.adaptiveHighCloudUpdateMs ?? 0}ms · ${profileSnapshot.adaptiveHighSampleSource ?? 'frame'} ${formatMetric(profileSnapshot.adaptiveHighSampleMs)}/${formatMetric(profileSnapshot.adaptiveHighEwmaMs)}ms · ${profileSnapshot.adaptiveHighReason ?? 'stable'} · ${profileSnapshot.adaptiveHighTransitionCount ?? 0} transitions/${profileSnapshot.adaptiveHighOscillationCount ?? 0} oscillations`
                                             : 'off'
                                     }
+                                />
+                                <InfoRow
+                                    icon={Layers}
+                                    label="Static cache"
+                                    value={describeStaticCache(profileSnapshot)}
                                 />
                                 <InfoRow
                                     icon={FullWidth}

@@ -39,6 +39,50 @@ export const staticOpaqueSceneCacheBenefitInitialProbeInterval = 4;
 const pairedSampleFrames = 2;
 export const staticOpaqueSceneCacheBenefitCooldownMs = 30_000;
 export const staticOpaqueSceneCacheBenefitMaximumCooldownMs = 300_000;
+
+/** When the gate measures, and how much it wants to see before it decides. */
+export type StaticOpaqueSceneCacheBenefitCadence = {
+    enabledWindowFrames: number;
+    initialProbeInterval: number;
+    minimumGpuSamples: number;
+    probeInterval: number;
+    /** What a capture without a result costs on top of a live frame, in live frames. */
+    unmeasuredCaptureCost: number;
+    windowCaptures: number;
+    windowFrames: number;
+};
+
+// Timer queries cost nothing and count nanoseconds.
+export const staticOpaqueSceneCacheQueryCadence: StaticOpaqueSceneCacheBenefitCadence =
+    {
+        enabledWindowFrames: staticOpaqueSceneCacheBenefitEnabledWindowFrames,
+        initialProbeInterval: staticOpaqueSceneCacheBenefitInitialProbeInterval,
+        minimumGpuSamples: staticOpaqueSceneCacheBenefitMinimumGpuSamples,
+        probeInterval: staticOpaqueSceneCacheBenefitProbeInterval,
+        // Its result comes too late for the last frames of a window. Assume the
+        // most: both passes draw as much as a live frame.
+        unmeasuredCaptureCost: 2,
+        windowCaptures: staticOpaqueSceneCacheBenefitWindowCaptures,
+        windowFrames: staticOpaqueSceneCacheBenefitWindowFrames,
+    };
+
+// Without them the page stands still for each sample, and its clock counts
+// whole milliseconds. So the gate measures less often and compares more
+// samples. Both windows have room for them wherever the captures fall.
+export const staticOpaqueSceneCacheWaitCadence: StaticOpaqueSceneCacheBenefitCadence =
+    {
+        enabledWindowFrames: 840,
+        initialProbeInterval: 10,
+        minimumGpuSamples: 6,
+        probeInterval: 120,
+        // No capture is timed. In seven of eight gardens measured in Chromium
+        // it cost 0.75 to 1.5 live frames.
+        unmeasuredCaptureCost: 1.5,
+        // A probe needs two hits before it. So this only ends a trial early
+        // while the camera stops for less than that.
+        windowCaptures: 30,
+        windowFrames: 90,
+    };
 // Work model: triangles that cost about as much as one submission, and the
 // cost of shading every pixel once, in submissions.
 const trianglesPerSubmission = 10_000;
@@ -86,6 +130,7 @@ type StaticOpaqueSceneCacheBenefitWindow = {
 };
 
 export type StaticOpaqueSceneCacheBenefitState = {
+    cadence: StaticOpaqueSceneCacheBenefitCadence;
     consecutiveLosses: number;
     disabledUntilMs: number;
     /** The last window lost, so another one turns the cache off. */
@@ -114,8 +159,11 @@ function createWindow(): StaticOpaqueSceneCacheBenefitWindow {
     };
 }
 
-export function createStaticOpaqueSceneCacheBenefitState(): StaticOpaqueSceneCacheBenefitState {
+export function createStaticOpaqueSceneCacheBenefitState(
+    cadence = staticOpaqueSceneCacheQueryCadence,
+): StaticOpaqueSceneCacheBenefitState {
     return {
+        cadence,
         consecutiveLosses: 0,
         disabledUntilMs: 0,
         doubted: false,
@@ -135,7 +183,7 @@ export function restartStaticOpaqueSceneCacheBenefit(
     state: StaticOpaqueSceneCacheBenefitState,
 ): StaticOpaqueSceneCacheBenefitState {
     return {
-        ...createStaticOpaqueSceneCacheBenefitState(),
+        ...createStaticOpaqueSceneCacheBenefitState(state.cadence),
         windowId: state.windowId + 1,
     };
 }
@@ -154,10 +202,11 @@ function average(values: readonly number[]) {
     return values.length > 0 ? total / values.length : 0;
 }
 
-function median(values: readonly number[]) {
+/** The average of the middle half. For three to six values it is the median. */
+function middleAverage(values: readonly number[]) {
     const sorted = [...values].sort((left, right) => left - right);
-    const middle = sorted.length / 2;
-    return average(sorted.slice(Math.ceil(middle) - 1, Math.floor(middle) + 1));
+    const outer = Math.ceil(sorted.length / 4);
+    return average(sorted.slice(outer, -outer));
 }
 
 /** Static work one live render would submit, in submission units. */
@@ -219,12 +268,24 @@ export function resumeStaticOpaqueSceneCacheBenefit(
     };
 }
 
-function getProbeInterval(state: StaticOpaqueSceneCacheBenefitState) {
-    return state.status === 'probing' &&
-        state.window.savedGpuMs.length <
-            staticOpaqueSceneCacheBenefitMinimumGpuSamples
-        ? staticOpaqueSceneCacheBenefitInitialProbeInterval
-        : staticOpaqueSceneCacheBenefitProbeInterval;
+function getProbeInterval({
+    cadence,
+    status,
+    window,
+}: StaticOpaqueSceneCacheBenefitState) {
+    return status === 'probing' &&
+        window.savedGpuMs.length < cadence.minimumGpuSamples
+        ? cadence.initialProbeInterval
+        : cadence.probeInterval;
+}
+
+function getWindowFrames({
+    cadence,
+    status,
+}: StaticOpaqueSceneCacheBenefitState) {
+    return status === 'enabled'
+        ? cadence.enabledWindowFrames
+        : cadence.windowFrames;
 }
 
 function getFramesUntilProbe(state: StaticOpaqueSceneCacheBenefitState) {
@@ -278,11 +339,7 @@ export function recordStaticOpaqueSceneCacheBenefitGpuSample(
         return state;
     }
     const append = (values: readonly number[], value: number) =>
-        [...values, value].slice(
-            -(state.status === 'enabled'
-                ? staticOpaqueSceneCacheBenefitEnabledWindowFrames
-                : staticOpaqueSceneCacheBenefitWindowFrames),
-        );
+        [...values, value].slice(-getWindowFrames(state));
     const window = { ...state.window };
     // Results arrive in the order of their frames.
     if (kind === 'capture') {
@@ -330,32 +387,31 @@ export function invalidateStaticOpaqueSceneCacheBenefitGpuSamples(
 }
 
 /** What a capture costs on top of a live frame. */
-function resolveCaptureCostMs({
-    captureGpuMs,
-    liveGpuMs,
-}: StaticOpaqueSceneCacheBenefitWindow) {
+function resolveCaptureCostMs(
+    { captureGpuMs, liveGpuMs }: StaticOpaqueSceneCacheBenefitWindow,
+    unmeasuredCaptureCost: number,
+) {
     const liveMs = average(liveGpuMs);
-    if (captureGpuMs.length === 0) {
-        // The result of a capture in the last frames of a window comes too
-        // late. Assume the most: both passes draw as much as a live frame.
-        return 2 * liveMs;
-    }
+    if (captureGpuMs.length === 0) return unmeasuredCaptureCost * liveMs;
     // A capture never draws less than a live frame. It only looks cheaper when
     // a moving camera has raised the clock of the GPU before it.
     return Math.max(0, average(captureGpuMs) - liveMs);
 }
 
-function resolveNetGpuMs(window: StaticOpaqueSceneCacheBenefitWindow) {
-    if (
-        window.savedGpuMs.length <
-        staticOpaqueSceneCacheBenefitMinimumGpuSamples
-    ) {
+function resolveNetGpuMs(
+    window: StaticOpaqueSceneCacheBenefitWindow,
+    {
+        minimumGpuSamples,
+        unmeasuredCaptureCost,
+    }: StaticOpaqueSceneCacheBenefitCadence,
+) {
+    if (window.savedGpuMs.length < minimumGpuSamples) {
         return null;
     }
     // One slow frame beside a probe must not outweigh the other probes.
     return (
-        window.gpuHits * median(window.savedGpuMs) -
-        window.gpuCaptures * resolveCaptureCostMs(window)
+        window.gpuHits * middleAverage(window.savedGpuMs) -
+        window.gpuCaptures * resolveCaptureCostMs(window, unmeasuredCaptureCost)
     );
 }
 
@@ -393,15 +449,11 @@ export function recordStaticOpaqueSceneCacheBenefitFrame(
         window,
     };
     const frames = window.hits + window.captures;
-    const requiredFrames =
-        state.status === 'enabled'
-            ? staticOpaqueSceneCacheBenefitEnabledWindowFrames
-            : staticOpaqueSceneCacheBenefitWindowFrames;
-    const netGpuMs = resolveNetGpuMs(window);
+    const netGpuMs = resolveNetGpuMs(window, state.cadence);
     const captureLimitReached =
-        window.captures >= staticOpaqueSceneCacheBenefitWindowCaptures &&
+        window.captures >= state.cadence.windowCaptures &&
         (state.status === 'probing' || netGpuMs !== null);
-    if (frames < requiredFrames && !captureLimitReached) {
+    if (frames < getWindowFrames(state) && !captureLimitReached) {
         return next;
     }
 

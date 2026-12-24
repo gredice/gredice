@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { StaticSceneCacheEverywhereFixture } from '../../../packages/game/tests/StaticSceneCacheEverywhereFixture';
 import { StaticSceneCacheFixture } from '../../../packages/game/tests/StaticSceneCacheFixture';
 import { StaticSceneCacheOutlineFixture } from '../../../packages/game/tests/StaticSceneCacheOutlineFixture';
 import { expect, test } from './webglComponentTest';
@@ -79,35 +80,110 @@ async function readFramesWithProbes(page: Page, count: number) {
     return frames.slice(frames.findIndex(({ action }) => action !== 'live'));
 }
 
-test('a garden drawn from the cache looks live and never flickers', async ({
+/** Safari, Firefox and many phones cannot ask the GPU how long it took. */
+function hideTimerQueries(page: Page) {
+    return page.evaluate(() => {
+        const context = WebGL2RenderingContext.prototype;
+        const getExtension: (name: string) => unknown = context.getExtension;
+        Object.assign(context, {
+            getExtension(name: string) {
+                return name === 'EXT_disjoint_timer_query_webgl2'
+                    ? null
+                    : getExtension.call(this, name);
+            },
+        });
+        window.staticSceneCacheWithoutTimer = true;
+    });
+}
+
+for (const waits of [false, true]) {
+    test(`a garden drawn from the cache looks live and never flickers${waits ? ' without timer queries' : ''}`, async ({
+        mount,
+        page,
+    }) => {
+        if (waits) await hideTimerQueries(page);
+        const scene = await mount(
+            <StaticSceneCacheEverywhereFixture
+                allowed={waits}
+                contentKey="green"
+            />,
+        );
+        await page.waitForFunction(
+            () =>
+                window.__grediceGameProfile
+                    ?.staticOpaqueSceneCacheBenefitStatus === 'enabled',
+        );
+        const frames = await readFramesWithProbes(page, 3);
+        // The cache links its passes ahead. Its first draw would wait for them.
+        expect(frames[0]).toMatchObject({ action: 'capture', linked: 0 });
+        expect(
+            Math.max(
+                ...frames.map(({ largestDifference }) => largestDifference),
+            ),
+        ).toBeLessThanOrEqual(3);
+
+        // The cache cannot know of new paint until its key changes. A frame
+        // that showed the scene drawn live, to measure it, would turn pink at
+        // once.
+        await scene.update(
+            <StaticSceneCacheEverywhereFixture
+                allowed={waits}
+                contentKey="green"
+                pink
+            />,
+        );
+        const probes = frames.filter(({ action }) => action === 'probe').length;
+        const laterFrames = await readFramesWithProbes(page, probes + 2);
+        expect(laterFrames.map(({ action }) => action)).not.toContain('live');
+        expect(laterFrames.filter(({ changed }) => changed > 0)).toEqual([]);
+
+        await scene.update(
+            <StaticSceneCacheEverywhereFixture
+                allowed={waits}
+                contentKey="pink"
+                pink
+            />,
+        );
+        await page.waitForFunction(
+            () =>
+                (window.staticSceneCacheFrames?.at(-1)?.changed ?? 0) > 10_000,
+        );
+    });
+}
+
+test('without timer queries the garden is drawn live until a flag allows the wait', async ({
     mount,
     page,
 }) => {
-    const scene = await mount(<StaticSceneCacheFixture contentKey="green" />);
+    await hideTimerQueries(page);
+    const scene = await mount(
+        <StaticSceneCacheEverywhereFixture
+            allowed={false}
+            contentKey="green"
+        />,
+    );
     await page.waitForFunction(
-        () =>
-            window.__grediceGameProfile?.staticOpaqueSceneCacheBenefitStatus ===
-            'enabled',
+        () => (window.staticSceneCacheFrames?.length ?? 0) >= 60,
+    );
+    const { actions, reason } = await page.evaluate(() => ({
+        actions: window.staticSceneCacheFrames?.map(({ action }) => action),
+        reason: window.__grediceGameProfile
+            ?.staticOpaqueSceneCacheBenefitReason,
+    }));
+    expect(new Set(actions)).toEqual(new Set(['live']));
+    expect(reason).toBe('gpu-unavailable');
+
+    // The flag can change while the garden stays open. The page waits for each
+    // probe, so they come less often than the four frames of a GPU timer.
+    await scene.update(
+        <StaticSceneCacheEverywhereFixture allowed contentKey="green" />,
     );
     const frames = await readFramesWithProbes(page, 3);
-    // The cache links its passes ahead. Its first draw would wait for them.
-    expect(frames[0]).toMatchObject({ action: 'capture', linked: 0 });
-    expect(
-        Math.max(...frames.map(({ largestDifference }) => largestDifference)),
-    ).toBeLessThanOrEqual(3);
-
-    // The cache cannot know of new paint until its key changes. A frame that
-    // showed the scene drawn live, to measure it, would turn pink at once.
-    await scene.update(<StaticSceneCacheFixture contentKey="green" pink />);
-    const probes = frames.filter(({ action }) => action === 'probe').length;
-    const laterFrames = await readFramesWithProbes(page, probes + 2);
-    expect(laterFrames.map(({ action }) => action)).not.toContain('live');
-    expect(laterFrames.filter(({ changed }) => changed > 0)).toEqual([]);
-
-    await scene.update(<StaticSceneCacheFixture contentKey="pink" pink />);
-    await page.waitForFunction(
-        () => (window.staticSceneCacheFrames?.at(-1)?.changed ?? 0) > 10_000,
+    const probes = frames.flatMap(({ action }, index) =>
+        action === 'probe' ? [index] : [],
     );
+    const pauses = probes.slice(1).map((at, index) => at - probes[index]);
+    expect(Math.min(...pauses)).toBeGreaterThanOrEqual(10);
 });
 
 test('a garden on a page that was hidden draws from the cache as before', async ({
