@@ -723,8 +723,8 @@ importers:
         specifier: 26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@10.2.2)
       plist:
-        specifier: 5.1.2
-        version: 5.1.2
+        specifier: 6.0.0
+        version: 6.0.0
       rimraf:
         specifier: 6.1.4
         version: 6.1.4
@@ -8687,6 +8687,10 @@ packages:
 
   plist@5.1.2:
     resolution: {integrity: sha512-sAsRKAzFGIdewBCE1IptS7Ncvi0JTjTkFrhjwjT6dDS+R3PIrSLosErSJCfpfnpJ1v5lRh7ZLQnERZnEiUDj/A==}
+    engines: {node: '>=18'}
+
+  plist@6.0.0:
+    resolution: {integrity: sha512-uqI3/FcO3whDB1wXM1/pLbjaqMAoDjZ201GtgBIVhnXMG7tDmJsTzcDMJlouK6WLtpqaWqaR6bosClchcJC3Aw==}
     engines: {node: '>=18'}
 
   pluralize@8.0.0:
@@ -17556,6 +17560,11 @@ snapshots:
       playwright-core: 1.65.2
 
   plist@5.1.2:
+    dependencies:
+      '@xmldom/xmldom': 0.9.12
+      xmlbuilder: 15.1.1
+
+  plist@6.0.0:
     dependencies:
       '@xmldom/xmldom': 0.9.12
       xmlbuilder: 15.1.1
