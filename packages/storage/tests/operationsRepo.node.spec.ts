@@ -22,6 +22,7 @@ import {
     knownEvents,
     knownEventTypes,
     operations,
+    scheduleCacheKeys,
     storage,
     switchOperationEntity,
     users,
@@ -753,6 +754,76 @@ test('all operations can be filtered by event-derived status', async () => {
         new Set([newOperationId, plannedOperationId]),
     );
     assert.ok(!operationIds.includes(pendingOperationId));
+});
+
+test('all operations can be filtered by acceptance', async () => {
+    createTestDb();
+
+    const accountId = randomUUID();
+    const from = new Date('2041-01-01T00:00:00.000Z');
+    const timestamp = new Date('2041-01-02T00:00:00.000Z');
+    const [acceptedId, unacceptedId] = [
+        await createOperation({
+            entityId: 1,
+            entityTypeName: 'operation',
+            accountId,
+            timestamp,
+        }),
+        await createOperation({
+            entityId: 2,
+            entityTypeName: 'operation',
+            accountId,
+            timestamp,
+        }),
+    ];
+    await acceptOperation(acceptedId);
+
+    async function operationIds(
+        filter: Parameters<typeof getAllOperations>[0],
+    ) {
+        return (await getAllOperations(filter))
+            .map((operation) => operation.id)
+            .sort((left, right) => left - right);
+    }
+
+    assert.deepStrictEqual(await operationIds({ from }), [
+        acceptedId,
+        unacceptedId,
+    ]);
+    assert.deepStrictEqual(await operationIds({ from, isAccepted: true }), [
+        acceptedId,
+    ]);
+    assert.deepStrictEqual(await operationIds({ from, isAccepted: false }), [
+        unacceptedId,
+    ]);
+
+    const completedAt = new Date('2041-01-03T00:00:00.000Z');
+    for (const id of [acceptedId, unacceptedId]) {
+        await createEvent({
+            ...knownEvents.operations.completedV1(id.toString(), {
+                completedBy: randomUUID(),
+            }),
+            createdAt: completedAt,
+        });
+    }
+    assert.deepStrictEqual(
+        await operationIds({
+            completedFrom: from,
+            completedTo: completedAt,
+            isAccepted: false,
+        }),
+        [unacceptedId],
+    );
+
+    // Each filter must be cached on its own.
+    assert.equal(
+        new Set(
+            [undefined, true, false].map((isAccepted) =>
+                scheduleCacheKeys.adminOperations({ from, isAccepted }),
+            ),
+        ).size,
+        3,
+    );
 });
 
 test('getAppliedRaisedBedOperationsForGarden matches the previous in-memory applied raised-bed filter', async (t) => {

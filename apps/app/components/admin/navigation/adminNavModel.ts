@@ -18,7 +18,8 @@ export type AdminNavLink = {
     href: Route;
     label: string;
     icon: ReactNode;
-    badge?: number;
+    /** How many items wait on the page; `null` when the count failed to load. */
+    badge?: number | null;
     strictMatch?: boolean;
     keywords?: string;
 };
@@ -66,21 +67,28 @@ export function normalizeAdminNavSearch(value: string) {
         .trim();
 }
 
-function sumBadges(links: AdminNavLink[]) {
-    return links.reduce((total, link) => total + (link.badge ?? 0), 0);
+/**
+ * Adds up the known counts. Without any, a count that failed to load makes the
+ * sum unavailable too.
+ */
+function sumBadges(badges: AdminNavLink['badge'][]) {
+    const total = badges.reduce<number>((sum, badge) => sum + (badge ?? 0), 0);
+    return total === 0 && badges.includes(null) ? null : total;
 }
 
 export function getAdminNavGroupBadge(group: AdminNavGroup) {
-    return sumBadges(group.links);
+    return sumBadges(group.links.map((link) => link.badge));
 }
 
 export function getAdminNavModuleBadge(module: AdminNavModule) {
-    return module.entries.reduce((total, entry) => {
-        if (entry.kind === 'link') {
-            return total + (entry.badge ?? 0);
-        }
-        return entry.shortcut ? total : total + getAdminNavGroupBadge(entry);
-    }, 0);
+    return sumBadges(
+        module.entries.map((entry) => {
+            if (entry.kind === 'link') {
+                return entry.badge;
+            }
+            return entry.shortcut ? 0 : getAdminNavGroupBadge(entry);
+        }),
+    );
 }
 
 /**

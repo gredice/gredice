@@ -8,9 +8,7 @@ import { openSettingsSection } from '../../../app/admin/settings/useSettingsSect
 import { AdminLinkPending } from './AdminLinkPending';
 import { isSelectedPath } from './adminNavigationPath';
 import { adminPages } from './adminPages';
-
-export const navBadgeClassName =
-    'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-primary-foreground text-xs font-medium';
+import { NavBadge } from './NavBadge';
 
 export function NavItem({
     href,
@@ -28,7 +26,7 @@ export function NavItem({
     selected?: boolean;
     onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
     isDragging?: boolean;
-    badge?: number;
+    badge?: number | null;
     compact?: boolean;
 }) {
     const pathname = usePathname();
@@ -79,9 +77,7 @@ export function NavItem({
             {!compact && (
                 <span className="min-w-0 flex-1 truncate">{label}</span>
             )}
-            {!reviewBadge && !compact && badge != null && badge > 0 ? (
-                <span className={navBadgeClassName}>{badge}</span>
-            ) : null}
+            {!reviewBadge && !compact ? <NavBadge count={badge} /> : null}
             {compact && badge != null && badge > 0 ? (
                 <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
             ) : null}
@@ -99,7 +95,7 @@ export function NavItem({
                 aria-label={`Za pregled (${badge})`}
                 className="absolute inset-y-0 right-0 flex items-center rounded-md px-2 focus-visible:ring-2 focus-visible:ring-ring"
             >
-                <span className={navBadgeClassName}>{badge}</span>
+                <NavBadge count={badge} />
                 <AdminLinkPending />
             </Link>
         </div>

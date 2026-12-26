@@ -104,6 +104,40 @@ test('module badges add up their pages but skip pinned shortcuts', () => {
     assert.equal(getAdminNavModuleBadge(modules[2]), 124);
 });
 
+test('a module badge is unavailable when its only possible number failed to load', () => {
+    function moduleBadge(
+        schedule: AdminNavLink['badge'],
+        delivery: AdminNavLink['badge'],
+        shortcut = false,
+    ) {
+        return getAdminNavModuleBadge({
+            key: 'management',
+            label: 'Upravljanje',
+            icon: null,
+            entries: [
+                link(KnownPages.Schedule, 'Raspored', { badge: schedule }),
+                {
+                    kind: 'group',
+                    key: 'management.logistics',
+                    label: 'Logistika',
+                    shortcut,
+                    links: [
+                        link(KnownPages.DeliveryRequests, 'Dostava', {
+                            badge: delivery,
+                        }),
+                    ],
+                },
+            ],
+        });
+    }
+
+    assert.equal(moduleBadge(null, 0), null);
+    assert.equal(moduleBadge(0, null), null);
+    assert.equal(moduleBadge(null, 3), 3);
+    assert.equal(moduleBadge(0, undefined), 0);
+    assert.equal(moduleBadge(0, null, true), 0);
+});
+
 test('locates the module and group of the current page', () => {
     assert.deepEqual(findAdminNavLocation(modules, KnownPages.Dashboard), {
         moduleKey: 'home',

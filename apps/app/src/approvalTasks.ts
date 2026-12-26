@@ -13,6 +13,7 @@ import {
 import { serializeOperationDefinitionForList } from '../app/admin/operations/operationListDefinitionVisual';
 import type { EntityStandardized as OperationEntityStandardized } from '../lib/@types/EntityStandardized';
 import { createAdminApprovalData } from './adminApprovalData';
+import { getAdminPlantingsToReview } from './adminNavigationData';
 import { getPendingLegacyPlantCycle } from './approvalTaskEligibility';
 import { buildSelectedPlantingApprovalTasks } from './selectedPlantingApprovalTasks';
 
@@ -147,6 +148,7 @@ const { getPendingApprovalData, getPendingAdminApprovalTaskCount } =
         requests: () => getApprovalRequests({ status: 'pending' }),
         operations: () => getAllOperations({ status: 'pendingVerification' }),
         raisedBeds: getAllRaisedBeds,
+        plantingsToReview: getAdminPlantingsToReview,
     });
 
 export { getPendingAdminApprovalTaskCount };

@@ -16,6 +16,8 @@ import {
 } from '@gredice/storage';
 import { cache } from 'react';
 import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
+import { getAdminPlantingsToReview } from '../../../src/adminNavigationData';
+import { adminRequestCount } from '../../../src/adminRequestReads';
 import {
     countScheduleTasksAwaitingConfirmation,
     getDayDeliveryRequests,
@@ -174,15 +176,38 @@ export function getScheduleDayData(date: Date, isToday: boolean) {
     );
 }
 
-/** Today's schedule tasks (including overdue ones) still awaiting confirmation. */
-export async function getScheduleUnconfirmedTaskCount() {
-    const { scheduledFields, scheduledOperations } = await getScheduleDayData(
-        new Date(),
-        true,
-    );
+/**
+ * Today's schedule tasks (including overdue ones) still awaiting confirmation.
+ * Loads only the tasks that `countScheduleTasksAwaitingConfirmation` can count,
+ * not the whole day, because the sidebar shows this on every admin page.
+ */
+export const getScheduleUnconfirmedTaskCount = adminRequestCount(
+    'navigation.unconfirmed-schedule-count',
+    async () => {
+        const [timeZone, raisedBeds, operations] = await Promise.all([
+            getScheduleTimeZone(),
+            getAdminPlantingsToReview(),
+            getAllOperations({
+                from: startOfDaysAgo(operationsBackDays),
+                status: ['new', 'planned'],
+                isAccepted: false,
+            }),
+        ]);
+        const dateKey = getScheduleCalendarDateKey(new Date());
 
-    return countScheduleTasksAwaitingConfirmation({
-        scheduledFields,
-        scheduledOperations,
-    });
-}
+        return countScheduleTasksAwaitingConfirmation({
+            scheduledFields: getScheduledFieldsForDay(
+                true,
+                dateKey,
+                raisedBeds,
+                timeZone,
+            ),
+            scheduledOperations: getScheduledOperationsForDay(
+                true,
+                dateKey,
+                operations,
+                timeZone,
+            ),
+        });
+    },
+);
