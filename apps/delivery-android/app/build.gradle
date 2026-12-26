@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-def carLibraryVersion = '1.7.0'
+def carLibraryVersion = '1.8.0'
 def deliveryVersion = new Properties()
 rootProject.file('version.properties').withInputStream { deliveryVersion.load(it) }
 
