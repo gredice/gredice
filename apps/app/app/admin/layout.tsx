@@ -1,7 +1,4 @@
-import {
-    getEntityTypesOrganizedByCategories,
-    getPendingCommunityEditRequestsCount,
-} from '@gredice/storage';
+import { getEntityTypesOrganizedByCategories } from '@gredice/storage';
 import { mainContentId, SkipLink } from '@gredice/ui/SkipLink';
 import { UierReview } from '@gredice/ui/UierReview';
 import { type PropsWithChildren, Suspense } from 'react';
@@ -18,6 +15,7 @@ import {
     getAdminCmsReviewCount,
     getAdminDashboardQuickActionsSetting,
     getAdminPendingAchievementsCount,
+    getAdminPendingCommunityEditRequestsCount,
 } from '../../src/adminNavigationData';
 import { getPendingAdminApprovalTaskCount } from '../../src/approvalTasks';
 import {
@@ -48,7 +46,7 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
         getAdminCmsReviewCount(),
         getAdminPendingAchievementsCount(),
         getPendingAdminApprovalTaskCount(),
-        getPendingCommunityEditRequestsCount(),
+        getAdminPendingCommunityEditRequestsCount(),
         getScheduleUnconfirmedTaskCount(),
         getAdminDashboardQuickActionsSetting(),
     ]);

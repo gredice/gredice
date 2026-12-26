@@ -1,6 +1,6 @@
 import { userAchievementCount } from './userAchievementProgress';
 import 'server-only';
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { storage } from '..';
 import { bustScheduleCache } from '../cache/scheduleCache';
 import {
@@ -1860,9 +1860,48 @@ function groupRaisedBedFieldEventsByAggregateId(
     return fieldEventsByAggregateId;
 }
 
+/**
+ * The plant status that `reduceRaisedBedFieldWithEvents` arrives at, so a query
+ * can skip a field without loading its history. Keep the two in sync. A field
+ * with only a replaced sort has no status there, and the schedule lists it as
+ * new.
+ */
+function getRaisedBedFieldPlantStatusExpression() {
+    const eventTypes = knownEventTypes.raisedBedFields;
+
+    // Keep each lookup on the aggregate ID index before filtering by event type.
+    return sql<string | null>`(
+        select case ${events.type}
+            when ${eventTypes.plantUpdate} then ${events.data} ->> 'status'
+            when ${eventTypes.plantBlock} then 'blocked'
+            when ${eventTypes.delete} then 'deleted'
+            else 'new'
+        end
+        from (
+            select ${events.id}, ${events.type}, ${events.createdAt}, ${events.data}
+            from ${events}
+            where ${events.aggregateId} = ${raisedBedFields.raisedBedId}::text || '|' || ${raisedBedFields.positionIndex}::text
+            offset 0
+        ) as ${events}
+        where ${inArray(events.type, [
+            eventTypes.plantPlace,
+            eventTypes.plantBlock,
+            eventTypes.plantReplaceSort,
+            eventTypes.delete,
+        ])}
+          or (
+              ${events.type} = ${eventTypes.plantUpdate}
+              and jsonb_typeof(${events.data} -> 'status') = 'string'
+          )
+        order by ${events.type} = ${eventTypes.plantReplaceSort}, ${events.createdAt} desc, ${events.id} desc
+        limit 1
+    )`;
+}
+
 export async function getRaisedBedFieldsWithEventsForBeds(
     raisedBedIds: number[],
     db: DatabaseClient = storage(),
+    filter?: { plantStatuses: string[] },
 ): Promise<Map<number, RaisedBedFieldWithEvents[]>> {
     const uniqueRaisedBedIds = Array.from(new Set(raisedBedIds));
     const fieldsByRaisedBedId = new Map<number, RaisedBedFieldWithEvents[]>();
@@ -1875,12 +1914,21 @@ export async function getRaisedBedFieldsWithEventsForBeds(
         return fieldsByRaisedBedId;
     }
 
-    const fields = await db.query.raisedBedFields.findMany({
-        where: and(
-            inArray(raisedBedFields.raisedBedId, uniqueRaisedBedIds),
-            eq(raisedBedFields.isDeleted, false),
-        ),
-    });
+    const fields = await db
+        .select()
+        .from(raisedBedFields)
+        .where(
+            and(
+                inArray(raisedBedFields.raisedBedId, uniqueRaisedBedIds),
+                eq(raisedBedFields.isDeleted, false),
+                filter
+                    ? inArray(
+                          getRaisedBedFieldPlantStatusExpression(),
+                          filter.plantStatuses,
+                      )
+                    : undefined,
+            ),
+        );
 
     const fieldAggregateIds = Array.from(
         new Set(

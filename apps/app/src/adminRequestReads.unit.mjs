@@ -148,10 +148,16 @@ test('overlapping Admin render requests cannot share private read results', asyn
     assert.deepEqual(calls.sort(), ['first-admin', 'second-admin']);
 });
 
-test('badge and approval list share three core loads without a catalogue dependency', async () => {
-    const calls = { requests: 0, operations: 0, raisedBeds: 0 };
+test('the approval badge skips the full bed list and shares its other loads with the approval page', async () => {
+    const calls = {
+        requests: 0,
+        operations: 0,
+        raisedBeds: 0,
+        plantingsToReview: 0,
+    };
     const raisedBeds = [
         bed({ fields: [legacyField()], plantings: [selectedPlanting()] }),
+        bed({ id: 6 }),
     ];
     const readers = createAdminApprovalData({
         requests: async () => {
@@ -166,6 +172,10 @@ test('badge and approval list share three core loads without a catalogue depende
             calls.raisedBeds += 1;
             return raisedBeds;
         },
+        plantingsToReview: async () => {
+            calls.plantingsToReview += 1;
+            return raisedBeds.slice(0, 1);
+        },
     });
     // biome-ignore lint/correctness/noComponentHookFactories: This render fixture captures request-local test state.
     async function Approvals() {
@@ -179,18 +189,60 @@ test('badge and approval list share three core loads without a catalogue depende
         assert.equal(pageData.raisedBeds, raisedBeds);
         return layoutCount;
     }
+    // biome-ignore lint/correctness/noComponentHookFactories: This render fixture captures request-local test state.
+    async function OtherPage() {
+        return readers.getPendingAdminApprovalTaskCount();
+    }
     await render(Approvals);
-    assert.deepEqual(calls, { requests: 1, operations: 1, raisedBeds: 1 });
+    assert.deepEqual(calls, {
+        requests: 1,
+        operations: 1,
+        raisedBeds: 1,
+        plantingsToReview: 1,
+    });
+    await render(OtherPage);
+    assert.deepEqual(calls, {
+        requests: 2,
+        operations: 2,
+        raisedBeds: 1,
+        plantingsToReview: 2,
+    });
+});
+
+test('a failed count is logged once and left out, while the list behind it still fails', async (t) => {
+    const logError = t.mock.method(console, 'error', () => {});
+    const failure = new Error('temporary storage failure');
+    let failing = true;
+    const readers = createAdminApprovalData({
+        requests: async () => {
+            if (failing) throw failure;
+            return [{ id: 'status-request' }];
+        },
+        operations: async () => [{ id: 4 }],
+        raisedBeds: async () => [],
+        plantingsToReview: async () => [],
+    });
+    let results;
+    // biome-ignore lint/correctness/noComponentHookFactories: This render fixture captures request-local test state.
+    async function Approvals() {
+        results = await Promise.all([
+            readers.getPendingAdminApprovalTaskCount(),
+            readers.getPendingAdminApprovalTaskCount(),
+            readers.getPendingApprovalData().catch((error) => error),
+        ]);
+    }
+
     await render(Approvals);
-    assert.deepEqual(calls, { requests: 2, operations: 2, raisedBeds: 2 });
-    console.info(
-        'admin-read-diagnostic',
-        JSON.stringify({
-            scenario: 'approval count plus approval page in one render',
-            measuredCoreReadsPerRender:
-                Object.values(calls).reduce((a, b) => a + b, 0) / 2,
-        }),
+    assert.deepEqual(results, [null, null, failure]);
+    assert.deepEqual(
+        logError.mock.calls.map((call) => call.arguments),
+        [['Admin count failed:', 'approvals.pending-count', failure]],
     );
+
+    failing = false;
+    await render(Approvals);
+    assert.deepEqual(results.slice(0, 2), [2, 2]);
+    assert.equal(logError.mock.callCount(), 1);
 });
 
 test('count includes precisely eligible legacy and selected planting tasks', () => {

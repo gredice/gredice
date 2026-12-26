@@ -10,11 +10,12 @@ export type DashboardQuickActionOption = {
     icon?: string | null;
 };
 
+/** Each count is `null` when it failed to load. */
 export type DashboardQuickActionBadgeCounts = {
-    pendingCmsPagesReviewCount: number;
-    pendingAchievementsCount: number;
-    pendingApprovalTasksCount: number;
-    unconfirmedScheduleTasksCount: number;
+    pendingCmsPagesReviewCount: number | null;
+    pendingAchievementsCount: number | null;
+    pendingApprovalTasksCount: number | null;
+    unconfirmedScheduleTasksCount: number | null;
 };
 
 type DashboardEntityTypeOption = {
@@ -409,7 +410,7 @@ export function getQuickActionIdsFromConfig(config: unknown): string[] {
 export function getDashboardQuickActionBadge(
     quickAction: Pick<DashboardQuickActionOption, 'href'>,
     counts: DashboardQuickActionBadgeCounts,
-): number | undefined {
+): number | null | undefined {
     switch (quickAction.href) {
         case KnownPages.CmsPages:
             return counts.pendingCmsPagesReviewCount;

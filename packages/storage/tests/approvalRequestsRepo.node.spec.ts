@@ -8,6 +8,7 @@ import {
     createEvent,
     createFarm,
     createPlantStatusApprovalRequest,
+    events,
     getAllEvents,
     getApprovalRequest,
     getApprovalRequests,
@@ -18,6 +19,7 @@ import {
     PendingPlantStatusApprovalRequestConflictError,
     rejectApprovalRequest,
     StalePlantStatusApprovalRequestError,
+    storage,
     upsertRaisedBedField,
 } from '@gredice/storage';
 import {
@@ -152,6 +154,95 @@ test('plant status approval requests stay pending until reviewed', async () => {
     assert.equal(
         pendingForTarget.some((candidate) => candidate.id === request.id),
         false,
+    );
+});
+
+test('pending approval requests are the ones the full history leaves unreviewed', async () => {
+    createTestDb();
+    const { create, approve, reject } = knownEventTypes.approvalRequests;
+    const requested = {
+        type: create,
+        data: {
+            target: {
+                kind: 'raisedBedField.plantStatus',
+                raisedBedId: 121,
+                positionIndex: 5,
+                requestedStatus: 'ready',
+            },
+            requestedBy: 'farmer-approval-3',
+            requestedAt: '2026-05-25T10:00:00.000Z',
+        },
+    };
+    const review = {
+        reviewedBy: 'admin-approval-3',
+        reviewedAt: '2026-05-26T10:00:00.000Z',
+    };
+    const approved = { type: approve, data: review };
+    const pendingHistories = {
+        'not reviewed': [requested],
+        'requested again after a review': [requested, approved, requested],
+        'reviewed by nobody': [
+            requested,
+            { type: approve, data: { ...review, reviewedBy: '' } },
+        ],
+        'reviewed by a number': [
+            requested,
+            { type: approve, data: { ...review, reviewedBy: 5 } },
+        ],
+        'reviewed at an impossible time': [
+            requested,
+            {
+                type: reject,
+                data: { ...review, reviewedAt: '2026-13-45T10:00:00.000Z' },
+            },
+        ],
+    };
+    const reviewedHistories = {
+        approved: [requested, approved],
+        rejected: [requested, { type: reject, data: review }],
+        'reviewed at a time written another way': [
+            requested,
+            { type: approve, data: { ...review, reviewedAt: '2026-05-26' } },
+        ],
+        'reviewed again after an unreadable review': [
+            requested,
+            { type: approve, data: {} },
+            approved,
+        ],
+    };
+    const suffix = randomUUID();
+    // One statement, so the events share their time and only their ID keeps
+    // them in order.
+    await storage()
+        .insert(events)
+        .values(
+            Object.entries({
+                ...pendingHistories,
+                ...reviewedHistories,
+            }).flatMap(([name, history]) =>
+                history.map((event) => ({
+                    ...event,
+                    version: 1,
+                    aggregateId: `${name}:${suffix}`,
+                })),
+            ),
+        );
+
+    const pending = await getApprovalRequests({ status: 'pending' });
+
+    assert.deepEqual(
+        new Set(
+            pending
+                .filter(({ id }) => id.endsWith(suffix))
+                .map(({ id }) => id.replace(`:${suffix}`, '')),
+        ),
+        new Set(Object.keys(pendingHistories)),
+    );
+    assert.deepEqual(
+        pending,
+        (await getApprovalRequests()).filter(
+            ({ status }) => status === 'pending',
+        ),
     );
 });
 

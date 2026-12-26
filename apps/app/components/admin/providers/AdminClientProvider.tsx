@@ -18,11 +18,11 @@ export function AdminClientProvider({
     categorizedTypes: NavContextType['categorizedTypes'];
     uncategorizedTypes: NavContextType['uncategorizedTypes'];
     shadowTypes: NavContextType['shadowTypes'];
-    pendingCmsPagesReviewCount: number;
-    pendingAchievementsCount: number;
-    pendingApprovalTasksCount: number;
-    pendingCommunityEditRequestsCount: number;
-    unconfirmedScheduleTasksCount: number;
+    pendingCmsPagesReviewCount: number | null;
+    pendingAchievementsCount: number | null;
+    pendingApprovalTasksCount: number | null;
+    pendingCommunityEditRequestsCount: number | null;
+    unconfirmedScheduleTasksCount: number | null;
     quickActions: NavContextType['quickActions'];
     children: React.ReactNode;
 }) {

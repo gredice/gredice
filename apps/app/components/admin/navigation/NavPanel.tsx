@@ -16,7 +16,8 @@ import {
 import { adminPages } from './adminPages';
 import { EntityTypeNavList } from './EntityTypeNavList';
 import { KnowledgeNavPanel } from './KnowledgeNavPanel';
-import { NavItem, navBadgeClassName } from './NavItem';
+import { NavBadge } from './NavBadge';
+import { NavItem } from './NavItem';
 
 export type NavPanelLayout = 'sidebar' | 'drawer';
 
@@ -44,9 +45,7 @@ function NavPanelGroup({
                 className="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 pl-1.5 text-left font-semibold text-muted-foreground text-xs outline-hidden transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
                 <span className="min-w-0 flex-1 truncate">{group.label}</span>
-                {!open && badge > 0 ? (
-                    <span className={navBadgeClassName}>{badge}</span>
-                ) : null}
+                {!open ? <NavBadge count={badge} /> : null}
                 <Down
                     aria-hidden
                     className={cx(

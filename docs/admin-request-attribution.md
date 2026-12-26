@@ -19,12 +19,15 @@ The following counts cover the named repository calls, not every query in a rout
 
 | Render path | Baseline source calls | Changed source calls |
 | --- | --- | --- |
-| Any Admin layout: approval badge | 3 core reads + 2 catalogues + full task decoration | 3 core reads + eligibility count; no catalogue or decoration |
-| Layout + dashboard: approval badges | 6 core reads + 4 catalogues | 3 core reads, once per render |
+| Any Admin layout: approval badge | 3 core reads + 2 catalogues + full task decoration | 3 narrow reads (pending requests, pending operations, plantings to review) + eligibility count; no full bed list, catalogue or decoration |
+| Any Admin layout: schedule badge | The whole schedule day: all beds, 90 days of operations and all delivery requests | Unaccepted open operations; plantings to review are shared with the approval badge |
+| Layout + dashboard: approval badges | 6 core reads + 4 catalogues | 3 narrow reads, once per render |
 | Layout + dashboard: CMS/achievement counts and quick-action setting | 6 reads | 3 reads |
-| Layout + approvals page | 6 core reads + 4 catalogues | 3 core reads + 2 catalogues for the actual list |
+| Layout + approvals page | 6 core reads + 4 catalogues | 3 narrow reads + the full bed list and 2 catalogues for the actual list |
 
-`adminRequestRead` uses React `cache`, which shares in-flight results and failures within a React render request. It adds no persistent cache or TTL. New requests, including a retry or a different Admin session, read again. Existing storage cache keys, TTLs, invalidation, role checks, and action revalidation stay in place. All callers still authorize the Admin role before these server-only readers. The count and list share the legacy/selected planting eligibility predicates, including abandoned-bed, completion, and deleted-membership rules.
+`adminRequestRead` uses React `cache`, which shares in-flight results and failures within a React render request. It adds no persistent cache or TTL. New requests, including a retry or a different Admin session, read again. Existing storage cache keys, TTLs, invalidation, role checks, and action revalidation stay in place. All callers still authorize the Admin role before these server-only readers. The count and list share the legacy/selected planting eligibility predicates, including abandoned-bed, completion, and deleted-membership rules. SQL only narrows which records a badge loads. The same replay and predicates as on the approval and schedule pages then decide what counts.
+
+Badge counts use `adminRequestCount`. A count that fails is logged as `Admin count failed:` with its reader name and shows as "?", so one unreadable record does not take down every Admin page. The page that lists those records still fails, because an incomplete list would look like finished work.
 
 ## Optional production attribution
 
@@ -34,7 +37,7 @@ Set `ADMIN_REQUEST_ATTRIBUTION=1` on the Admin app for a short measurement windo
 - Boolean `rsc`, `routerPrefetch`, `segmentPrefetch`, and `browserPrefetch` flags from `rsc`, `next-router-prefetch`, `next-router-segment-prefetch`, `purpose`, and `sec-purpose` headers.
 - A fixed reader name, elapsed milliseconds, and a failure flag.
 
-The records contain no cookies, authorization values, user/account IDs, URLs, query strings, returned data, or error text. Header/logging failures do not change the read result. These timings include existing Redis/database/replay work and are not billed CPU or SQL counts. `approvals.pending-data` groups the three core repository reads; `approvals.pending-count` includes awaiting that shared group and counting. Do not add their durations together as independent work.
+The records contain no cookies, authorization values, user/account IDs, URLs, query strings, returned data, or error text. Header/logging failures do not change the read result. These timings include existing Redis/database/replay work and are not billed CPU or SQL counts. `approvals.pending-data` and `approvals.pending-count` both include awaiting the shared `approvals.pending-requests` and `approvals.pending-operations`. `approvals.pending-count` and `navigation.unconfirmed-schedule-count` both include awaiting `navigation.plantings-to-review`. Do not add their durations together as independent work.
 
 Group these records by request UUID, then correlate deployment/time and route invocation aggregates in Vercel. Header flags distinguish indicated prefetch from ordinary RSC work, but an unflagged request is not proof of user activity. Use a recorded navigation/idle script to establish actual user activity rather than inferring it from logs.
 
@@ -87,7 +90,9 @@ The three schedule section components now disable prefetch on their farm, bed an
 
 ## Validation and comparable rollout measurements
 
-Run `pnpm --filter app run test:unit`. The new tests use Next's real RSC renderer to check one core load per render, a fresh next request, overlapping session isolation, same-request failure sharing and later retry, planting eligibility, and sanitized header classification. The fixture prints three measured core reads for a badge plus list render. It is not a production SQL or cost benchmark.
+Run `pnpm --filter app run test:unit`. The new tests use Next's real RSC renderer to check one core load per render, a fresh next request, overlapping session isolation, same-request failure sharing and later retry, a badge that loads without the full bed list, a count that fails without failing the page, planting eligibility, and sanitized header classification. They are not a production SQL or cost benchmark.
+
+`pnpm --filter app run test:unit:navigation-counts` compares the sidebar's schedule and approval counts with the tasks on those two pages. It needs a migrated test database, as in CI, and is skipped without one. To run it on a disposable local database, use `pnpm --filter @gredice/storage test:node ../../apps/app/src/adminNavigationCounts.unit.ts`.
 
 Before and after deployment, repeat the same authenticated sequence on `/admin`, `/admin/approvals`, `/admin/schedule`, and a delivery page, followed by an idle window. Record elapsed time, deployment SHA, actual navigations, network RSC/prefetch flags, API polling, and enabled attribution records. Check approvals and badges after a mutation and retry a failed navigation. Include an active automation-run session separately from an idle session.
 

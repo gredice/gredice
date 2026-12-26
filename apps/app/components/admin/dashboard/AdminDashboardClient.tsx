@@ -47,6 +47,7 @@ import { KnownPages } from '../../../src/KnownPages';
 import { EntityTypeIcon } from '../directories/EntityTypeIcon';
 import { AdminLinkPending } from '../navigation/AdminLinkPending';
 import { AdminPageHeader } from '../navigation/AdminPageHeader';
+import { NavBadge } from '../navigation/NavBadge';
 import { ActiveUsersCard } from './ActiveUsersCard';
 import type { getAnalyticsData } from './actions';
 import { DashboardSection } from './DashboardSection';
@@ -340,11 +341,10 @@ export function AdminDashboardClient({
                         >
                             <Chip startDecorator={quickActionIcon(quickAction)}>
                                 {quickAction.label}
-                                {badge != null && badge > 0 ? (
-                                    <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
-                                        {badge}
-                                    </span>
-                                ) : null}
+                                <NavBadge
+                                    count={badge}
+                                    className="ml-0.5 h-4 min-w-4 px-1 text-[10px] font-semibold leading-none"
+                                />
                             </Chip>
                             <AdminLinkPending />
                         </Link>
