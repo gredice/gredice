@@ -4,14 +4,19 @@ import { test } from 'node:test';
 test('versions only registered operation images from the shared asset directory', async (t) => {
     const filesEnv = 'NEXT_PUBLIC_OPERATION_COVER_FILES';
     const versionEnv = 'NEXT_PUBLIC_OPERATION_COVER_VERSION';
+    const localEnv = 'NEXT_PUBLIC_LOCAL_OPERATION_COVERS';
     const previousFiles = process.env[filesEnv];
     const previousVersion = process.env[versionEnv];
+    const previousLocal = process.env[localEnv];
     t.after(() => {
         if (previousFiles === undefined) delete process.env[filesEnv];
         else process.env[filesEnv] = previousFiles;
         if (previousVersion === undefined) delete process.env[versionEnv];
         else process.env[versionEnv] = previousVersion;
+        if (previousLocal === undefined) delete process.env[localEnv];
+        else process.env[localEnv] = previousLocal;
     });
+    delete process.env[localEnv];
     process.env[filesEnv] =
         'plantPhoto.webp,illustrated/plantPhoto.webp,illustrated/formative-pruning.webp';
     process.env[versionEnv] = 'e5ba00cd7a339736';
@@ -30,6 +35,11 @@ test('versions only registered operation images from the shared asset directory'
         getOperationCoverImageUrl(absolute),
         `${absolute}?v=e5ba00cd7a339736`,
     );
+    process.env[localEnv] = 'true';
+    assert.equal(
+        getOperationCoverImageUrl(absolute),
+        '/assets/operation-icons/illustrated/formative-pruning.webp?v=e5ba00cd7a339736',
+    );
     const legacy = '/assets/operation-icons/plantPhoto.webp';
     assert.equal(
         getOperationCoverImageUrl(legacy),
@@ -37,6 +47,7 @@ test('versions only registered operation images from the shared asset directory'
     );
     for (const url of [
         '/assets/operation-icons/illustrated/unknown.webp',
+        'https://www.gredice.com/assets/operation-icons/illustrated/unknown.webp',
         '/assets/operation-icons/formative-pruning.webp',
         '/assets/operation-icons/illustrated/nested/plantPhoto.webp',
         `${relative}?width=200`,
@@ -52,4 +63,5 @@ test('versions only registered operation images from the shared asset directory'
 
     delete process.env[versionEnv];
     assert.equal(getOperationCoverImageUrl(relative), relative);
+    assert.equal(getOperationCoverImageUrl(absolute), absolute);
 });

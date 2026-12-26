@@ -51,6 +51,7 @@ const nextConfig: NextConfig = {
     reactCompiler: true,
     env: {
         NEXT_PUBLIC_BLOCK_IMAGE_VERSION: blockImageAssetVersion,
+        NEXT_PUBLIC_LOCAL_OPERATION_COVERS: 'true',
         ...operationCoverAssets.env,
     },
     logging: {
@@ -90,6 +91,25 @@ const nextConfig: NextConfig = {
             {
                 source: '/assets/blocks/:path*',
                 headers: assetCacheHeaders,
+            },
+            {
+                // Other apps fetch covers from WWW. Only the current content
+                // version may be cached long term, never a bare or stale URL.
+                source: '/assets/operation-icons/:style(illustrated)?/:file.webp',
+                has: [
+                    {
+                        type: 'query',
+                        key: 'v',
+                        value: operationCoverAssets.env
+                            .NEXT_PUBLIC_OPERATION_COVER_VERSION,
+                    },
+                ],
+                headers: [
+                    {
+                        key: 'Cache-Control',
+                        value: 'public, max-age=2678400, immutable',
+                    },
+                ],
             },
         ];
     },

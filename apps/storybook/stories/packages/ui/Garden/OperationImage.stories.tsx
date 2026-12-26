@@ -50,3 +50,6 @@ export const PublishedWateringCover: Story = {
         },
     },
 };
+export const OperationCardCover: Story = {
+    args: { ...PublishedWateringCover.args, size: 72 },
+};

@@ -5,7 +5,7 @@ import { ItemCard } from '../../../components/shared/ItemCard';
 import { KnownPages } from '../../../src/KnownPages';
 import { BrandLogo } from '../BrandLogo';
 import { getSeedBrandLogoViewTransitionName } from '../catalogueViewTransition';
-import { seedCountLabel } from '../seedPresentation';
+import { seedCountLabel, seedGalleryImageSizes } from '../seedPresentation';
 
 export function SeedBrandCard({
     brand,
@@ -34,11 +34,7 @@ export function SeedBrandCard({
                 brand.id,
             )}
         >
-            <BrandLogo
-                brand={brand}
-                fill
-                sizes="(max-width: 768px) 50vw, (min-width: 768px) 33vw, (min-width: 1200px) 16vw"
-            />
+            <BrandLogo brand={brand} fill sizes={seedGalleryImageSizes} />
         </ItemCard>
     );
 }

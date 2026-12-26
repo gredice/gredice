@@ -1,6 +1,12 @@
 import type { BrandData, SeedData } from '@gredice/client';
 import { normalizeSearchText } from '../../lib/search/normalizeSearchText.ts';
 
+// Six columns in the 1280px container leave ~177px after image padding.
+// On phones each image loses half the gutters and gap (1.25rem), plus
+// at least 1.5rem of padding from the seed packet or brand logo.
+export const seedGalleryImageSizes =
+    '(min-width: 1280px) 180px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, calc(50vw - 2.75rem)';
+
 const numberFormatter = new Intl.NumberFormat('hr-HR', {
     maximumFractionDigits: 2,
 });

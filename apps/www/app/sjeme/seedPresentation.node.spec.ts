@@ -5,6 +5,7 @@ import {
     formatSeedWeight,
     safeWebsiteUrl,
     seedCountLabel,
+    seedGalleryImageSizes,
     seedGtin13,
     seedMatchesSearch,
 } from './seedPresentation.ts';
@@ -34,6 +35,21 @@ const seed = {
         },
     },
 };
+
+test('seed and brand galleries match the widest columns first and cap desktop images', () => {
+    // The browser stops at the first matching condition in sizes.
+    const [desktop, ...smaller] = seedGalleryImageSizes.split(', ');
+    const match = desktop?.match(/^\(min-width: 1280px\) (\d+)px$/u);
+    assert.ok(match);
+    // Cover the padded image while keeping 2x within Next's 384px variant.
+    const width = Number(match[1]);
+    assert.ok(width >= 177 && width * 2 <= 384);
+    assert.deepEqual(smaller, [
+        '(min-width: 1024px) 25vw',
+        '(min-width: 768px) 33vw',
+        'calc(50vw - 2.75rem)',
+    ]);
+});
 
 test('seed search covers package, brand, plant, sort, barcode, and origin', () => {
     for (const query of [

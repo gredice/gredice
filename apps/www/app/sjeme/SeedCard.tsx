@@ -7,7 +7,7 @@ import { formatPrice } from '../../lib/formatPrice';
 import { KnownPages } from '../../src/KnownPages';
 import { getSeedImageViewTransitionName } from './catalogueViewTransition';
 import { SeedImage } from './SeedImage';
-import { formatSeedWeight } from './seedPresentation';
+import { formatSeedWeight, seedGalleryImageSizes } from './seedPresentation';
 
 export function SeedCard({ seed }: { seed: SeedData }) {
     const price =
@@ -49,11 +49,7 @@ export function SeedCard({ seed }: { seed: SeedData }) {
             href={KnownPages.Seed(seed.slug || seed.information.name)}
             mediaViewTransitionName={getSeedImageViewTransitionName(seed.id)}
         >
-            <SeedImage
-                seed={seed}
-                fill
-                sizes="(max-width: 768px) 50vw, (min-width: 768px) 33vw, (min-width: 1200px) 16vw"
-            />
+            <SeedImage seed={seed} fill sizes={seedGalleryImageSizes} />
         </ItemCard>
     );
 }
