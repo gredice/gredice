@@ -109,7 +109,7 @@ export function resolveGameProfileFlags(
             enableGardenPlantDetailsFlag: details.plants === '1',
         }),
         enableGardenStoneDetailsFlag: details.stone === '1',
-        enableGardenChunkyPlantsFlag: chunkyPlants === '1',
+        enableGardenChunkyPlantsFlag: chunkyPlants !== '0',
 
         enableGardenAvatarFlag: resolveGameProfileGardenAvatar(gardenAvatar),
         enableIntegratedWeatherSurfacesFlag:

@@ -129,7 +129,7 @@ describe('resolveGameProfileFlags', () => {
         enableGardenSandDetailsFlag: false,
         enableGardenSoilDetailsFlag: false,
         enableGardenStoneDetailsFlag: false,
-        enableGardenChunkyPlantsFlag: false,
+        enableGardenChunkyPlantsFlag: true,
     };
     it('opts into each garden detail independently using only 1', () => {
         for (const [key, flag] of [
@@ -206,8 +206,8 @@ describe('resolveGameProfileFlags', () => {
 });
 
 describe('resolveGameProfileFlags chunky plants', () => {
-    it('keeps chunky crops behind an exact profiler opt-in', () => {
-        for (const value of [undefined, '0', 'true']) {
+    it('shows chunky crops unless the profiler opts out', () => {
+        for (const value of [undefined, '1', 'true']) {
             assert.equal(
                 resolveGameProfileFlags(
                     undefined,
@@ -217,7 +217,7 @@ describe('resolveGameProfileFlags chunky plants', () => {
                     {},
                     value,
                 ).enableGardenChunkyPlantsFlag,
-                false,
+                true,
             );
         }
         assert.deepEqual(
@@ -227,11 +227,11 @@ describe('resolveGameProfileFlags chunky plants', () => {
                 true,
                 undefined,
                 {},
-                '1',
+                '0',
             ),
             {
                 ...resolveGameProfileFlags(undefined),
-                enableGardenChunkyPlantsFlag: true,
+                enableGardenChunkyPlantsFlag: false,
             },
         );
     });
