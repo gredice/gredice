@@ -310,7 +310,7 @@ What changed in the renderer:
   distant and mid-distance cards are rounded leaf clumps with up to three
   seeded produce dots, drawn in two passes so overlapping cards have no halo,
   and sized from the 3D plant so zooming in does not jump.
-- **Chunky crops (prototype, `enableGardenChunkyPlants`).** Behind the flag,
+- **Chunky crops (`enableGardenChunkyPlants`, on by default).** With the flag on,
   raised-bed crops follow direction B of the plant style mock-up
   (`chunkyPlantDefinition.ts`, `plantChunkyLeafGeometry.ts`):
   - Every leaf is one smooth, thick almond that cups upward and droops at
