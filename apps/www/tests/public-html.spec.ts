@@ -475,6 +475,87 @@ test('Markdown page twins return 404 for missing pages and non-content routes', 
     }
 });
 
+test.describe('catalogue images', () => {
+    // Serve only the remote catalogue photos from a fixture. Local covers must
+    // be decoded by the real Next optimizer, including its source allowlist.
+    test.beforeEach(async ({ page }) => {
+        await page.route(
+            (url) =>
+                url.pathname === '/_next/image' &&
+                url.searchParams
+                    .get('url')
+                    ?.startsWith('https://cdn.gredice.com/') === true,
+            (route) =>
+                route.fulfill({ path: 'public/assets/plants/placeholder.png' }),
+        );
+    });
+
+    test('operation cards use fixed local variants and cache only the current cover version', async ({
+        page,
+        request,
+    }) => {
+        await page.goto('/radnje', { waitUntil: 'domcontentloaded' });
+        const cover = page
+            .locator('a[href^="/radnje/"] img[src*="operation-icons"]')
+            .first();
+        await expect(cover).toHaveAttribute('width', '72');
+        await expect(cover).toHaveAttribute('height', '72');
+        await expect(cover).toHaveAttribute('srcset', /^[^,]+ 1x, [^,]+ 2x$/u);
+
+        const optimized = new URL(
+            await cover.evaluate((img: HTMLImageElement) => img.src),
+        );
+        const source = optimized.searchParams.get('url') ?? '';
+        expect(source).toMatch(
+            /^\/assets\/operation-icons\/(?:illustrated\/)?[\w-]+\.webp\?v=[0-9a-f]{16}$/u,
+        );
+        expect(optimized.searchParams.get('w')).toBe('256');
+        await cover.scrollIntoViewIfNeeded();
+        await cover.evaluate((img: HTMLImageElement) => img.decode());
+
+        const current = await request.head(source);
+        expect(current.status()).toBe(200);
+        expect(current.headers()['cache-control']).toContain('max-age=2678400');
+        const bare = source.split('?')[0];
+        for (const path of [bare, `${bare}?v=outdated`]) {
+            const response = await request.head(path);
+            expect(response.status()).toBe(200);
+            expect(response.headers()['cache-control'] ?? '').not.toContain(
+                'immutable',
+            );
+        }
+    });
+
+    test.describe('high-density screens', () => {
+        test.use({ deviceScaleFactor: 2 });
+
+        for (const [path, width] of [
+            ['/sjeme', 390],
+            ['/sjeme/brendovi', 1440],
+        ] as const) {
+            test(`${path} picks a card-sized variant at ${width}px`, async ({
+                page,
+            }) => {
+                await page.setViewportSize({ width, height: 900 });
+                await page.goto(path, { waitUntil: 'domcontentloaded' });
+                const image = page
+                    .locator(
+                        '.public-content-card-view-transition img[src*="entity-attributes"]',
+                    )
+                    .first();
+                await image.scrollIntoViewIfNeeded();
+                const current = await image.evaluate(
+                    async (img: HTMLImageElement) => {
+                        await img.decode();
+                        return img.currentSrc;
+                    },
+                );
+                expect(new URL(current).searchParams.get('w')).toBe('384');
+            });
+        }
+    });
+});
+
 test('sunflower offers match the packages in the initial HTML', async ({
     page,
 }) => {

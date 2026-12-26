@@ -153,9 +153,9 @@ export function OperationImage({
         >
             <Image
                 src={getOperationCoverImageUrl(operation.image.cover.url)}
-                fill
-                sizes={`${imageSize}px`}
-                style={{ objectFit: 'contain' }}
+                width={imageSize}
+                height={imageSize}
+                className="size-full object-contain"
                 alt={operation.information?.label ?? 'Slika radnje'}
             />
         </span>

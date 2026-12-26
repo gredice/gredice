@@ -103,3 +103,36 @@ The audit measured $0.480 transformation cost over three closed billing days
 (about $4.80 per 30 days at that pace). A subset of source variants is affected,
 so that entire amount must not be counted as this change's saving. Traffic,
 deployments and catalogue changes must accompany the follow-up figures.
+
+## Catalogue and operation image follow-up, 26 December 2026
+
+Vercel billing records for 19–25 December (seven complete Pacific days)
+showed 12,897 transformations, including 12,377 for WWW. The team used
+$0.737 of transformations and $0.214 of image cache reads and writes before
+shared credits. A separate 12-hour WWW Observability sample on 26 December
+had 594 transformations for 219 catalogue images, 411 for 74 operation
+icons and 28 for five garden previews. These windows measure different
+things and should be compared separately.
+
+- Admin assigns a fresh UUID on each catalogue upload and uses a conditional
+  write to prevent overwrites. These public R2 objects carry
+  `Cache-Control: public, max-age=2678400, immutable`. Replace an image by
+  uploading a new file and publishing its new URL. Never reuse the old key.
+  The one-time metadata update covered 337 UUID-named PNG, JPEG and WebP
+  objects under `entity-attributes/` with no existing cache policy. Each
+  copy required the original ETag. All ETags, byte lengths and MIME types
+  matched after the update.
+- WWW resolves registered operation covers to versioned local paths.
+  Other apps keep their existing origins. WWW serves the 31-day cache
+  header for the current cover version only. Fixed-size icons use Next's
+  1x and 2x candidates. A 72px card offers 96px and 256px variants.
+- Seed and brand cards share a responsive sizes hint for the two, three,
+  four and six-column grid. The desktop image tops out at 180 CSS pixels.
+  Large photos and garden previews retain their normal optimizer settings.
+
+After deployment, compare equal periods with similar traffic. Check
+[WWW source counts](https://vercel.com/gredice/www/observability/image-optimization?environment=all)
+and total image transformation, cache write, cache read and transfer costs.
+Keep crawler activity and cache warm-up in the comparison. A long cache
+lifetime reduces repeated revalidation, while each new variant may still
+incur a first transformation.
