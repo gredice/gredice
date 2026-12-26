@@ -6,7 +6,17 @@ import {
     getAchievementDefinition,
     getAchievementDefinitions,
 } from '@gredice/js/achievements';
-import { and, asc, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import {
+    and,
+    asc,
+    count,
+    desc,
+    eq,
+    inArray,
+    isNotNull,
+    or,
+    sql,
+} from 'drizzle-orm';
 import {
     type AccountSunflowersPayload,
     accountAchievements,
@@ -69,7 +79,7 @@ export async function getAccountAchievements(accountId: string) {
 
 export async function getPendingAchievementsCount() {
     const result = await storage()
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: count() })
         .from(accountAchievements)
         .where(eq(accountAchievements.status, 'pending'));
     return result[0]?.count ?? 0;

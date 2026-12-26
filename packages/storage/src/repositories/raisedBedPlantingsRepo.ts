@@ -1287,6 +1287,36 @@ export async function getRaisedBedPlantingsForRaisedBed(
 }
 
 /**
+ * The selected plantings whose task `projectSelectedRaisedBedPlantingLifecycle`
+ * leaves at `pendingVerification`: no later task or status event follows the
+ * completion. Lets a query skip a planting without loading its history.
+ */
+function selectedPlantingAwaitsVerification() {
+    const eventTypes = knownEventTypes.raisedBedPlantings;
+
+    // Keep each lookup on the aggregate ID index before filtering by event type.
+    return sql`${raisedBedPlantings.configurationSource} = 'selected'
+        and ${raisedBedPlantings.isActive}
+        and (
+            select ${events.data} ->> 'status'
+            from (
+                select ${events.id}, ${events.type}, ${events.data}
+                from ${events}
+                where ${events.aggregateId} = ${raisedBedPlantings.eventAggregateId}
+                offset 0
+            ) as ${events}
+            where ${inArray(events.type, [
+                eventTypes.taskCompleted,
+                eventTypes.taskVerified,
+                eventTypes.taskCancelled,
+                eventTypes.lifecycleStatusChanged,
+            ])}
+            order by ${events.id} desc
+            limit 1
+        ) = 'pendingVerification'`;
+}
+
+/**
  * Loads complete planting projections for multiple raised beds in one pair of
  * queries (plantings, then memberships). Every requested bed has a map entry,
  * including beds without planting history.
@@ -1294,6 +1324,7 @@ export async function getRaisedBedPlantingsForRaisedBed(
 export async function getRaisedBedPlantingsForRaisedBeds(
     raisedBedIds: number[],
     db: DatabaseClient = storage(),
+    filter?: { selectedAwaitingVerification: true },
 ) {
     const uniqueRaisedBedIds = Array.from(
         new Set(
@@ -1313,8 +1344,14 @@ export async function getRaisedBedPlantingsForRaisedBeds(
         return plantingsByRaisedBedId;
     }
 
+    const inRaisedBeds = inArray(
+        raisedBedPlantings.raisedBedId,
+        uniqueRaisedBedIds,
+    );
     const plantings = await loadRaisedBedPlantings(
-        inArray(raisedBedPlantings.raisedBedId, uniqueRaisedBedIds),
+        filter
+            ? sql`${inRaisedBeds} and ${selectedPlantingAwaitsVerification()}`
+            : inRaisedBeds,
         db,
     );
     for (const planting of plantings) {

@@ -52,7 +52,7 @@ Failed exports propagate through the forced-flush scheduler, which uses
 exponential backoff from 30 seconds to five minutes. The batch processor's own
 timer is a five-minute fallback, so it cannot bypass that backoff. A runtime
 warns only after a repeated failure and only once until a successful flush
-resets the failure streak. API, WWW, and Garden register every scheduled flush with
+resets the failure streak. API, WWW, Garden, and App register every scheduled flush with
 Vercel's post-response `waitUntil` lifecycle, including flushes triggered by forwarded
 console warnings. Telemetry therefore remains non-blocking without leaving its
 batch timer or export request detached when the response completes. Error-hook
