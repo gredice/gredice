@@ -27,7 +27,7 @@ The following counts cover the named repository calls, not every query in a rout
 
 `adminRequestRead` uses React `cache`, which shares in-flight results and failures within a React render request. It adds no persistent cache or TTL. New requests, including a retry or a different Admin session, read again. Existing storage cache keys, TTLs, invalidation, role checks, and action revalidation stay in place. All callers still authorize the Admin role before these server-only readers. The count and list share the legacy/selected planting eligibility predicates, including abandoned-bed, completion, and deleted-membership rules. SQL only narrows which records a badge loads. The same replay and predicates as on the approval and schedule pages then decide what counts.
 
-Badge counts use `adminRequestCount`. A count that fails is logged as `Admin count failed:` with its reader name and shows as "?", so one unreadable record does not take down every Admin page. The page that lists those records still fails, because an incomplete list would look like finished work.
+Badge counts use `adminRequestCount`. A count that fails is logged as `Admin count failed:` with its reader name and shows as "?", so one unreadable record does not take down every Admin page. Pages that load the record themselves still fail. For the task lists that is on purpose: an incomplete list would look like finished work.
 
 ## Optional production attribution
 

@@ -22,6 +22,7 @@ import {
     storage,
     upsertRaisedBedField,
 } from '@gredice/storage';
+import { like } from 'drizzle-orm';
 import {
     createTestBlock,
     createTestGarden,
@@ -157,7 +158,7 @@ test('plant status approval requests stay pending until reviewed', async () => {
     );
 });
 
-test('pending approval requests are the ones the full history leaves unreviewed', async () => {
+test('pending approval requests are the ones the full history leaves unreviewed', async (t) => {
     createTestDb();
     const { create, approve, reject } = knownEventTypes.approvalRequests;
     const requested = {
@@ -211,6 +212,12 @@ test('pending approval requests are the ones the full history leaves unreviewed'
         ],
     };
     const suffix = randomUUID();
+    t.after(async () => {
+        // Other specs would find the requests that stay pending.
+        await storage()
+            .delete(events)
+            .where(like(events.aggregateId, `%:${suffix}`));
+    });
     // One statement, so the events share their time and only their ID keeps
     // them in order.
     await storage()
