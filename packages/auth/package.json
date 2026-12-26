@@ -15,14 +15,14 @@
         "typecheck": "tsc --noEmit --pretty false"
     },
     "dependencies": {
-        "jose": "6.2.19",
+        "jose": "6.3.1",
         "server-only": "0.0.1"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.9",
-        "@types/node": "26.6.11",
-        "next": "16.5.0",
-        "typescript": "7.0.2"
+        "@biomejs/biome": "2.6.11",
+        "@types/node": "26.6.12",
+        "next": "16.5.3",
+        "typescript": "7.1.2"
     },
     "peerDependencies": {
         "next": "15.x || 16.x"

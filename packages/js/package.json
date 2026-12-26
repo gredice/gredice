@@ -15,15 +15,15 @@
     },
     "dependencies": {
         "@opentelemetry/api": "1.10.0",
-        "@opentelemetry/core": "3.1.1",
-        "@opentelemetry/otlp-exporter-base": "0.301.2",
-        "@opentelemetry/otlp-transformer": "0.301.2",
-        "@opentelemetry/sdk-logs": "3.1.1"
+        "@opentelemetry/core": "3.2.0",
+        "@opentelemetry/otlp-exporter-base": "0.303.0",
+        "@opentelemetry/otlp-transformer": "0.303.0",
+        "@opentelemetry/sdk-logs": "3.2.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.9",
-        "@types/node": "26.6.11",
-        "tsx": "4.23.15",
-        "typescript": "7.0.2"
+        "@biomejs/biome": "2.6.11",
+        "@types/node": "26.6.12",
+        "tsx": "4.23.16",
+        "typescript": "7.1.2"
     }
 }

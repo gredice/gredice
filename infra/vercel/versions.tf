@@ -1,10 +1,10 @@
 terraform {
-  required_version = "~> 1.17.0"
+  required_version = "1.17.3"
 
   required_providers {
     vercel = {
       source  = "vercel/vercel"
-      version = "5.31.0"
+      version = "5.33.3"
     }
   }
 

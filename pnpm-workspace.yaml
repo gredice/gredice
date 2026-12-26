@@ -25,25 +25,25 @@ overrides:
   '@electron/rebuild@4.2.1>node-gyp': '13.2.0'
   'app-builder-lib@26.18.0>tar': '8.1.12'
   # Electron's packaging tools still request plist 3. Use the desktop app's version.
-  'plist@3': '5.1.2'
-  '@types/react': 19.3.3
+  'plist@3': '5.2.2'
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
-  '@hono/node-server': '2.1.11'
+  '@hono/node-server': '2.1.13'
   # Storage and its Drizzle consumers must share Neon's peer version to keep SQL types compatible.
   '@neondatabase/serverless': '1.2.2'
   # Earlier CLI config releases bundle Zod 4.1.11 in addition to declaring it.
-  '@vercel/cli-config@<0.4.0': '0.4.0'
+  '@vercel/cli-config@<0.4.0': '0.6.2'
   # Next's unused experimental test-mode peer splits nominal NextRequest types when test runners differ.
   'next>@playwright/test': '-'
   '@xmldom/xmldom': '0.9.12'
   'fast-uri': '4.2.4'
   'ip-address': '10.7.7'
-  'minimatch@10>brace-expansion': '5.1.2'
+  'minimatch@10>brace-expansion': '5.1.6'
   'openapi-typescript@7.13.0>typescript': '-'
-  'postcss': '8.5.34'
-  'qs': '6.17.1'
+  'postcss': '8.5.35'
+  'qs': '6.17.2'
   # socket.io-adapter 2.5.8 pins ws to the affected 8.21.x line.
-  'socket.io-adapter@2.5.8>ws': '8.23.1'
+  'socket.io-adapter@2.5.8>ws': '8.23.4'
   # Keep a single React runtime across workspace packages.
   'react': '19.3.1'
   'react-dom': '19.3.1'
