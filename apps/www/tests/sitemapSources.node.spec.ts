@@ -18,7 +18,6 @@ import {
     appRouterHubPaths,
     collectSitemapSourceEntries,
     collectSitemapSourcePaths,
-    conditionalHubPaths,
     defaultGardenBlockCount,
     defaultGardenBlockNameCount,
     isIndexableCmsPage,
@@ -365,12 +364,6 @@ test('every sitemap data source is cached, not queried per build', () => {
         ),
         /publicReadCached\(\s*cacheKeys\.entityTypeName/u,
     );
-
-    // The regional calendar is derived from the cached catalogue data rather
-    // than from its own query.
-    const regionalCalendar = read('../lib/plants/getRegionalCalendarData.ts');
-    assert.match(regionalCalendar, /getPlantsData\(\)/u);
-    assert.match(regionalCalendar, /getPlantSortsData\(\)/u);
 });
 
 test('lastmod carries content timestamps and is omitted when unavailable', () => {
@@ -455,38 +448,21 @@ test('catalogue detail pages are published with their entity timestamp', () => {
     assert.equal(entryByPath.has('/api/og/public'), false);
 });
 
-test('the sowing calendar is published only once its reviews are current', () => {
-    const calendarPath = conditionalHubPaths.regionalCalendar;
-    const cmsPages = [
-        {
-            // A CMS record with the same slug must not open the gate early.
-            slug: calendarPath.slice(1),
-            state: 'published',
-            publishedAt,
-            noIndex: false,
-        },
-    ];
-
-    const notReady = collectSitemapSourcePaths({
-        cmsPages,
+test('only the plant archive represents the calendar in the sitemap', () => {
+    const paths = collectSitemapSourcePaths({
+        cmsPages: [
+            {
+                slug: 'kalendar-sjetve',
+                state: 'published',
+                publishedAt,
+                noIndex: false,
+            },
+        ],
         publicGardens: [],
     });
-    assert.equal(notReady.includes(calendarPath), false);
-
-    const ready = collectSitemapSourcePaths({
-        cmsPages,
-        publicGardens: [],
-        regionalCalendarReady: true,
-    });
-    assert.equal(ready.filter((path) => path === calendarPath).length, 1);
-
-    // The page stays crawlable and says so itself while it waits.
-    const calendarPage = readFileSync(
-        new URL('../app/kalendar-sjetve/page.tsx', import.meta.url),
-        'utf8',
-    );
-    assert.match(calendarPage, /index: calendar\.ready/u);
-    assert.match(calendarPage, /follow: true/u);
+    assert.equal(paths.filter((path) => path === '/biljke').length, 1);
+    assert.equal(paths.includes('/kalendar-sjetve'), false);
+    assert.equal(isExcludedSitemapPath('/biljke?pregled=kalendar'), true);
 });
 
 test('the sitemap route never reports build time and owns no URL of its own', () => {

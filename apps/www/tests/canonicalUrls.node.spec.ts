@@ -307,3 +307,37 @@ test('alias-backed entity metadata uses authoritative canonical paths', () => {
         assert.match(source, aliasPattern, relativePath);
     }
 });
+
+test('sowing calendar redirects to the Plants calendar in one hop', () => {
+    const redirect = (query: string) =>
+        canonicalPlantArchiveQueryPath(
+            '/kalendar-sjetve',
+            new URLSearchParams(query),
+        );
+    const calendar = '/biljke?pregled=kalendar';
+    assert.equal(redirect(''), calendar);
+    assert.equal(redirect('mjesec=3'), `${calendar}&mjesec=3&aktivnost=sve`);
+    assert.equal(redirect('mjesec=13&radnja=unknown&pregled=popis'), calendar);
+    assert.equal(
+        redirect('radnja=harvest&pretraga=kelj&utm_source=link'),
+        `${calendar}&aktivnost=berba&pretraga=kelj&utm_source=link`,
+    );
+    for (const [action, activity] of [
+        ['propagating', 'sjetva-unutra'],
+        ['sowing', 'sjetva-vani'],
+        ['planting', 'presadivanje'],
+        ['harvest', 'berba'],
+    ]) {
+        assert.equal(
+            redirect(`radnja=${action}&mjesec=9`),
+            `${calendar}&mjesec=9&aktivnost=${activity}`,
+        );
+    }
+    assert.equal(
+        canonicalPlantArchiveQueryPath(
+            '/biljke',
+            new URLSearchParams('pregled=kalendar'),
+        ),
+        null,
+    );
+});

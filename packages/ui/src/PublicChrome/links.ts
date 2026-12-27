@@ -30,7 +30,7 @@ export const PublicPagePaths = {
     Refunds: '/povrati-i-povrat-novca',
     Referrals: '/preporuke',
     MySuggestions: '/moji-prijedlozi',
-    SowingCalendar: '/kalendar-sjetve',
+    SowingCalendar: '/biljke?pregled=kalendar',
     FirstRaisedBedGuide: '/vodic-za-prvu-gredicu',
     AboutUs: '/o-nama',
     PublicApiDocs: '/docs',

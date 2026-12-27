@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collectRevalidationPaths } from '../app/api/revalidate/directories/revalidationPaths.ts';
 
+test('calendar edits invalidate the plant archive once and skip the redirect', () => {
+    for (const entity of ['plant', 'plantSort'] as const) {
+        const paths = collectRevalidationPaths([entity]).map(
+            ({ path }) => path,
+        );
+        assert.equal(paths.filter((path) => path === '/biljke').length, 1);
+        assert.equal(paths.includes('/kalendar-sjetve'), false);
+    }
+});
+
 test('edits, renames and unpublishes invalidate all aliases of the affected detail pages', () => {
     for (const [pattern, dependencies] of [
         [

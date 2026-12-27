@@ -18,6 +18,7 @@ import {
     isPlantSowableInMonth,
     parsePlantArchiveMonth,
     parsePlantSeasonActivity,
+    plantCalendarMonth,
     plantSeasonMonthCounts,
     plantSowingWindowEdge,
     rankSowablePlants,
@@ -141,6 +142,8 @@ test('archive filter keeps search results for the chart and narrows by month', (
 });
 
 test('month and activity params are validated', () => {
+    assert.equal(plantCalendarMonth(new Date('2026-12-31T23:15:00Z')), 1);
+    assert.equal(plantCalendarMonth(new Date('2026-06-30T22:15:00Z')), 7);
     assert.equal(parsePlantArchiveMonth('11'), 11);
     assert.equal(parsePlantArchiveMonth('13'), null);
     assert.equal(parsePlantArchiveMonth('4.5'), null);
@@ -238,5 +241,38 @@ test('a variety inherits the price only when no override is defined', () => {
             value: 1,
             unitText: 'sadnja',
         },
+    );
+});
+
+test('activity and month filters distinguish protected sowing, direct sowing and transplanting', () => {
+    const transplanted = plant('Rajčica', {
+        ...tomato.calendar,
+        planting: [{ start: 4, end: 7 }],
+    });
+    const plants = [garlic, transplanted, kale];
+    assert.equal(plantSeasonMonthCounts(plants, 'sjetva-unutra')[2], 1);
+    assert.equal(plantSeasonMonthCounts(plants, 'sjetva-vani')[2], 1);
+    assert.equal(plantSeasonMonthCounts(plants, 'presadivanje')[3], 1);
+    assert.equal(plantSeasonMonthCounts(plants, 'sve')[4], 2);
+    assert.deepEqual(
+        filterPlantArchive(plants, {
+            activity: 'sjetva-unutra',
+            month: null,
+            search: '',
+        }).filtered,
+        [transplanted],
+    );
+    assert.deepEqual(
+        filterPlantArchive(plants, { activity: 'sve', month: 1, search: '' })
+            .filtered,
+        [kale],
+    );
+    assert.equal(
+        plantArchivePath({
+            activity: 'presadivanje',
+            view: 'kalendar',
+            search: '',
+        }),
+        '/biljke?pregled=kalendar&aktivnost=presadivanje',
     );
 });

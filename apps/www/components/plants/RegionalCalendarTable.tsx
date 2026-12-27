@@ -1,253 +1,170 @@
-import { GameCalendarIcon } from '@gredice/ui/GameIcons';
-import { PlantOrSortImage } from '@gredice/ui/plants';
+'use client';
+
+import { Chip } from '@gredice/ui/Chip';
+import { MapPin } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import Link from 'next/link';
-import { getCalendarRangePosition } from '../../app/biljke/calendarRangePosition';
+import { useState } from 'react';
+import { PlantsCalendarGuide } from '../../app/biljke/PlantsCalendarGuide';
+import type { PlantCatalogueItem } from '../../app/biljke/plantCatalogue';
 import {
+    type CalendarActivity,
     calendarActivities,
     calendarActivityKeys,
     calendarMonthNames,
     calendarMonthShortNames,
 } from '../../lib/plants/calendarActivities';
-import type { RegionalCalendarCrop } from '../../lib/plants/regionalCalendar';
-import { KnownPages } from '../../src/KnownPages';
-import { RegionalCalendarStatusChip } from './RegionalCalendarStatusChip';
+import { RegionalCalendarRow } from './RegionalCalendarRow';
 
-export function RegionalCalendarLegend() {
-    return (
-        <ul
-            aria-label="Legenda kalendara"
-            className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground"
-        >
-            {calendarActivityKeys.map((key) => (
-                <li key={key} className="flex items-center gap-1.5">
-                    <span
-                        aria-hidden
-                        className={cx(
-                            'h-2.5 w-5 rounded-full',
-                            calendarActivities[key].color,
-                        )}
-                    />
-                    {calendarActivities[key].name}
-                </li>
-            ))}
-            <li className="flex items-center gap-1.5">
-                <span
-                    aria-hidden
-                    className="h-2.5 w-5 rounded-full border border-dashed border-muted-foreground/60"
-                />
-                Termin nije naveden
-            </li>
-        </ul>
-    );
-}
-
+/** Each row exposes the selected periods to screen readers alongside the chart. */
 export function RegionalCalendarTable({
-    crops,
+    plants,
+    activity,
     currentMonth,
     selectedMonth,
 }: {
-    crops: readonly RegionalCalendarCrop[];
+    plants: PlantCatalogueItem[];
+    activity?: CalendarActivity;
     currentMonth: number;
-    selectedMonth?: number;
+    selectedMonth: number | null;
 }) {
-    const visibleCrops = crops.filter((crop) => crop.rows.length > 0);
+    const [hidden, setHidden] = useState<CalendarActivity[]>([]);
+    const activities = activity ? [activity] : calendarActivityKeys;
+    const visible = activity
+        ? activities
+        : activities.filter((key) => !hidden.includes(key));
+    const toggle = (key: CalendarActivity) =>
+        setHidden((current) =>
+            current.includes(key)
+                ? current.filter((value) => value !== key)
+                : [...current, key],
+        );
 
     return (
-        <section
-            aria-label="Kalendar po mjesecima"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll the wide month table.
-            tabIndex={0}
-            className="relative isolate w-full overflow-x-auto rounded-xl border bg-card shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-            <table className="w-full min-w-[44rem] table-fixed sm:min-w-[52rem] border-collapse text-sm">
-                <caption className="sr-only">
-                    Moguće vrijeme uzgoja — kontinentalna Hrvatska
-                </caption>
-                <colgroup>
-                    <col className="w-36 sm:w-52" />
-                    {calendarMonthNames.map((month) => (
-                        <col key={month} />
-                    ))}
-                </colgroup>
-                <thead>
-                    <tr className="border-b">
-                        <th
-                            scope="col"
-                            className="sticky left-0 z-20 bg-card px-3 py-3 text-left sm:px-4 text-xs font-medium text-muted-foreground"
-                        >
-                            Biljka i radnja
-                        </th>
-                        {calendarMonthNames.map((month, index) => {
-                            const isCurrent = index + 1 === currentMonth;
-                            return (
-                                <th
-                                    key={month}
-                                    scope="col"
-                                    aria-current={
-                                        isCurrent ? 'date' : undefined
-                                    }
-                                    title={month}
+        <div className="text-sm">
+            <div className="grid grid-cols-[1fr_auto] items-center gap-x-1.5 gap-y-2 border-b p-3 sm:gap-x-2 lg:grid-cols-[1fr_auto_auto]">
+                <div className="col-span-full flex flex-wrap items-center gap-1.5 lg:col-span-1">
+                    {activities.map((key) => {
+                        const pressed = visible.includes(key);
+                        return (
+                            <Chip
+                                key={key}
+                                variant="outlined"
+                                aria-pressed={activity ? undefined : pressed}
+                                disabled={
+                                    !activity && pressed && visible.length === 1
+                                }
+                                onClick={
+                                    activity ? undefined : () => toggle(key)
+                                }
+                            >
+                                <span
+                                    aria-hidden
                                     className={cx(
-                                        'px-0.5 py-3 text-center text-xs font-medium text-muted-foreground',
-                                        index + 1 === selectedMonth &&
-                                            'bg-primary/5',
+                                        'h-1.5 w-4 rounded-full',
+                                        pressed
+                                            ? calendarActivities[key].color
+                                            : 'bg-tertiary',
                                     )}
+                                />
+                                {calendarActivities[key].shortName}
+                            </Chip>
+                        );
+                    })}
+                </div>
+                <Chip
+                    color="primary"
+                    variant="soft"
+                    size="sm"
+                    className="min-h-7 justify-self-end whitespace-nowrap"
+                    aria-current="true"
+                >
+                    <MapPin aria-hidden className="size-3.5" />
+                    Kontinentalna Hrvatska
+                </Chip>
+                <PlantsCalendarGuide />
+            </div>
+            <section
+                aria-label="Kalendar po mjesecima"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll the wide month table.
+                tabIndex={0}
+                className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            >
+                <div className="relative min-w-[39rem] md:min-w-[56rem]">
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-y-0 right-0 left-36 grid grid-cols-12 md:left-64"
+                    >
+                        {calendarMonthShortNames.map((name, index) => (
+                            <span
+                                key={name}
+                                className={cx(
+                                    'border-l',
+                                    index + 1 === currentMonth &&
+                                        'bg-green-600/10',
+                                    index + 1 === selectedMonth &&
+                                        'bg-primary/10 ring-1 ring-inset ring-primary/40',
+                                )}
+                            />
+                        ))}
+                    </div>
+                    <table className="w-full table-fixed text-left">
+                        <caption className="sr-only">
+                            Kalendar uzgoja za kontinentalnu Hrvatsku
+                        </caption>
+                        <thead>
+                            <tr className="border-b text-xs">
+                                <th
+                                    scope="col"
+                                    className="sticky left-0 z-10 w-36 border-r bg-card px-2 py-2.5 md:w-64 md:px-4"
                                 >
+                                    Biljka
+                                </th>
+                                <th scope="col" className="p-0">
+                                    <span className="sr-only">Termini</span>
                                     <span
                                         aria-hidden
-                                        className={cx(
-                                            'inline-block min-w-9 rounded-full px-1.5 py-0.5',
-                                            isCurrent &&
-                                                'bg-primary text-primary-foreground',
-                                        )}
+                                        className="grid grid-cols-12 text-center"
                                     >
-                                        {calendarMonthShortNames[index]}
-                                    </span>
-                                    <span className="sr-only">{month}</span>
-                                </th>
-                            );
-                        })}
-                    </tr>
-                </thead>
-                {visibleCrops.map((crop) => (
-                    <tbody
-                        key={crop.plantId}
-                        className="border-b last:border-b-0"
-                    >
-                        <tr>
-                            <td
-                                colSpan={13}
-                                className="bg-muted/50 px-3 py-2 sm:px-4"
-                            >
-                                <div className="sticky left-3 flex w-fit sm:left-4 items-center gap-2.5">
-                                    <PlantOrSortImage
-                                        plant={{
-                                            image: crop.image,
-                                            information: { name: crop.name },
-                                        }}
-                                        alt=""
-                                        width={28}
-                                        height={28}
-                                        className="size-7"
-                                    />
-                                    <Link
-                                        href={KnownPages.Plant(crop.slug)}
-                                        className="font-semibold hover:underline"
-                                    >
-                                        {crop.name}
-                                    </Link>
-                                    <RegionalCalendarStatusChip
-                                        status={crop.status}
-                                    />
-                                </div>
-                            </td>
-                        </tr>
-                        {crop.rows.map((row) => (
-                            <tr
-                                key={row.key}
-                                className="border-t border-border/60"
-                            >
-                                <th
-                                    scope="row"
-                                    className="sticky left-0 z-10 bg-card px-3 py-2.5 text-left sm:px-4 align-middle font-normal"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <span
-                                            aria-hidden
-                                            className={cx(
-                                                'size-2.5 shrink-0 rounded-full',
-                                                row.color,
-                                            )}
-                                        />
-                                        <span className="font-medium leading-tight">
-                                            <span className="sr-only">
-                                                {row.plantName},{' '}
-                                            </span>
-                                            {row.label}
-                                        </span>
-                                    </span>
-                                    {row.ranges.length > 0 && (
-                                        <span className="mt-0.5 block pl-4.5 text-xs text-muted-foreground">
-                                            {row.environment}
-                                            <span className="hidden sm:inline">
-                                                {' '}
-                                                · {row.period}
-                                            </span>
-                                        </span>
-                                    )}
-                                </th>
-                                {row.ranges.length > 0 ? (
-                                    calendarMonthNames.map((month, index) => {
-                                        const position =
-                                            getCalendarRangePosition(
-                                                row.ranges,
-                                                index + 1,
-                                            );
-                                        return (
-                                            <td
-                                                key={month}
-                                                className={cx(
-                                                    'relative h-12 border-l border-border/40 p-0',
-                                                    index + 1 ===
-                                                        selectedMonth &&
-                                                        'bg-primary/5',
-                                                )}
-                                            >
-                                                {position && (
-                                                    <span
-                                                        aria-hidden
-                                                        className={cx(
-                                                            'absolute top-1/2 -ml-px h-4 -translate-y-1/2',
-                                                            row.color,
-                                                            position.isStart &&
-                                                                'rounded-l-full',
-                                                            position.isEnd &&
-                                                                'rounded-r-full',
-                                                        )}
-                                                        style={{
-                                                            left: position.left,
-                                                            right: position.right,
-                                                        }}
-                                                    />
-                                                )}
-                                                <span className="sr-only">
-                                                    {position
-                                                        ? 'Moguće'
-                                                        : 'Nema preporuke'}
+                                        {calendarMonthShortNames.map(
+                                            (name, index) => (
+                                                <span
+                                                    key={name}
+                                                    title={
+                                                        calendarMonthNames[
+                                                            index
+                                                        ]
+                                                    }
+                                                    className={cx(
+                                                        'py-2.5',
+                                                        index + 1 ===
+                                                            currentMonth ||
+                                                            index + 1 ===
+                                                                selectedMonth
+                                                            ? 'font-bold text-green-800 dark:text-green-400'
+                                                            : 'font-medium',
+                                                    )}
+                                                >
+                                                    {name}
                                                 </span>
-                                            </td>
-                                        );
-                                    })
-                                ) : (
-                                    <td colSpan={12} className="px-2 py-2.5">
-                                        <span className="flex h-6 items-center justify-start rounded-full border border-dashed px-3 sm:justify-center border-muted-foreground/40 text-xs text-muted-foreground">
-                                            {crop.status === 'reviewed'
-                                                ? 'Nema preporuke u ovom kalendaru'
-                                                : 'Termin čeka provjeru uzgajivača'}
-                                        </span>
-                                    </td>
-                                )}
+                                            ),
+                                        )}
+                                    </span>
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                ))}
-                {visibleCrops.length === 0 && (
-                    <tbody>
-                        <tr>
-                            <td colSpan={13} className="px-4 py-12">
-                                <span className="flex flex-col items-center gap-2 text-center text-muted-foreground">
-                                    <GameCalendarIcon
-                                        aria-hidden
-                                        className="size-10"
-                                    />
-                                    Za ovaj odabir nema pregledanih preporuka.
-                                </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                )}
-            </table>
-        </section>
+                        </thead>
+                        <tbody>
+                            {plants.map((plant) => (
+                                <RegionalCalendarRow
+                                    key={plant.id}
+                                    plant={plant}
+                                    currentMonth={currentMonth}
+                                    activities={visible}
+                                />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
     );
 }
