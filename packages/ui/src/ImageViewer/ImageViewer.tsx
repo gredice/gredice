@@ -8,7 +8,6 @@ import { useImageFitZoom } from '../hooks/useImageFitZoom';
 import { IconButton } from '../IconButton';
 import { Add, Close, Remove, Save, Search } from '../icons';
 import { Modal } from '../Modal';
-import { cx } from '../utils';
 
 interface ImageViewerProps {
     src: string;
@@ -47,6 +46,7 @@ export function ImageViewer({
     const [isPinching, setIsPinching] = useState(false);
     const {
         clampZoomLevel,
+        fitZoomLevel,
         handleImageLoad,
         minimumZoomLevel,
         resetZoomLevel,
@@ -55,6 +55,13 @@ export function ImageViewer({
         zoomLevel,
     } = useImageFitZoom<HTMLButtonElement>(openProp ?? internalExpanded, src);
     const isExpanded = openProp ?? internalExpanded;
+
+    useEffect(() => {
+        if (isExpanded && zoomLevel === fitZoomLevel) {
+            setPosition({ x: 0, y: 0 });
+        }
+    }, [fitZoomLevel, isExpanded, zoomLevel]);
+
     const setIsExpanded = useCallback(
         (open: boolean) => {
             if (openProp === undefined) {
@@ -350,13 +357,10 @@ export function ImageViewer({
                 onOpenChange={handleModalOpenChange}
                 title="Pregled slike"
                 dismissible={false}
-                className={cx(
-                    'm-0 h-[100dvh] w-[100dvw] max-h-none max-w-none border-0 p-0 rounded-none',
-                    'bg-black/60 backdrop-blur',
-                    '[&>div:last-child]:h-full [&>div:last-child]:p-0 [&>div:not(:last-child)]:hidden',
-                )}
+                disableMobile
+                className="inset-0 max-h-none w-auto max-w-none translate-x-0 translate-y-0 overflow-hidden overscroll-none rounded-none border-0 bg-black/60 p-0 backdrop-blur sm:rounded-none"
             >
-                <div className="relative flex h-full w-full overflow-clip">
+                <div className="absolute inset-0 overflow-hidden">
                     <p id={imageInstructionsId} className="sr-only">
                         Pritisni Escape za zatvaranje, plus ili minus za
                         zumiranje, nulu za prilagodbu zaslonu, a strelice za

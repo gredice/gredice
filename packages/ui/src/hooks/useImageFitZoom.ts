@@ -107,7 +107,9 @@ export function useImageFitZoom<TElement extends HTMLElement = HTMLDivElement>(
     }, [imageKey, resetZoomLevel]);
 
     useEffect(() => {
-        if (!isExpanded) return;
+        // The modal portal can mount after the opening effect. By image load
+        // the viewer is attached, so we can observe its actual bounds.
+        if (!isExpanded || !imageSize) return;
 
         updateViewerSize();
 
@@ -133,7 +135,7 @@ export function useImageFitZoom<TElement extends HTMLElement = HTMLDivElement>(
             resizeObserver.disconnect();
             window.removeEventListener('resize', updateViewerSize);
         };
-    }, [isExpanded, updateViewerSize]);
+    }, [imageSize, isExpanded, updateViewerSize]);
 
     useEffect(() => {
         setZoomLevel((currentZoomLevel) => clampZoomLevel(currentZoomLevel));
