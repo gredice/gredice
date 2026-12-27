@@ -37,11 +37,9 @@ generator stamped identical values on every URL.
 ## Inclusion rules
 
 - **Hubs** (`sitemapHubPaths`) are listed explicitly, every one of them.
-- **Conditional hubs** (`conditionalHubPaths`) have a real route but are
-  published only once their content is ready. `/kalendar-sjetve` waits for the
-  five regional calendar reviews to be current; until then the page declares
-  `robots: { index: false, follow: true }` itself, so the sitemap and the page
-  agree. A CMS record with the same slug cannot open the gate early.
+- **Plants** has one canonical hub at `/biljke`. The
+  [calendar view](regional-sowing-calendar.md) and its permanent redirect
+  from `/kalendar-sjetve` stay out of the sitemap.
 - **Catalogue detail pages** (plants, sorts, blocks, operations, diseases,
   pests, seeds, brands, occasions) are built from the directory entities, using
   the same route-alias helpers the pages use in `generateStaticParams` so the
@@ -121,7 +119,6 @@ are cached in Redis, so a build normally costs cache reads only:
 | CMS pages (`getCmsPages`) | `directoriesCached`, `cms:pages:list:published` | 5 min |
 | Catalogue entities (`getEntitiesFormatted`, 9 types) | `directoriesCached`, per entity type | 1 hour |
 | Public gardens (`getPublicGardenSitemapSources`) | `grediceCached`, `publicGardenSitemapSources` | 1 hour |
-| Regional calendar (`getRegionalCalendarData`) | none of its own - derived from the cached plant and sort data | - |
 
 The route itself revalidates every 12 hours, so the caches are not there to make
 the steady state cheaper; they bound the burst. A deployment, several Vercel

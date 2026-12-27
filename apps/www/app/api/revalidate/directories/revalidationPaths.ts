@@ -53,7 +53,6 @@ const revalidationPathsByEntityType: Record<
         { path: '/stetnici' },
         { path: '/stetnici/[alias]', type: 'page' },
         { path: '/sjeme/brendovi' },
-        { path: '/kalendar-sjetve' },
         { path: '/' },
         { path: '/biljke' },
         { path: '/biljke/[alias]', type: 'page' },
@@ -82,7 +81,6 @@ const revalidationPathsByEntityType: Record<
     plantSort: [
         { path: '/biljke' },
         { path: '/sjeme/brendovi' },
-        { path: '/kalendar-sjetve' },
         { path: '/cjenik' },
         { path: '/' },
         { path: '/biljke/[alias]', type: 'page' },

@@ -53,7 +53,7 @@ export function usePlantArchiveFilters({
         if (isLegacySeedTimeFilter) {
             setMonthFilter(month);
         }
-        setActivityParam(nextActivity === 'berba' ? 'berba' : '');
+        setActivityParam(nextActivity === 'sijanje' ? '' : nextActivity);
     };
 
     const showSeason = (
@@ -61,18 +61,24 @@ export function usePlantArchiveFilters({
         nextMonth: number,
     ) => {
         setSearch('');
-        setActivityParam(nextActivity === 'berba' ? 'berba' : '');
+        setActivityParam(nextActivity === 'sijanje' ? '' : nextActivity);
         setMonthFilter(nextMonth);
+    };
+
+    const clearSeason = () => {
+        setActivityParam('');
+        setMonthFilter(null);
     };
 
     const clearFilters = () => {
         setSearch('');
-        setMonthFilter(null);
+        clearSeason();
     };
 
     return {
         activity,
         clearFilters,
+        clearSeason,
         month,
         search,
         setActivity,

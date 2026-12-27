@@ -29,17 +29,18 @@ import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs
 import { PublicGardenIllustration } from '../../components/visuals/PublicGardenIllustration';
 import { calendarMonthLocativeNames } from '../../lib/plants/calendarActivities';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
-import { getRegionalCalendarData } from '../../lib/plants/getRegionalCalendarData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { toPageAlias } from '../../src/pageAliases';
 import { plantArchivePath } from '../biljke/plantArchivePath';
 import {
     compareCataloguePlantNames,
     toPlantCatalogue,
 } from '../biljke/plantCatalogue';
-import { rankSowablePlants } from '../biljke/plantSeason';
+import { plantCalendarMonth, rankSowablePlants } from '../biljke/plantSeason';
 
 const title = 'Savjeti za vrt i planovi sadnje';
+const featuredPlants = ['salata', 'spinat', 'matovilac', 'cesnjak', 'rajcica'];
 
 export const metadata = createPublicMetadata({
     title,
@@ -94,19 +95,13 @@ function adviceCard({
 }
 
 export default async function AdvicePage() {
-    // Recheck publication and calendar readiness on each request, including withdrawals.
+    // Recheck publication on each request, including withdrawals.
     await connection();
-    const [guides, plants, calendar] = await Promise.all([
+    const [guides, plants] = await Promise.all([
         getPublishedAdviceGuides(),
         getPlantsData(),
-        getRegionalCalendarData(),
     ]);
-    const month = Number(
-        new Intl.DateTimeFormat('en', {
-            timeZone: 'Europe/Zagreb',
-            month: 'numeric',
-        }).format(new Date()),
-    );
+    const month = plantCalendarMonth(new Date());
     const season: Resource[] = [];
     const sowable = rankSowablePlants(
         toPlantCatalogue(plants, []),
@@ -125,18 +120,11 @@ export default async function AdvicePage() {
         });
     }
     season.push({
-        href: plantArchivePath({ search: '', view: 'kalendar' }),
+        href: KnownPages.SowingCalendar,
         title: 'Sjetva i berba po mjesecima',
-        description: 'Usporedi termine za različite biljke.',
+        description: 'Termini za kontinentalnu Hrvatsku.',
         icon: GameCalendarIcon,
     });
-    if (calendar.ready) {
-        season.push({
-            href: KnownPages.SowingCalendar,
-            title: 'Kalendar sjetve za kontinentalnu Hrvatsku',
-            icon: GameSeedlingIcon,
-        });
-    }
     const resources: Record<AdviceTopic, Resource[]> = {
         season,
         plans: [
@@ -201,12 +189,18 @@ export default async function AdvicePage() {
             icon: GameJournalIcon,
         });
     }
+    const featured = featuredPlants.flatMap((slug) => {
+        const plant = plants.find(
+            ({ information }) => toPageAlias(information.name) === slug,
+        );
+        return plant ? [plant] : [];
+    });
     const crops = (
         <div className="flex flex-wrap gap-3">
-            {calendar.crops.map((crop) => (
+            {featured.map((crop) => (
                 <Link
-                    href={KnownPages.Plant(crop.slug)}
-                    key={crop.slug}
+                    href={KnownPages.Plant(crop.information.name)}
+                    key={crop.id}
                     className="flex items-center gap-2 rounded-full border bg-card py-1 pl-1 pr-4 text-sm font-medium hover:bg-accent"
                 >
                     <PlantOrSortImage
@@ -216,7 +210,7 @@ export default async function AdvicePage() {
                         alt=""
                         className="size-9 rounded-full object-cover"
                     />
-                    {crop.name}
+                    {crop.information.name}
                 </Link>
             ))}
         </div>
@@ -227,9 +221,7 @@ export default async function AdvicePage() {
             component: 'CardGrid',
             header,
             description:
-                topic === 'growing' && calendar.crops.length
-                    ? crops
-                    : undefined,
+                topic === 'growing' && featured.length ? crops : undefined,
             features: resources[topic].map(adviceCard),
         }));
     return (

@@ -41,7 +41,7 @@ export const KnownPages = {
     RaisedBeds: '/podignuta-gredica',
     Outlet: '/outlet',
     Sowing: '/sjetva',
-    SowingCalendar: '/kalendar-sjetve',
+    SowingCalendar: '/biljke?pregled=kalendar',
     FirstRaisedBedGuide: '/vodic-za-prvu-gredicu',
     Operations: PublicDirectoryPaths.Operations as Route,
     Operation: (alias: string) =>
