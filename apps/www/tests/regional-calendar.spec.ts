@@ -162,6 +162,18 @@ test('calendar shortcuts, region and inline help share a compact toolbar', async
     await expect(calendar.getByText(/temperaturu tla/)).toBeHidden();
 });
 
+test('one click clears a legacy sowing month and keeps the variety search', async ({
+    page,
+}) => {
+    await page.goto('/biljke?vrijemeZaSijanje=1&pretraga=volovsko');
+    const chip = page.getByRole('button', { name: /^Ukloni filter:/ });
+    await chip.click();
+    await expect(chip).toHaveCount(0);
+    await expect(page).toHaveURL('/biljke?pretraga=volovsko');
+    await expect(page.locator('#plant-search')).toHaveValue('volovsko');
+    await expect(page.getByText(/Sorta: .*Volovsko/iu)).toBeVisible();
+});
+
 test('legacy activity, typed variety and month survive view changes', async ({
     page,
 }) => {

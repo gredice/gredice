@@ -17,14 +17,8 @@ export function PlantsActiveFilters({
 }: {
     filters: PlantArchiveFilterDefaults;
 }) {
-    const {
-        activity,
-        clearFilters,
-        month,
-        search,
-        setActivity,
-        setMonthFilter,
-    } = usePlantArchiveFilters(filters);
+    const { activity, clearFilters, clearSeason, month, search } =
+        usePlantArchiveFilters(filters);
     const selected = seasonActivity(activity);
     if (!month && !selected.singleActivity) {
         return null;
@@ -37,10 +31,7 @@ export function PlantsActiveFilters({
         <div className="flex flex-wrap items-center gap-2">
             <Chip
                 variant="outlined"
-                onClick={() => {
-                    setMonthFilter(null);
-                    setActivity('sijanje');
-                }}
+                onClick={clearSeason}
                 aria-label={`Ukloni filter: ${label}`}
             >
                 {label}

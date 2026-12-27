@@ -65,15 +65,20 @@ export function usePlantArchiveFilters({
         setMonthFilter(nextMonth);
     };
 
-    const clearFilters = () => {
-        setSearch('');
+    const clearSeason = () => {
         setActivityParam('');
         setMonthFilter(null);
+    };
+
+    const clearFilters = () => {
+        setSearch('');
+        clearSeason();
     };
 
     return {
         activity,
         clearFilters,
+        clearSeason,
         month,
         search,
         setActivity,
