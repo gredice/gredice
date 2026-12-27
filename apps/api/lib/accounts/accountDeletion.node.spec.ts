@@ -75,8 +75,22 @@ test('account deletion routes', async (t) => {
         async (account, user) =>
             account === accountId && user === userId ? details : null,
     );
+    const cleanup = t.mock.fn(async (_distinctIds: string[]) => {});
+    const previews = t.mock.fn(async (_paths: string[]) => {});
+    t.mock.module(new URL('./postHogErasure.ts', import.meta.url), {
+        exports: { processPostHogErasures: cleanup },
+    });
+    t.mock.module(
+        new URL('../garden/deleteAccountPreviews.ts', import.meta.url),
+        {
+            exports: { deleteAccountPreviews: previews },
+        },
+    );
     const remove = t.mock.fn<typeof storage.deleteAccountWithDependencies>(
-        async (_account, _user, hasOthers) => ({ deletedUser: !hasOthers }),
+        async (_account, _user, hasOthers) => ({
+            deletedUser: !hasOthers,
+            previewPathnames: ['day.webp', 'night.webp'],
+        }),
     );
     const lookupRefresh = t.mock.fn(async (value: string) =>
         value === 'owned' ? { userId } : null,
@@ -186,6 +200,25 @@ test('account deletion routes', async (t) => {
             }
             assert.equal(send.mock.callCount(), 0);
             assert.equal(remove.mock.callCount(), 0);
+        },
+    );
+
+    await t.test(
+        'eligibility remains bound to the selected account outside the URL',
+        async () => {
+            const get = (expected: string, path = '/delete-request') =>
+                request(GET, path, 'GET', undefined, {
+                    Authorization: 'member',
+                    'x-gredice-expected-account-id': expected,
+                });
+            assert.equal((await get(accountId)).status, 200);
+            assert.equal((await get('other')).status, 409);
+            assert.equal((await get('')).status, 409);
+            assert.equal(
+                (await get(accountId, '/delete-request?accountId=other'))
+                    .status,
+                409,
+            );
         },
     );
 
@@ -355,6 +388,8 @@ test('account deletion routes', async (t) => {
     await t.test(
         'deleting the last account clears only its owner’s session or refresh cookies',
         async () => {
+            assert.equal(cleanup.mock.callCount(), 0);
+            assert.equal(previews.mock.callCount(), 0);
             const unrelated = await createJwt('unrelated', '15m');
             const refresh = `${refreshTokenCookieName}=owned`;
             for (const cookie of [owner, `${refresh}; ${selected}`]) {
@@ -363,6 +398,12 @@ test('account deletion routes', async (t) => {
                     success: true,
                     deletedUser: true,
                 });
+                assert.deepEqual(cleanup.mock.calls.at(-1)?.arguments, [
+                    [accountId, userId],
+                ]);
+                assert.deepEqual(previews.mock.calls.at(-1)?.arguments, [
+                    ['day.webp', 'night.webp'],
+                ]);
                 assert.deepEqual(clearedCookies(response), allCookies);
                 assert.deepEqual(remove.mock.calls.at(-1)?.arguments, [
                     accountId,
@@ -401,6 +442,9 @@ test('account deletion routes', async (t) => {
                     success: true,
                     deletedUser: false,
                 });
+                assert.deepEqual(cleanup.mock.calls.at(-1)?.arguments, [
+                    [accountId],
+                ]);
                 assert.deepEqual(
                     clearedCookies(response),
                     selectedId === accountId ? [accountCookieName] : [],

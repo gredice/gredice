@@ -8,19 +8,21 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useAccountLink } from '../../../lib/auth/accountLink';
 
 export function VerifyEmail() {
     const router = useRouter();
-    const searchParams = useSearchParams();
-    const token = searchParams.get('token');
+    const token = useAccountLink('token');
     const [error, setError] = useState<string>();
     const queryClient = useQueryClient();
     const submitted = useRef<string | null>(null);
 
     useEffect(() => {
+        if (token === undefined) return;
         if (!token) {
+            submitted.current = null;
             setError('Nedostaje poveznica za potvrdu email adrese.');
             return;
         }
@@ -32,10 +34,22 @@ export function VerifyEmail() {
             try {
                 const response = await clientPublic().api.auth[
                     'verify-email'
-                ].$post({
-                    json: { token: value },
-                });
+                ].$post(
+                    { json: { token: value } },
+                    {
+                        init: {
+                            cache: 'no-store',
+                            referrerPolicy: 'no-referrer',
+                        },
+                    },
+                );
                 if (submitted.current !== value) return;
+                if (response.status === 400 || response.status === 404) {
+                    setError(
+                        'Poveznica više ne vrijedi. Prijavi se emailom i zaporkom pa odaberi „Pošalji ponovno”.',
+                    );
+                    return;
+                }
                 if (response.status === 200) {
                     await queryClient.invalidateQueries();
                     router.replace('/');

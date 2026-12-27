@@ -264,7 +264,7 @@ test('a late constraint failure rolls back the fence, carts, login, garden, and 
     await db.delete(farmUsers).where(eq(farmUsers.userId, userId));
     assert.deepEqual(
         await deleteAccountWithDependencies(accountId, userId, false, version),
-        { deletedUser: true },
+        { deletedUser: true, previewPathnames: [pathname] },
     );
     assert.equal(await emailRecord(), undefined);
     assert.deepEqual(await queuedImage(), { reason: 'garden_deleted' });

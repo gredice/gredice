@@ -114,7 +114,8 @@ test.describe('Garden account menu items', () => {
             },
         );
         await page.route(
-            (url) => /\/api\/gardens(?:\/\d+)?$/.test(url.pathname),
+            (url) =>
+                /\/api\/gardens(?:\/(?:\d+|selected))?$/.test(url.pathname),
             async (route) => {
                 extraReads.push(new URL(route.request().url()).pathname);
                 await route.fulfill({ status: 503 });
@@ -171,7 +172,7 @@ test.describe('Garden account menu items', () => {
                 });
             },
         );
-        await page.route('**/api/gredice/api/gardens/3', (route) =>
+        await page.route('**/api/gredice/api/gardens/selected', (route) =>
             route.fulfill({ json: otherAccountGardenDetail }),
         );
         await page.route('**/api/gredice/api/gardens', async (route) => {
@@ -395,13 +396,19 @@ test.describe('Garden account menu items', () => {
                 });
             },
         );
-        await page.route('**/api/gredice/api/gardens/3', async (route) => {
-            gardenDetailRequests.push(route.request().url());
-            await route.fulfill({
-                contentType: 'application/json',
-                body: JSON.stringify(otherAccountGardenDetail),
-            });
-        });
+        await page.route(
+            '**/api/gredice/api/gardens/selected',
+            async (route) => {
+                expect(route.request().headers()['x-gredice-garden-id']).toBe(
+                    '3',
+                );
+                gardenDetailRequests.push(route.request().url());
+                await route.fulfill({
+                    contentType: 'application/json',
+                    body: JSON.stringify(otherAccountGardenDetail),
+                });
+            },
+        );
         await page.route('**/api/gredice/api/gardens', async (route) => {
             await route.fulfill({
                 contentType: 'application/json',
@@ -685,13 +692,19 @@ test.describe('Garden account menu items', () => {
                 });
             },
         );
-        await page.route('**/api/gredice/api/gardens/3', async (route) => {
-            gardenDetailRequests.push(route.request().url());
-            await route.fulfill({
-                contentType: 'application/json',
-                body: JSON.stringify(otherAccountGardenDetail),
-            });
-        });
+        await page.route(
+            '**/api/gredice/api/gardens/selected',
+            async (route) => {
+                expect(route.request().headers()['x-gredice-garden-id']).toBe(
+                    '3',
+                );
+                gardenDetailRequests.push(route.request().url());
+                await route.fulfill({
+                    contentType: 'application/json',
+                    body: JSON.stringify(otherAccountGardenDetail),
+                });
+            },
+        );
         await page.route('**/api/gredice/api/gardens', async (route) => {
             await gardenListRefreshCanComplete;
             await route.fulfill({
@@ -749,7 +762,7 @@ test.describe('Garden account menu items', () => {
                 });
             },
         );
-        await page.route('**/api/gredice/api/gardens/3', (route) =>
+        await page.route('**/api/gredice/api/gardens/selected', (route) =>
             route.fulfill({
                 contentType: 'application/json',
                 body: JSON.stringify(otherAccountGardenDetail),
@@ -814,13 +827,19 @@ test.describe('Garden account menu items', () => {
                 });
             },
         );
-        await page.route('**/api/gredice/api/gardens/3', async (route) => {
-            gardenDetailRequests.push(route.request().url());
-            await route.fulfill({
-                contentType: 'application/json',
-                body: JSON.stringify(otherAccountGardenDetail),
-            });
-        });
+        await page.route(
+            '**/api/gredice/api/gardens/selected',
+            async (route) => {
+                expect(route.request().headers()['x-gredice-garden-id']).toBe(
+                    '3',
+                );
+                gardenDetailRequests.push(route.request().url());
+                await route.fulfill({
+                    contentType: 'application/json',
+                    body: JSON.stringify(otherAccountGardenDetail),
+                });
+            },
+        );
         await page.route('**/api/gredice/api/gardens', async (route) => {
             await route.fulfill({
                 contentType: 'application/json',

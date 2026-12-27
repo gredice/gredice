@@ -9,10 +9,10 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { consumeAccountLink } from '../../../lib/auth/accountLink';
 import { sessionQueries } from '../../../lib/auth/sessionQueries';
 import {
     confirmDeletion,
-    consumeDeletionLink,
     type DeletionState,
     previewDeletion,
 } from './accountDeletion';
@@ -80,7 +80,7 @@ export function DeleteAccountCard() {
 
     useEffect(() => {
         function openLink(event?: HashChangeEvent) {
-            const token = consumeDeletionLink();
+            const token = consumeAccountLink('token');
             // The first setup already consumed the fragment in Strict Mode.
             if (!event && token === undefined && link.current) return;
             link.current = token ? { token } : null;

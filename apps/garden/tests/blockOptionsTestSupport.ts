@@ -4,7 +4,6 @@ import type { CurrentGarden } from '../../../packages/game/src/hooks/useCurrentG
 import {
     type BlockOptionsProbeSnapshot,
     blockOptionsFixtureAccountId,
-    blockOptionsFixtureGardenId,
     blockOptionsFixtureUserId,
     createBlockOptionsFixtureGarden,
     toBlockOptionsGardenResponse,
@@ -105,7 +104,7 @@ export async function installBlockOptionsBackend(
     function readGet(path: string): unknown {
         const garden = state.garden;
         switch (path) {
-            case `/api/gardens/${blockOptionsFixtureGardenId}`:
+            case '/api/gardens/selected':
                 return toBlockOptionsGardenResponse(garden);
             case '/api/gardens':
                 return { items: [gardenSummary(garden)], nextCursor: null };
@@ -148,7 +147,7 @@ export async function installBlockOptionsBackend(
                     allowPurchase: true,
                     hasDeliverableItems: false,
                 };
-            case `/api/gardens/${blockOptionsFixtureGardenId}/operations`:
+            case '/api/gardens/selected/operations':
                 return { items: [], nextCursor: null, total: 0 };
             case '/api/users/current':
                 return {

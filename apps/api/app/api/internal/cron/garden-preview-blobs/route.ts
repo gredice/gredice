@@ -81,15 +81,12 @@ export async function GET(request: NextRequest) {
                         ...(cursor ? { cursor } : {}),
                     }),
             );
-        } catch (error) {
+        } catch {
             if (cursor) {
                 await setGardenPreviewBlobScanCursor(null);
-                console.error('Reset invalid garden preview Blob scan cursor', {
-                    cursor,
-                    error,
-                });
+                console.error('Reset invalid garden preview Blob scan cursor');
             }
-            throw error;
+            throw new Error('Garden preview Blob listing failed');
         }
 
         if (page === null) {
@@ -128,11 +125,10 @@ export async function GET(request: NextRequest) {
                 break;
             }
             deleted += batch.length;
-        } catch (error) {
+        } catch {
             failed += batch.length;
             console.error('Failed to delete orphaned garden preview blobs', {
                 batchSize: batch.length,
-                error,
             });
         }
     }

@@ -64,6 +64,7 @@ appropriate; a deployment's READY state alone does not prove worker success.
 | Social confirmation | Minute dispatcher, Redis gate | Check only submitted receipts that are due. The hourly recovery preflight also discovers recent submissions with missing hints. |
 | Outlet lifecycle cleanup | Hourly, minute 0 | Read-time offer expiry and hold availability remain authoritative; active checkout reservations stay protected. |
 | Stripe checkout orphan recovery | Every five minutes, Redis gate | Created/bound attempt events publish hints. Outstanding attempts retain five-minute discovery/recovery; empty polling avoids PostgreSQL after hourly recovery. Maintenance always forces the existing aggregate drain preflight. |
+| Account erasure | Minute dispatcher, Redis gate | Check up to 12 due PostHog erasures. The hourly recovery scan catches missed signals and expired claims. Garden preview cleanup uses its separate outbox. |
 | Preview Blob deletion outbox | Daily at 03:00 UTC | Immediate unpublish/delete attempts remain in the garden mutation routes. Failed attempts remain durable for daily recovery. |
 | Garden preview orphan scan | Daily at 03:00 UTC | Shares the maintenance window. Only the scan lists `garden-previews/` and advances its saved cursor. |
 

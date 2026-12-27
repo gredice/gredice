@@ -1,4 +1,15 @@
-import { and, eq, inArray, lt, or, type SQL } from 'drizzle-orm';
+import {
+    and,
+    eq,
+    inArray,
+    isNull,
+    like,
+    lt,
+    notExists,
+    or,
+    type SQL,
+    sql,
+} from 'drizzle-orm';
 import { bustScheduleCache } from '../cache/scheduleCache';
 import { accountAchievements } from '../schema/achievementsSchema';
 import {
@@ -18,6 +29,8 @@ import {
     gardenBlocks,
     gardenStacks,
     gardenVisitStates,
+    raisedBedFields,
+    raisedBedPlantings,
     raisedBedSensors,
 } from '../schema/gardenSchema';
 import {
@@ -28,6 +41,7 @@ import {
     notificationEmailLog,
     notifications,
 } from '../schema/notificationsSchema';
+import { operations } from '../schema/operationsSchema';
 import { outletOfferReservations } from '../schema/outletSchema';
 import { shoppingCartItems, shoppingCarts } from '../schema/shoppingCartSchema';
 import { transactions } from '../schema/transactionSchema';
@@ -59,6 +73,7 @@ import {
     getInventoryAggregateId,
 } from './inventoryRepo';
 import { deleteLegacyGardenStructureRows } from './legacyGardenStructuresCleanup';
+import { queuePostHogErasures } from './postHogErasuresRepo';
 import { lockAndAssertShoppingCartsMutable } from './stripeCheckoutAttemptRepo';
 import { deleteUserAuthenticationData } from './usersRepo';
 
@@ -295,6 +310,80 @@ async function deleteUserData(
     await db.delete(users).where(eq(users.id, userId));
 }
 
+// New starter blocks record a zero price. A null price can represent a
+// legacy purchase or pack unit. Keep those, and beds with any farm history.
+async function deleteUnusedStarterBeds(
+    db: AccountDeletionFenceTransaction,
+    accountId: string,
+    gardenIds: number[],
+    raisedBedIds: number[],
+) {
+    const noReferences = [
+        raisedBedFields,
+        raisedBedPlantings,
+        raisedBedSensors,
+        operations,
+        shoppingCartItems,
+        harvestTraceLinks,
+    ].map((table) =>
+        notExists(
+            db
+                .select({ id: table.id })
+                .from(table)
+                .where(eq(table.raisedBedId, dbRaisedBeds.id)),
+        ),
+    );
+    const freeBlock = db
+        .select({ id: gardenBlocks.id })
+        .from(gardenBlocks)
+        .where(
+            and(
+                eq(gardenBlocks.gardenId, dbRaisedBeds.gardenId),
+                eq(gardenBlocks.name, 'Raised_Bed'),
+                eq(gardenBlocks.paidSunflowers, 0),
+            ),
+        );
+    // Numeric event keys overlap across aggregate families.
+    const history = db
+        .select({ id: events.id })
+        .from(events)
+        .where(
+            or(
+                and(
+                    eq(events.aggregateId, sql`${dbRaisedBeds.id}::text`),
+                    inArray(
+                        events.type,
+                        Object.values(knownEventTypes.raisedBeds),
+                    ),
+                ),
+                and(
+                    like(
+                        events.aggregateId,
+                        sql`${dbRaisedBeds.id}::text || '|%'`,
+                    ),
+                    inArray(
+                        events.type,
+                        Object.values(knownEventTypes.raisedBedFields),
+                    ),
+                ),
+            ),
+        );
+    await db
+        .delete(dbRaisedBeds)
+        .where(
+            and(
+                inArray(dbRaisedBeds.id, raisedBedIds),
+                eq(dbRaisedBeds.accountId, accountId),
+                inArray(dbRaisedBeds.gardenId, gardenIds),
+                eq(dbRaisedBeds.status, 'new'),
+                isNull(dbRaisedBeds.physicalId),
+                inArray(dbRaisedBeds.blockId, freeBlock),
+                ...noReferences,
+                notExists(history),
+            ),
+        );
+}
+
 async function deleteGardenData(
     db: AccountDeletionFenceTransaction,
     accountId: string,
@@ -368,10 +457,12 @@ async function deleteGardenData(
                   inArray(dbRaisedBeds.gardenId, gardenIds),
               )
             : eq(dbRaisedBeds.accountId, accountId);
-    const raisedBeds = await db.query.raisedBeds.findMany({
-        columns: { id: true },
-        where: raisedBedWhere,
-    });
+    const raisedBeds = await db
+        .select({ id: dbRaisedBeds.id })
+        .from(dbRaisedBeds)
+        .where(raisedBedWhere)
+        .orderBy(dbRaisedBeds.id)
+        .for('update');
     const raisedBedIds = raisedBeds.map((raisedBed) => raisedBed.id);
 
     // Delete account-owned notifications, plus any notification whose FK
@@ -436,6 +527,11 @@ async function deleteGardenData(
         await db.delete(gardenVisitStates).where(visitStateWhere);
     }
 
+    // Check trace and cart references before they are detached below.
+    if (raisedBedIds.length > 0 && gardenIds.length > 0) {
+        await deleteUnusedStarterBeds(db, accountId, gardenIds, raisedBedIds);
+    }
+
     // Trace links are account-owned records with non-null garden/bed FKs.
     // Preserve delivery history by detaching its nullable pointer, then
     // remove scans before their parent links.
@@ -486,12 +582,13 @@ async function deleteGardenData(
             .where(inArray(transactions.gardenId, gardenIds));
     }
 
-    // Detach all raised beds (including recycled beds), then release the
-    // associated sensors. Physical rows outlive their former account.
+    // Retained beds outlive their account. Remove customer-provided names
+    // along with ownership and release any associated sensors.
     if (raisedBedIds.length > 0) {
         await db
             .update(dbRaisedBeds)
             .set({
+                name: 'Gredica',
                 status: 'abandoned',
                 accountId: null,
                 gardenId: null,
@@ -503,13 +600,15 @@ async function deleteGardenData(
             .set({ isDeleted: true })
             .where(inArray(raisedBedSensors.raisedBedId, raisedBedIds));
     }
+    const previewPathnames: string[] = [];
     if (gardenIds.length > 0) {
         for (const gardenId of gardenIds) {
-            await removeGardenPreviewAndQueueBlobDeletionUsing(
+            const removed = await removeGardenPreviewAndQueueBlobDeletionUsing(
                 db,
                 gardenId,
                 'garden_deleted',
             );
+            previewPathnames.push(...removed.map(({ pathname }) => pathname));
             await deleteLegacyGardenStructureRows(gardenId, db);
         }
         await db
@@ -520,7 +619,7 @@ async function deleteGardenData(
             .where(inArray(gardenBlocks.gardenId, gardenIds));
         await db.delete(dbGardens).where(inArray(dbGardens.id, gardenIds));
     }
-    return gardenIds.length > 0;
+    return { deletedGardens: gardenIds.length > 0, previewPathnames };
 }
 
 /**
@@ -552,6 +651,7 @@ export async function deleteInactiveTemporaryAccount(
         if (!(await lockDeletionMemberships(db, undefined, target)))
             return undefined;
         await deleteUserData(db, userId);
+        await queuePostHogErasures(db, [userId]);
         return { deletedUser: true };
     });
 }
@@ -563,7 +663,7 @@ async function deleteAccount(accountId: string, target: DeletionTarget) {
         async (context, deletedUser) => {
             const { db } = context;
             await clearDraftCarts(context);
-            const deletedGardens = await deleteGardenData(
+            const gardens = await deleteGardenData(
                 db,
                 accountId,
                 target.expectedGardenVersion,
@@ -591,7 +691,11 @@ async function deleteAccount(accountId: string, target: DeletionTarget) {
             }
             await db.delete(events).where(eq(events.aggregateId, accountId));
             await db.delete(accounts).where(eq(accounts.id, accountId));
-            return { deletedUser, deletedGardens };
+            await queuePostHogErasures(
+                db,
+                deletedUser ? [accountId, userId] : [accountId],
+            );
+            return { deletedUser, ...gardens };
         },
         target,
     );
@@ -605,5 +709,10 @@ async function deleteAccount(accountId: string, target: DeletionTarget) {
             );
         }
     }
-    return { deletedUser: outcome.deletedUser };
+    return {
+        deletedUser: outcome.deletedUser,
+        ...(outcome.previewPathnames.length
+            ? { previewPathnames: outcome.previewPathnames }
+            : {}),
+    };
 }

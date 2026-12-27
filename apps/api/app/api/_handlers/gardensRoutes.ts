@@ -12,6 +12,11 @@ import {
     gardenPreviewWidth,
     isGardenPreviewPhase,
 } from '@gredice/js/gardenPreviews';
+import {
+    gardenIdHeader,
+    raisedBedIdHeader,
+    selectedGardenParam,
+} from '@gredice/js/gardenSelection';
 import { detailedRaisedBedInspectionNotificationType } from '@gredice/js/notifications';
 import {
     canRemovePlantWithoutOperation,
@@ -40,9 +45,7 @@ import {
     cancelGardenDiaryOperation,
     cancelGardenDiaryRaisedBedField,
     cancelSelectedRaisedBedPlantingTaskForOwner,
-    claimGardenPreviewBlobDeletion,
     clearSandboxField,
-    completeGardenPreviewBlobDeletions,
     countAiRequestEventsSince,
     countRaisedBedsByAccount,
     createDefaultGardenForAccount,
@@ -52,7 +55,6 @@ import {
     type EntityStandardized,
     GardenDiaryCancelError,
     GardenDiaryRescheduleError,
-    type GardenPreviewBlobDeletionReason,
     getAccount,
     getAccountGardensMetadataPage,
     getEntityFormatted,
@@ -91,7 +93,6 @@ import {
     PublicGardenLikeTargetNotFoundError,
     type PublicGardenRaisedBed,
     queueGardenPreviewBlobDeletion,
-    recordGardenPreviewBlobDeletionFailures,
     releaseGardenPreviewCaptureLease,
     renameRaisedBedInGarden,
     replaceGardenPreview,
@@ -106,9 +107,10 @@ import {
     updateGarden,
     withPlantingScheduleTaskTransaction,
 } from '@gredice/storage';
-import { del, put } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { z } from 'zod';
 import { authSecurity, publicSecurity } from '../../../lib/docs/security';
+import { deleteAccountPreviews } from '../../../lib/garden/deleteAccountPreviews';
 import {
     buildDetailedRaisedBedInspectionReports,
     detailedInspectionOperationId,
@@ -126,17 +128,14 @@ import {
 import { storeGardenBlockInGardenBoxForAccount } from '../../../lib/garden/gardenBoxBlockStorageService';
 import {
     deleteRealGardenForAccount,
-    parseGardenDeletionId,
+    parseGardenDeletionId as parseGardenResourceId,
 } from '../../../lib/garden/gardenDeletionService';
 import { serializeGardenOperationEvidence } from '../../../lib/garden/gardenOperationsSerialization';
 import {
+    gardenPreviewBlobUpload,
     getGardenPreviewUploadDecision,
     readWebpDimensions,
 } from '../../../lib/garden/gardenPreview';
-import {
-    getGardenPreviewBlobDeletionRetryAt,
-    processGardenPreviewBlobDeletions,
-} from '../../../lib/garden/gardenPreviewBlobDeletion';
 import {
     type GardenSceneDetail,
     getAuthorizedGardenPreviewSource,
@@ -195,7 +194,23 @@ import {
 import { defaultLegacyGiftBoxTimeZone } from '../../../lib/occasions/adventGiftBoxOpening';
 import { getPostHogClient } from '../../../lib/posthog-server';
 
-const route = defineApiRoute<{ Variables: AuthVariables }>();
+const route = defineApiRoute<{ Variables: AuthVariables }>({
+    // Driver errors can include the bound profile or garden data.
+    onError: (_error, path) => console.error('Gardens route failed', { path }),
+});
+
+// The selected resource is still untrusted. Resolve the header only for the
+// explicit alias, then enforce the same ownership checks as for numeric paths.
+function privateGardenResourceId(
+    context: Context,
+    segment: string,
+    header: typeof gardenIdHeader | typeof raisedBedIdHeader,
+) {
+    context.header('Cache-Control', 'private, no-store');
+    const raw =
+        segment === selectedGardenParam ? context.req.header(header) : segment;
+    return raw ? parseGardenResourceId(raw) : null;
+}
 
 const gardenLikeBodySchema = z
     .object({
@@ -724,100 +739,22 @@ function createGardenOperationTargetMaps(
 }
 
 const gardenPreviewRevisionPattern = /^[a-f0-9]{64}$/;
-const gardenPreviewCacheMaxAgeSeconds = 365 * 24 * 60 * 60;
 const gardenPreviewCaptureLeaseDurationMs = 60_000;
-const gardenPreviewBlobDeletionClaimDurationMs = 60_000;
 
-async function deleteGardenPreviewBlob({
-    gardenId,
-    imageUrl,
+async function discardOrphanedPreview({
+    url,
     pathname,
-    reason,
-}: {
-    gardenId: number;
-    imageUrl: string;
-    pathname: string;
-    reason: GardenPreviewBlobDeletionReason;
-}) {
-    const claimId = globalThis.crypto.randomUUID();
-    const attemptedAt = new Date();
-
+}: Awaited<ReturnType<typeof put>>) {
     try {
-        await queueGardenPreviewBlobDeletion({ imageUrl, pathname, reason });
-        const deletion = await claimGardenPreviewBlobDeletion({
-            claimId,
-            expiresAt: new Date(
-                attemptedAt.getTime() +
-                    gardenPreviewBlobDeletionClaimDurationMs,
-            ),
-            now: attemptedAt,
+        await queueGardenPreviewBlobDeletion({
+            imageUrl: url,
             pathname,
+            reason: 'orphaned',
         });
-        if (!deletion) {
-            return;
-        }
-
-        const result = await processGardenPreviewBlobDeletions({
-            concurrency: 1,
-            deleteBlob: async (url) => del(url),
-            deletions: [deletion],
-        });
-        if (result.completedIds.length > 0) {
-            const completed = await completeGardenPreviewBlobDeletions({
-                claimId,
-                ids: result.completedIds,
-            });
-            if (completed !== result.completedIds.length) {
-                throw new Error(
-                    'Garden preview Blob deletion completion claim was lost',
-                );
-            }
-        }
-        if (result.failures.length > 0) {
-            const failed = await recordGardenPreviewBlobDeletionFailures({
-                attemptedAt,
-                claimId,
-                failures: result.failures.map((failure) => ({
-                    ...failure,
-                    retryAt: getGardenPreviewBlobDeletionRetryAt({
-                        attempts: deletion.attempts,
-                        now: attemptedAt,
-                    }),
-                })),
-            });
-            if (failed !== result.failures.length) {
-                throw new Error(
-                    'Garden preview Blob deletion failure claim was lost',
-                );
-            }
-        }
-    } catch (error) {
-        console.error('Failed to delete garden preview blob', {
-            error,
-            gardenId,
-            imageUrl,
-            pathname,
-            reason,
-        });
-    }
-}
-
-async function deleteGardenPreviewBlobs({
-    gardenId,
-    previews,
-    reason,
-}: {
-    gardenId: number;
-    previews: Awaited<ReturnType<typeof getGardenPreviews>>;
-    reason: GardenPreviewBlobDeletionReason;
-}) {
-    for (const preview of previews) {
-        await deleteGardenPreviewBlob({
-            gardenId,
-            imageUrl: preview.imageUrl,
-            pathname: preview.pathname,
-            reason,
-        });
+        await deleteAccountPreviews([pathname]);
+    } catch {
+        // A later orphan scan can collect files if the outbox was unavailable.
+        console.error('Failed to queue orphaned garden preview');
     }
 }
 
@@ -1148,7 +1085,12 @@ const app = {
                 ...paginationQuery(20, 50),
                 includeCompleted: queryBooleanSchema.optional(),
                 upcomingFrom: z.iso.date().optional(),
-                raisedBedId: z.coerce.number().int().min(1).optional(),
+                raisedBedId: z
+                    .union([
+                        z.literal(selectedGardenParam),
+                        z.coerce.number().int().min(1),
+                    ])
+                    .optional(),
                 raisedBedFieldId: z.coerce.number().int().min(1).optional(),
                 positionIndex: z.coerce.number().int().min(0).optional(),
                 plantingId: z.coerce.number().int().positive().optional(),
@@ -1162,17 +1104,32 @@ const app = {
                 limit,
                 includeCompleted,
                 upcomingFrom,
-                raisedBedId,
+                raisedBedId: requestedBed,
                 raisedBedFieldId,
                 positionIndex,
                 plantingId,
             } = context.req.valid('query');
-            const gardenIdNumber = Number.parseInt(gardenId, 10);
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
 
-            if (Number.isNaN(gardenIdNumber)) {
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
+            const raisedBedId =
+                requestedBed === selectedGardenParam
+                    ? privateGardenResourceId(
+                          context,
+                          requestedBed,
+                          raisedBedIdHeader,
+                      )
+                    : requestedBed;
+            if (raisedBedId === null) {
+                return context.json({ error: 'Invalid raised bed ID' }, 400);
+            }
             const { accountId } = context.get('authContext');
             const codec = cursorCodec(
                 JSON.stringify([
@@ -1299,8 +1256,12 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId } = context.req.valid('param');
-            const gardenIdNumber = Number.parseInt(gardenId, 10);
-            if (Number.isNaN(gardenIdNumber)) {
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
@@ -1442,8 +1403,12 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId } = context.req.valid('param');
-            const gardenIdNumber = Number.parseInt(gardenId, 10);
-            if (Number.isNaN(gardenIdNumber)) {
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
@@ -1708,8 +1673,12 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId } = context.req.valid('param');
-            const gardenIdNumber = Number.parseInt(gardenId, 10);
-            if (Number.isNaN(gardenIdNumber)) {
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
@@ -1866,14 +1835,8 @@ const app = {
                     leaseId: captureRequestId,
                     now,
                 });
-            } catch (error) {
-                console.error(
-                    'Failed to acquire garden preview capture lease',
-                    {
-                        error,
-                        gardenId: gardenIdNumber,
-                    },
-                );
+            } catch {
+                console.error('Failed to acquire garden preview capture lease');
                 return context.json(
                     { error: 'Failed to reserve garden preview capture' },
                     503,
@@ -1931,27 +1894,20 @@ const app = {
                 }
 
                 const captureRequestedAt = new Date();
-                const pathname = `garden-previews/${gardenIdNumber.toString()}/${phase}/${captureRequestId}.webp`;
+                const { pathname, options } = gardenPreviewBlobUpload(
+                    phase,
+                    captureRequestId,
+                );
                 let uploadedPreview: Awaited<ReturnType<typeof put>>;
 
                 try {
                     uploadedPreview = await put(
                         pathname,
                         Buffer.from(imageBytes),
-                        {
-                            access: 'public',
-                            addRandomSuffix: false,
-                            allowOverwrite: false,
-                            cacheControlMaxAge: gardenPreviewCacheMaxAgeSeconds,
-                            contentType: gardenPreviewContentType,
-                            maximumSizeInBytes: gardenPreviewMaxSizeBytes,
-                        },
+                        options,
                     );
-                } catch (error) {
-                    console.error('Failed to upload garden preview blob', {
-                        error,
-                        gardenId: gardenIdNumber,
-                    });
+                } catch {
+                    console.error('Failed to upload garden preview blob');
                     return context.json(
                         { error: 'Failed to upload garden preview' },
                         502,
@@ -1966,12 +1922,7 @@ const app = {
                     !latestSource?.garden.isPublic ||
                     latestSource.sourceRevision !== sourceRevision
                 ) {
-                    await deleteGardenPreviewBlob({
-                        gardenId: gardenIdNumber,
-                        imageUrl: uploadedPreview.url,
-                        pathname: uploadedPreview.pathname,
-                        reason: 'orphaned',
-                    });
+                    await discardOrphanedPreview(uploadedPreview);
                     return context.json(
                         {
                             error: 'Garden changed during preview upload',
@@ -2001,17 +1952,9 @@ const app = {
                         captureRequestedAt,
                         capturedAt: new Date(),
                     });
-                } catch (error) {
-                    await deleteGardenPreviewBlob({
-                        gardenId: gardenIdNumber,
-                        imageUrl: uploadedPreview.url,
-                        pathname: uploadedPreview.pathname,
-                        reason: 'orphaned',
-                    });
-                    console.error('Failed to persist garden preview', {
-                        error,
-                        gardenId: gardenIdNumber,
-                    });
+                } catch {
+                    await discardOrphanedPreview(uploadedPreview);
+                    console.error('Failed to persist garden preview');
                     return context.json(
                         { error: 'Failed to save garden preview' },
                         500,
@@ -2019,12 +1962,7 @@ const app = {
                 }
 
                 if (replacement.status === 'rejected') {
-                    await deleteGardenPreviewBlob({
-                        gardenId: gardenIdNumber,
-                        imageUrl: uploadedPreview.url,
-                        pathname: uploadedPreview.pathname,
-                        reason: 'orphaned',
-                    });
+                    await discardOrphanedPreview(uploadedPreview);
                     return context.json(
                         { error: 'A newer garden preview already exists' },
                         409,
@@ -2035,12 +1973,9 @@ const app = {
                     replacement.previousPreview &&
                     replacement.previousPreview.imageUrl !== uploadedPreview.url
                 ) {
-                    await deleteGardenPreviewBlob({
-                        gardenId: gardenIdNumber,
-                        imageUrl: replacement.previousPreview.imageUrl,
-                        pathname: replacement.previousPreview.pathname,
-                        reason: 'preview_replaced',
-                    });
+                    await deleteAccountPreviews([
+                        replacement.previousPreview.pathname,
+                    ]);
                 }
 
                 return context.json(
@@ -2056,10 +1991,9 @@ const app = {
                         gardenId: gardenIdNumber,
                         leaseId: captureRequestId,
                     });
-                } catch (error) {
+                } catch {
                     console.error(
                         'Failed to release garden preview capture lease',
-                        { error, gardenId: gardenIdNumber },
                     );
                 }
             }
@@ -2080,8 +2014,12 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId } = context.req.valid('param');
-            const gardenIdNumber = parseInt(gardenId, 10);
-            if (!Number.isInteger(gardenIdNumber) || gardenIdNumber < 1) {
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
 
@@ -2227,11 +2165,9 @@ const app = {
                     ? await getGardenPreviews(gardenIdNumber)
                     : [];
             await updateGarden(updateData);
-            await deleteGardenPreviewBlobs({
-                gardenId: gardenIdNumber,
-                previews: existingPreviews,
-                reason: 'garden_unpublished',
-            });
+            await deleteAccountPreviews(
+                existingPreviews.map((preview) => preview.pathname),
+            );
 
             return context.json({ success: true });
         },
@@ -2252,7 +2188,7 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId } = context.req.valid('param');
-            const gardenIdNumber = parseGardenDeletionId(gardenId);
+            const gardenIdNumber = parseGardenResourceId(gardenId);
             if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
@@ -2293,11 +2229,9 @@ const app = {
                 }
 
                 if (result.deleted) {
-                    await deleteGardenPreviewBlobs({
-                        gardenId: gardenIdNumber,
-                        previews: existingPreviews,
-                        reason: 'garden_deleted',
-                    });
+                    await deleteAccountPreviews(
+                        existingPreviews.map((preview) => preview.pathname),
+                    );
                 }
 
                 return context.json(
@@ -2315,11 +2249,9 @@ const app = {
                     gardenIdNumber,
                     { accountId: garden.accountId },
                 );
-                await deleteGardenPreviewBlobs({
-                    gardenId: gardenIdNumber,
-                    previews: existingPreviews,
-                    reason: 'garden_deleted',
-                });
+                await deleteAccountPreviews(
+                    existingPreviews.map((preview) => preview.pathname),
+                );
 
                 return context.json(
                     { success: true, ...result },
@@ -3006,12 +2938,20 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId, raisedBedId } = context.req.valid('param');
-            const gardenIdNumber = parseInt(gardenId, 10);
-            if (Number.isNaN(gardenIdNumber)) {
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
-            const raisedBedIdNumber = parseInt(raisedBedId, 10);
-            if (Number.isNaN(raisedBedIdNumber)) {
+            const raisedBedIdNumber = privateGardenResourceId(
+                context,
+                raisedBedId,
+                raisedBedIdHeader,
+            );
+            if (raisedBedIdNumber === null) {
                 return context.json({ error: 'Invalid raised bed ID' }, 400);
             }
 
@@ -3191,12 +3131,20 @@ const app = {
         authValidator(['user', 'admin']),
         async (context) => {
             const { gardenId, raisedBedId } = context.req.valid('param');
-            const gardenIdNumber = parseInt(gardenId, 10);
-            if (Number.isNaN(gardenIdNumber)) {
+            const gardenIdNumber = privateGardenResourceId(
+                context,
+                gardenId,
+                gardenIdHeader,
+            );
+            if (gardenIdNumber === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
-            const raisedBedIdNumber = parseInt(raisedBedId, 10);
-            if (Number.isNaN(raisedBedIdNumber)) {
+            const raisedBedIdNumber = privateGardenResourceId(
+                context,
+                raisedBedId,
+                raisedBedIdHeader,
+            );
+            if (raisedBedIdNumber === null) {
                 return context.json({ error: 'Invalid raised bed ID' }, 400);
             }
 

@@ -207,11 +207,17 @@ test('a stalled delete batch uses only the remaining time and counts confirmed d
 
 test('a listing error still resets an invalid saved cursor', async (t) => {
     setup(t);
-    t.mock.method(console, 'error', () => {});
+    const errors = t.mock.method(console, 'error', () => {});
     list.mock.mockImplementationOnce(async () => {
-        throw new Error('invalid cursor');
+        throw new Error('invalid cursor https://blob.test/secret');
     });
-    await assert.rejects(run(), /invalid cursor/);
+    await assert.rejects(run(), {
+        message: 'Garden preview Blob listing failed',
+    });
+    assert.doesNotMatch(
+        JSON.stringify(errors.mock.calls[0].arguments),
+        /saved|secret/,
+    );
     assert.deepEqual(
         save.mock.calls.map((call) => call.arguments),
         [[null]],

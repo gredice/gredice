@@ -66,6 +66,30 @@ remains. Keep payment evidence and delivery outboxes separate from this
 cleanup. Do not log account email bodies or put new deletion credentials in
 request URLs. Confirmation links expire after 72 hours.
 
+Delete unassigned starter beds with no operational history. Keep physical
+beds and required records, removing account-specific labels. Attempt preview
+removal immediately after commit. The Blob outbox retries interrupted work.
+Use opaque preview paths and send authentication links in fragments.
+
+The transaction also adds the account ID and, only on the last membership,
+the user ID to the private `posthog_erasures` queue. Production API deployments
+need `POSTHOG_DELETION_PROJECT_ID` and a sensitive `POSTHOG_DELETION_KEY`
+with person read/write access restricted to that EU project. The first attempt
+runs after commit. The minute dispatcher uses a timestamp hint and hourly
+recovery. Recheck a missing profile after two minutes to allow ingestion.
+For a unique match, checkpoint the provider UUID, request deletion including
+events and recordings, then discard the local identifier. Delete the queue
+entry after provider verification. Never delete a merged profile on a partial
+match or log identifiers, provider replies or tokens.
+
+Investigate repeated retries or an oldest job over one day. Check deployment
+credentials and provider status first. Backoff caps at six hours. Resolve
+ambiguous identities with the provider before retrying. Do not clear the
+queue to silence an alert. Previously sent signup alerts containing personal
+data need targeted removal from Slack. New alerts carry no account details.
+Provider log retention, backups and mail delivered to recipients are separate
+from active storage and must be checked separately during privacy reviews.
+
 Before rollout, check for interrupted deletions from the old flow. This
 read-only count finds marked accounts without memberships. Also check for
 non-temporary users with neither a membership nor a login. The old deletion

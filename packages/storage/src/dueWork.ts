@@ -3,6 +3,7 @@ import { Redis } from '@upstash/redis';
 import { createUpstashRedisRequester } from './cache/upstashRedisRequester';
 
 export const dueWorkJobs = [
+    'account-erasure',
     'automations',
     'live-domain',
     'order-confirmation-emails',

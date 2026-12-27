@@ -61,7 +61,7 @@ export function SecurityTab() {
     }, [currentUser.data?.userName]);
 
     return (
-        <Stack spacing={6}>
+        <Stack spacing={6} className="ph-no-capture ph-mask">
             <GameSectionHeader icon={<GameLockIcon aria-hidden />}>
                 Sigurnost
             </GameSectionHeader>

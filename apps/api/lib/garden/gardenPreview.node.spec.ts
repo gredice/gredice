@@ -8,6 +8,7 @@ import {
     canAccessGardenPreviewSource,
     createGardenPreviewSourceRevision,
     type GardenPreviewRevisionInput,
+    gardenPreviewBlobUpload,
     getGardenPreviewUploadDecision,
     readWebpDimensions,
 } from './gardenPreview';
@@ -30,6 +31,14 @@ function storedPreview(
         ...overrides,
     };
 }
+
+it('uses an opaque file key and a short cache lifetime for public previews', () => {
+    const capture = 'ff03ed17-d766-4d3c-9a7f-d80ab16ca85d';
+    const { pathname, options } = gardenPreviewBlobUpload('night', capture);
+    assert.equal(pathname, `garden-previews/night/${capture}.webp`);
+    assert.equal(options.cacheControlMaxAge, 60);
+    assert.equal(options.allowOverwrite, false);
+});
 
 describe('getGardenPreviewUploadDecision', () => {
     it('returns the existing preview when the current render is unchanged', () => {

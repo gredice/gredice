@@ -294,6 +294,9 @@ importers:
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      posthog-node:
+        specifier: 5.63.1
+        version: 5.63.1(@opentelemetry/api@1.10.0)
       prettier:
         specifier: 3.10.1
         version: 3.10.1

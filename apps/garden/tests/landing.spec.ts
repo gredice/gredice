@@ -273,29 +273,27 @@ async function mockGardenApi(
             body = {};
         } else if (pathname.endsWith('/api/users/current')) {
             body = sessionUser;
-        } else if (
-            (withGarden || sessionUser?.isTemporary) &&
-            pathname.endsWith('/api/gardens/1/operations')
-        ) {
-            body = { items: [], nextCursor: null, total: 0 };
-        } else if (/\/api\/gardens\/\d+\/operations$/u.test(pathname)) {
+        } else if (pathname.endsWith('/api/gardens/selected/operations')) {
             body = { items: [], nextCursor: null, total: 0 };
         } else if (
-            (withGarden || sessionUser?.isTemporary) &&
-            pathname.endsWith('/api/gardens/1/raised-bed-notifications')
+            pathname.endsWith('/api/gardens/selected/raised-bed-notifications')
         ) {
             body = { notifications: [] };
         } else if (
             (withGarden || sessionUser?.isTemporary) &&
-            pathname.endsWith('/api/gardens/1/raised-beds/10/ai-history')
+            pathname.endsWith(
+                '/api/gardens/selected/raised-beds/selected/ai-history',
+            )
         ) {
             body = { items: [], nextCursor: null };
         } else if (
             (withGarden || sessionUser?.isTemporary) &&
-            pathname.endsWith('/api/gardens/1/raised-beds/10/sensors')
+            pathname.endsWith(
+                '/api/gardens/selected/raised-beds/selected/sensors',
+            )
         ) {
             body = { items: [], nextCursor: null };
-        } else if (pathname.endsWith('/api/gardens/1')) {
+        } else if (pathname.endsWith('/api/gardens/selected')) {
             body = sessionUser?.isTemporary
                 ? withTemporaryOnboarding
                     ? gardenOverviewDetail
@@ -413,10 +411,6 @@ async function mockGardenApi(
             body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/notifications/push-status')) {
             body = { hasDevices: false, status: 'unsubscribed' };
-        } else if (
-            /\/api\/gardens\/\d+\/raised-bed-notifications$/u.test(pathname)
-        ) {
-            body = { notifications: [] };
         } else if (pathname.endsWith('/detailed-inspection-reports')) {
             body = { items: [], nextCursor: null };
         } else if (pathname.endsWith('/api/notifications')) {
@@ -1015,7 +1009,7 @@ test('uses server Advent status, reconciles a lost opening and preserves closed 
             }),
     );
     await page.route(
-        (url) => /\/api\/gardens(?:\/\d+)?$/u.test(url.pathname),
+        (url) => /\/api\/gardens(?:\/(?:\d+|selected))?$/u.test(url.pathname),
         (route) =>
             new URL(route.request().url()).pathname.endsWith('/api/gardens')
                 ? route.fulfill({ json: { items: [], nextCursor: null } })
@@ -1159,7 +1153,7 @@ async function expectOverviewPieces(
     twoCells: ReadonlySet<string>,
 ) {
     await mockGardenApi(page, true, { withGarden: true, withBlockData: true });
-    await page.route(/\/api\/gardens\/1(?:\?.*)?$/u, (route) =>
+    await page.route(/\/api\/gardens\/selected(?:\?.*)?$/u, (route) =>
         route.fulfill({
             json: { ...gardenOverviewDetail, raisedBeds: [], stacks },
         }),
@@ -1307,7 +1301,9 @@ test('renders the shared HUD over a React-only 2D garden overview', async ({
         if (pathname.endsWith('.glb')) {
             modelRequests.push(request.url());
         }
-        if (pathname.endsWith('/api/gardens/1/raised-bed-notifications')) {
+        if (
+            pathname.endsWith('/api/gardens/selected/raised-bed-notifications')
+        ) {
             raisedBedNotificationRequestCount += 1;
         }
     });

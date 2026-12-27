@@ -57,6 +57,11 @@ export async function getNextDueWorkAt(
 ): Promise<Date | null> {
     if (job === 'instagram-processing') return nextInstagramProcessingAt();
     if (job === 'social-confirmation') return nextSocialConfirmationAt(now);
+    if (job === 'account-erasure')
+        return minimumDueAt(
+            sql`select min(due_at) as "dueAt" from posthog_erasures`,
+            now,
+        );
     if (job === 'live-domain')
         return minimumDueAt(
             sql`select min(due_at) as "dueAt" from live_domain_outbox`,

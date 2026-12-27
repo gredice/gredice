@@ -150,7 +150,7 @@ async function mockLiveAdvent(
                 return route.fulfill({
                     json: { items: gardenList, nextCursor: null },
                 });
-            case '/api/gardens/1':
+            case '/api/gardens/selected':
                 return route.fulfill({ json: garden });
             case '/api/directories/entities/block':
             case '/api/directories/entities/plantSort':

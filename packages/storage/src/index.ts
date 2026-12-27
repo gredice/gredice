@@ -136,6 +136,12 @@ export * from './repositories/outletOffersRepo';
 export * from './repositories/payoutsRepo';
 export * from './repositories/pickupLocationsRepo';
 export * from './repositories/plantRelationshipsRepo';
+export {
+    claimPostHogErasures,
+    type ErasureJob,
+    finishPostHogErasure,
+    resolvePostHogPerson,
+} from './repositories/postHogErasuresRepo';
 export * from './repositories/publicOutletOffersRepo';
 export * from './repositories/publicPriceCatalogRepo';
 export * from './repositories/publicProfileRepo';
