@@ -1,5 +1,6 @@
 import { adviceLabel } from '@gredice/js/advice';
 import { orderBy } from '@gredice/js/arrays';
+import { timeZoneDayKey } from '@gredice/js/dates';
 import { Card } from '@gredice/ui/Card';
 import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
@@ -14,9 +15,11 @@ import { StructuredDataScript } from '../../components/shared/seo/StructuredData
 import { seasonActivity } from '../../lib/plants/calendarActivities';
 import { getPlantSortsData } from '../../lib/plants/getPlantSortsData';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
+import { currentCalendarReview } from '../../lib/plants/plantEvidence';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 import { publicHtmlGrowthFixture } from '../../tests/publicHtmlGrowthFixture';
+import { PlantGuideLinks } from './PlantGuideLinks';
 import { PlantsActiveFilters } from './PlantsActiveFilters';
 import { PlantsArchiveLinks } from './PlantsArchiveLinks';
 import { PlantsCatalogue } from './PlantsCatalogue';
@@ -70,7 +73,11 @@ export default async function PlantsPage({
         !seasonActivity(filters.initialActivity).singleActivity &&
         seedTimeFilterValue !== '1' &&
         parsePlantArchiveMonth(monthValue) === null;
-    const catalogue = toPlantCatalogue(entities, sorts);
+    const today = timeZoneDayKey(new Date(), 'Europe/Zagreb');
+    const catalogue = toPlantCatalogue(entities, sorts).map((plant) => {
+        const calendarReview = currentCalendarReview(plant, today);
+        return calendarReview ? { ...plant, calendarReview } : plant;
+    });
     const plants =
         process.env.GREDICE_PLAYWRIGHT_CATALOGUE_GROWTH_FIXTURE === 'true'
             ? publicHtmlGrowthFixture(catalogue)
@@ -162,6 +169,7 @@ export default async function PlantsPage({
                 <PlantsCatalogue filters={filters} plants={plants} />
             </Tabs>
             <PlantsArchiveLinks />
+            {view === 'kalendar' && <PlantGuideLinks />}
             <CtaBand
                 id="plants-cta-title"
                 title="Od kataloga do gredice u par klikova."

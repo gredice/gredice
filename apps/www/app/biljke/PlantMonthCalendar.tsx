@@ -4,7 +4,7 @@ import { cx } from '@gredice/ui/utils';
 import { Fragment, type ReactNode } from 'react';
 import {
     type CalendarRangeInput,
-    getCalendarRangePosition,
+    getCalendarRangeSegments,
 } from './calendarRangePosition';
 
 const plantCalendarMonths = [
@@ -43,7 +43,7 @@ export type PlantMonthCalendarProps = {
 };
 
 export function PlantMonthCalendar({
-    gridClassName = 'grid min-w-[34rem] grid-cols-[clamp(124px,32%,150px)_repeat(12,minmax(0,1fr))] rounded-lg text-sm relative',
+    gridClassName = 'grid min-w-[34rem] grid-cols-[clamp(148px,32%,166px)_repeat(12,minmax(0,1fr))] rounded-lg text-sm relative',
     labelCellClassName = 'mx-2 min-w-0 overflow-hidden',
     monthCellClassName = 'relative border-l',
     monthHeaderClassName = 'min-w-0 overflow-hidden border-l py-2 text-center',
@@ -65,12 +65,18 @@ export function PlantMonthCalendar({
     const currentMonthProgress = currentDate.getDate() / daysInCurrentMonth;
 
     return (
-        <div className="w-full overflow-x-auto">
+        <section
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: Allow keyboard scrolling on narrow screens.
+            tabIndex={0}
+            aria-label="Kalendar po mjesecima"
+            className="w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        >
             <div className={gridClassName}>
                 <div></div>
                 {plantCalendarMonths.map((month) => (
                     <Typography
                         key={month}
+                        aria-hidden
                         level="body2"
                         center
                         className={monthHeaderClassName}
@@ -92,7 +98,10 @@ export function PlantMonthCalendar({
                                     title={row.title ?? row.label}
                                     className="min-w-0 truncate whitespace-nowrap"
                                 >
-                                    {row.label}
+                                    <span aria-hidden>{row.label}</span>
+                                    <span className="sr-only">
+                                        {row.title ?? row.label}
+                                    </span>
                                 </Typography>
                             </Row>
                             {row.trailing ?? (
@@ -104,39 +113,33 @@ export function PlantMonthCalendar({
                                 />
                             )}
                         </Row>
-                        {plantCalendarMonths.map((monthName, index) => {
-                            const month = index + 1;
-                            const position = getCalendarRangePosition(
-                                row.ranges,
-                                month,
-                            );
-
-                            return (
+                        <div
+                            aria-hidden
+                            className="relative col-span-12 grid grid-cols-12"
+                        >
+                            {plantCalendarMonths.map((month) => (
                                 <div
-                                    key={`${row.key}-${monthName}`}
+                                    key={month}
                                     className={monthCellClassName}
-                                >
-                                    {position && (
-                                        <div
-                                            className={cx(
-                                                'absolute inset-y-1 -ml-[1px]',
-                                                row.color,
-                                                position.isStart
-                                                    ? 'rounded-l-full'
-                                                    : '',
-                                                position.isEnd
-                                                    ? 'rounded-r-full'
-                                                    : '',
-                                            )}
-                                            style={{
-                                                left: position.left,
-                                                right: position.right,
-                                            }}
-                                        />
-                                    )}
-                                </div>
-                            );
-                        })}
+                                />
+                            ))}
+                            {getCalendarRangeSegments(row.ranges).map(
+                                (segment) => (
+                                    <div
+                                        key={`${segment.start}-${segment.width}`}
+                                        title={row.title ?? row.label}
+                                        className={cx(
+                                            'absolute inset-y-1 rounded-full',
+                                            row.color,
+                                        )}
+                                        style={{
+                                            left: `${segment.start * 100}%`,
+                                            width: `${segment.width * 100}%`,
+                                        }}
+                                    />
+                                ),
+                            )}
+                        </div>
                     </Fragment>
                 ))}
                 {showToday ? (
@@ -151,6 +154,6 @@ export function PlantMonthCalendar({
                     </div>
                 ) : null}
             </div>
-        </div>
+        </section>
     );
 }

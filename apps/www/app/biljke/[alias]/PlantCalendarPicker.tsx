@@ -7,7 +7,15 @@ import { Stack } from '@gredice/ui/Stack';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
 import { useEffect, useState } from 'react';
+import { CalendarReviewNote } from '../../../components/plants/CalendarReviewNote';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
+import type { PublishedCalendarReview } from '../../../lib/plants/plantEvidence';
+import {
+    calendarRegion,
+    calendarRows,
+    noCalendarPeriods,
+    usesCloves,
+} from '../../../lib/plants/regionalCalendar';
 import { CalendarInfoChip } from '../CalendarInfoChip';
 import {
     PlantGrowthCalendar,
@@ -19,11 +27,13 @@ export function PlantCalendarPicker({
     calendar,
     windows,
     initialDay,
+    review,
     feedbackData,
 }: {
     calendar: PlantData['calendar'];
     windows: PlantGrowthCalendarWindows;
     initialDay: string;
+    review?: PublishedCalendarReview;
     feedbackData: {
         plantId: number;
         plantAlias: string;
@@ -36,8 +46,11 @@ export function PlantCalendarPicker({
     useEffect(() => {
         setNow(new Date());
     }, []);
-    const hasCalendarData =
-        Boolean(calendar) && Object.keys(calendar).length > 0;
+    const plantName = feedbackData.plantAlias;
+    const garlic = usesCloves(plantName);
+    const hasCalendarData = calendarRows(plantName, calendar).some(
+        (row) => row.period,
+    );
 
     return (
         <Stack spacing={2} className="group">
@@ -58,7 +71,9 @@ export function PlantCalendarPicker({
                                         className="size-5 shrink-0"
                                     />
                                     <span className="truncate">
-                                        Kalendar sijanja
+                                        {garlic
+                                            ? 'Kalendar sadnje'
+                                            : 'Kalendar sijanja'}
                                     </span>
                                 </TabsTrigger>
                                 <TabsTrigger
@@ -79,17 +94,24 @@ export function PlantCalendarPicker({
                         <TabsContent value="year">
                             <div className="overflow-hidden rounded-md">
                                 <PlantYearCalendar
+                                    plantName={plantName}
                                     activities={calendar}
                                     now={now}
                                 />
                             </div>
-                            <Typography
-                                level="body3"
-                                className="italic text-right text-balance mt-1"
-                            >
-                                Kalendar sijanja prikazuje smjernice za sjetvu i
-                                razvoj biljke kroz godinu.
-                            </Typography>
+                            {review ? (
+                                <CalendarReviewNote review={review} />
+                            ) : (
+                                <Typography
+                                    level="body3"
+                                    className="italic text-right text-balance mt-1"
+                                >
+                                    {calendarRegion} ·{' '}
+                                    {feedbackData.sortId
+                                        ? `okvirni termini za biljku (${plantName})`
+                                        : 'okvirni termini'}
+                                </Typography>
+                            )}
                         </TabsContent>
                         <TabsContent value="growth">
                             <div className="overflow-hidden rounded-md">
@@ -102,15 +124,14 @@ export function PlantCalendarPicker({
                                 level="body2"
                                 className="italic text-right text-balance"
                             >
-                                Kalendar rasta prikazuje faze biljke ako se
-                                biljka sije danas.
+                                {garlic
+                                    ? 'Okvirno trajanje faza ako danas posadiš češnjeve.'
+                                    : 'Okvirno trajanje faza ako danas posiješ sjeme.'}
                             </Typography>
                         </TabsContent>
                     </Tabs>
                 ) : (
-                    <NoDataPlaceholder>
-                        Nema podataka o kalendaru
-                    </NoDataPlaceholder>
+                    <NoDataPlaceholder>{noCalendarPeriods}</NoDataPlaceholder>
                 )}
             </Stack>
             <FeedbackModal

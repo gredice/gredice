@@ -815,9 +815,10 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                         }
                         await expect(
                             page
-                                .getByText('Vrijeme za sijanje', {
-                                    exact: true,
-                                })
+                                .locator('main')
+                                .getByText(
+                                    /^(Vrijeme za sijanje|Sadnja sada)$/u,
+                                )
                                 .first(),
                         ).toBeAttached();
                         // Cards plant straight into the Garden without nesting

@@ -32,6 +32,7 @@ to confirm cultivation guidance for each crop.
 
 - [ ] Record grower, date, cultivar, sowing or transplant method, thinning,
   in-row and between-row distances, and allowances for paths and bed edges.
+- [ ] Use [#4784](https://github.com/gredice/gredice/issues/4784) for the same five crops’ seasonal windows, protected and outdoor conditions, care, harvest stages and exceptions. Confirm the reference event for any day count. Follow the [calendar review and evidence steps](regional-sowing-calendar.md#publishing-evidence).
 - [ ] Record approved guidance as a new directory revision with author, date
   and evidence. Keep the existing revision history. Recheck the public plant
   and variety pages without JavaScript before signing off.
