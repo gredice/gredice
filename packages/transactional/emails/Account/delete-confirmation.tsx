@@ -9,14 +9,20 @@ import { GrediceDisclaimer } from '../../components/shared/GrediceDisclaimer';
 
 export type AccountDeleteConfirmationTemplateProps = {
     email: string;
+    accountLabel: string;
     confirmLink: string;
+    gardenNames: string[];
+    hasOtherAccounts: boolean;
     appName?: string;
     appDomain?: string;
 };
 
 export default function AccountDeleteConfirmationEmailTemplate({
     email,
+    accountLabel,
     confirmLink,
+    gardenNames = [],
+    hasOtherAccounts,
     appName = 'Gredice',
     appDomain = 'gredice.com',
 }: AccountDeleteConfirmationTemplateProps) {
@@ -31,23 +37,42 @@ export default function AccountDeleteConfirmationEmailTemplate({
                     <Section className="text-center">
                         <GrediceLogotype />
                     </Section>
-                    <Header>Potvrda email adrese</Header>
+                    <Header>Potvrda brisanja računa</Header>
                     <Paragraph>
-                        Primili smo zahtjev za brisanje računa:{' '}
-                        <strong>{email}</strong>
+                        Primili smo zahtjev za brisanje računa{' '}
+                        <strong>{accountLabel}</strong> povezanog s adresom{' '}
+                        <strong>{email}</strong>.
+                    </Paragraph>
+                    {gardenNames.length > 0 && (
+                        <Paragraph>
+                            Brisanjem računa trajno gubiš pristup{' '}
+                            {gardenNames.length === 1 ? 'vrtu' : 'vrtovima'}{' '}
+                            <strong>
+                                {gardenNames
+                                    .map((name) => `„${name}”`)
+                                    .join(', ')}
+                            </strong>
+                            .
+                        </Paragraph>
+                    )}
+                    <Paragraph>
+                        {hasOtherAccounts
+                            ? 'Tvoj profil i pristup drugim računima ostaju aktivni.'
+                            : 'Ovo je tvoj jedini račun. Brisanjem računa briše se i tvoj profil.'}
                     </Paragraph>
                     <Paragraph>
-                        Ako navedeni email odgovara traženom, klikni na gumb
-                        ispod za potvrdu.
+                        Poveznica vrijedi 72 sata. Otvori je za pregled
+                        zahtjeva. Brisanje moraš potvrditi na sljedećoj
+                        stranici.
                     </Paragraph>
                     <Section className="my-[32px] text-center">
                         <PrimaryButton href={confirmLink}>
-                            Potvrdi brisanje računa
+                            Pregledaj zahtjev za brisanje
                         </PrimaryButton>
                     </Section>
                     <Paragraph>
-                        Ukoliko ne očekuješ ovu potvrdu, možeš zanemariti ovaj
-                        email.
+                        Ako ne želiš obrisati račun, zanemari ovu poruku. Račun
+                        će ostati aktivan.
                     </Paragraph>
                     <Divider className="my-[26px]" />
                     <GrediceDisclaimer email={email} appDomain={appDomain} />

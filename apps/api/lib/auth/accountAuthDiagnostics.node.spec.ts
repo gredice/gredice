@@ -73,6 +73,10 @@ test('account auth diagnostics omit addresses from requests, tokens, and errors'
     const missingToken = await createJwt(missingEmail, '1h');
     const oauthToken = await createJwt(oauthEmail, '1h');
     const passwordToken = await createJwt(passwordEmail, '1h');
+    const deletionToken = await createJwt(
+        { sub: 'user', accountId: 'account' },
+        '72h',
+    );
     const expiredToken = await createJwt(passwordEmail, new Date(0));
     const userNotFound = { error: 'User not found' };
     const invalidToken = { error: 'Token is invalid' };
@@ -88,6 +92,14 @@ test('account auth diagnostics omit addresses from requests, tokens, and errors'
             status: 404,
             body: userNotFound,
             log: missingUserLog,
+        })),
+        ...['change-password', 'verify-email'].map((route) => ({
+            name: `${route} rejects account deletion links`,
+            route,
+            request: { token: deletionToken, password },
+            status: 400,
+            body: invalidToken,
+            log: invalidTokenLog,
         })),
         ...['change-password', 'verify-email'].map((route) => ({
             name: `${route} with an expired token containing an email`,

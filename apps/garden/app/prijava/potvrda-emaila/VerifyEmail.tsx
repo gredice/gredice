@@ -9,7 +9,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function VerifyEmail() {
     const router = useRouter();
@@ -17,37 +17,38 @@ export function VerifyEmail() {
     const token = searchParams.get('token');
     const [error, setError] = useState<string>();
     const queryClient = useQueryClient();
+    const submitted = useRef<string | null>(null);
 
     useEffect(() => {
-        (async () => {
-            if (!token) {
-                setError('Nedostaje token za potvrdu email adrese.');
-                return;
+        if (!token) {
+            setError('Nedostaje poveznica za potvrdu email adrese.');
+            return;
+        }
+        // Strict Mode can run the effect twice while the first request is pending.
+        if (submitted.current === token) return;
+        submitted.current = token;
+        setError(undefined);
+        async function verify(value: string) {
+            try {
+                const response = await clientPublic().api.auth[
+                    'verify-email'
+                ].$post({
+                    json: { token: value },
+                });
+                if (submitted.current !== value) return;
+                if (response.status === 200) {
+                    await queryClient.invalidateQueries();
+                    router.replace('/');
+                    return;
+                }
+            } catch {
+                // Let the user reopen the email if verification was interrupted.
             }
-
-            const response = await clientPublic().api.auth[
-                'verify-email'
-            ].$post({
-                json: {
-                    token,
-                },
-            });
-
-            // Handle successful verification by storing the token and redirecting
-            // to the home page (user is logged in)
-            if (response.status === 200) {
-                await response.json();
-                await queryClient.invalidateQueries();
-                router.push('/');
-                return;
+            if (submitted.current === value) {
+                setError('Neuspješna potvrda email adrese. Pokušaj ponovno.');
             }
-
-            console.error(
-                'Failed to verify email with status',
-                response.status,
-            );
-            setError('Neuspješna potvrda email adrese. Pokušaj ponovno.');
-        })();
+        }
+        void verify(token);
     }, [router, token, queryClient]);
 
     if (error) {
@@ -59,9 +60,7 @@ export function VerifyEmail() {
                     className="text-red-500"
                 >
                     <Warning className="size-6 min-w-6" />
-                    <Typography>
-                        Neuspješna potvrda email adrese. Pokušaj ponovno.
-                    </Typography>
+                    <Typography>{error}</Typography>
                 </Row>
                 <Button href="/" fullWidth variant="soft">
                     Povratak

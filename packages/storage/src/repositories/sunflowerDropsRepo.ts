@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { events } from '../schema';
 import { storage } from '../storage';
+import { withAccountDeletionFenceTransaction } from './accountDeletionFenceRepo';
 import {
     createEvent,
     getAllEvents,
@@ -115,10 +116,18 @@ function getSunflowerDropRewardDate(date: Date) {
     }).format(date);
 }
 
-async function lockSunflowerDrops(accountId: string, db: DatabaseClient) {
-    await db.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`sunflower-drop:${accountId}`}));`,
-    );
+function withSunflowerDropTransaction<T>(
+    accountId: string,
+    run: (transaction: TransactionClient) => Promise<T>,
+) {
+    return storage().transaction(async (tx) => {
+        // Keep the drop lock before the account row lock. Both remain held
+        // through the event write so deletion cannot leave a late reward.
+        await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtext(${`sunflower-drop:${accountId}`}));`,
+        );
+        return withAccountDeletionFenceTransaction(accountId, run, tx);
+    });
 }
 
 async function getSunflowerDropEvents(accountId: string, db: DatabaseClient) {
@@ -201,9 +210,7 @@ export async function getOrCreateSunflowerDropSpawn({
     now?: Date;
     sourceBlockId: string;
 }): Promise<SunflowerDropSpawnResult> {
-    return storage().transaction(async (tx) => {
-        await lockSunflowerDrops(accountId, tx);
-
+    return withSunflowerDropTransaction(accountId, async (tx) => {
         const rewardDate = getSunflowerDropRewardDate(now);
         const summary = summarizeSunflowerDropEvents({
             events: await getSunflowerDropEvents(accountId, tx),
@@ -272,9 +279,7 @@ export async function claimSunflowerDrop({
     now?: Date;
     spawnId: string;
 }): Promise<SunflowerDropClaimResult> {
-    return storage().transaction(async (tx) => {
-        await lockSunflowerDrops(accountId, tx);
-
+    return withSunflowerDropTransaction(accountId, async (tx) => {
         const rewardDate = getSunflowerDropRewardDate(now);
         const sunflowerEvents = await getSunflowerDropEvents(accountId, tx);
         const summary = summarizeSunflowerDropEvents({

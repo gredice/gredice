@@ -95,20 +95,11 @@ export async function fetchUserInfo(
 
     const data = await response.json();
 
-    // Normalize user data across providers
-    if (provider === 'google') {
-        return {
-            id: data.id,
-            name: data.name,
-            email: data.email,
-        };
-    } else if (provider === 'facebook') {
-        return {
-            id: data.id,
-            name: data.name,
-            email: data.email,
-        };
-    }
-
-    return data;
+    return {
+        id: data.id,
+        name: data.name,
+        email: data.email,
+        // The Facebook profile response has no email verification claim.
+        emailVerified: provider === 'google' && data.verified_email === true,
+    };
 }

@@ -262,6 +262,7 @@ export async function sendBirthdayGreeting(
 }
 
 export async function sendAccountInvitation(
+    accountId: string,
     to: string,
     config: AccountInvitationEmailTemplateProps,
 ) {
@@ -271,6 +272,7 @@ export async function sendAccountInvitation(
         subject: 'Gredice - pozivnica za pridruživanje',
         template: AccountInvitationEmailTemplate(config),
         templateName: 'account-invitation',
+        metadata: { accountId },
         messageType: 'account',
     });
 }

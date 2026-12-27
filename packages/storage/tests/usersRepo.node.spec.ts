@@ -36,6 +36,7 @@ import {
     upsertEntityType,
     userLogins,
     users,
+    verifyPasswordLoginOnce,
 } from '@gredice/storage';
 import { eq, inArray } from 'drizzle-orm';
 import type { OAuthUserData } from '../src/repositories/usersRepo';
@@ -565,6 +566,37 @@ test('attachTemporaryAccountsToUser moves accounts, favorites, and deletes tempo
         where: eq(events.aggregateId, temporary.userId),
     });
     assert.equal(leftoverUserEvent, undefined);
+});
+
+test('concurrent email verification has one winner and preserves the login', async () => {
+    createTestDb();
+    await ensureFarmId();
+    const email = `verify-${randomUUID()}@example.test`;
+    const userId = await createUserWithPassword(email, 'initial-password');
+    const login = await storage().query.userLogins.findFirst({
+        where: eq(userLogins.userId, userId),
+    });
+    assert.ok(login);
+    assert.equal(
+        await verifyPasswordLoginOnce(login.id, 'another@example.test'),
+        'missing',
+    );
+    const outcomes = await Promise.all([
+        verifyPasswordLoginOnce(login.id, email),
+        verifyPasswordLoginOnce(login.id, email),
+    ]);
+    assert.deepEqual(outcomes.sort(), ['first', 'verified']);
+    const after = await storage().query.userLogins.findFirst({
+        where: eq(userLogins.id, login.id),
+    });
+    assert.ok(after);
+    const original = JSON.parse(login.loginData);
+    const verified = JSON.parse(after.loginData);
+    assert.equal(verified.isVerified, true);
+    assert.ok(
+        verified.password === original.password &&
+            verified.salt === original.salt,
+    );
 });
 
 test('createOrUpdateUserPasswordLogin preserves verified login state', async () => {

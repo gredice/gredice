@@ -74,6 +74,21 @@ async function expectMinimumHeight(locator: Locator, minimum: number) {
 }
 
 test.describe('Garden account recovery', () => {
+    test('opens a verification link once and handles an interrupted response', async ({
+        page,
+    }) => {
+        const requests = await mockRecoveryApi(page, {
+            abort: true,
+            endpoint: '/api/auth/verify-email',
+            status: 0,
+        });
+        await page.goto('/prijava/potvrda-emaila?token=test-verification');
+        await expect(
+            page.getByText('Neuspješna potvrda email adrese. Pokušaj ponovno.'),
+        ).toBeVisible();
+        expect(requests).toEqual([{ token: 'test-verification' }]);
+    });
+
     test.beforeEach(async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
     });
