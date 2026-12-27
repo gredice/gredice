@@ -1,0 +1,33 @@
+{
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "739ce65fc19df1f03031c30a6b3cfc64899b3403",
+    "processing": "Each PNG converted with cwebp -q 87 -resize 960 0",
+    "illustrations": [
+        {
+            "file": "WinterGarden.webp",
+            "references": [
+                "apps/garden/public/assets/arrangements/winter/lake.webp",
+                "apps/garden/public/assets/arrangements/winter/woodland.webp",
+                "apps/news/assets/NewsMailbox.webp"
+            ],
+            "prompt": "A single wide 16:9 horizontal edge-to-edge editorial illustration for the Gredice garden news archive. Adapt the supplied game environment reference into a beautiful close-up, richly modeled tactile 3D toy diorama. Use the same warm highlights, matte rounded soft shapes and illustrated light as the last reference image (the mailbox is only a rendering style reference, do not depict the mailbox). This is a seasonal garden landscape, the world goes all the way to all four edges. Clear close-up composition readable at small card size. Camera at a low three-quarter angle. Keep the hero subjects in the middle two thirds, leave room for a 16:9 centre crop. No humans, no superimposed UI, no logo, text, letters or border. No floating platform, no transparent margins. Snowy blue winter afternoon at the frozen lake from the first reference. Main subject, a cute red fox with white cheeks and tail tip in the snow at left foreground watching a tiny penguin in a red scarf sliding on his belly across the glistening ice at centre right. At the back of the pond on the right, the cozy wooden market stall with warm lights and red-and-white striped roof. Rounded piles of snow, a little snow-dusted fir forest, a few falling snowflakes, luminous blue winter light, gentle shallow depth of field, lavender shadows. Use amber and orange to contrast the rich wintry blue palette."
+        },
+        {
+            "file": "AutumnGarden.webp",
+            "references": [
+                "apps/www/public/assets/blocks/ChestnutRoastingCart.webp",
+                "apps/garden/public/assets/arrangements/harvest-corner.png",
+                "apps/news/assets/NewsMailbox.webp"
+            ],
+            "prompt": "A single wide 16:9 horizontal edge-to-edge editorial illustration for the Gredice garden news archive. Adapt the supplied game environment reference into a beautiful close-up, richly modeled tactile 3D toy diorama. Use the same warm highlights, matte rounded soft shapes and illustrated light as the last reference image (the mailbox is only a rendering style reference, do not depict the mailbox). This is a seasonal garden landscape, the world goes all the way to all four edges. Clear close-up composition readable at small card size. Camera at a low three-quarter angle. Keep the hero subjects in the middle two thirds, leave room for a 16:9 centre crop. No humans, no superimposed UI, no logo, text, letters or border. No floating platform, no transparent margins. Sunny autumn afternoon at the harvest fair. The chestnut roasting cart from the first reference with wooden board sides, blue wheels, a round pan full of freshly roasted glossy chestnuts and a pair of white paper cones on the counter, hanging triangular orange and red bunting on its two short posts, omit the sign. A small curl of steam is rising. In front to the right a single cheeky red squirrel with a big curly fluffy tail holding a chestnut. Nestle two bright plump pumpkins, golden fallen maple leaves in grass by the cart. A low wooden fence and yellow and orange round deciduous trees behind, rich harvest colours, warm golden backlight, gentle shallow depth of field."
+        },
+        {
+            "file": "DeliveryGarden.webp",
+            "references": [
+                "apps/www/assets/DeliveryTruck.webp",
+                "apps/news/assets/NewsMailbox.webp"
+            ],
+            "prompt": "Create a single wide, 16:9 horizontal edge-to-edge editorial illustration for the Gredice garden news archive. Use the exact same cheerful toy-like green, ivory and honey wooden small vegetable truck with dark tires and orange wheels, leaf ornament on front, lettuce, carrots and tomatoes in the back as in reference 1. Retain the rounded soft shapes and matte 3D surfaces of both references. The mailbox in image 2 is a style reference only. Depict a summer morning delivery scene. The truck takes up the central 55 percent of the frame driving left along a gently winding pale lane through the green hills, in three-quarter front view. A white wooden fence, clusters of golden sunflowers with lush green leaves in the foreground, apple trees, three small colorful red-roofed town houses in the soft focus background, distant green hills and a clear turquoise blue sky with puffy clouds. Warm sunny summer highlights and soft dimensional shadows. Polished, simple and playful garden illustration, soft depth of field, strong readable silhouette at small size. No human figures, no lettering or writing, no logos, no text, no numbers, no border, no UI. The scene fills the whole image. Leave room for a centre crop to 16:9."
+        }
+    ]
+}

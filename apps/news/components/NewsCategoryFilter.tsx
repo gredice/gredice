@@ -33,8 +33,9 @@ export function NewsCategoryFilter({
                                 className={`flex min-h-11 items-center gap-2 rounded-full border py-2 pl-4 pr-2 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                                     isActive
                                         ? 'border-brand bg-brand text-brand-foreground'
-                                        : 'border-brand/20 bg-brand/5 text-foreground hover:border-brand/40 hover:bg-brand/10'
+                                        : 'border-tertiary bg-card text-foreground hover:border-brand/40 hover:bg-brand/10'
                                 }`}
+                                prefetch={false}
                                 href={{
                                     pathname: '/',
                                     query: { category: category.name },

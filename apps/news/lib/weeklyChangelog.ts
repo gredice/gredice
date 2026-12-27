@@ -150,7 +150,7 @@ function uniqueTags(entries: ChangelogWeekEntry[]) {
     return Array.from(tags.values());
 }
 
-function changeCountLabel(count: number) {
+export function changeCountLabel(count: number) {
     return count === 1
         ? '1 promjena'
         : count >= 2 && count <= 4
