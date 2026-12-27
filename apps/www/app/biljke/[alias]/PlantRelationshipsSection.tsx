@@ -147,7 +147,7 @@ export function PlantRelationshipsSection({
     relationships: PlantRelationships | null | undefined;
 }) {
     return (
-        <Stack spacing={4} id={slug('Biljni susjedi')}>
+        <Stack spacing={4} id={slug('Biljni susjedi')} className="scroll-mt-24">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <PlantRelationshipGroup
                     title="Dobri susjedi"
