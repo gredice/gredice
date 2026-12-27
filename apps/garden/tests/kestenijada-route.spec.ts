@@ -87,7 +87,7 @@ for (const signedIn of [false, true]) {
                 return route.fulfill({
                     json: { items: [garden], nextCursor: null },
                 });
-            if (path.endsWith('/api/gardens/1'))
+            if (path.endsWith('/api/gardens/selected'))
                 return route.fulfill({ json: garden });
             if (path.endsWith('/accounts/gardens'))
                 return route.fulfill({ json: { items: [], nextCursor: null } });
@@ -263,7 +263,7 @@ test('direct public route and real Link transition fence private reads while pre
                         },
                     },
                 });
-            if (/\/api\/gardens\/\d+\/operations$/u.test(pathname))
+            if (/\/api\/gardens\/selected\/operations$/u.test(pathname))
                 return route.fulfill({
                     json: { items: [], nextCursor: null, total: 0 },
                 });

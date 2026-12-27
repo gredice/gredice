@@ -31,13 +31,14 @@ function fulfillJson(route: Route, body: unknown, status = 200) {
 
 /** Answers the reads that follow a save with the seeded user. */
 async function mockUserReads(page: Page, displayName: () => string) {
-    await page.route('**/api/gredice/api/users/current', (route) =>
-        fulfillJson(route, {
+    await page.route('**/api/gredice/api/users/current', (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        return fulfillJson(route, {
             ...settingsSaveNoticeUser,
             createdAt: settingsSaveNoticeUser.createdAt.toISOString(),
             displayName: displayName(),
-        }),
-    );
+        });
+    });
 }
 
 test('a rejected rename shows no success, a retry that succeeds does', async ({
@@ -82,7 +83,10 @@ test('profile success never speaks for a name typed while saving', async ({
     let persistedName = settingsSaveNoticeUser.displayName;
     const release = Promise.withResolvers<void>();
     let saves = 0;
-    await page.route('**/api/gredice/api/users/test-user', async (route) => {
+    await page.route('**/api/gredice/api/users/current', async (route) => {
+        expect(route.request().headers()['x-gredice-expected-user-id']).toBe(
+            settingsSaveNoticeUser.id,
+        );
         const sent = route.request().postDataJSON();
         saves++;
         if (saves === 1) await release.promise;
@@ -124,7 +128,7 @@ test('an avatar save never confirms a name the profile read has not caught up wi
 }) => {
     let persistedName = settingsSaveNoticeUser.displayName;
     const patches: unknown[] = [];
-    await page.route('**/api/gredice/api/users/test-user', async (route) => {
+    await page.route('**/api/gredice/api/users/current', async (route) => {
         const sent = route.request().postDataJSON();
         patches.push(sent);
         if (sent && typeof sent.displayName === 'string') {
@@ -136,6 +140,7 @@ test('an avatar save never confirms a name the profile read has not caught up wi
     // name cached while the avatar changes.
     const refreshed = Promise.withResolvers<void>();
     await page.route('**/api/gredice/api/users/current', async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
         await refreshed.promise;
         await fulfillJson(route, {
             ...settingsSaveNoticeUser,

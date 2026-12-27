@@ -299,10 +299,6 @@ export async function removeGardenPreviewAndQueueBlobDeletionUsing(
         .where(eq(gardenPreviews.gardenId, gardenId))
         .returning();
 
-    if (previews.length === 0) {
-        return null;
-    }
-
     for (const preview of previews) {
         await queueGardenPreviewBlobDeletionUsing(db, {
             imageUrl: preview.imageUrl,
@@ -311,6 +307,16 @@ export async function removeGardenPreviewAndQueueBlobDeletionUsing(
         });
     }
 
+    return previews;
+}
+
+export async function removeGardenPreviewAndQueueBlobDeletion(
+    gardenId: number,
+    reason: GardenPreviewBlobDeletionReason = 'preview_removed',
+) {
+    const previews = await previewTransaction(storage(), (tx) =>
+        removeGardenPreviewAndQueueBlobDeletionUsing(tx, gardenId, reason),
+    );
     return (
         previews.find(
             (preview) => preview.phase === gardenPreviewDefaultPhase,
@@ -320,16 +326,9 @@ export async function removeGardenPreviewAndQueueBlobDeletionUsing(
     );
 }
 
-export async function removeGardenPreviewAndQueueBlobDeletion(
-    gardenId: number,
-    reason: GardenPreviewBlobDeletionReason = 'preview_removed',
-) {
-    return previewTransaction(storage(), (tx) =>
-        removeGardenPreviewAndQueueBlobDeletionUsing(tx, gardenId, reason),
-    );
-}
-
 export type ClaimGardenPreviewBlobDeletionsInput = {
+    /** Restrict post-commit attempts to the files just queued by the caller. */
+    pathnames?: string[];
     claimId: string;
     expiresAt: Date;
     limit?: number;
@@ -413,6 +412,7 @@ export function listGardenPreviewBlobDeletions({
 }
 
 export async function claimGardenPreviewBlobDeletions({
+    pathnames,
     claimId,
     expiresAt,
     limit,
@@ -424,11 +424,25 @@ export async function claimGardenPreviewBlobDeletions({
         );
     }
 
+    if (pathnames?.length === 0) {
+        return [];
+    }
+
     return storage().transaction(async (tx) => {
         const rows = await tx
             .select({ id: gardenPreviewBlobDeletions.id })
             .from(gardenPreviewBlobDeletions)
-            .where(dueGardenPreviewBlobDeletionWhere(now))
+            .where(
+                and(
+                    dueGardenPreviewBlobDeletionWhere(now),
+                    pathnames
+                        ? inArray(
+                              gardenPreviewBlobDeletions.pathname,
+                              pathnames,
+                          )
+                        : undefined,
+                ),
+            )
             .orderBy(
                 asc(gardenPreviewBlobDeletions.nextAttemptAt),
                 asc(gardenPreviewBlobDeletions.id),

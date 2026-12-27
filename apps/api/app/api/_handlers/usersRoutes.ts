@@ -1,3 +1,4 @@
+import { expectedUserIdHeader } from '@gredice/js/currentUser';
 import { publicIdToUserId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
@@ -17,6 +18,10 @@ import {
     updateUser,
 } from '@gredice/storage';
 import { z } from 'zod';
+import {
+    type ProfileField,
+    trackAuthEvent,
+} from '../../../lib/auth/authAnalytics';
 import { presentCommunityContributionPage } from '../../../lib/communityEdits/communityEditPresentation';
 import { authSecurity, publicSecurity } from '../../../lib/docs/security';
 import {
@@ -34,7 +39,6 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
-import { getPostHogClient } from '../../../lib/posthog-server';
 import {
     type BirthdayRewardUser,
     grantBirthdayReward,
@@ -49,7 +53,10 @@ import {
 import { readProfileProjection } from '../../../lib/users/publicProfileCache';
 import { publicProfileUser } from '../../../lib/users/publicProfileUser';
 
-const route = defineApiRoute<{ Variables: AuthVariables }>();
+const route = defineApiRoute<{ Variables: AuthVariables }>({
+    // Driver errors can include the bound profile or garden data.
+    onError: (_error, path) => console.error('Users route failed', { path }),
+});
 
 const currentYear = new Date().getUTCFullYear();
 const birthdaySchema = z
@@ -80,7 +87,7 @@ function getUpdatedProfileFields(input: {
         whatsNewPopupDisabled?: boolean;
     };
 }) {
-    const updatedFields: string[] = [];
+    const updatedFields: ProfileField[] = [];
 
     if (
         input.userInfo.displayName !== undefined &&
@@ -229,6 +236,7 @@ const app = {
         }),
         authValidator(['user', 'admin']),
         async (context) => {
+            context.header('Cache-Control', 'private, no-store');
             const { userId } = context.get('authContext');
             const dbUser = await getUser(userId);
             if (!dbUser) {
@@ -272,7 +280,7 @@ const app = {
         '/:userId/logins',
         describeRoute({
             description:
-                'List login methods by ID. Only the current user can view their own login methods.',
+                'List your own login methods. Use "current" as userId with the X-Gredice-Expected-User-Id header to bind the request to your session without putting your ID in the URL.',
             security: authSecurity,
             responses: paginationResponse({
                 type: 'object',
@@ -297,12 +305,15 @@ const app = {
         ),
         authValidator(['user', 'admin']),
         async (context) => {
-            const { userId } = context.req.valid('param');
-            const { userId: authUserId } = context.get('authContext');
-            if (userId !== authUserId) {
-                console.warn(
-                    `User ${authUserId} tried to access login methods of user ${userId} without permission`,
-                );
+            context.header('Cache-Control', 'private, no-store');
+            const { userId: requestedId } = context.req.valid('param');
+            const { userId } = context.get('authContext');
+            const expectedId =
+                requestedId === 'current'
+                    ? context.req.header(expectedUserIdHeader)
+                    : requestedId;
+            if (expectedId !== userId) {
+                console.warn('Denied cross-user login methods request');
                 return context.json(
                     { error: 'User not found' },
                     { status: 404 },
@@ -343,7 +354,7 @@ const app = {
         '/:userId',
         describeRoute({
             description:
-                'Update your own profile. The sign-in email (userName) cannot be changed here.',
+                'Update your own profile. Use "current" as userId with the X-Gredice-Expected-User-Id header to bind the request to your session without putting your ID in the URL. The sign-in email (userName) cannot be changed here.',
         }),
         zValidator(
             'param',
@@ -370,13 +381,16 @@ const app = {
         ),
         authValidator(['user', 'admin']),
         async (context) => {
-            const { userId } = context.req.valid('param');
+            context.header('Cache-Control', 'private, no-store');
+            const { userId: requestedId } = context.req.valid('param');
             const userInfo = context.req.valid('json');
-            const { userId: authUserId } = context.get('authContext');
-            if (userId !== authUserId) {
-                console.warn(
-                    `User ${authUserId} tried to update user ${userId} without permission`,
-                );
+            const { userId } = context.get('authContext');
+            const expectedId =
+                requestedId === 'current'
+                    ? context.req.header(expectedUserIdHeader)
+                    : requestedId;
+            if (expectedId !== userId) {
+                console.warn('Denied cross-user profile update request');
                 return context.json(
                     { error: 'User not found' },
                     { status: 404 },
@@ -530,8 +544,7 @@ const app = {
             });
 
             if (updatedFields.length > 0) {
-                await (await getPostHogClient()).capture({
-                    distinctId: userId,
+                await trackAuthEvent({
                     event: 'user_profile_updated',
                     properties: {
                         updated_fields: updatedFields,

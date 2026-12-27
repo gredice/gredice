@@ -62,6 +62,8 @@
                 "POSTGRES_URL_NON_POOLING",
                 "POSTGRES_URL_NO_SSL",
                 "POSTGRES_USER",
+                "POSTHOG_DELETION_KEY",
+                "POSTHOG_DELETION_PROJECT_ID",
                 "POSTHOG_SERVER_HOST",
                 "RESEND_API_KEY",
                 "SIGNALCO_API_KEY",

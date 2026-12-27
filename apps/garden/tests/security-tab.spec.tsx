@@ -39,7 +39,12 @@ for (const mobile of [false, true]) {
         await page.route(path, async (route) => {
             const req = route.request();
             if (req.method() === 'GET') {
-                checks.push(new URL(req.url()).searchParams.get('accountId'));
+                expect(new URL(req.url()).searchParams.has('accountId')).toBe(
+                    false,
+                );
+                checks.push(
+                    await req.headerValue('x-gredice-expected-account-id'),
+                );
                 return route.fulfill({ json: account });
             }
             posts.push(req.postDataJSON());
@@ -78,6 +83,33 @@ for (const mobile of [false, true]) {
         expect(posts).toEqual([{ accountId: 'account-a' }]);
     });
 }
+
+test('requests login methods without putting the user ID in the URL', async ({
+    mount,
+    page,
+}) => {
+    const paths: string[] = [];
+    await page.route('**/api/users/*/logins*', (route) => {
+        expect(route.request().headers()['x-gredice-expected-user-id']).toBe(
+            'user-id',
+        );
+        const url = new URL(route.request().url());
+        paths.push(url.pathname + url.search);
+        return route.fulfill({
+            json: url.searchParams.has('cursor')
+                ? { items: [{ provider: 'password' }], nextCursor: null }
+                : { items: [{ provider: 'google' }], nextCursor: 'next' },
+        });
+    });
+    await mount(<SecurityTabStory fetchLogins />);
+    await expect(
+        page.getByRole('button', { name: 'Promijeni zaporku' }),
+    ).toBeVisible();
+    expect(paths).toEqual([
+        '/api/gredice/api/users/current/logins',
+        '/api/gredice/api/users/current/logins?cursor=next',
+    ]);
+});
 
 test('hides deletion for a temporary user', async ({ mount, page }) => {
     await mount(<SecurityTabStory guest />);
@@ -176,7 +208,7 @@ test('switching garden accounts closes an open preview and requires a fresh chec
     const checks: (string | null)[] = [];
     await page.route(path, async (route) => {
         checks.push(
-            new URL(route.request().url()).searchParams.get('accountId'),
+            await route.request().headerValue('x-gredice-expected-account-id'),
         );
         return route.fulfill({ json: account });
     });

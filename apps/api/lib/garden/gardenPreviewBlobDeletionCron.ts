@@ -1,42 +1,17 @@
 import {
-    claimGardenPreviewBlobDeletions,
-    completeGardenPreviewBlobDeletions,
-    recordGardenPreviewBlobDeletionFailures,
-} from '@gredice/storage';
-import { del } from '@vercel/blob';
-import {
-    getGardenPreviewBlobDeletionRetryAt,
-    processGardenPreviewBlobDeletions,
-    redactGardenPreviewBlobDeletionError,
-} from './gardenPreviewBlobDeletion';
+    deletePreviewBlobBatch,
+    type PreviewDeletionDependencies,
+    previewDeletionDependencies,
+} from './deleteAccountPreviews';
 
-const CLAIM_DURATION_MS = 60_000;
 const DELETE_BATCH_SIZE = 100;
-const DELETE_CONCURRENCY = 8;
 const MAXIMUM_BATCHES = 10;
 const WORK_WINDOW_MS = 45_000;
 const noStoreHeaders = { 'Cache-Control': 'private, no-store' };
 
-type Dependencies = {
-    claim: typeof claimGardenPreviewBlobDeletions;
-    complete: typeof completeGardenPreviewBlobDeletions;
-    fail: typeof recordGardenPreviewBlobDeletionFailures;
-    deleteBlob: (pathname: string, abortSignal: AbortSignal) => Promise<void>;
-    batchSignal: () => AbortSignal;
-    now: () => Date;
-};
-const defaultDependencies: Dependencies = {
-    claim: claimGardenPreviewBlobDeletions,
-    complete: completeGardenPreviewBlobDeletions,
-    fail: recordGardenPreviewBlobDeletionFailures,
-    deleteBlob: async (pathname, abortSignal) => del(pathname, { abortSignal }),
-    batchSignal: () => AbortSignal.timeout(10_000),
-    now: () => new Date(),
-};
-
 export async function handleGardenPreviewBlobDeletionCron(
     request: Request,
-    overrides: Partial<Dependencies> = {},
+    overrides: Partial<PreviewDeletionDependencies> = {},
 ) {
     const cronSecret = process.env.CRON_SECRET?.trim();
     if (
@@ -49,7 +24,7 @@ export async function handleGardenPreviewBlobDeletionCron(
         });
     }
 
-    const dependencies = { ...defaultDependencies, ...overrides };
+    const dependencies = { ...previewDeletionDependencies, ...overrides };
     const startedAt = dependencies.now();
     const claimId = globalThis.crypto.randomUUID();
 
@@ -68,72 +43,17 @@ export async function handleGardenPreviewBlobDeletionCron(
                 capacityReached = true;
                 break;
             }
-            const deletions = await dependencies.claim({
-                claimId,
-                expiresAt: new Date(
-                    batchStartedAt.getTime() + CLAIM_DURATION_MS,
-                ),
-                limit: DELETE_BATCH_SIZE,
-                now: batchStartedAt,
-            });
-            if (deletions.length === 0) break;
-            batches += 1;
-            claimed += deletions.length;
-            const abortSignal = dependencies.batchSignal();
-            const result = await processGardenPreviewBlobDeletions({
-                concurrency: DELETE_CONCURRENCY,
-                deleteBlob: (pathname) =>
-                    dependencies.deleteBlob(pathname, abortSignal),
-                deletions,
-            });
-
-            const completed = await dependencies.complete({
-                claimId,
-                ids: result.completedIds,
-            });
-            const deletionById = new Map(
-                deletions.map((deletion) => [deletion.id, deletion]),
+            const batch = await deletePreviewBlobBatch(
+                { claimId, now: batchStartedAt, limit: DELETE_BATCH_SIZE },
+                dependencies,
             );
-            const failures = result.failures.map((failure) => ({
-                ...failure,
-                retryAt: getGardenPreviewBlobDeletionRetryAt({
-                    attempts: deletionById.get(failure.id)?.attempts ?? 0,
-                    now: batchStartedAt,
-                }),
-            }));
-            const failed = await dependencies.fail({
-                attemptedAt: batchStartedAt,
-                claimId,
-                failures,
-            });
-
-            if (failures.length > 0) {
-                console.warn('Garden preview Blob deletions will be retried', {
-                    claimId,
-                    failures: failures.map((failure) => ({
-                        attempts:
-                            (deletionById.get(failure.id)?.attempts ?? 0) + 1,
-                        error: redactGardenPreviewBlobDeletionError(
-                            failure.error,
-                        ),
-                        id: failure.id,
-                    })),
-                });
-            }
-
-            if (
-                completed !== result.completedIds.length ||
-                failed !== failures.length
-            ) {
-                throw new Error(
-                    'Garden preview Blob deletion outbox state changed while processing',
-                );
-            }
-
-            deleted += completed;
-            failureCount += failed;
+            if (!batch.claimed) break;
+            batches += 1;
+            claimed += batch.claimed;
+            deleted += batch.deleted;
+            failureCount += batch.failed;
             // Failed rows now have a future retry time and cannot be reclaimed here.
-            if (deletions.length < DELETE_BATCH_SIZE) break;
+            if (batch.claimed < DELETE_BATCH_SIZE) break;
             capacityReached = batches === MAXIMUM_BATCHES;
         }
         if (capacityReached) {
@@ -163,10 +83,9 @@ export async function handleGardenPreviewBlobDeletionCron(
                 status: failureCount === 0 && !capacityReached ? 200 : 503,
             },
         );
-    } catch (error) {
+    } catch {
         console.error('Failed to process garden preview Blob deletions', {
             claimId,
-            error,
         });
         return Response.json(
             {

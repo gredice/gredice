@@ -43,6 +43,7 @@ import EmailNotificationsBulkTemplate, {
 export async function sendEmailVerify(
     to: string,
     config: EmailVerifyEmailTemplateProps,
+    userId: string,
 ) {
     return await sendEmail({
         from: 'suncokret@obavijesti.gredice.com',
@@ -51,12 +52,14 @@ export async function sendEmailVerify(
         template: EmailVerifyEmailTemplate(config),
         templateName: 'account-email-verify',
         messageType: 'account',
+        metadata: { userId },
     });
 }
 
 export async function sendResetPassword(
     to: string,
     config: ResetPasswordEmailTemplateProps,
+    userId: string,
 ) {
     return await sendEmail({
         from: 'suncokret@obavijesti.gredice.com',
@@ -65,12 +68,14 @@ export async function sendResetPassword(
         template: ResetPasswordEmailTemplate(config),
         templateName: 'account-reset-password',
         messageType: 'account',
+        metadata: { userId },
     });
 }
 
 export async function sendWelcome(
     to: string,
     config: WelcomeEmailTemplateProps,
+    userId: string,
 ) {
     return await sendEmail({
         from: 'suncokret@obavijesti.gredice.com',
@@ -79,6 +84,7 @@ export async function sendWelcome(
         template: WelcomeEmailTemplate(config),
         templateName: 'account-welcome',
         messageType: 'account',
+        metadata: { userId },
     });
 }
 

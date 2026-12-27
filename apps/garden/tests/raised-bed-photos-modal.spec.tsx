@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
 import { readColors } from './colorContrast';
 import { RaisedBedPhotosModalStory } from './RaisedBedPhotosModalStory';
+import {
+    TEST_GARDEN_ID,
+    TEST_RAISED_BED_ID,
+} from './raisedBedFieldHudScenarios';
 
 const photoHues = [96, 38, 152, 18, 200, 70, 120, 280, 50];
 
@@ -317,7 +321,17 @@ test.describe('raised bed photos modal', () => {
 
     test('a failed load offers a retry', async ({ mount, page }) => {
         let fail = true;
-        await page.route(/\/gardens\/\d+\/operations/u, async (route) => {
+        await page.route(/\/gardens\/selected\/operations/u, async (route) => {
+            const request = route.request();
+            expect(new URL(request.url()).searchParams.get('raisedBedId')).toBe(
+                'selected',
+            );
+            expect(request.headers()['x-gredice-garden-id']).toBe(
+                String(TEST_GARDEN_ID),
+            );
+            expect(request.headers()['x-gredice-raised-bed-id']).toBe(
+                String(TEST_RAISED_BED_ID),
+            );
             if (fail) {
                 await route.fulfill({ body: '{}', status: 500 });
                 return;

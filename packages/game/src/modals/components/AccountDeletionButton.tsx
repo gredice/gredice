@@ -32,10 +32,11 @@ export function AccountDeletionButton({
             const response = await clientAuthenticated().api.accounts[
                 'delete-request'
             ].$get(
-                { query: { accountId } },
+                { query: {} },
                 {
                     init: {
                         cache: 'no-store',
+                        headers: { 'x-gredice-expected-account-id': accountId },
                         signal: AbortSignal.any([
                             signal,
                             AbortSignal.timeout(30_000),
@@ -95,7 +96,7 @@ export function AccountDeletionButton({
                 </GameCandyButton>
             }
         >
-            <Stack className="max-md:mt-4" spacing={4}>
+            <Stack className="ph-no-capture ph-mask max-md:mt-4" spacing={4}>
                 {sent && account ? (
                     <GameNotice role="status" tone="grass">
                         <strong>Provjeri email.</strong> Na adresu{' '}

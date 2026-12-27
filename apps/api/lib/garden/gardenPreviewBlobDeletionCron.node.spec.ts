@@ -169,7 +169,7 @@ test('a slow provider aborts the whole batch and persists every remaining retry'
     const response = await handleGardenPreviewBlobDeletionCron(request(), {
         ...dependencies(),
         claim: async () => [row(1), row(2)],
-        batchSignal: () => AbortSignal.timeout(5),
+        batchTimeoutMs: 5,
         deleteBlob: async (_pathname, signal) => {
             await new Promise<void>((_resolve, reject) => {
                 const timer = setTimeout(

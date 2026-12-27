@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { expectedUserIdHeader } from '@gredice/js/currentUser';
 import {
     accounts,
     accountUsers,
     closeStorage,
     getUser,
     storage,
+    userLogins,
     users,
 } from '@gredice/storage';
 import { assertDisposableStorageTestDatabase } from '../../../../packages/storage/tests/testDatabaseGuard';
 import routes from '../../app/api/_handlers/usersRoutes';
+import { PATCH as patchCurrent } from '../../app/api/users/current/route';
 import { createJwt } from '../auth/auth';
 
-test('profile updates cannot redirect sign-in or deletion email', {
+test('current and legacy routes only access the signed-in user and cannot redirect sign-in or deletion email', {
     skip: process.env.TEST_ENV !== '1' || !process.env.POSTGRES_URL,
 }, async (t) => {
     if (
@@ -42,17 +45,82 @@ test('profile updates cannot redirect sign-in or deletion email', {
         .insert(users)
         .values({ id, userName, displayName: 'Ana', role: 'user' });
     await db.insert(accountUsers).values({ accountId, userId: id });
+    await db.insert(userLogins).values({
+        userId: id,
+        loginType: 'password',
+        loginId: userName,
+        loginData: 'test',
+    });
     const token = await createJwt(id, '1h');
-    function patch(body: object) {
-        return routes.patchByUserId.request(`/${id}`, {
+    const headers = {
+        Authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+    };
+    const currentHeaders = { ...headers, [expectedUserIdHeader]: id };
+    function patch(
+        body: object,
+        target = 'current',
+        requestHeaders = target === 'current' ? currentHeaders : headers,
+    ) {
+        const init = {
             method: 'PATCH',
-            headers: {
-                Authorization: `Bearer ${token}`,
-                'content-type': 'application/json',
-            },
+            headers: requestHeaders,
             body: JSON.stringify(body),
-        });
+        };
+        if (target === 'current') {
+            return patchCurrent(
+                new Request('http://localhost/api/users/current', init),
+            );
+        }
+        return routes.patchByUserId.request(`/${target}`, init);
     }
+
+    const otherId = randomUUID();
+    await db.insert(users).values({
+        id: otherId,
+        userName: `${otherId}@example.test`,
+        role: 'user',
+        displayName: 'Una',
+    });
+    const forbidden = await patch({ displayName: 'Invalid' }, otherId);
+    assert.equal(forbidden.status, 404);
+    assert.equal((await getUser(otherId))?.displayName, 'Una');
+
+    for (const staleHeaders of [
+        headers,
+        { ...headers, [expectedUserIdHeader]: otherId },
+    ]) {
+        const denied = await patch(
+            { displayName: 'Stale tab' },
+            'current',
+            staleHeaders,
+        );
+        assert.equal(denied.status, 404);
+        assert.equal((await getUser(id))?.displayName, 'Ana');
+        const logins = await routes.getByUserIdLogins.request(
+            '/current/logins',
+            { headers: staleHeaders },
+        );
+        assert.equal(logins.status, 404);
+        assert.deepEqual(await logins.json(), { error: 'User not found' });
+    }
+
+    for (const target of ['current', id]) {
+        const result = await routes.getByUserIdLogins.request(
+            `/${target}/logins`,
+            { headers: target === 'current' ? currentHeaders : headers },
+        );
+        assert.equal(result.status, 200);
+        assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
+        const { items } = await result.json();
+        assert.equal(items.length, 1);
+        assert.equal(items[0].providerUserId, userName);
+    }
+    const otherLogins = await routes.getByUserIdLogins.request(
+        `/${otherId}/logins`,
+        { headers },
+    );
+    assert.equal(otherLogins.status, 404);
 
     const changed = await patch({
         userName: 'other@example.test',
@@ -60,7 +128,7 @@ test('profile updates cannot redirect sign-in or deletion email', {
     });
     assert.equal(changed.status, 400);
     assert.equal((await getUser(id))?.displayName, 'Ana');
-    const unchanged = await patch({ userName, displayName: 'Mila' });
+    const unchanged = await patch({ userName, displayName: 'Mila' }, id);
     assert.equal(unchanged.status, 200);
     assert.equal((await getUser(id))?.displayName, 'Mila');
     const omitted = await patch({ displayName: 'Marta' });
@@ -68,4 +136,17 @@ test('profile updates cannot redirect sign-in or deletion email', {
     const updated = await getUser(id);
     assert.equal(updated?.displayName, 'Marta');
     assert.equal(updated?.userName, userName);
+});
+
+test('current profile aliases require authentication', async () => {
+    const patch = await patchCurrent(
+        new Request('http://localhost/api/users/current', {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ displayName: 'Mila' }),
+        }),
+    );
+    assert.equal(patch.status, 401);
+    const logins = await routes.getByUserIdLogins.request('/current/logins');
+    assert.equal(logins.status, 401);
 });

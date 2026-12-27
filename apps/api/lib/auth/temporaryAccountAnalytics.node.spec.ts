@@ -57,21 +57,20 @@ test('guest creation and verified promotion use one private analytics identity',
     t.mock.module(new URL('./auth.ts', import.meta.url), {
         exports: {
             ...auth,
-            verifyAccessJwt: async (token: string) =>
-                token === 'verification'
-                    ? { result: { payload: { sub: email } } }
-                    : {
-                          result: {
-                              payload: {
-                                  sub: userId,
-                                  gredice: {
-                                      userName: email,
-                                      role: 'user',
-                                      accountIds: ['garden'],
-                                  },
-                              },
-                          },
-                      },
+            verifyAccountEmailJwt: async (token: string) =>
+                token === 'verification' ? { userId, email } : null,
+            verifyAccessJwt: async () => ({
+                result: {
+                    payload: {
+                        sub: userId,
+                        gredice: {
+                            userName: email,
+                            role: 'user',
+                            accountIds: ['garden'],
+                        },
+                    },
+                },
+            }),
         },
     });
     t.mock.module(new URL('./sessionTokens.ts', import.meta.url), {

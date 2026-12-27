@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { currentUserRequest } from '@gredice/js/currentUser';
 import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useQuery } from '@tanstack/react-query';
 
@@ -13,7 +14,7 @@ export const queryKey = {
 async function getUserLogins(userId: string) {
     const fetchPage = (cursor?: string) =>
         clientAuthenticated().api.users[':userId'].logins.$get({
-            param: { userId },
+            ...currentUserRequest(userId),
             query: { cursor },
         });
     const response = await fetchPage();

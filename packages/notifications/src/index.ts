@@ -457,7 +457,7 @@ export async function deliverDeliveryRequestGroupSlackNotification(
     return await sendSlackMessage(channel, message, deliveryOptions);
 }
 
-export async function notifyNewUserRegistered(userId: string) {
+export async function notifyNewUserRegistered() {
     const channel = await getSlackChannelId(
         NotificationSettingKeys.SlackNewUsersChannel,
     );
@@ -466,25 +466,7 @@ export async function notifyNewUserRegistered(userId: string) {
         return;
     }
 
-    const user = await getUser(userId);
-    if (!user) {
-        console.warn('User not found for Slack new user notification', {
-            userId,
-        });
-        return;
-    }
-
-    const primaryAccountId = user.accounts?.[0]?.accountId;
-
-    const lines: (string | undefined)[] = [
-        ':wave: *Novi korisnik*',
-        user.displayName ? `• Ime: ${user.displayName}` : undefined,
-        user.userName ? `• Email: ${user.userName}` : undefined,
-        primaryAccountId ? `• Račun: ${primaryAccountId}` : undefined,
-        `• ID korisnika: ${user.id}`,
-    ];
-
-    await sendSlackMessage(channel, lines.filter(Boolean).join('\n'));
+    await sendSlackMessage(channel, ':wave: *Novi korisnik*');
 }
 
 export async function notifyOperationAssignedUsers(

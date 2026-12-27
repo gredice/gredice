@@ -12,19 +12,6 @@ export type DeletionState =
       }
     | { step: 'deleted'; deletedUser: boolean };
 
-// A token can come from an older email's query string or a new one's fragment.
-// Keep it out of history and query caches. Never choose between ambiguous links.
-export function consumeDeletionLink() {
-    const url = new URL(window.location.href);
-    const tokens = [
-        ...url.searchParams.getAll('token'),
-        ...new URLSearchParams(url.hash.slice(1)).getAll('token'),
-    ];
-    if (tokens.length === 0) return undefined;
-    window.history.replaceState(null, '', url.pathname);
-    return tokens.length === 1 ? tokens[0].trim() : '';
-}
-
 function blocked({
     code,
     error,

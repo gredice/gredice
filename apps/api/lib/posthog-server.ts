@@ -213,9 +213,26 @@ export async function flushPostHogLogs(): Promise<void> {
     await schedulePostHogLogFlush();
 }
 
-export async function getPostHogClient(): Promise<PostHogCaptureClient> {
+let standaloneClient: PostHogCaptureClient | undefined;
+
+export async function getPostHogClient({
+    includeRequestContext = true,
+}: {
+    includeRequestContext?: boolean;
+} = {}): Promise<PostHogCaptureClient> {
     if (!postHogApiKey) {
         return noopPostHogClient;
+    }
+
+    // The Next.js client adds session, device and window identifiers from
+    // request cookies and tracing headers even with an explicit distinctId.
+    if (!includeRequestContext) {
+        const { PostHog } = await import('posthog-node');
+        standaloneClient ??= new PostHog(postHogApiKey, {
+            host: postHogServerHost,
+            waitUntil,
+        });
+        return standaloneClient;
     }
 
     const { createPostHog } = await import('@posthog/next');

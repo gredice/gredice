@@ -9,9 +9,11 @@ import { GameModal } from '../../../packages/game/src/shared-ui/game-modal';
 export function SecurityTabStory({
     accountId = 'account-a',
     guest = false,
+    fetchLogins = false,
 }: {
     accountId?: string;
     guest?: boolean;
+    fetchLogins?: boolean;
 }) {
     const [client] = useState(() => {
         const cache = new QueryClient();
@@ -20,9 +22,11 @@ export function SecurityTabStory({
             isTemporary: guest,
             userName: 'user@example.com',
         });
-        cache.setQueryData(loginKeys.userLogins('user-id'), {
-            methods: [{ provider: 'password' }],
-        });
+        if (!fetchLogins) {
+            cache.setQueryData(loginKeys.userLogins('user-id'), {
+                methods: [{ provider: 'password' }],
+            });
+        }
         cache.setQueryData(gardenAccountGroupsKeys, [
             { accountId, isCurrent: true },
         ]);

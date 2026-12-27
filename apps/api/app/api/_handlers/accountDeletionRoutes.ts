@@ -9,6 +9,7 @@ import {
 } from '@gredice/storage';
 import { accountDeletionMessage } from '@gredice/transactional/emails/Account/deletionMessage';
 import { z } from 'zod';
+import { processPostHogErasures } from '../../../lib/accounts/postHogErasure';
 import {
     clearCookie,
     createJwt,
@@ -23,6 +24,7 @@ import {
     sessionCookieName,
 } from '../../../lib/auth/sessionConfig';
 import { authSecurity } from '../../../lib/docs/security';
+import { deleteAccountPreviews } from '../../../lib/garden/deleteAccountPreviews';
 import { deleteCookie, getCookie } from '../../../lib/http/apiCookies';
 import { describeRoute, validator } from '../../../lib/http/apiOpenApi';
 import {
@@ -113,12 +115,15 @@ const accountDeletionRoutes = {
         }),
         privateResponse,
         member,
-        validator('query', account),
+        validator('query', account.partial()),
         async (context) => {
-            const details = await currentAccount(
-                context,
-                context.req.valid('query').accountId,
-            );
+            // Older clients supplied the expected account as a query parameter.
+            const legacy = context.req.valid('query').accountId;
+            const expected =
+                context.req.header('x-gredice-expected-account-id') ?? legacy;
+            if (!expected || (legacy && legacy !== expected))
+                return context.json(changed, 409);
+            const details = await currentAccount(context, expected);
             if (!details) return context.json(changed, 409);
             if ('error' in details) return context.json(details, 409);
             const { email, gardenNames, hasOtherAccounts, accountLabel } =
@@ -216,6 +221,16 @@ const accountDeletionRoutes = {
                     gardenVersion,
                 );
                 if (!deletion) return context.json(invalidLink, 400);
+                // Both queues were written in the transaction. External calls
+                // start only after commit and can be retried independently.
+                await Promise.all([
+                    deleteAccountPreviews(deletion.previewPathnames ?? []),
+                    processPostHogErasures(
+                        deletion.deletedUser
+                            ? [accountId, userId]
+                            : [accountId],
+                    ),
+                ]);
                 if (sameUser) {
                     if (deletion.deletedUser) {
                         await clearCookie(context);
