@@ -24,7 +24,7 @@ import {
     type SelectedRaisedBedGardenNotification,
 } from '../raisedBedNotifications';
 import {
-    gameHoverSpinClassName,
+    gameHoverWiggleClassName,
     gameSwapClassName,
 } from '../shared-ui/game-motion';
 import {
@@ -234,7 +234,7 @@ export function RaisedBedNotificationBubbleContent({
                 data-raised-bed-notification-dismiss
                 onClick={() => onDismiss(notification)}
             >
-                <span className={cx('grid', gameHoverSpinClassName)}>
+                <span className={cx('grid', gameHoverWiggleClassName)}>
                     <BlockOptionsMedallion art="cancel" size="sm" />
                 </span>
             </button>
