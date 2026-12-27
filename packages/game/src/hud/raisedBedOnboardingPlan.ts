@@ -1,7 +1,7 @@
 import { dayKeyToUtcDate, timeZoneDayKey } from '@gredice/js/dates';
+import { isDateWithinCalendarRange } from '@gredice/js/plants';
 import { getEffectiveEurPrice } from '../utils/sunflowerPricing';
 import { gardenOperationsTimeZone } from './gardenOperationsDayGrouping';
-import { isDateWithinCalendarRange } from './raisedBed/greenhouseSowingRecommendation';
 import type {
     RaisedBedOnboardingPlanPlacement,
     RaisedBedOnboardingPlantSortCandidate,
