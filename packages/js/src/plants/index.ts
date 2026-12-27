@@ -1,5 +1,6 @@
 export * from './advancedSowing';
 export * from './advancedSowingReadModel';
+export * from './calendarRange';
 export * from './fieldCalculations';
 export * from './harvestDisclaimer';
 export * from './hasConfirmedPlanting';

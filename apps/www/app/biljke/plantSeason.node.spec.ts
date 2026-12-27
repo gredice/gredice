@@ -68,6 +68,43 @@ const kale = plant('Kelj pupčar', {
 });
 const horseradish = plant('Hren', { sowing: [{ start: 10, end: 11 }] }, false);
 
+test('spring filters include partial months and count overlapping activities only once', () => {
+    const spring = [
+        plant('Špinat', {
+            sowing: [
+                { start: 8, end: 10 },
+                { start: 3, end: 4.3 },
+            ],
+            propagating: [{ start: 1.5, end: 3 }],
+        }),
+        plant('Matovilac', {
+            sowing: [
+                { start: 3.5, end: 5 },
+                { start: 8, end: 10 },
+            ],
+            harvest: [
+                { start: 3, end: 6 },
+                { start: 10, end: 12 },
+            ],
+        }),
+        plant('Salata', {
+            planting: [
+                { start: 3.5, end: 8 },
+                { start: 9, end: 10 },
+            ],
+            harvest: [{ start: 4.5, end: 12 }],
+        }),
+    ];
+    const counts = (activity: Parameters<typeof plantSeasonMonthCounts>[1]) =>
+        plantSeasonMonthCounts(spring, activity).slice(1, 5);
+    // February through May, limited to the windows under test.
+    assert.deepEqual(counts('sjetva-vani'), [0, 2, 2, 1]);
+    assert.deepEqual(counts('sijanje'), [1, 2, 2, 1]);
+    assert.deepEqual(counts('presadivanje'), [0, 1, 1, 1]);
+    assert.deepEqual(counts('berba'), [0, 1, 2, 2]);
+    assert.equal(plantSeasonMonthCounts(spring, 'sjetva-vani')[9], 2);
+});
+
 test('sowing months match the calendar bars, including mid-month starts', () => {
     assert.equal(isPlantSowableInMonth(garlic, 11), true);
     assert.equal(isPlantSowableInMonth(garlic, 5), false);

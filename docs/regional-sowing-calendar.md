@@ -8,7 +8,21 @@ The published directory `plant.calendar` supplies the year chart, date labels, m
 
 The [grower review](https://github.com/gredice/gredice/issues/4784) covers tomato, lettuce, spinach, lamb’s lettuce and garlic. The dates are indicative. The public plant and variety views use the same annual ranges, labels and accessible descriptions as the archive. A variety inherits the crop’s dates. The garlic sowing interval represents planting cloves. Availability is checked separately.
 
-The harvest card shows the months from `calendar.harvest`. If no valid dates exist, omit the card. The growth chart models successive phases starting today. The directory describes `harvestWindowMin/Max` only as days. Never turn these values into a countdown to the first harvest. Confirm the start event, variety and harvest stage with the grower before adding such an estimate.
+The harvest card shows the months from `calendar.harvest`. If no valid dates exist, omit the card. The growth chart models successive phases starting today. [Garden progress](../packages/game/src/hud/raisedBed/PlantLifecycleProgress.tsx) measures the harvest phase from readiness. A harvest task records work, which may take place later. A whole-bed task cannot establish the first pick of every crop. Keep those dates separate when evaluating `harvestWindowMin/Max`.
+
+The archive counts a crop once in each overlapping month. [Garden recommendations](../packages/js/src/plants/calendarRange.ts) and the starter plan use the day within the month. Read numeric strings and numbers alike. An integer end includes the whole month. A fractional end such as `4.3` covers the first ten days of April.
+
+## Continental spring guidance
+
+These are editorial sources for the directory revisions in [#4784](https://github.com/gredice/gredice/issues/4784). They supply regional guidance. Only the grower can confirm local practice.
+
+| Crop | Calendar decision | Sources |
+| --- | --- | --- |
+| Špinat | Add direct sowing in March and early April. Preserve the existing autumn window. | [Croatian advisory service](https://savjetodavna.mps.hr/2014/09/10/spinat/), [Matador](https://sjemenarna.hr/proizvod/spinat-matador/) |
+| Matovilac | Start spring sowing in mid-March and include March harvest for overwintered crops. Winter picking depends on frost, cover and variety. | [Early sowing](https://gospodarski.hr/rubrike/rana-sjetva-povrca/), [Zagreb growing plan, table 23](https://www.voda.hr/sites/default/files/2022-05/plan_navodnjavanja_i_gospodarenja_poljoprivrednim_zemljistem_grada_zagreba.pdf#page=68) |
+| Salata | Include late March transplants for early varieties and the second half of April for harvest of winter lettuces. Separate leaf picking from head maturity. | [Continental planting schedule](https://pinova.hr/uzgoj-salate-na-otvorenom/), [Zagreb lettuce trials](https://www.agr.unizg.hr/multimedia/1649313978__Pregled%20magistarskih%20i%20doktorskih%20radova_josip_borosic.pdf#page=95) |
+
+Keep the existing valid periods for the other crops. [Tomato timing](https://gospodarski.hr/rubrike/uzgoj-plodovitog-povrca-na-otvorenom/) depends on variety and growing conditions. [Messidrome](https://ail-echalote-certifie.org/en/the-official-french-catalogue-of-garlic-varieties/messidrome/) is autumn garlic. The [spring planting window](https://gospodarski.hr/rubrike/povrcarstvo-rubrike/razlika-izmedu-proljetnog-i-jesenskog-uzgoja-cesnjaka/) applies to suitable varieties. The invalid start month for raštika stays excluded pending local evidence.
 
 ## Publishing evidence
 
