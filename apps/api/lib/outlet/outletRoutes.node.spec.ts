@@ -123,3 +123,54 @@ test('availability failures remain failures rather than cached empty offers', as
     assert.equal(response.headers.get('Cache-Control'), null);
     assert.deepEqual(logError.mock.calls[0]?.arguments, [failure]);
 });
+
+test('public pages retain offer ordering, omit unavailable sorts and check expiry after catalogue loading', async (t) => {
+    const now = new Date('2026-12-23T08:29:32Z');
+    t.mock.timers.enable({ apis: ['Date'], now });
+    const item = { ...offer(), adminNotes: 'private notes' };
+    const route = apiTestApp(
+        createOutletRoutes({
+            listOffers: async () => [
+                item,
+                { ...item, id: 2 },
+                { ...item, id: 3, endAt: new Date(now.getTime() + 1_000) },
+                { ...item, id: 4, plantSortId: 102 },
+                { ...item, id: 5, endAt: new Date(now.getTime() + 10_000) },
+            ],
+            loadPlantSorts: async () => {
+                t.mock.timers.tick(1_000);
+                return new Map([
+                    [
+                        101,
+                        {
+                            id: 101,
+                            information: {
+                                label: 'Sadnica',
+                                plant: {
+                                    id: 1,
+                                    image: { cover: { url: 'plant.webp' } },
+                                },
+                            },
+                        },
+                    ],
+                ]);
+            },
+        }),
+    );
+    const first = await (await route.request('/offers?limit=2')).json();
+    assert.deepEqual(
+        first.items.map((row: { id: number }) => row.id),
+        [5, 2],
+    );
+    assert.deepEqual(first.items[0].imageUrls, ['plant.webp']);
+    assert.equal(first.items[0].endAt, '2026-12-23T08:29:42.000Z');
+    assert.doesNotMatch(JSON.stringify(first), /private|adminNotes|createdAt/u);
+    const last = await (
+        await route.request(`/offers?cursor=${first.nextCursor}`)
+    ).json();
+    assert.deepEqual(
+        last.items.map((row: { id: number }) => row.id),
+        [1],
+    );
+    assert.equal(last.nextCursor, null);
+});

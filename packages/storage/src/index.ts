@@ -134,6 +134,7 @@ export * from './repositories/outletOffersRepo';
 export * from './repositories/payoutsRepo';
 export * from './repositories/pickupLocationsRepo';
 export * from './repositories/plantRelationshipsRepo';
+export * from './repositories/publicOutletOffersRepo';
 export * from './repositories/publicPriceCatalogRepo';
 export * from './repositories/publicProfileRepo';
 export * from './repositories/publishedPriceListsRepo';

@@ -85,23 +85,35 @@ With local Redis binaries and a disposable PostgreSQL test database, run
 The CMS subtests count prepared queries and Redis keys across unique misses
 and check publication changes, witness loss and overflow.
 
-### Homepage featured-garden challenge recovery
+### Homepage public API challenge recovery
 
-The WWW homepage keeps its public API request and three-second total budget.
-Only an unredirected HTML `403`/`429` with `x-vercel-mitigated: challenge`, no
-Vercel error header and no API handler trace/timing may recover via
-the server-only `getFeaturedPublicGardenSummaries` storage read. Application
-denials, Deployment Protection errors and other failures retain the empty
-landing fallback. No security bypass credentials or firewall changes are needed.
+Featured gardens, plant statistics and Outlet offers each have three seconds
+for the public API read and any recovery combined. Only an unredirected HTML
+`403` or `429` with `x-vercel-mitigated: challenge` can trigger a server-only
+storage read. Any `x-vercel-error`, `WWW-Authenticate`, featured handler trace
+or `Server-Timing` header disqualifies the response. A bare status, explicit
+denial, Deployment Protection error or timeout keeps the section's empty
+state. Each response must qualify independently.
 
-Recovery rechecks current public/non-deleted visibility and selects only the
-carousel's public fields. It never caches or replays the finished response.
-WWW already has `POSTGRES_URL`; the shared reader also works without the
-optional Gredice Redis credentials. A cold read can exceed the remaining budget,
-in which case the landing fallback renders. The deadline stops waiting; it
-cannot cancel an already-started database read. Late failures stay handled.
-Recovered challenges log a warning with the API edge request ID. Failed local
-reads log only the error name, timing, phase and bounded API diagnostics.
+The API and WWW share the same public readers. Featured gardens recheck
+garden and owner visibility and select only carousel fields. Plant statistics
+use the published catalogue counts and planting events with the API's cache
+invalidation rules. Both the homepage and `/outlet` request offers with
+`no-store`. A challenge on any page discards all collected pages. Recovery
+reads the whole public list once, evaluates holds and availability, joins
+published plant sorts and checks expiry again after loading the catalogue.
+The finished list is never cached or replayed.
+
+WWW already has `POSTGRES_URL`. The readers also work without the optional
+Redis credentials. The deadline stops waiting for a slow database read.
+Already-started queries can still finish and late failures stay handled.
+Recovery logs a warning with the API edge request ID. Failed local reads log
+the error name, timing, phase and bounded response metadata.
+
+On 23 December 2026 at 08:29:32 UTC, one crawler request to `/` on
+`17ed3e001` returned HTTP 200 while both statistics and offers returned 403.
+Only featured gardens recorded a confirmed challenge. The other responses
+lacked diagnostic logs, and the available inventory at that time is unknown.
 
 On 1 November 2026 at 12:06:12Z and 12:12:03Z, the API edge IDs
 `fra1::1793534772-Rdrm9dPL373QPJtoGJcKyT84RcJIbL9O` and
@@ -119,8 +131,9 @@ read-only production-database smoke with a simulated challenge returned ten
 current summaries in 1.4 seconds without Redis credentials; this is one sample,
 not a Vercel runtime latency guarantee.
 
-Run the targeted recovery regression with
-`pnpm --filter www test:landing-featured-gardens`. The existing storage regression
+Run `pnpm --filter www test:static-data` for all three loaders and
+`pnpm --filter api unit 'lib/outlet/*.node.spec.ts'` for Outlet availability
+and pagination. The storage regression
 `pnpm --filter @gredice/storage test:node featuredPublicGardenSummaries.node.spec.ts`
 checks visibility changes even when ranking invalidation is lost.
 
