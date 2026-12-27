@@ -132,6 +132,50 @@ test.describe('Plants calendar without JavaScript', () => {
     }
 });
 
+test('garlic uses the same periods on the archive and mobile plant entry', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(calendarPath);
+    const garlic = page
+        .getByRole('row')
+        .filter({ has: page.locator('a[href="/biljke/cesnjak"]') });
+    const dates = await garlic.getByRole('listitem').allTextContents();
+    expect(dates.some((date) => date.startsWith('Sadnja češnjeva · '))).toBe(
+        true,
+    );
+    await garlic.getByRole('link').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Češnjak');
+    const chart = page.getByRole('region', { name: 'Kalendar po mjesecima' });
+    const description = await chart.ariaSnapshot();
+    for (const period of dates) expect(description).toContain(period);
+    await expect(chart.getByText('Sijanje vani', { exact: true })).toHaveCount(
+        0,
+    );
+    await expect(
+        page.getByRole('heading', { name: 'Vrijeme berbe', exact: true }),
+    ).toHaveCount(0);
+    if (dates.some((date) => date.startsWith('Berba · '))) {
+        const harvest = dates.find((date) => date.startsWith('Berba · '));
+        await expect(
+            page
+                .getByText(harvest?.slice('Berba · '.length) ?? '', {
+                    exact: true,
+                })
+                .first(),
+        ).toBeVisible();
+    }
+    await chart.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect
+        .poll(() => chart.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(0);
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(390);
+});
+
 test('calendar shortcuts, region and inline help share a compact toolbar', async ({
     page,
 }) => {

@@ -1,4 +1,5 @@
 import type { PlantData, PlantSortData } from '@gredice/directory-types';
+import type { PublishedCalendarReview } from '../../lib/plants/plantEvidence';
 import { plantMatchesSearch } from '../../lib/plants/plantSearch';
 import { normalizeSearchText } from '../../lib/search/normalizeSearchText';
 
@@ -85,7 +86,9 @@ export function toPlantCatalogue(
     }));
 }
 
-export type PlantCatalogueItem = ReturnType<typeof toPlantCatalogue>[number];
+export type PlantCatalogueItem = ReturnType<typeof toPlantCatalogue>[number] & {
+    calendarReview?: PublishedCalendarReview;
+};
 
 export function matchingCatalogueSortName(
     plant: PlantCatalogueItem,

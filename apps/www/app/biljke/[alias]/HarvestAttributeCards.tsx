@@ -7,34 +7,27 @@ import { GameCalendarIcon, GameHarvestIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { AttributeCard } from '../../../components/attributes/DetailCard';
+import {
+    formatCalendarPeriod,
+    type PlantCalendar,
+} from '../../../lib/plants/regionalCalendar';
 
 export function HarvestAttributeCards({
     attributes,
     plantName,
+    calendar,
+    basePlantName,
 }: {
     attributes: PlantData['attributes'] | undefined;
     plantName: string;
+    calendar?: PlantCalendar;
+    basePlantName?: string;
 }) {
     const harvestPlantRemovalDescription = getHarvestPlantRemovalDisclaimer(
         attributes?.cleanHarvest,
     );
 
-    const formatDayRange = (
-        min?: number | null,
-        max?: number | null,
-    ): string => {
-        if (min == null && max == null) {
-            return '-';
-        }
-        if (min != null && max != null) {
-            if (min === max) {
-                return `${min} ${min === 1 ? 'dan' : 'dana'}`;
-            }
-            return `${min}-${max} dana`;
-        }
-        const value = min ?? max;
-        return value == null ? '-' : `${value} ${value === 1 ? 'dan' : 'dana'}`;
-    };
+    const harvestPeriod = formatCalendarPeriod(calendar?.harvest);
 
     const formatWeightRange = (
         min?: number | null,
@@ -104,15 +97,15 @@ export function HarvestAttributeCards({
 
     return (
         <Stack spacing={2}>
-            <div className="grid grid-cols-2 gap-2">
-                <AttributeCard
-                    icon={<GameCalendarIcon aria-hidden />}
-                    header="Vrijeme berbe"
-                    value={formatDayRange(
-                        attributes?.harvestWindowMin,
-                        attributes?.harvestWindowMax,
-                    )}
-                />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {harvestPeriod && (
+                    <AttributeCard
+                        icon={<GameCalendarIcon aria-hidden />}
+                        header="Razdoblje berbe"
+                        subheader={basePlantName}
+                        value={harvestPeriod}
+                    />
+                )}
                 <AttributeCard
                     icon={<GameHarvestIcon aria-hidden />}
                     header="Očekivani prinos"

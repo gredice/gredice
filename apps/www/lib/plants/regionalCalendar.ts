@@ -5,6 +5,7 @@ import {
 import {
     type CalendarActivity,
     calendarActivities,
+    calendarActivityKeys,
     calendarMonthNames,
 } from './calendarActivities';
 
@@ -58,7 +59,41 @@ export function formatCalendarPeriod(
 }
 
 export function calendarActivityName(plantName: string, key: CalendarActivity) {
-    return key === 'sowing' && plantName === 'Češnjak'
+    return key === 'sowing' && usesCloves(plantName)
         ? 'Sadnja češnjeva'
         : calendarActivities[key].name;
+}
+
+export function usesCloves(plantName: string) {
+    return plantName === 'Češnjak';
+}
+
+export type PlantCalendar = Partial<
+    Record<CalendarActivity, readonly CalendarRangeInput[]>
+>;
+export const noCalendarPeriods = 'Nema upisanih termina.';
+export const calendarRegion = 'Kontinentalna Hrvatska';
+
+/** The archive and individual entries use the same names, windows and gaps. */
+export function calendarRows(
+    plantName: string,
+    calendar: PlantCalendar | undefined,
+    activities: readonly CalendarActivity[] = calendarActivityKeys,
+) {
+    return activities.map((key) => {
+        const ranges = calendar?.[key] ?? [];
+        const label = calendarActivityName(plantName, key);
+        const period = formatCalendarPeriod(ranges);
+        return {
+            key,
+            ranges,
+            period,
+            description: period ? `${label} · ${period}` : '',
+            shortName:
+                key === 'sowing' && usesCloves(plantName)
+                    ? label
+                    : calendarActivities[key].shortName,
+            color: calendarActivities[key].color,
+        };
+    });
 }

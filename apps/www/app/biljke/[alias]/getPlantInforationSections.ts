@@ -1,5 +1,6 @@
 import type { PlantData, PlantSortData } from '@gredice/client';
 import { PLANT_STAGES, type PlantStageName } from '@gredice/js/plants';
+import { formatCalendarPeriod } from '../../../lib/plants/regionalCalendar';
 import {
     getApplicablePlantOperationStageNames,
     type OperationForStageAvailability,
@@ -42,6 +43,12 @@ function hasSectionAttributes(
     plant: PlantData,
     section: PlantStageName,
 ): boolean {
+    if (
+        section === 'harvest' &&
+        formatCalendarPeriod(plant.calendar?.harvest)
+    ) {
+        return true;
+    }
     const attributes = plant.attributes;
     if (!attributes) {
         return false;
@@ -68,12 +75,7 @@ function hasSectionAttributes(
         case 'watering':
             return hasValue(attributes.water);
         case 'harvest':
-            return [
-                attributes.harvestWindowMin,
-                attributes.harvestWindowMax,
-                attributes.yieldMin,
-                attributes.yieldMax,
-            ].some(hasValue);
+            return [attributes.yieldMin, attributes.yieldMax].some(hasValue);
         default:
             return false;
     }

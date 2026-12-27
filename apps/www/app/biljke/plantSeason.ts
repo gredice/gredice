@@ -3,6 +3,7 @@ import {
     type PlantSeasonActivity,
     seasonActivity,
 } from '../../lib/plants/calendarActivities';
+import type { PlantCalendar } from '../../lib/plants/regionalCalendar';
 import { getCalendarRangePosition } from './calendarRangePosition';
 import type { PlantCatalogueItem } from './plantCatalogue';
 
@@ -16,7 +17,7 @@ export const plantArchiveMonths = Array.from(
     (_, index) => index + 1,
 );
 
-type PlantSeasonSource = Pick<PlantCatalogueItem, 'calendar'>;
+type PlantSeasonSource = { calendar: PlantCalendar };
 
 export function plantCalendarMonth(date: Date) {
     return Number(

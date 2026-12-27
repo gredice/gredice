@@ -13,6 +13,7 @@ import {
     calendarMonthNames,
     calendarMonthShortNames,
 } from '../../lib/plants/calendarActivities';
+import { calendarRegion } from '../../lib/plants/regionalCalendar';
 import { RegionalCalendarRow } from './RegionalCalendarRow';
 
 /** Each row exposes the selected periods to screen readers alongside the chart. */
@@ -79,7 +80,7 @@ export function RegionalCalendarTable({
                     aria-current="true"
                 >
                     <MapPin aria-hidden className="size-3.5" />
-                    Kontinentalna Hrvatska
+                    {calendarRegion}
                 </Chip>
                 <PlantsCalendarGuide />
             </div>

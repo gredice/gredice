@@ -4,7 +4,11 @@ import {
     getCalendarRangePosition,
     getCalendarRangeSegments,
 } from '../../app/biljke/calendarRangePosition';
-import { calendarActivityName, formatCalendarPeriod } from './regionalCalendar';
+import {
+    calendarActivityName,
+    calendarRows,
+    formatCalendarPeriod,
+} from './regionalCalendar';
 
 test('text retains fractional months, separate windows and the turn of the year', () => {
     assert.equal(
@@ -37,4 +41,32 @@ test('garlic uses the existing sowing window for cloves', () => {
     assert.equal(calendarActivityName('Češnjak', 'sowing'), 'Sadnja češnjeva');
     assert.equal(calendarActivityName('Češnjak', 'harvest'), 'Berba');
     assert.equal(calendarActivityName('Salata', 'sowing'), 'Izravna sjetva');
+});
+
+test('individual and archive rows use the same accessible name and valid periods', () => {
+    const calendar = {
+        sowing: [
+            { start: 10, end: 12 },
+            { start: 2, end: 4 },
+        ],
+        planting: [{ start: 0, end: 4 }],
+        harvest: [],
+    };
+    const detail = calendarRows('Češnjak', calendar).filter(
+        (row) => row.period,
+    );
+    assert.deepEqual(detail, calendarRows('Češnjak', calendar, ['sowing']));
+    assert.equal(detail[0]?.shortName, 'Sadnja češnjeva');
+    assert.equal(
+        detail[0]?.description,
+        'Sadnja češnjeva · veljača – travanj, listopad – prosinac',
+    );
+    assert.equal(
+        calendarRows('Češnjak', undefined).some((row) => row.period),
+        false,
+    );
+    assert.equal(
+        calendarRows('Salata', calendar, ['sowing'])[0]?.shortName,
+        'Sijanje vani',
+    );
 });

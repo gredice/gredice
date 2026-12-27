@@ -7,15 +7,14 @@ import {
     isPlantAvailableInStore,
     isPlantSowableInMonth,
 } from '../../app/biljke/plantSeason';
+import type { CalendarActivity } from '../../lib/plants/calendarActivities';
 import {
-    type CalendarActivity,
-    calendarActivities,
-} from '../../lib/plants/calendarActivities';
-import {
-    calendarActivityName,
-    formatCalendarPeriod,
+    calendarRows,
+    noCalendarPeriods,
+    usesCloves,
 } from '../../lib/plants/regionalCalendar';
 import { KnownPages } from '../../src/KnownPages';
+import { CalendarReviewNote } from './CalendarReviewNote';
 
 export function RegionalCalendarRow({
     plant,
@@ -28,12 +27,7 @@ export function RegionalCalendarRow({
 }) {
     const name = plant.information.name;
     const isAvailable = isPlantAvailableInStore(plant);
-    const lanes = activities.map((key) => ({
-        key,
-        label: calendarActivityName(name, key),
-        period: formatCalendarPeriod(plant.calendar[key]),
-        segments: getCalendarRangeSegments(plant.calendar[key]),
-    }));
+    const lanes = calendarRows(name, plant.calendar, activities);
     const periods = lanes.filter(({ period }) => period);
     return (
         <tr className="group/row border-b transition-colors last:border-b-0 hover:bg-muted/50">
@@ -61,25 +55,28 @@ export function RegionalCalendarRow({
                     ) : (
                         isPlantSowableInMonth(plant, currentMonth) && (
                             <span className="shrink-0 rounded-full bg-lime-100 px-2 py-0.5 text-[11px] font-semibold text-lime-800 dark:bg-lime-950 dark:text-lime-300">
-                                {name === 'Češnjak'
+                                {usesCloves(name)
                                     ? 'Sadnja sada'
                                     : 'Sijanje sada'}
                             </span>
                         )
                     )}
                 </Link>
+                {plant.calendarReview && (
+                    <CalendarReviewNote review={plant.calendarReview} />
+                )}
             </th>
             <td className="p-0">
                 <div aria-hidden className="relative h-10">
                     {lanes.flatMap(
-                        ({ key, label, period, segments }, laneIndex) =>
-                            segments.map((segment) => (
+                        ({ key, description, color, ranges }, laneIndex) =>
+                            getCalendarRangeSegments(ranges).map((segment) => (
                                 <span
                                     key={`${key}-${segment.start}-${segment.width}`}
-                                    title={`${label} · ${period}`}
+                                    title={description}
                                     className={cx(
                                         'absolute h-1.5 rounded-full',
-                                        calendarActivities[key].color,
+                                        color,
                                     )}
                                     style={{
                                         top:
@@ -95,12 +92,10 @@ export function RegionalCalendarRow({
                     )}
                 </div>
                 <ul className="sr-only">
-                    {periods.map(({ key, label, period }) => (
-                        <li key={key}>
-                            {label} · {period}
-                        </li>
+                    {periods.map(({ key, description }) => (
+                        <li key={key}>{description}</li>
                     ))}
-                    {periods.length === 0 && <li>Nema upisanih termina.</li>}
+                    {periods.length === 0 && <li>{noCalendarPeriods}</li>}
                 </ul>
             </td>
         </tr>
