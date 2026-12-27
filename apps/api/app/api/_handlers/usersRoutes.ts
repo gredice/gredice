@@ -69,7 +69,6 @@ const birthdaySchema = z
 function getUpdatedProfileFields(input: {
     dbUser: Awaited<ReturnType<typeof getUser>>;
     userInfo: {
-        userName?: string;
         displayName?: string;
         avatarUrl?: string | null;
         birthday?: {
@@ -95,13 +94,6 @@ function getUpdatedProfileFields(input: {
         input.userInfo.avatarUrl !== input.dbUser?.avatarUrl
     ) {
         updatedFields.push('avatar_url');
-    }
-
-    if (
-        input.userInfo.userName !== undefined &&
-        input.userInfo.userName !== input.dbUser?.userName
-    ) {
-        updatedFields.push('user_name');
     }
 
     if (Object.hasOwn(input.userInfo, 'birthday')) {
@@ -351,7 +343,7 @@ const app = {
         '/:userId',
         describeRoute({
             description:
-                'Update a user. Only the current user can update their own information. You can submit partial information to update only specific fields.',
+                'Update your own profile. The sign-in email (userName) cannot be changed here.',
         }),
         zValidator(
             'param',
@@ -399,15 +391,26 @@ const app = {
                 );
             }
 
+            // Older clients may send the unchanged login alongside profile
+            // fields. Never let a profile edit redirect account action emails.
+            if (
+                userInfo.userName !== undefined &&
+                userInfo.userName !== dbUser.userName
+            ) {
+                return context.json(
+                    {
+                        error: 'Email adresu za prijavu nije moguće promijeniti u profilu.',
+                    },
+                    { status: 400 },
+                );
+            }
+
             const updatePayload: Record<string, unknown> = {};
             if (userInfo.displayName !== undefined) {
                 updatePayload.displayName = userInfo.displayName;
             }
             if (userInfo.avatarUrl !== undefined) {
                 updatePayload.avatarUrl = userInfo.avatarUrl;
-            }
-            if (userInfo.userName !== undefined) {
-                updatePayload.userName = userInfo.userName;
             }
             if (userInfo.whatsNewLastSeenAt !== undefined) {
                 updatePayload.whatsNewLastSeenAt = userInfo.whatsNewLastSeenAt

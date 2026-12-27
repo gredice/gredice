@@ -11,13 +11,16 @@ import { storage } from '../storage';
  * which lets the code deploy first and the drop run afterwards. Remove this
  * helper once every environment has applied migration 0093.
  */
-export async function deleteLegacyGardenStructureRows(gardenId: number) {
+export async function deleteLegacyGardenStructureRows(
+    gardenId: number,
+    db: Pick<ReturnType<typeof storage>, 'execute'> = storage(),
+) {
     if (!Number.isSafeInteger(gardenId)) {
         throw new Error('Garden id must be an integer.');
     }
 
     const id = sql.raw(gardenId.toString());
-    await storage().execute(sql`
+    await db.execute(sql`
         do $legacy_garden_structures$
         begin
             if to_regclass('public.garden_structure_operations') is not null then

@@ -7,11 +7,24 @@ import { NotificationsContainer } from '@gredice/ui/notifications';
 import { NuqsAdapter } from '@gredice/ui/nuqs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import { type PropsWithChildren, useState } from 'react';
+import { type PropsWithChildren, type ReactNode, useState } from 'react';
 import { markReturningUser } from '../../lib/auth/returningUser';
 import { TemporaryAccountLoginModal } from '../auth/TemporaryAccountLoginModal';
 import { GardenAcquisition } from '../game/GardenAcquisition';
 import { GardenThemeProvider } from './GardenThemeProvider';
+
+// Deletion links can carry account credentials. Do not mount analytics,
+// session recording or feedback tools on the confirmation page.
+function isDeletionPage(pathname: string) {
+    return pathname === '/racun/brisanje';
+}
+
+export function GardenObservability({
+    application,
+    children,
+}: PropsWithChildren<{ application: ReactNode }>) {
+    return isDeletionPage(usePathname()) ? application : children;
+}
 
 export type User = {
     id: string;
@@ -75,6 +88,7 @@ export function ClientAppProvider({ children }: PropsWithChildren) {
             }),
     );
     const pathname = usePathname();
+    const deletionPage = isDeletionPage(pathname);
     const publicSample =
         isKestenijadaPublicSamplePath(pathname) ||
         isPumpkinTrailPublicPath(pathname);
@@ -87,13 +101,14 @@ export function ClientAppProvider({ children }: PropsWithChildren) {
                     <QueryClientProvider client={queryClient}>
                         <AuthProvider currentUserFactory={currentUserFactory}>
                             {children}
-                            {process.env.NODE_ENV !== 'development' &&
+                            {!deletionPage &&
+                                process.env.NODE_ENV !== 'development' &&
                                 (process.env.NEXT_PUBLIC_POSTHOG_KEY ||
                                     process.env
                                         .NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) && (
                                     <GardenAcquisition />
                                 )}
-                            <TemporaryAccountLoginModal />
+                            {!deletionPage && <TemporaryAccountLoginModal />}
                             <NotificationsContainer />
                         </AuthProvider>
                     </QueryClientProvider>

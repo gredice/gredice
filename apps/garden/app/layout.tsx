@@ -8,7 +8,10 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Montserrat } from 'next/font/google';
 import { type ReactNode, Suspense } from 'react';
-import { ClientAppProvider } from '../components/providers/ClientAppProvider';
+import {
+    ClientAppProvider,
+    GardenObservability,
+} from '../components/providers/ClientAppProvider';
 import { getGardenThemeBootstrapScript } from '../lib/theme/gardenThemeBootstrap';
 
 const montserrat = Montserrat({
@@ -51,14 +54,15 @@ export default function RootLayout({
     const postHogUiHost =
         process.env.NEXT_PUBLIC_POSTHOG_UI_HOST ??
         process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    const application = (
+        <ClientAppProvider>
+            <ImpersonationBanner />
+            {children}
+        </ClientAppProvider>
+    );
     const content = (
         <>
-            <Suspense fallback={null}>
-                <ClientAppProvider>
-                    <ImpersonationBanner />
-                    {children}
-                </ClientAppProvider>
-            </Suspense>
+            {application}
             {injectVercelAnalytics && <Analytics />}
             <UierReview project="garden" />
         </>
@@ -79,31 +83,39 @@ export default function RootLayout({
                 data-gredice-ui-portal-root=""
             >
                 <UiApplicationRoot>
-                    {postHogApiKey ? (
-                        <PostHogProvider
-                            apiKey={postHogApiKey}
-                            clientOptions={{
-                                api_host: postHogApiHost,
-                                capture_exceptions: true,
-                                debug: process.env.NODE_ENV === 'development',
-                                defaults: '2026-01-30',
-                                // Replays leave the 3D garden out. Pictures of a
-                                // full garden added about 3 MB a minute, and the
-                                // recorder made the canvas keep its drawing
-                                // buffer. Without `false`, the setting of the
-                                // PostHog project applies.
-                                session_recording: {
-                                    captureCanvas: { recordCanvas: false },
-                                },
-                                ui_host: postHogUiHost ?? null,
-                            }}
-                        >
-                            <PostHogPageView />
-                            {content}
-                        </PostHogProvider>
-                    ) : (
-                        content
-                    )}
+                    <Suspense fallback={null}>
+                        <GardenObservability application={application}>
+                            {postHogApiKey ? (
+                                <PostHogProvider
+                                    apiKey={postHogApiKey}
+                                    clientOptions={{
+                                        api_host: postHogApiHost,
+                                        capture_exceptions: true,
+                                        debug:
+                                            process.env.NODE_ENV ===
+                                            'development',
+                                        defaults: '2026-01-30',
+                                        // Replays leave the 3D garden out. Pictures of a
+                                        // full garden added about 3 MB a minute, and the
+                                        // recorder made the canvas keep its drawing
+                                        // buffer. Without `false`, the setting of the
+                                        // PostHog project applies.
+                                        session_recording: {
+                                            captureCanvas: {
+                                                recordCanvas: false,
+                                            },
+                                        },
+                                        ui_host: postHogUiHost ?? null,
+                                    }}
+                                >
+                                    <PostHogPageView />
+                                    {content}
+                                </PostHogProvider>
+                            ) : (
+                                content
+                            )}
+                        </GardenObservability>
+                    </Suspense>
                 </UiApplicationRoot>
             </body>
         </html>

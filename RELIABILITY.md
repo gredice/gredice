@@ -43,15 +43,49 @@ entitlement is inferred from arbitrary existing operation dates.
 
 ## Account deletion and refund evidence
 
-Automatic account deletion stops before writing its deletion marker or removing
-any data when the account has sunflower history (including legacy events),
-invoices, payment transactions, operations, or submitted carts. A zero balance
-or a completed payment does not by itself settle later refund claims. These
-accounts require support review at `kontakt@gredice.com`; the API returns `409`
-and the Garden confirmation page displays that next step. Keep the records and
-account intact until a reviewed retention and settlement workflow exists. Do
-not bypass this safeguard by deleting commercial rows to make an account eligible.
-Accounts without that history continue through the existing retryable cleanup.
+Check eligibility before emailing a deletion link, when previewing it and again
+under lock during deletion. Accounts with only known free sunflower rewards
+(including daily rewards) may be deleted along with those events. Keep free
+reward reasons in sync with their writers. Unknown credits, purchases, spending,
+ledger entries, invoices, payment transactions, operations and submitted carts
+require support review at `kontakt@gredice.com`, even with a zero balance.
+Pending physical Advent gifts also require review. Active checkout attempts
+must be resolved first.
+
+Return `409` for blocked deletions and explain the next step. Keep all records
+intact for review and possible refunds. A failed deletion must roll back all
+writes, including the deletion marker, so the account stays usable.
+
+The last membership removal deletes the profile, login credentials, user
+submissions, signup and acquisition events, and account and notification mail
+logs identified by account, user or a verified sole recipient. Keep another
+member’s submission when only the reviewer leaves. Published directory content
+survives. Queue public garden preview files for the normal blob cleanup worker
+in the deletion transaction. Keep user-level data while another membership
+remains. Keep payment evidence and delivery outboxes separate from this
+cleanup. Do not log account email bodies or put new deletion credentials in
+request URLs. Confirmation links expire after 72 hours.
+
+Before rollout, check for interrupted deletions from the old flow. This
+read-only count finds marked accounts without memberships. Also check for
+non-temporary users with neither a membership nor a login. The old deletion
+marker does not identify a user. Review those records against backups and
+support history before repairing anything. An email address alone does not
+establish which account belonged to a user.
+
+```sql
+SELECT count(*) AS marked_accounts_without_members
+FROM accounts a
+WHERE EXISTS (SELECT 1 FROM events e WHERE e.aggregate_id = a.id
+              AND e.type = 'account.deletion.started')
+  AND NOT EXISTS (SELECT 1 FROM account_users m WHERE m.account_id = a.id);
+
+SELECT count(*) AS unassigned_users_without_logins
+FROM users u
+WHERE NOT u.is_temporary
+  AND NOT EXISTS (SELECT 1 FROM account_users m WHERE m.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM user_logins l WHERE l.user_id = u.id);
+```
 
 ## Background and cron work
 

@@ -24,7 +24,7 @@ import {
     loginSuccessful,
     promoteTemporaryUser,
     retireTemporaryUserForCleanup,
-    updateLoginData,
+    verifyPasswordLoginOnce,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { recordAcquisition } from '../../../lib/auth/acquisition';
@@ -33,7 +33,6 @@ import {
     createJwt,
     setCookie,
     verifyAccessJwt,
-    verifyJwt,
     verifyOAuthStateJwt,
 } from '../../../lib/auth/auth';
 import {
@@ -810,6 +809,7 @@ const app = {
                 const oauthResult = await createOrUpdateUserWithOauth(
                     {
                         email: userInfo.email,
+                        emailVerified: userInfo.emailVerified,
                         providerUserId: userInfo.id,
                         provider: 'google',
                     },
@@ -985,6 +985,7 @@ const app = {
                 const oauthResult = await createOrUpdateUserWithOauth(
                     {
                         email: userInfo.email,
+                        emailVerified: userInfo.emailVerified,
                         providerUserId: userInfo.id,
                         provider: 'facebook',
                     },
@@ -1153,7 +1154,7 @@ const app = {
             const { password, token } = context.req.valid('json');
 
             // Read email from JWT token and verify it
-            const { result } = await verifyJwt(token, {
+            const { result } = await verifyAccessJwt(token, {
                 expiry: '1h',
             });
             const emailOrUserId = result?.payload.sub;
@@ -1481,7 +1482,7 @@ const app = {
             const { token } = context.req.valid('json');
 
             // Read email from JWT token and verify it
-            const { result } = await verifyJwt(token, {
+            const { result } = await verifyAccessJwt(token, {
                 expiry: '1h',
             });
             const email = result?.payload.sub;
@@ -1545,13 +1546,13 @@ const app = {
                 });
             }
 
-            const alreadyVerified = loginData.isVerified === true;
-            if (!alreadyVerified) {
-                await updateLoginData(userLogin.id, {
-                    ...loginData,
-                    isVerified: true,
-                });
-            }
+            const verification =
+                loginData.isVerified === true
+                    ? 'verified'
+                    : await verifyPasswordLoginOnce(userLogin.id, email);
+            if (verification === 'missing')
+                return context.json({ error: 'Token is invalid' }, 400);
+            const alreadyVerified = verification === 'verified';
             const promotingGuest = user.isTemporary;
             if (promotingGuest) {
                 await promoteTemporaryUser({

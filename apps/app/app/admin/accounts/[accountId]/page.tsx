@@ -1,9 +1,6 @@
 import { getAccountGardens, getAccountReferralState } from '@gredice/storage';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Button } from '@gredice/ui/Button';
 import { Card, CardHeader, CardOverflow, CardTitle } from '@gredice/ui/Card';
-import { Delete } from '@gredice/ui/icons';
-import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import Link from 'next/link';
@@ -31,7 +28,6 @@ import {
 } from '../../../../lib/utils/listQuery';
 import { memberQuery } from '../../../../lib/utils/recordSearch';
 import { KnownPages } from '../../../../src/KnownPages';
-import { sendDeleteAccountEmail } from '../../../(actions)/accountsActions';
 import { getAccountTimeZone } from '../../../(actions)/accountTimeZoneActions';
 import { GardensTable } from '../../gardens/GardensTable';
 import { ShoppingCartsTable } from '../../shopping-carts/ShoppingCartsTable';
@@ -44,6 +40,7 @@ import { AccountTimeZonePicker } from './AccountTimeZonePicker';
 import { AccountTransactionsCard } from './AccountTransactionsCard';
 import { AccountUsersCard } from './AccountUsersCard';
 import { RaisedBedsTableCard } from './RaisedBedsTableCard';
+import { RequestDeletionButton } from './RequestDeletionButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +57,6 @@ export default async function AccountPage({
         searchParams,
     ]);
 
-    const actionBound = sendDeleteAccountEmail.bind(null, accountId);
     const [currentTimeZone, gardens, referralState] = await Promise.all([
         getAccountTimeZone(accountId),
         getAccountGardens(accountId),
@@ -142,23 +138,7 @@ export default async function AccountPage({
                             className="flex-wrap items-center justify-end"
                             spacing={2}
                         >
-                            <ModalConfirm
-                                title="Potvrda brisanja računa"
-                                header="Jeste li sigurni da želite izbrisati račun?"
-                                expectedConfirm="Da"
-                                onConfirm={actionBound}
-                                trigger={
-                                    <Button
-                                        variant="outlined"
-                                        color="danger"
-                                        startDecorator={
-                                            <Delete className="size-5 shrink-0" />
-                                        }
-                                    >
-                                        Brisanje računa
-                                    </Button>
-                                }
-                            />
+                            <RequestDeletionButton accountId={accountId} />
                             <EntityDetailsPropertiesToggle />
                         </Row>
                     }
