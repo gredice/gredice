@@ -10,6 +10,7 @@ import {
     isKnownNewsFilter,
 } from '../../news/lib/newsFilters.ts';
 import { plantArchivePath } from '../app/biljke/plantArchivePath.ts';
+import nextConfig from '../next.config.ts';
 import {
     canonicalLegacyNewsQueryPath,
     canonicalPlantArchiveQueryPath,
@@ -226,6 +227,25 @@ test('news filters reject stale and test-only values', () => {
     assert.equal(hasNewsFilterResults('older-valid-tag', 1), true);
     assert.equal(hasNewsFilterResults('Unrelated', 0), false);
     assert.equal(hasNewsFilterResults(undefined, 0), true);
+});
+
+test('WWW forwards News before resolving Flight and segment paths', async () => {
+    const rewrites = await nextConfig.rewrites?.();
+    assert.ok(rewrites && !Array.isArray(rewrites));
+
+    const newsRoutes = rewrites.beforeFiles?.filter(({ source }) =>
+        source.startsWith('/novosti'),
+    );
+    assert.deepEqual(
+        newsRoutes?.map(({ source, destination }) => [
+            source,
+            new URL(destination).pathname,
+        ]),
+        [
+            ['/novosti', '/novosti'],
+            ['/novosti/:path*', '/novosti/:path*'],
+        ],
+    );
 });
 
 test('news archives declare stable public canonicals', () => {

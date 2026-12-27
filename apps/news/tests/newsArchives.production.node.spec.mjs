@@ -414,7 +414,7 @@ describe('production news archive metadata', () => {
     });
 });
 
-it('avoids unsupported prefetches on the public News mount', {
+it('keeps archive, category and weekly navigation in the News document', {
     timeout: 45_000,
 }, async (t) => {
     const engine =
@@ -428,7 +428,7 @@ it('avoids unsupported prefetches on the public News mount', {
     await waitForPage(`${origin}/novosti`, server);
 
     const page = await browser.newPage({ reducedMotion: 'reduce' });
-    const unsupported = [];
+    const unexpected = [];
     const documents = [];
 
     // Keep absolute header links on the same origin as the app, as on WWW.
@@ -438,17 +438,12 @@ it('avoids unsupported prefetches on the public News mount', {
         const url = new URL(request.url());
         const headers = request.headers();
         if (request.isNavigationRequest()) documents.push(url.pathname);
-        if (
-            headers['next-router-prefetch'] ||
-            headers['next-router-segment-prefetch'] ||
-            (headers.rsc && !url.pathname.startsWith('/novosti/'))
-        ) {
-            unsupported.push(url.pathname + url.search);
-            return route.fulfill({ status: 404 });
-        }
+        const newsPath =
+            url.pathname === '/novosti' || url.pathname.startsWith('/novosti/');
+        if (headers.rsc && !newsPath) unexpected.push(request.url());
         if (
             url.origin !== 'https://www.gredice.com' ||
-            !url.pathname.startsWith('/novosti') ||
+            !newsPath ||
             url.pathname.startsWith('/novosti/api/') ||
             request.resourceType() === 'image'
         ) {
@@ -457,45 +452,63 @@ it('avoids unsupported prefetches on the public News mount', {
         const response = await route.fetch({
             url: origin + url.pathname + url.search,
         });
+        const contentType = response.headers()['content-type'];
+        if (
+            headers.rsc &&
+            (!response.ok() || !contentType?.includes('text/x-component'))
+        ) {
+            unexpected.push(request.url());
+        }
         await route.fulfill({ response });
     });
 
     await page.goto(archives[0].publicUrl);
-    const ready = () =>
-        page.waitForSelector('html[data-public-environment=on]');
-    await ready();
-    await page
-        .getByRole('link', { name: 'Novosti', exact: true })
-        .first()
-        .hover();
+    await page.waitForSelector('html[data-public-environment=on]');
+    const overview = page.getByRole('link', { name: 'Sve objave' });
+    const weekly = page.getByRole('link', {
+        name: 'Tjedni pregledi',
+        exact: true,
+    });
     const category = page.locator('main a[href*="?category="]').first();
     if (await category.count()) {
         await category.press('Enter');
         await page.waitForURL(/\?category=/u);
-        await ready();
+        await page.waitForSelector(
+            'main a[href*="?category="][aria-current=page]',
+        );
+        assert.equal(await page.locator('main a[href*="/tjedan/"]').count(), 0);
+        await overview.click();
+        await page.waitForURL(archives[0].publicUrl);
+        await page.goBack();
+        await page.waitForSelector(
+            'main a[href*="?category="][aria-current=page]',
+        );
+        await page.goForward();
+        await page.waitForURL(archives[0].publicUrl);
     }
-    const newsDocuments = documents.length;
-    await page
-        .getByRole('link', { name: 'Tjedni pregledi', exact: true })
-        .click();
+    await weekly.click();
     await page.waitForURL('**/novosti/sto-je-novo');
     const week = page.locator('main article a[href*="/tjedan/"]').first();
     await week.hover();
-    // Give the production viewport and hover prefetch queues time to run.
-    await page.waitForTimeout(750);
     await week.click();
     await page.waitForURL('**/novosti/sto-je-novo/tjedan/*');
     await page.getByRole('link', { name: 'Svi tjedni pregledi' }).click();
     await page.waitForURL('**/novosti/sto-je-novo');
-    assert.equal(
-        documents.length,
-        newsDocuments,
-        'Nested routes should stay client-side',
-    );
-    await page.getByRole('link', { name: 'Sve objave' }).click();
-    await page.waitForURL(archives[0].publicUrl);
-    await ready();
+    for (const link of [
+        overview,
+        page
+            .locator('header')
+            .getByRole('link', { name: 'Novosti', exact: true }),
+        page
+            .locator('footer')
+            .getByRole('link', { name: 'Novosti', exact: true }),
+    ]) {
+        await link.click();
+        await page.waitForURL(archives[0].publicUrl);
+        await weekly.click();
+        await page.waitForURL(archives[1].publicUrl);
+    }
     await page.unrouteAll({ behavior: 'wait' });
-    assert.deepEqual(unsupported, []);
-    assert.deepEqual(documents, Array(newsDocuments + 1).fill('/novosti'));
+    assert.deepEqual(unexpected, []);
+    assert.deepEqual(documents, ['/novosti']);
 });

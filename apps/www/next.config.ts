@@ -158,20 +158,26 @@ const nextConfig: NextConfig = {
                   )
                 : 'https://novosti.gredice.com');
 
-        return [
-            {
-                source: '/novosti',
-                destination: `${newsHost}/novosti`,
-            },
-            {
-                source: '/novosti/:path*',
-                destination: `${newsHost}/novosti/:path*`,
-            },
-            {
-                source: '/api/gredice/:path*',
-                destination: `${apiHost}/:path*`,
-            },
-        ];
+        return {
+            // Forward the original path and Flight headers before Vercel
+            // resolves them to WWW's .rsc or .segments paths. News owns both.
+            beforeFiles: [
+                {
+                    source: '/novosti',
+                    destination: `${newsHost}/novosti`,
+                },
+                {
+                    source: '/novosti/:path*',
+                    destination: `${newsHost}/novosti/:path*`,
+                },
+            ],
+            afterFiles: [
+                {
+                    source: '/api/gredice/:path*',
+                    destination: `${apiHost}/:path*`,
+                },
+            ],
+        };
     },
     experimental: {
         turbopackRustReactCompiler: true,

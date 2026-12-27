@@ -20,7 +20,7 @@ const meta = {
             story: { inline: false, height: '320px' },
             description: {
                 component:
-                    'The main site uses client navigation for its own pages. News uses document links in the header to cross applications and return to the archive.',
+                    'Each site uses client navigation for its own pages. On News, Novosti returns to the archive in the same document. Links to the main site load a new document.',
             },
         },
     },
