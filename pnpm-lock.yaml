@@ -988,6 +988,9 @@ importers:
       '@gredice/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@playwright/test':
+        specifier: 1.62.1
+        version: 1.62.1
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
