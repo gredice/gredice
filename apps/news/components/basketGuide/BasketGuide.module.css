@@ -1,0 +1,92 @@
+.comparison > :is(h2, p) {
+    max-width: 48rem;
+    margin-inline: auto;
+}
+
+.comparison > h2 {
+    margin-bottom: 0.75rem;
+    font-size: 1.875rem;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+.comparison > p {
+    color: hsl(var(--secondary-foreground));
+    font-size: 1.125rem;
+}
+
+.comparison > section:has(table) {
+    margin-block: 2rem;
+    border-radius: 1rem;
+    border-bottom-width: 4px;
+    background: hsl(var(--card));
+}
+
+/* Keep the question and both answers in the original CMS table. */
+.comparison table:has(th:nth-child(3):last-child) {
+    min-width: 0;
+    table-layout: fixed;
+    color: hsl(var(--card-foreground));
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+
+    & :is(td, th) {
+        padding: 1.25rem 1.5rem;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    & th {
+        font-size: 1.125rem;
+    }
+
+    & th:first-child {
+        width: 25%;
+    }
+
+    & td:first-child {
+        font-weight: 600;
+    }
+
+    & :nth-child(2):is(th, td) {
+        background: rgb(245 158 11 / 6%);
+    }
+
+    & :nth-child(3):is(th, td) {
+        background: hsl(var(--brand) / 7%);
+    }
+
+    & th:nth-child(2) {
+        background: rgb(245 158 11 / 18%);
+    }
+
+    & th:nth-child(3) {
+        background: hsl(var(--brand) / 18%);
+    }
+
+    @media (width < 40rem) {
+        & tr {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        & th:first-child {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            padding: 0;
+            clip-path: inset(50%);
+        }
+
+        & td:first-child {
+            grid-column: 1 / -1;
+        }
+
+        & :is(td, th) {
+            padding: 0.75rem;
+            font-size: 0.9375rem;
+        }
+    }
+}
