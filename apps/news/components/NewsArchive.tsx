@@ -1,9 +1,11 @@
 import { Container } from '@gredice/ui/Container';
 import { Typography } from '@gredice/ui/Typography';
 import { permanentRedirect } from 'next/navigation';
+import { Suspense } from 'react';
 import {
     getBlogPosts,
     getChangelogEntries,
+    type NewsListItem,
     uniqueNewsValues,
 } from '../lib/news';
 import {
@@ -11,58 +13,92 @@ import {
     normalizeNewsFilterValue,
 } from '../lib/newsFilters';
 import { buildNewsTimeline, splitNewsHighlights } from '../lib/newsTimeline';
-import { buildChangelogWeeks } from '../lib/weeklyChangelog';
+import {
+    buildChangelogWeeks,
+    type ChangelogWeek,
+} from '../lib/weeklyChangelog';
 import { EmptyNewsState } from './EmptyNewsState';
 import { NewsArchiveHero } from './NewsArchiveHero';
-import { NewsArchiveNavigation } from './NewsArchiveNavigation';
+import { NewsArchiveContent, NewsArchiveView } from './NewsArchiveView';
 import { NewsCard } from './NewsCard';
-import { NewsCategoryFilter } from './NewsCategoryFilter';
 
 export async function NewsArchive({
     activeCategory,
 }: {
     activeCategory?: string;
 }) {
-    const normalizedCategory = normalizeNewsFilterValue(activeCategory);
     const [allPosts, changelogEntries] = await Promise.all([
         getBlogPosts(),
-        getChangelogEntries(),
+        activeCategory ? [] : getChangelogEntries(),
     ]);
     const categories = uniqueNewsValues(allPosts, (item) => item.category);
     if (!isKnownNewsFilter(categories, activeCategory)) {
         permanentRedirect('/');
     }
-    const visiblePosts = allPosts.filter(
-        (post) =>
-            !normalizedCategory ||
-            normalizeNewsFilterValue(post.category ?? undefined) ===
-                normalizedCategory,
+    const postsByCategory = Map.groupBy(allPosts, (post) =>
+        normalizeNewsFilterValue(post.category ?? undefined),
     );
-    // The full weekly archive still includes a preview of an empty current week.
+    const categoryViews = categories.map((name) => {
+        const posts = postsByCategory.get(normalizeNewsFilterValue(name)) ?? [];
+        return {
+            name,
+            count: posts.length,
+            content: (
+                <NewsArchiveItems
+                    visiblePosts={posts}
+                    changelogWeeks={[]}
+                    activeCategory={name}
+                />
+            ),
+        };
+    });
+    // Direct category visits can load the cached overview on demand.
     const changelogWeeks = activeCategory
         ? []
         : buildChangelogWeeks(changelogEntries, { includeCurrentWeek: false });
+    const overview = activeCategory ? null : (
+        <NewsArchiveItems
+            visiblePosts={allPosts}
+            changelogWeeks={changelogWeeks}
+        />
+    );
+
+    return (
+        <Container className="grid grid-cols-1 gap-5 pb-12 sm:gap-9">
+            <NewsArchiveHero />
+            <Suspense
+                fallback={
+                    <NewsArchiveContent
+                        categories={categoryViews}
+                        activeCategory={activeCategory}
+                    >
+                        {overview}
+                    </NewsArchiveContent>
+                }
+            >
+                <NewsArchiveView categories={categoryViews}>
+                    {overview}
+                </NewsArchiveView>
+            </Suspense>
+        </Container>
+    );
+}
+
+function NewsArchiveItems({
+    visiblePosts,
+    changelogWeeks,
+    activeCategory,
+}: {
+    visiblePosts: NewsListItem[];
+    changelogWeeks: ChangelogWeek[];
+    activeCategory?: string;
+}) {
     const eagerChangelogWeekKey = changelogWeeks[0]?.weekKey;
     const timelineGroups = buildNewsTimeline(visiblePosts, changelogWeeks);
     const { highlights, remaining } = splitNewsHighlights(timelineGroups);
 
     return (
-        <Container className="grid grid-cols-1 gap-5 pb-12 sm:gap-9">
-            <NewsArchiveHero />
-            <NewsArchiveNavigation active={activeCategory ? undefined : 'news'}>
-                <NewsCategoryFilter
-                    activeCategory={activeCategory}
-                    categories={categories.map((name) => ({
-                        name,
-                        count: allPosts.filter(
-                            (post) =>
-                                normalizeNewsFilterValue(
-                                    post.category ?? undefined,
-                                ) === normalizeNewsFilterValue(name),
-                        ).length,
-                    }))}
-                />
-            </NewsArchiveNavigation>
+        <>
             {highlights.length ? (
                 <section
                     aria-label={activeCategory ?? 'Izdvojeno'}
@@ -104,6 +140,6 @@ export async function NewsArchive({
                     </div>
                 </section>
             ))}
-        </Container>
+        </>
     );
 }

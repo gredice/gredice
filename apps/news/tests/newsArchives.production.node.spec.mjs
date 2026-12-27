@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { chromium, webkit } from '@playwright/test';
+import { chromium, expect, webkit } from '@playwright/test';
 
 const appDirectory = fileURLToPath(new URL('..', import.meta.url));
 const nextCli = join(
@@ -440,7 +440,10 @@ it('keeps archive, category and weekly navigation in the News document', {
         if (request.isNavigationRequest()) documents.push(url.pathname);
         const newsPath =
             url.pathname === '/novosti' || url.pathname.startsWith('/novosti/');
-        if (headers.rsc && !newsPath) unexpected.push(request.url());
+        // Category changes reuse the archive, including on Back and Forward.
+        if (headers.rsc && (!newsPath || url.searchParams.has('category'))) {
+            unexpected.push(request.url());
+        }
         if (
             url.origin !== 'https://www.gredice.com' ||
             !newsPath ||
@@ -471,20 +474,39 @@ it('keeps archive, category and weekly navigation in the News document', {
     });
     const category = page.locator('main a[href*="?category="]').first();
     if (await category.count()) {
+        const cards = page.locator('main article');
+        const total = await cards.count();
+        const count = Number(
+            (await category.textContent())?.match(/\d+\s*$/u)?.[0],
+        );
+        assert.ok(count > 0);
+        const checkFiltered = async () => {
+            await expect(category).toHaveAttribute('aria-current', 'page');
+            await expect(cards).toHaveCount(count);
+            await expect(page.locator('main a[href*="/tjedan/"]')).toHaveCount(
+                0,
+            );
+        };
+        const checkOverview = async () => {
+            await page.waitForURL(archives[0].publicUrl);
+            await expect(overview).toHaveAttribute('aria-current', 'page');
+            await expect(cards).toHaveCount(total);
+        };
         await category.press('Enter');
         await page.waitForURL(/\?category=/u);
-        await page.waitForSelector(
-            'main a[href*="?category="][aria-current=page]',
-        );
-        assert.equal(await page.locator('main a[href*="/tjedan/"]').count(), 0);
+        await checkFiltered();
+        // Reselecting the same category must not add another history entry.
+        await category.click();
         await overview.click();
-        await page.waitForURL(archives[0].publicUrl);
+        await checkOverview();
         await page.goBack();
-        await page.waitForSelector(
-            'main a[href*="?category="][aria-current=page]',
-        );
+        await checkFiltered();
+        await page.goBack();
+        await checkOverview();
         await page.goForward();
-        await page.waitForURL(archives[0].publicUrl);
+        await checkFiltered();
+        await page.goForward();
+        await checkOverview();
     }
     await weekly.click();
     await page.waitForURL('**/novosti/sto-je-novo');

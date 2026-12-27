@@ -1,4 +1,3 @@
-import { normalizeNewsFilterValue } from '../lib/newsFilters';
 import { NewsLink } from './NewsLink';
 
 export function NewsCategoryFilter({
@@ -22,10 +21,8 @@ export function NewsCategoryFilter({
             </span>
             <ul className="flex min-w-0 flex-wrap gap-2">
                 {categories.map((category) => {
-                    const isActive =
-                        normalizeNewsFilterValue(category.name) ===
-                        normalizeNewsFilterValue(activeCategory);
-
+                    const isActive = category.name === activeCategory;
+                    const query: `?${string}` = `?category=${encodeURIComponent(category.name)}`;
                     return (
                         <li className="max-w-full" key={category.name}>
                             <NewsLink
@@ -35,7 +32,17 @@ export function NewsCategoryFilter({
                                         ? 'border-brand bg-brand text-brand-foreground'
                                         : 'border-tertiary bg-card text-foreground hover:border-brand/40 hover:bg-brand/10'
                                 }`}
-                                href={`/?category=${encodeURIComponent(category.name)}`}
+                                href={`/${query}`}
+                                onNavigate={(event) => {
+                                    event.preventDefault();
+                                    if (!isActive) {
+                                        window.history.pushState(
+                                            null,
+                                            '',
+                                            query,
+                                        );
+                                    }
+                                }}
                             >
                                 <span className="min-w-0 break-words">
                                     {category.name}
