@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import Image from 'next/image';
-import Link from 'next/link';
 import type { ChangelogWeek } from '../lib/weeklyChangelog';
+import { NewsLink } from './NewsLink';
 
 function changeCountLabel(count: number) {
     return count === 1
@@ -22,7 +22,7 @@ export function WeeklyChangelogCard({
 
     return (
         <article className="w-full">
-            <Link
+            <NewsLink
                 className="news-card-view-transition group grid overflow-hidden rounded-md border bg-card shadow-xs transition-colors hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 href={week.href as Route}
             >
@@ -73,7 +73,7 @@ export function WeeklyChangelogCard({
                             : 'Vratite se po nove promjene'}
                     </span>
                 </div>
-            </Link>
+            </NewsLink>
         </article>
     );
 }

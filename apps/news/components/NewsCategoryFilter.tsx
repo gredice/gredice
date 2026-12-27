@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { normalizeNewsFilterValue } from '../lib/newsFilters';
+import { NewsLink } from './NewsLink';
 
 export function NewsCategoryFilter({
     activeCategory,
@@ -28,18 +28,14 @@ export function NewsCategoryFilter({
 
                     return (
                         <li className="max-w-full" key={category.name}>
-                            <Link
+                            <NewsLink
                                 aria-current={isActive ? 'page' : undefined}
                                 className={`flex min-h-11 items-center gap-2 rounded-full border py-2 pl-4 pr-2 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                                     isActive
                                         ? 'border-brand bg-brand text-brand-foreground'
                                         : 'border-tertiary bg-card text-foreground hover:border-brand/40 hover:bg-brand/10'
                                 }`}
-                                prefetch={false}
-                                href={{
-                                    pathname: '/',
-                                    query: { category: category.name },
-                                }}
+                                href={`/?category=${encodeURIComponent(category.name)}`}
                             >
                                 <span className="min-w-0 break-words">
                                     {category.name}
@@ -56,7 +52,7 @@ export function NewsCategoryFilter({
                                     </span>
                                     {category.count}
                                 </span>
-                            </Link>
+                            </NewsLink>
                         </li>
                     );
                 })}

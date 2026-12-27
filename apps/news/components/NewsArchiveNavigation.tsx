@@ -1,7 +1,7 @@
 import { GameCalendarIcon, GameJournalIcon } from '@gredice/ui/GameIcons';
 import type { Route } from 'next';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { NewsLink } from './NewsLink';
 
 type NewsArchive = 'changelog' | 'news';
 
@@ -30,7 +30,7 @@ export function NewsArchiveNavigation({
 
                         return (
                             <li key={archive.value}>
-                                <Link
+                                <NewsLink
                                     aria-current={isActive ? 'page' : undefined}
                                     className={`flex min-h-11 items-center gap-1.5 border-b-2 px-0.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                                         isActive
@@ -38,7 +38,6 @@ export function NewsArchiveNavigation({
                                             : 'border-transparent text-muted-foreground hover:border-brand/30 hover:text-foreground'
                                     }`}
                                     href={archive.href}
-                                    prefetch={false}
                                 >
                                     {archive.value === 'news' ? (
                                         <GameJournalIcon
@@ -52,7 +51,7 @@ export function NewsArchiveNavigation({
                                         />
                                     )}
                                     {archive.label}
-                                </Link>
+                                </NewsLink>
                             </li>
                         );
                     })}

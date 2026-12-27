@@ -2,12 +2,12 @@ import { ArrowRight } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { formatNewsDate, type NewsListItem } from '../lib/news';
 import type { NewsTimelineItem } from '../lib/newsTimeline';
 import { getNewsArticleViewTransitionName } from '../lib/viewTransitions';
 import { type ChangelogWeek, changeCountLabel } from '../lib/weeklyChangelog';
 import { NewsCardCover } from './NewsCardCover';
+import { NewsLink } from './NewsLink';
 
 export function NewsCard({
     item,
@@ -31,9 +31,8 @@ export function NewsCard({
     const href = week?.href ?? `/${entry.slug}`;
     return (
         <article className="min-w-0">
-            <Link
+            <NewsLink
                 href={href as Route}
-                prefetch={false}
                 className={cx(
                     'news-card-view-transition group flex h-full overflow-hidden rounded-2xl border border-tertiary border-b-4 bg-card transition-colors hover:border-brand/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
                     compact ? 'items-center gap-4 p-3 sm:p-4' : 'flex-col',
@@ -106,7 +105,7 @@ export function NewsCard({
                         </span>
                     )}
                 </div>
-            </Link>
+            </NewsLink>
         </article>
     );
 }

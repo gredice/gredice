@@ -38,3 +38,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const NewsLogo: Story = {
+    args: {
+        logoHref: 'https://www.gredice.com/',
+        logoNavigation: 'document',
+    },
+    parameters: {
+        docs: {
+            description: {
+                story: 'The News logo opens the main site with a document request so the News router leaves the link alone.',
+            },
+        },
+    },
+};

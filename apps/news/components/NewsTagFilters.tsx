@@ -1,8 +1,8 @@
 'use client';
 
 import type { Route } from 'next';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { NewsLink } from './NewsLink';
 
 const defaultTagPath = '/sto-je-novo' satisfies Route;
 
@@ -25,7 +25,7 @@ export function NewsTagFilters({
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <Link
+            <NewsLink
                 className={`rounded-sm border px-3 py-1.5 text-sm font-medium ${
                     activeTag
                         ? 'bg-background text-muted-foreground'
@@ -34,9 +34,9 @@ export function NewsTagFilters({
                 href={basePath}
             >
                 Sve
-            </Link>
+            </NewsLink>
             {primaryTags.map((value) => (
-                <Link
+                <NewsLink
                     key={value}
                     className={`rounded-sm border px-3 py-1.5 text-sm font-medium ${
                         activeTag === value
@@ -46,7 +46,7 @@ export function NewsTagFilters({
                     href={tagPath(basePath, value)}
                 >
                     {value}
-                </Link>
+                </NewsLink>
             ))}
             {dropdownTags.length > 0 ? (
                 <select

@@ -1,9 +1,9 @@
 import { Container } from '@gredice/ui/Container';
 import type { Metadata, Route } from 'next';
 import Image from 'next/image';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { NewsLink } from '../../../../components/NewsLink';
 import { formatNewsDate, getDailyChangelogEntries } from '../../../../lib/news';
 import {
     buildChangelogWeeks,
@@ -97,12 +97,12 @@ export default async function WeeklyChangelogPage({
 
     return (
         <Container className="grid gap-8 py-10">
-            <Link
+            <NewsLink
                 className="w-fit text-sm font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 href="/sto-je-novo"
             >
                 ← Svi tjedni pregledi
-            </Link>
+            </NewsLink>
             <article className="grid gap-8">
                 <header className="grid max-w-4xl gap-4">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
@@ -166,7 +166,7 @@ export default async function WeeklyChangelogPage({
                         <ol className="grid gap-3">
                             {week.entries.map((entry) => (
                                 <li key={entry.id}>
-                                    <Link
+                                    <NewsLink
                                         className="grid gap-2 rounded-md border bg-card p-5 shadow-xs transition-colors hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                                         href={changelogEntryPath(entry.slug)}
                                     >
@@ -200,7 +200,7 @@ export default async function WeeklyChangelogPage({
                                         <span className="text-sm font-semibold text-primary">
                                             Pročitajte cijelu promjenu
                                         </span>
-                                    </Link>
+                                    </NewsLink>
                                 </li>
                             ))}
                         </ol>

@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from '@playwright/test';
 
 const appDirectory = fileURLToPath(new URL('..', import.meta.url));
 const nextCli = join(
@@ -411,4 +412,90 @@ describe('production news archive metadata', () => {
             'HIT',
         );
     });
+});
+
+it('avoids unsupported prefetches on the public News mount', {
+    timeout: 45_000,
+}, async (t) => {
+    const engine =
+        process.env.NEWS_TEST_BROWSER === 'webkit' ? webkit : chromium;
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const port = await reservePort();
+    const server = startNextServer(port);
+    t.after(() => stopChild(server.child));
+    const origin = `http://127.0.0.1:${port}`;
+    await waitForPage(`${origin}/novosti`, server);
+
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const unsupported = [];
+    const documents = [];
+
+    // Keep absolute header links on the same origin as the app, as on WWW.
+    // Only the local production server receives requests.
+    await page.route('**/*', async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const headers = request.headers();
+        if (request.isNavigationRequest()) documents.push(url.pathname);
+        if (
+            headers['next-router-prefetch'] ||
+            headers['next-router-segment-prefetch'] ||
+            (headers.rsc && !url.pathname.startsWith('/novosti/'))
+        ) {
+            unsupported.push(url.pathname + url.search);
+            return route.fulfill({ status: 404 });
+        }
+        if (
+            url.origin !== 'https://www.gredice.com' ||
+            !url.pathname.startsWith('/novosti') ||
+            url.pathname.startsWith('/novosti/api/') ||
+            request.resourceType() === 'image'
+        ) {
+            return route.fulfill({ json: null });
+        }
+        const response = await route.fetch({
+            url: origin + url.pathname + url.search,
+        });
+        await route.fulfill({ response });
+    });
+
+    await page.goto(archives[0].publicUrl);
+    const ready = () =>
+        page.waitForSelector('html[data-public-environment=on]');
+    await ready();
+    await page
+        .getByRole('link', { name: 'Novosti', exact: true })
+        .first()
+        .hover();
+    const category = page.locator('main a[href*="?category="]').first();
+    if (await category.count()) {
+        await category.press('Enter');
+        await page.waitForURL(/\?category=/u);
+        await ready();
+    }
+    const newsDocuments = documents.length;
+    await page
+        .getByRole('link', { name: 'Tjedni pregledi', exact: true })
+        .click();
+    await page.waitForURL('**/novosti/sto-je-novo');
+    const week = page.locator('main article a[href*="/tjedan/"]').first();
+    await week.hover();
+    // Give the production viewport and hover prefetch queues time to run.
+    await page.waitForTimeout(750);
+    await week.click();
+    await page.waitForURL('**/novosti/sto-je-novo/tjedan/*');
+    await page.getByRole('link', { name: 'Svi tjedni pregledi' }).click();
+    await page.waitForURL('**/novosti/sto-je-novo');
+    assert.equal(
+        documents.length,
+        newsDocuments,
+        'Nested routes should stay client-side',
+    );
+    await page.getByRole('link', { name: 'Sve objave' }).click();
+    await page.waitForURL(archives[0].publicUrl);
+    await ready();
+    await page.unrouteAll({ behavior: 'wait' });
+    assert.deepEqual(unsupported, []);
+    assert.deepEqual(documents, Array(newsDocuments + 1).fill('/novosti'));
 });

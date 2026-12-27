@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Button, type ButtonLinkProps } from '../Button';
+import { Button } from '../Button';
 import { PageNav } from '../Nav';
 import { Logotype } from './Logotype';
 import {
@@ -16,17 +16,21 @@ function NavLinkButton({
     href,
     children,
     className,
-    navigation,
+    linkMode,
 }: Readonly<{
     href: string;
     children: ReactNode;
     className?: string;
-    navigation?: ButtonLinkProps['navigation'];
+    linkMode: PublicChromeLinkMode;
 }>) {
     return (
         <Button
-            href={href}
-            navigation={navigation}
+            href={publicChromeHref(href, linkMode)}
+            navigation={
+                linkMode === 'www-origin' || href === PublicPagePaths.News
+                    ? 'document'
+                    : 'client'
+            }
             variant="plain"
             size="sm"
             className={[
@@ -59,34 +63,28 @@ export function PublicHeader({
                     />
                 }
                 logoHref={publicChromeHref(PublicPagePaths.Landing, linkMode)}
+                logoNavigation={
+                    linkMode === 'www-origin' ? 'document' : 'client'
+                }
                 links={[
                     <NavLinkButton
                         key="raised-beds"
-                        href={publicChromeHref(
-                            PublicPagePaths.RaisedBeds,
-                            linkMode,
-                        )}
+                        href={PublicPagePaths.RaisedBeds}
+                        linkMode={linkMode}
                     >
                         Gredica
                     </NavLinkButton>,
                     <NavLinkButton
                         key="plants"
-                        href={publicChromeHref(
-                            PublicPagePaths.Plants,
-                            linkMode,
-                        )}
+                        href={PublicPagePaths.Plants}
+                        linkMode={linkMode}
                     >
                         Biljke
                     </NavLinkButton>,
                     <NavLinkButton
                         key="advice"
-                        href={publicChromeHref(
-                            PublicPagePaths.Advice,
-                            linkMode,
-                        )}
-                        navigation={
-                            linkMode === 'www-origin' ? 'document' : 'client'
-                        }
+                        href={PublicPagePaths.Advice}
+                        linkMode={linkMode}
                     >
                         <span>
                             Savjeti
@@ -98,25 +96,22 @@ export function PublicHeader({
                     </NavLinkButton>,
                     <NavLinkButton
                         key="pricing"
-                        href={publicChromeHref(
-                            PublicPagePaths.Pricing,
-                            linkMode,
-                        )}
+                        href={PublicPagePaths.Pricing}
+                        linkMode={linkMode}
                     >
                         Cjenik
                     </NavLinkButton>,
                     <NavLinkButton
                         key="news"
-                        href={publicChromeHref(PublicPagePaths.News, linkMode)}
-                        navigation={
-                            linkMode === 'relative' ? 'document' : 'client'
-                        }
+                        href={PublicPagePaths.News}
+                        linkMode={linkMode}
                     >
                         Novosti
                     </NavLinkButton>,
                     <NavLinkButton
                         key="faq"
-                        href={publicChromeHref(PublicPagePaths.FAQ, linkMode)}
+                        href={PublicPagePaths.FAQ}
+                        linkMode={linkMode}
                     >
                         Česta pitanja
                     </NavLinkButton>,
