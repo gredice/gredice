@@ -104,8 +104,15 @@ the [scheduled time](https://vercel.com/docs/schedules/handling-runs#request-hea
 Calls without schedule metadata use the 40-second work window since the last
 cursor update. The scan keeps the 24-hour minimum age, 500-item pages, 5,000-blob
 limit and 100-URL delete batches. It saves progress after each page and clears
-the cursor at the end or on a failed listing with a cursor. The next daily run
-resumes from that state. Verify both active schedules and their execution
+the cursor at the end or on a listing error with a cursor. A budget stop keeps
+the last saved cursor for the next daily scan.
+
+The preview scan and hourly `wallpaper-blobs` cleanup each give Blob requests
+a shared 40-second deadline from the start of the run. At the deadline the
+handler aborts the active list or delete, stops waiting for the SDK and starts
+no more requests. It logs the operation and returns `stoppedForTimeBudget`
+with partial counts. Only confirmed deletions count toward `deleted`. A later
+scan can rediscover files left behind. Verify the schedules and execution
 history with the read-only commands above, without triggering a cleanup.
 
 ## Prompt work and idle recovery

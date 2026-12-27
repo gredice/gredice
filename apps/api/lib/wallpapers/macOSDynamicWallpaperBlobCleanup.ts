@@ -1,4 +1,5 @@
 import type { del, ListCommandOptions } from '@vercel/blob';
+import { runBlobOperationBeforeDeadline } from '../cron/blobDeadline';
 import { macOSDynamicWallpaperBlobPrefix } from './macOSDynamicWallpaperBlobs';
 
 const expirationMs = 2 * 60 * 60 * 1_000;
@@ -37,30 +38,6 @@ export function expiredMacOSDynamicWallpaperBlobPathnames({
         .map((blob) => blob.pathname);
 }
 
-async function runBeforeDeadline<T>(
-    deadline: number,
-    operation: (abortSignal: AbortSignal) => Promise<T>,
-) {
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) return null;
-
-    const controller = new AbortController();
-    const timeout = Promise.withResolvers<null>();
-    const timer = setTimeout(() => {
-        // Stop waiting even if the SDK is between retries or ignores the abort.
-        timeout.resolve(null);
-        controller.abort();
-    }, remainingMs);
-    try {
-        return await Promise.race([
-            operation(controller.signal),
-            timeout.promise,
-        ]);
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
 export async function handleWallpaperBlobCleanupCron(
     request: Request,
     { list, del }: BlobOperations,
@@ -82,13 +59,18 @@ export async function handleWallpaperBlobCleanupCron(
     let stoppedDuring: 'list' | 'delete' | undefined;
 
     do {
-        const page = await runBeforeDeadline(deadline, (abortSignal) =>
-            list({
-                abortSignal,
-                prefix: macOSDynamicWallpaperBlobPrefix,
-                limit: Math.min(listPageSize, maximumScannedBlobs - scanned),
-                ...(cursor ? { cursor } : {}),
-            }),
+        const page = await runBlobOperationBeforeDeadline(
+            deadline,
+            (abortSignal) =>
+                list({
+                    abortSignal,
+                    prefix: macOSDynamicWallpaperBlobPrefix,
+                    limit: Math.min(
+                        listPageSize,
+                        maximumScannedBlobs - scanned,
+                    ),
+                    ...(cursor ? { cursor } : {}),
+                }),
         );
         if (page === null) {
             stoppedDuring = 'list';
@@ -114,8 +96,9 @@ export async function handleWallpaperBlobCleanupCron(
         if (stoppedDuring) break;
         const batch = expiredPathnames.slice(index, index + deleteBatchSize);
         try {
-            const result = await runBeforeDeadline(deadline, (abortSignal) =>
-                del(batch, { abortSignal }),
+            const result = await runBlobOperationBeforeDeadline(
+                deadline,
+                (abortSignal) => del(batch, { abortSignal }),
             );
             if (result === null) {
                 stoppedDuring = 'delete';
