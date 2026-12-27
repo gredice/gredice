@@ -8,6 +8,7 @@ import {
     type PublicChromeLinkMode,
     PublicPagePaths,
     publicChromeHref,
+    publicNavigationLink,
 } from './links';
 import { NavSearch } from './NavSearch';
 import { NavUserButton } from './NavUserButton';
@@ -25,12 +26,7 @@ function NavLinkButton({
 }>) {
     return (
         <Button
-            href={publicChromeHref(href, linkMode)}
-            navigation={
-                linkMode === 'www-origin' || href === PublicPagePaths.News
-                    ? 'document'
-                    : 'client'
-            }
+            {...publicNavigationLink(href, linkMode)}
             variant="plain"
             size="sm"
             className={[
