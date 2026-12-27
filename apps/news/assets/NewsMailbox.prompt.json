@@ -1,0 +1,12 @@
+{
+    "file": "NewsMailbox.webp",
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "739ce65fc19df1f03031c30a6b3cfc64899b3403",
+    "references": [
+        "packages/ui/src/GameIcons/assets/mailbox.webp",
+        "apps/www/assets/NewsletterVisual.webp",
+        "apps/www/assets/CompanionPlanting.webp"
+    ],
+    "prompt": "Create a single landscape, wide 3:2 transparent isolated illustration for the Gredice garden news page. Use the same richly shaded, warm sunny matte 3D toy style as the supplied art, with chunky smooth shapes, wide soft bevels and subtle violet reflected shadows. The central hero object is the same honey-gold rustic wooden arch-top garden mailbox from the first reference, with a bright red raised flag on the right, mounted on a short chunky wooden post. Three-quarter view from slightly above. The open front faces slightly left. A prominent turquoise blue envelope with an ivory letter and raised green leaf emblem, like the second reference, is sticking out of the open mailbox, bringing garden news. A small friendly golden striped bee with ivory wings hovers just to the left of the letter. At its foot, a low cluster of plump green leaves, two ripe red tomatoes on the left, a small sunflower and one carrot with green tops on the right. A little hilly tuft of grass connects them, just below the box. A single cohesive, compact, playful miniature garden vignette, balanced horizontal composition. Bright cheerful colours like the references. Crisp legible silhouette at small size. Keep the entire object and hovering bee in frame with small transparent margins. Transparent background, no environment, no shadow plane, no text, no writing or letters of the alphabet, no numbers, no logos or watermark.",
+    "processing": "Transparent PNG converted with cwebp -q 88 -alpha_q 100 -crop 188 0 1152 1024 -resize 720 0"
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildNewsTimeline } from './newsTimeline.ts';
+import { buildNewsTimeline, splitNewsHighlights } from './newsTimeline.ts';
 
 describe('buildNewsTimeline', () => {
     it('interleaves blog posts and changelog weeks by publication time', () => {
@@ -66,5 +66,55 @@ describe('buildNewsTimeline', () => {
 
         assert.equal(groups[0]?.monthKey, '2026-08');
         assert.equal(groups[0]?.monthLabel, 'kolovoz 2026.');
+    });
+});
+
+describe('splitNewsHighlights', () => {
+    it('keeps the newest two updates and features a blog without repeating it', () => {
+        const groups = buildNewsTimeline(
+            [{ id: 8, publishedAt: '2026-07-12T10:00:00Z' }],
+            ['2026-09-07', '2026-08-31', '2026-08-24', '2026-08-17'].map(
+                (weekKey) => ({
+                    weekKey,
+                    latestPublishedAt: weekKey,
+                }),
+            ),
+        );
+        const { highlights, remaining } = splitNewsHighlights(groups);
+        assert.deepEqual(
+            highlights.map((item) => item.key),
+            ['changelog-2026-09-07', 'changelog-2026-08-31', 'blog-8'],
+        );
+        assert.deepEqual(
+            remaining.map((group) => group.monthKey),
+            ['2026-08'],
+        );
+        assert.deepEqual(
+            remaining[0].items.map((item) => item.key),
+            ['changelog-2026-08-24', 'changelog-2026-08-17'],
+        );
+    });
+
+    it('keeps a filtered blog archive in publication order and handles an empty archive', () => {
+        assert.deepEqual(splitNewsHighlights([]), {
+            highlights: [],
+            remaining: [],
+        });
+        const groups = buildNewsTimeline(
+            [1, 2, 3, 4].map((id) => ({
+                id,
+                publishedAt: `2026-08-0${id}T01:00:00Z`,
+            })),
+            [],
+        );
+        const { highlights, remaining } = splitNewsHighlights(groups);
+        assert.deepEqual(
+            highlights.map((item) => item.key),
+            ['blog-4', 'blog-3', 'blog-2'],
+        );
+        assert.deepEqual(
+            remaining[0].items.map((item) => item.key),
+            ['blog-1'],
+        );
     });
 });
