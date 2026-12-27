@@ -46,6 +46,7 @@ export function ImageViewer({
     const [isPinching, setIsPinching] = useState(false);
     const {
         clampZoomLevel,
+        fitZoomLevel,
         handleImageLoad,
         minimumZoomLevel,
         resetZoomLevel,
@@ -54,6 +55,13 @@ export function ImageViewer({
         zoomLevel,
     } = useImageFitZoom<HTMLButtonElement>(openProp ?? internalExpanded, src);
     const isExpanded = openProp ?? internalExpanded;
+
+    useEffect(() => {
+        if (isExpanded && zoomLevel === fitZoomLevel) {
+            setPosition({ x: 0, y: 0 });
+        }
+    }, [fitZoomLevel, isExpanded, zoomLevel]);
+
     const setIsExpanded = useCallback(
         (open: boolean) => {
             if (openProp === undefined) {

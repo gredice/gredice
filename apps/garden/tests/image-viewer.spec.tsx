@@ -56,6 +56,12 @@ for (const viewport of [
             })),
         ).toEqual(viewport);
 
+        await page.mouse.down();
+        await page.mouse.move(viewport.width / 2, viewport.height / 2 + 100);
+        await page.mouse.up();
+        await page.setViewportSize({ width: 844, height: 390 });
+        await expect(image).toBeInViewport({ ratio: 0.999 });
+        await zoomIn.click();
         await dialog
             .getByRole('button', { name: /Interaktivni pregled/ })
             .press('0');
