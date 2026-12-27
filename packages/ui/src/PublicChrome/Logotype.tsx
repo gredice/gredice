@@ -9,21 +9,19 @@ export function Logotype({
     ...props
 }: SVGProps<SVGSVGElement> & { external?: boolean }) {
     if (external) {
+        // WebKit paints a solid rectangle when the CSS image mask is on the rect.
         return (
             <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 163 44"
                 {...props}
+                style={{
+                    ...props.style,
+                    mask: `url("${logotypeAssetUrl}") center / contain no-repeat`,
+                }}
             >
                 <title>Gredice</title>
-                <rect
-                    className="fill-brand"
-                    height="44"
-                    width="163"
-                    style={{
-                        mask: `url("${logotypeAssetUrl}") center / contain no-repeat`,
-                    }}
-                />
+                <rect className="fill-brand" height="44" width="163" />
             </svg>
         );
     }
