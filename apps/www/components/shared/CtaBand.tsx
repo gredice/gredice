@@ -7,11 +7,14 @@ import { cx } from '@gredice/ui/utils';
 import Image, { type StaticImageData } from 'next/image';
 import SeedsAndTransplants from '../../assets/SeedsAndTransplants.webp';
 
-/** Bright brand band that closes a public page with the main sign-up action. */
+type Action = { href: string; label: string };
+
+/** Bright brand band that defaults to the garden sign-up action. */
 export function CtaBand({
     id,
     title,
     description,
+    primaryAction = { href: getGardenBaseUrl(), label: 'Složi svoju gredicu' },
     secondaryAction,
     image = SeedsAndTransplants,
     className,
@@ -19,7 +22,8 @@ export function CtaBand({
     id: string;
     title: string;
     description: string;
-    secondaryAction?: { href: string; label: string };
+    primaryAction?: Action;
+    secondaryAction?: Action;
     image?: StaticImageData;
     className?: string;
 }) {
@@ -47,14 +51,14 @@ export function CtaBand({
                 </Typography>
                 <div className="mt-2 flex flex-wrap gap-3">
                     <NavigatingButton
-                        href={getGardenBaseUrl()}
+                        href={primaryAction.href}
                         size="lg"
                         className="bg-brand-foreground text-brand hover:bg-brand-foreground/90"
                         endDecorator={
                             <ArrowRight aria-hidden className="size-4" />
                         }
                     >
-                        Složi svoju gredicu
+                        {primaryAction.label}
                     </NavigatingButton>
                     {secondaryAction ? (
                         <Button

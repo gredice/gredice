@@ -145,3 +145,60 @@ test.describe('garden advice hub', () => {
         });
     }
 });
+
+test.describe('companion planting guide', () => {
+    test.use({ javaScriptEnabled: false });
+    test.setTimeout(60_000);
+
+    for (const width of [360, 1280]) {
+        test(`biljni-susjedi shows the illustrated guide and direct plant links at ${width}px`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto('/biljni-susjedi', {
+                waitUntil: 'domcontentloaded',
+            });
+            const main = page.getByRole('main');
+            await expect(main.locator('h1')).toHaveText('Biljni susjedi');
+            await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+                'href',
+                'https://www.gredice.com/biljni-susjedi',
+            );
+            await expect(
+                main.getByRole('img', { name: /Rajčica i bosiljak/ }),
+            ).toBeInViewport();
+            for (const name of [
+                'Dobri susjedi',
+                'Izbjegavati blizinu',
+                'Neutralne kombinacije',
+            ]) {
+                await expect(
+                    main.getByRole('heading', { name, level: 3 }),
+                ).toBeVisible();
+            }
+            const plants = main.getByRole('navigation', {
+                name: 'Susjedi po biljkama',
+            });
+            for (const slug of [
+                'rajcica',
+                'bosiljak',
+                'mrkva',
+                'luk',
+                'komorac',
+            ]) {
+                await expect(
+                    plants.locator(`a[href="/biljke/${slug}#biljni-susjedi"]`),
+                ).toBeVisible();
+            }
+            await expect(
+                main.getByRole('link', { name: 'Pregledaj biljke' }),
+            ).toHaveAttribute('href', '/biljke');
+            await expect(
+                main.locator('a[href="/vodic-za-prvu-gredicu"]'),
+            ).toBeVisible();
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth),
+            ).toBe(width);
+        });
+    }
+});

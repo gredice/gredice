@@ -44,6 +44,10 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     t.mock.module('../components/shared/sectionsComponentRegistry', {
         exports: { sectionsComponentRegistry: {} },
     });
+    const companionPlantingSections = {};
+    t.mock.module('../app/[...slug]/companionPlanting/sections', {
+        exports: { companionPlantingSections },
+    });
     t.mock.module('../lib/plants/getFaqData', {
         exports: { getFaqData: async () => [] },
     });
@@ -92,7 +96,10 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     );
 
     for (status of [404, 500, 0]) {
-        assert.ok(await render(source));
+        assert.equal(
+            (await render(source)).props.children[2].props.componentsRegistry,
+            companionPlantingSections,
+        );
         assert.equal(
             (await generateMetadata(source)).title,
             companionPlantingCmsPage.metaTitle,
@@ -105,6 +112,14 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     assert.equal((await generateMetadata(source)).title, 'Published');
     assert.equal(requests.at(-1)?.headers.has('x-preview-secret'), false);
     const guide = await render(source);
+    assert.equal(
+        guide.props.children[2].props.componentsRegistry,
+        companionPlantingSections,
+    );
+    assert.notEqual(
+        (await render(path)).props.children[2].props.componentsRegistry,
+        companionPlantingSections,
+    );
     assert.equal(guide.props.children[1].props.items[1].href, '/savjeti');
     assert.equal(guide.props.children.at(-1).props.href, '/savjeti');
     const renderZagreb = async () =>
