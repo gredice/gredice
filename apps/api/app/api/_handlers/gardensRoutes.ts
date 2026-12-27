@@ -143,6 +143,7 @@ import {
     serializeGardenListItem,
 } from '../../../lib/garden/gardenSceneDetails';
 import { patchGardenStacksForAccount } from '../../../lib/garden/gardenStacksPatchService';
+import { privateGardenResourceId } from '../../../lib/garden/privateGardenResourceId';
 import {
     publicGardenId,
     publicGardenSceneRoute,
@@ -198,19 +199,6 @@ const route = defineApiRoute<{ Variables: AuthVariables }>({
     // Driver errors can include the bound profile or garden data.
     onError: (_error, path) => console.error('Gardens route failed', { path }),
 });
-
-// The selected resource is still untrusted. Resolve the header only for the
-// explicit alias, then enforce the same ownership checks as for numeric paths.
-function privateGardenResourceId(
-    context: Context,
-    segment: string,
-    header: typeof gardenIdHeader | typeof raisedBedIdHeader,
-) {
-    context.header('Cache-Control', 'private, no-store');
-    const raw =
-        segment === selectedGardenParam ? context.req.header(header) : segment;
-    return raw ? parseGardenResourceId(raw) : null;
-}
 
 const gardenLikeBodySchema = z
     .object({

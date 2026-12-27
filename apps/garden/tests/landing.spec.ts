@@ -378,8 +378,11 @@ async function mockGardenApi(
                 next: { amount: 1, day: 2 },
             };
         } else if (
-            pathname.includes('/api/accounts/current/sunflowers/drops/gardens/')
+            pathname.endsWith(
+                '/api/accounts/current/sunflowers/drops/gardens/selected',
+            )
         ) {
+            expect(route.request().headers()['x-gredice-garden-id']).toBe('1');
             body = null;
         } else if (pathname.endsWith('/api/occasions/advent/active')) {
             body = { campaign: null };

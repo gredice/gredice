@@ -24,6 +24,7 @@ import {
     users,
 } from '@gredice/storage';
 import { assertDisposableStorageTestDatabase } from '../../../../packages/storage/tests/testDatabaseGuard';
+import accountsRoutes from '../../app/api/_handlers/accountsRoutes';
 import routes from '../../app/api/_handlers/gardensRoutes';
 import { createJwt } from '../auth/auth';
 
@@ -94,6 +95,38 @@ test('private garden and bed selections enforce the numeric route permissions', 
     const bedAlias = `/${bedSelection.param.gardenId}/raised-beds/${bedSelection.param.raisedBedId}`;
     assert.equal(alias, '/selected');
     assert.equal(bedAlias, '/selected/raised-beds/selected');
+
+    const drops = accountsRoutes.getCurrentSunflowersDropsGardensByGardenId;
+    const dropPath = '/current/sunflowers/drops/gardens';
+    const selectedDrop = dropPath + alias;
+    assert.equal((await drops.request(selectedDrop)).status, 401);
+    for (const id of [undefined, '0', '1e2', '2147483648']) {
+        const headers = {
+            authorization: owner.authorization,
+            ...(id ? { [gardenIdHeader]: id } : {}),
+        };
+        assert.equal(
+            (await drops.request(selectedDrop, { headers })).status,
+            400,
+        );
+    }
+    const foreign = await drops.request(selectedDrop, {
+        headers: { authorization: other.authorization, ...selection.header },
+    });
+    assert.equal(foreign.status, 404);
+    const drop = await drops.request(selectedDrop, {
+        headers: { authorization: owner.authorization, ...selection.header },
+    });
+    assert.equal(drop.status, 200);
+    assert.equal(drop.headers.get('Cache-Control'), 'private, no-store');
+    const legacyDrop = await drops.request(`${dropPath}/${garden.id}`, {
+        headers: {
+            authorization: owner.authorization,
+            [gardenIdHeader]: 'invalid',
+        },
+    });
+    assert.equal(legacyDrop.status, 200);
+    assert.deepEqual(await legacyDrop.json(), await drop.json());
 
     const reads = [
         { route: routes.getByGardenId, suffix: '' },

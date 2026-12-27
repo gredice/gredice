@@ -1,5 +1,8 @@
 import { tz } from '@date-fns/tz';
-import { resolvePreferredGarden } from '@gredice/js/gardenSelection';
+import {
+    gardenIdHeader,
+    resolvePreferredGarden,
+} from '@gredice/js/gardenSelection';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
     AccountDeletionInProgressError,
@@ -66,6 +69,7 @@ import {
     getAuthorizedGardenScene,
     serializeGardenListItem,
 } from '../../../lib/garden/gardenSceneDetails';
+import { privateGardenResourceId } from '../../../lib/garden/privateGardenResourceId';
 import { getSunflowerDropSpawnChance } from '../../../lib/garden/sunflowerDropChance';
 import { isSunflowerDropWeatherEligible } from '../../../lib/garden/sunflowerDropWeather';
 import { setCookie as setResponseCookie } from '../../../lib/http/apiCookies';
@@ -716,11 +720,14 @@ const app = {
         handleUnavailableRewardAccount,
         async (context) => {
             const { accountId } = context.get('authContext');
-            const gardenIdParam = context.req.valid('param').gardenId;
-            if (!/^\d+$/.test(gardenIdParam)) {
+            const gardenId = privateGardenResourceId(
+                context,
+                context.req.valid('param').gardenId,
+                gardenIdHeader,
+            );
+            if (gardenId === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
-            const gardenId = Number.parseInt(gardenIdParam, 10);
 
             const [garden, gardenBlocks] = await Promise.all([
                 getGarden(gardenId),

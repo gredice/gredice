@@ -1,4 +1,5 @@
 import { clientAuthenticated, type GardenResponse } from '@gredice/client';
+import { selectedGardenRequest } from '@gredice/js/gardenSelection';
 import { useQuery } from '@tanstack/react-query';
 import { createGardenPosition, type GardenStack } from '../types/Stack';
 
@@ -61,9 +62,9 @@ export async function fetchGardenTarget(gardenId: number | null) {
         return null;
     }
 
-    const response = await clientAuthenticated().api.gardens[':gardenId'].$get({
-        param: { gardenId: gardenId.toString() },
-    });
+    const response = await clientAuthenticated().api.gardens[':gardenId'].$get(
+        selectedGardenRequest(gardenId),
+    );
     if (response.status === 401) {
         throw new OutletGardenAuthenticationRequiredError(
             'Garden target authentication expired',
