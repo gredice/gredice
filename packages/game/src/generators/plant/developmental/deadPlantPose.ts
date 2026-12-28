@@ -8,7 +8,6 @@ import {
     measurePlantPartExtent,
     type PlantPartExtent,
 } from '../lib/plantPartSupport';
-import { getPlantVegetableGeometry } from '../lib/plantVegetableGeometry';
 import { SeededRNG } from '../lib/rng';
 import {
     getWitheredLeafTip,
@@ -22,6 +21,11 @@ import type {
     PlantProduceOrgan,
     PlantSegmentOrgan,
 } from './developmentalPlantGraph';
+import {
+    getProduceRestHeight,
+    getProduceSupport,
+    isLongProduce,
+} from './restingProduce';
 
 /**
  * How a dead plant falls. It follows from the plant's own growth habit, so
@@ -116,8 +120,6 @@ const LEAF_SETTLE_LIMIT = 1;
 const LEAF_SETTLE_STEP = 0.1;
 /** How much of its sideways lean a leaf keeps once it lies on the soil. */
 const SETTLED_LEAF_LEAN = 0.4;
-/** Share of its own depth a fruit on the soil has pressed into it. */
-const PRODUCE_SOIL_DEPTH = 0.1;
 /** Farthest a leaf or fruit drops from the plant, in plant units. */
 const FALL_RADIUS_LIMIT = 0.36;
 /**
@@ -144,7 +146,6 @@ const MATTED_FROND_WIDTH = 1.35;
 
 const LEVEL = Math.PI / 2;
 const UP = new THREE.Vector3(0, 1, 0);
-const ORIGIN = new THREE.Vector3();
 
 /** Unit vector `pitch` from straight up, turned by `azimuth` like the graph. */
 function toDirection(pitch: number, azimuth: number) {
@@ -247,20 +248,6 @@ function getLeafDepths(
         }
         return lowest;
     };
-}
-
-/** Whether a fruit is longer along its own axis than it is wide. */
-function isLongProduce(support: Float32Array) {
-    let length = 0;
-    let width = 0;
-    for (let offset = 0; offset < support.length; offset += 3) {
-        length = Math.max(length, Math.abs(support[offset + 1] ?? 0));
-        width = Math.max(
-            width,
-            Math.hypot(support[offset] ?? 0, support[offset + 2] ?? 0),
-        );
-    }
-    return length > width;
 }
 
 interface StemPlace {
@@ -994,20 +981,9 @@ export function createDeadPlantPose(
             const scale = new THREE.Vector3(0.72, 0.82, 0.72).multiplyScalar(
                 size,
             );
-            const support = getPlantPartSupportPoints(
-                getPlantVegetableGeometry(organ.produceType, 'full'),
-            );
-            /**
-             * Height of the fruit's centre where it rests on the soil, turned
-             * like this: it lies on its own lowest point, pressed in a little.
-             */
+            const support = getProduceSupport(organ);
             const getRestHeight = (turn: THREE.Quaternion) =>
-                -measurePlantPartExtent(
-                    support,
-                    new THREE.Matrix4().compose(ORIGIN, turn, scale),
-                    growth,
-                ).bottom *
-                (1 - PRODUCE_SOIL_DEPTH);
+                getProduceRestHeight(support, turn, scale, growth);
             const stemDirection = organ.parentId
                 ? directionByOrganId.get(organ.parentId)
                 : undefined;

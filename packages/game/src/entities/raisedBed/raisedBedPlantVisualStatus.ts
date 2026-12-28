@@ -1,5 +1,6 @@
 import {
-    getActivePlantCycleStatusChanges,
+    getLastLivingPlantStatus,
+    isLivingPlantStatus,
     type PlantCycleStatusHistoryLike,
 } from '@gredice/js/plants';
 import {
@@ -8,13 +9,6 @@ import {
     type PlantDefinition,
 } from '../../generators/plant/lib/plant-definitions';
 
-const livingRaisedBedPlantStatuses = new Set([
-    'sprouted',
-    'firstFlowers',
-    'firstFruitSet',
-    'ready',
-    'harvested',
-]);
 const deadRaisedBedPlantStatus = 'died';
 
 const lifecycleStageInset = 0.05;
@@ -205,21 +199,29 @@ export function getRaisedBedPlantCondition(
 export type RaisedBedPlantLifeField = {
     plantCycles?: readonly PlantCycleStatusHistoryLike[] | null;
     plantDeadDate?: Date | string | null;
+    /**
+     * The last status the plant had alive, for a view that is not given the
+     * status history, such as the Farm garden.
+     */
+    plantLastLivingStatus?: string | null;
     plantReadyDate?: Date | string | null;
     plantStatus?: string | null;
 };
 
-function getLastLivingPlantStatus({
+function getLastLivingStatus({
     plantCycles,
+    plantLastLivingStatus,
     plantReadyDate,
 }: RaisedBedPlantLifeField) {
-    const lastLivingChange = getActivePlantCycleStatusChanges(
-        plantCycles,
-    )?.findLast(
-        ({ status }) => status && livingRaisedBedPlantStatuses.has(status),
-    );
-    // Views without the status history still carry the dates.
-    return lastLivingChange?.status ?? (plantReadyDate ? 'ready' : 'sprouted');
+    const fromHistory = getLastLivingPlantStatus(plantCycles);
+    if (fromHistory) {
+        return fromHistory;
+    }
+    if (isLivingPlantStatus(plantLastLivingStatus)) {
+        return plantLastLivingStatus;
+    }
+    // A view with neither still carries the dates.
+    return plantReadyDate ? 'ready' : 'sprouted';
 }
 
 /**
@@ -246,7 +248,7 @@ export function resolveRaisedBedPlantLife(
     return {
         condition,
         grownUntil: diedAt < currentTime ? diedAt : currentTime,
-        status: getLastLivingPlantStatus(field),
+        status: getLastLivingStatus(field),
     };
 }
 
@@ -262,6 +264,6 @@ export function shouldRenderRaisedBedPlant({
         plantSowDate &&
             plantStatus &&
             (plantStatus === deadRaisedBedPlantStatus ||
-                livingRaisedBedPlantStatuses.has(plantStatus)),
+                isLivingPlantStatus(plantStatus)),
     );
 }

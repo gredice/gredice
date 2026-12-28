@@ -29,6 +29,10 @@ const deadPlantDefinitionCache = new WeakMap<
     PlantDefinition,
     PlantDefinition
 >();
+const livingPlantDefinitionByDead = new WeakMap<
+    PlantDefinition,
+    PlantDefinition
+>();
 
 /**
  * The dead variant of a plant definition, for a crop that failed ("Neuspjela").
@@ -63,7 +67,19 @@ export function getDeadPlantDefinition(
         stem: getDeadStem(definition),
     };
     deadPlantDefinitionCache.set(definition, deadDefinition);
+    livingPlantDefinitionByDead.set(deadDefinition, definition);
     return deadDefinition;
+}
+
+/**
+ * The living definition a dead variant was made from, or the definition
+ * itself when it is alive. It tells how large the plant stood before it
+ * died.
+ */
+export function getLivingPlantDefinition(
+    definition: PlantDefinition,
+): PlantDefinition {
+    return livingPlantDefinitionByDead.get(definition) ?? definition;
 }
 
 export function applyPlantCondition(

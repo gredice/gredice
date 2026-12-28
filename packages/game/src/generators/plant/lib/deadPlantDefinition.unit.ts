@@ -4,6 +4,7 @@ import { cropLeafPalette, cropStemPalette } from './cropPalette';
 import {
     applyPlantCondition,
     getDeadPlantDefinition,
+    getLivingPlantDefinition,
 } from './deadPlantDefinition';
 import {
     getInGamePlantDefinition,
@@ -60,6 +61,9 @@ test('dead variants stay the same object, so plant caches stay warm', () => {
             );
             assert.equal(getDeadPlantDefinition(dead), dead);
             assert.equal(applyPlantCondition(living, 'healthy'), living);
+            // The living plant tells how large the dead one stood.
+            assert.equal(getLivingPlantDefinition(dead), living);
+            assert.equal(getLivingPlantDefinition(living), living);
         }
     }
 });

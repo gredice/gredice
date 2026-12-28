@@ -111,6 +111,11 @@ export interface PlantDevelopmentReproduction {
     form: PlantFlowerForm;
     fruitStart?: number;
     produceCount: number;
+    /**
+     * Which way the tip of the produce points. Fruit hangs tip down unless
+     * this says `up`, for a bud that stands on its stalk like an artichoke.
+     */
+    produceFacing?: 'down' | 'up';
     site: PlantReproductiveSite;
     siteCount: number;
 }

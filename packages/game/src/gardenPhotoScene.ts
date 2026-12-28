@@ -203,6 +203,7 @@ export function createGardenPhotoScene(
                             plantSowDate,
                             plantReadyDate,
                             plantDeadDate,
+                            plantLastLivingStatus,
                         },
                         j,
                     ) => ({
@@ -212,9 +213,11 @@ export function createGardenPhotoScene(
                         plantSortId,
                         plantStatus,
                         plantSowDate,
-                        // A dead crop stopped growing the day it died.
+                        // A dead crop stopped growing the day it died and
+                        // stays at the last stage it had alive.
                         plantReadyDate,
                         plantDeadDate,
+                        plantLastLivingStatus,
                     }),
                 ),
                 plantings: bed.plantings?.map((planting, j) => ({

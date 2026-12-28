@@ -16,6 +16,7 @@ import type {
     PlantOrganTransform,
     PlantVector3,
 } from './developmentalPlantGraph';
+import { restLivingFruit } from './restingProduce';
 
 interface BuildDevelopmentalPlantRenderDataOptions {
     flowerGrowth: number;
@@ -364,13 +365,19 @@ export function buildDevelopmentalPlantRenderData({
                         organ.developmentStage,
                     ),
                 );
-                const produce = deadPose?.poseProduce(
+                const deadProduce = deadPose?.poseProduce(
                     organ,
                     livingPosition,
                     livingColor,
                     visibleGrowth,
                 );
-                const color = produce?.color ?? livingColor;
+                // A storage root grows in the soil; a fruit only lies on it.
+                const produce =
+                    deadProduce ??
+                    (organ.type === 'fruit'
+                        ? restLivingFruit(organ, livingPosition, visibleGrowth)
+                        : null);
+                const color = deadProduce?.color ?? livingColor;
                 const position = produce?.position ?? livingPosition;
                 accentSamples += 1;
                 accentSumY += Math.max(0.04, position.y);

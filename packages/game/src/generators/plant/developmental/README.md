@@ -28,6 +28,17 @@ Three.js geometry. Definitions may also opt into leaf senescence, which lowers
 organ health, warms and contracts the foliage, then removes it at its recorded
 death generation.
 
+## Fruit on the soil
+
+The graph centres a fruit a little under the node it grows from and does not
+know its shape. Where that node is near the soil, the render data adapter
+sets the fruit down with `restLivingFruit` (`restingProduce.ts`): a long
+fruit that hangs leans away from the plant until it fits, down to lying
+level, and anything else is lifted to sit on its own lowest point. Fruit
+that hangs clear keeps the transform the graph gave it, and a storage root
+stays in the soil. A bud that grows tip up sets
+`reproduction.produceFacing: 'up'` in its preset.
+
 ## Dead plants
 
 A crop that failed is drawn from the same graph. `getDeadPlantDefinition`
@@ -41,8 +52,8 @@ not add a second graph or per-species rules for it.
 What reaches the soil rests on it. A leaf or a fruit is not a point: the
 pose measures it from the outline of its own mesh (`lib/plantPartSupport.ts`),
 settles a leaf that would dip into the soil and sets fruit down at the size it
-is drawn. The same measure sizes the far card, so a new leaf or fruit shape
-needs no numbers of its own here. The soil is the plant's own ground plane
+is drawn, with the same rest height as living fruit. The same measure sizes
+the far card, so a new leaf or fruit shape needs no numbers of its own here. The soil is the plant's own ground plane
 (`y = 0`), where its stem starts. A raised bed places that plane 0.02 above
 bare soil and just under the top of a mulch layer, for living and dead plants
 alike, so the pose needs no bed-specific height.

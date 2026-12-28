@@ -338,6 +338,18 @@ What changed in the renderer:
   - The style is part of the plant definition, so it has its own templates,
     and the cards are rasterised from the chunky leaves. Produce is
     unchanged.
+- **Fruit on the soil.** Fruit that grows at soil level lies on the soil,
+  for a living crop as for a dead one (`developmental/restingProduce.ts`).
+  A fruit is drawn around the point it grows from, so without this a
+  pumpkin, melon or zucchini is half buried.
+  - A long fruit that hangs leans away from the plant only as far as the
+    soil makes it, down to lying level: a zucchini lies under its leaves,
+    tip outward.
+  - A round fruit is lifted and sits the way it grew.
+  - A bud that grows tip up stands on its base: the artichoke
+    (`produceFacing: 'up'` in its preset).
+  - Fruit that hangs clear of the soil is not touched. Roots and bulbs
+    grow in the soil on purpose.
 - **Dead crops.** A crop that failed (status `died`, "Neuspjela") dries out
   and stays in its field until it is removed. All 50 presets have this
   variant, in both leaf styles, staked or not (`deadPlantDefinition.ts`,
@@ -365,8 +377,13 @@ What changed in the renderer:
     45% of its mature growth, so a dead seedling can still be seen. A scene
     that draws crops from its own data must therefore pass on
     `plantDeadDate`, `plantReadyDate` and the status history of the cycle.
-    Garden photos do. The Farm view has the two dates only, so there a crop
-    that died after its first flowers or fruit is drawn from its ready date.
+    Garden photos do. The Farm view is not sent the history, so its crops
+    carry `plantLastLivingStatus` instead: the one status that decides the
+    stage.
+  - It keeps the level of detail it had alive. A bed measures a dead crop
+    by the living plant, because the remains lie lower and would otherwise
+    turn into the plain far shape while the crops beside them are still
+    drawn in full.
   - It is still: no breathing and no sway.
   - Near plants, sprites and far cards all draw it, each from its own
     template. `/debug/plants?catalog=1&dead=1` shows every species.

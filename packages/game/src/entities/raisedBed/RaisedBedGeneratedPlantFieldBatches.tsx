@@ -16,6 +16,7 @@ import { useHoveredBlockStore } from '../../controls/useHoveredBlockStore';
 import { usePlantSceneDetails } from '../../GameSceneDetailContext';
 import type { GeneratedPlantTaskPriority } from '../../generators/plant/hooks/generatedPlantTaskScheduler';
 import { usePlantStyle } from '../../generators/plant/hooks/usePlantStyle';
+import { getLivingPlantDefinition } from '../../generators/plant/lib/deadPlantDefinition';
 import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import {
     calculateInGamePlantGeneration,
@@ -192,11 +193,14 @@ function getPlantFieldExtent(field: GeneratedPlantField) {
     if (!instance) return 0;
     const { flowerGrowth, fruitGrowth, showFlowers, showProduce } =
         field.visualStage;
+    // A crop keeps the detail it had alive when it dies. Its remains lie
+    // lower, and measured by them it would drop to the plain far shape
+    // while the living crops beside it are still drawn in full.
     const summary = buildApproximatePlantLodSummary({
         flowerGrowth,
         fruitGrowth,
         generation: instance.generation,
-        plantDefinition: field.definition,
+        plantDefinition: getLivingPlantDefinition(field.definition),
         seed: instance.seed,
         showFlowers,
         showProduce,
@@ -930,6 +934,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                         id: field.id,
                         plantCycles: field.plantCycles,
                         plantDeadDate: field.plantDeadDate,
+                        plantLastLivingStatus: field.plantLastLivingStatus,
                         plantReadyDate: field.plantReadyDate,
                         plantSortId: field.plantSortId,
                         plantStatus: field.plantStatus,

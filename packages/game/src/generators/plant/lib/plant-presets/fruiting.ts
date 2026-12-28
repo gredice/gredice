@@ -226,6 +226,7 @@ export const fruitingPlants = {
                 form: 'pom-pom',
                 fruitStart: 8.25,
                 produceCount: 3,
+                produceFacing: 'up',
                 site: 'terminal',
                 siteCount: 3,
             },

@@ -276,6 +276,30 @@ test('dead plants without a status history fall back to their dates', () => {
 
     assert.equal(resolve({}).status, 'sprouted');
     assert.equal(resolve({ plantReadyDate: plantDeadDate }).status, 'ready');
+    // The Farm garden sends the last living status in place of the history.
+    assert.equal(
+        resolve({ plantLastLivingStatus: 'firstFruitSet' }).status,
+        'firstFruitSet',
+    );
+    assert.equal(
+        resolve({
+            plantLastLivingStatus: 'firstFlowers',
+            plantReadyDate: plantDeadDate,
+        }).status,
+        'firstFlowers',
+    );
+    // The history wins where both are known, and a status that is not a
+    // living one is ignored.
+    assert.equal(
+        resolve({
+            plantCycles: [
+                { active: true, statusChanges: [{ status: 'ready' }] },
+            ],
+            plantLastLivingStatus: 'sprouted',
+        }).status,
+        'ready',
+    );
+    assert.equal(resolve({ plantLastLivingStatus: 'died' }).status, 'sprouted');
     assert.equal(
         resolve({ plantCycles: [{ active: true, statusChanges: [] }] }).status,
         'sprouted',
