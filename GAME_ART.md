@@ -1144,6 +1144,14 @@ first target's fat teardrops.
   (`contactShadowCubeSnowCrest`). Local cover is deeper toward its patch, so
   the 8×8 chunks it reaches keep their tiles; they still share their draw
   with the rest of the ground.
+- **Snow steps** take the ground's snow, not a prop's: while snow lies, flat
+  treads out to the tile edge replace the model
+  (`entities/winterStepsSnowGeometry.ts`), so the cover runs on from tile to
+  tread at one depth and hides the ice nosing. Bare, the nosing shows. Snow
+  stands upright on a snow lip that is only half a block above the ground
+  beside it (`createTerrainRimUprightLipProfile`): folded over so low a lip,
+  deep snow buried its face and the steps melted into one slope. A higher lip
+  keeps the fold.
 - **Snow on a prop** is a thin shell over its model, drawn 0.004 units toward
   the camera (`snowCoverRules.shellDepthBias`), never with a GPU depth offset:
   that moves with the zoom, the pixel density and the GPU, and let snow break

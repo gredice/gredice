@@ -14,6 +14,7 @@ import {
     createTerrainRimLipProfile,
     createTerrainRimShapedCornerGeometry,
     createTerrainRimStripGeometry,
+    createTerrainRimUprightLipProfile,
     sealTerrainRimWeatherSkirts,
     type TerrainRimCornerShape,
     type TerrainRimStripShape,
@@ -160,6 +161,90 @@ describe('terrain rim geometry', () => {
             ).getAttribute('aSnowLayer'),
             undefined,
         );
+    });
+
+    it('lifts the whole round of an upright lip and leaves its foot', () => {
+        const folded = createTerrainRimLipProfile();
+        const upright = createTerrainRimUprightLipProfile();
+        // Bare, both are the same lip; `upright` 0 is the usual fold.
+        for (const [row, point] of upright.entries()) {
+            assert.equal(point.reach, folded[row].reach);
+            assert.equal(point.height, folded[row].height);
+        }
+        assert.deepEqual(
+            createTerrainRimUprightLipProfile(0).map(
+                ({ snowLayer }) => snowLayer,
+            ),
+            folded.map(({ snowLayer = 1 }) => snowLayer),
+        );
+        // The round stands on the outer face, so it lifts as one piece and
+        // the face under it grows.
+        const lifted = upright.filter(({ snowLayer }) => snowLayer === 1);
+        const foot = upright.filter(({ snowLayer }) => snowLayer === 0);
+        assert.equal(lifted.length + foot.length, upright.length);
+        assert.ok(
+            Math.min(...lifted.map(({ height }) => height)) >
+                Math.max(...foot.map(({ height }) => height)),
+        );
+        assert.ok(
+            lifted.some(({ reach }) => reach >= terrainRimDimensions.lipReach),
+        );
+    });
+
+    it('joins an upright strip and corner with the same snow', () => {
+        const strip: TerrainRimStripShape = {
+            kind: 'strip',
+            bottom: -0.4,
+            capEnd: false,
+            capStart: false,
+            nodes: [
+                { t: 0, y: 0, k: 1 },
+                { t: 0.5, y: 0, k: 1 },
+            ],
+            tilt: 0,
+        };
+        const corner: TerrainRimCornerShape = {
+            kind: 'corner',
+            bottom: -0.4,
+            gradients: [
+                [0, 0],
+                [0, 0],
+            ],
+            k: 1,
+            y: 0,
+        };
+        assert.notEqual(
+            terrainRimPieceShapeKey(strip),
+            terrainRimPieceShapeKey({ ...strip, upright: true }),
+        );
+        assert.equal(
+            new Set(
+                [undefined, [1, 0], [0, 1], [1, 1]].map((upright) =>
+                    terrainRimPieceShapeKey({
+                        ...corner,
+                        upright: upright && [upright[0], upright[1]],
+                    }),
+                ),
+            ).size,
+            4,
+        );
+        const rows = createTerrainRimLipProfile().length;
+        const layers = (geometry: BufferGeometry) =>
+            Array.from(geometry.getAttribute('aSnowLayer').array);
+        const folded = layers(createTerrainRimStripGeometry(strip, 'lip'));
+        const upright = layers(
+            createTerrainRimStripGeometry({ ...strip, upright: true }, 'lip'),
+        );
+        const round = layers(
+            createTerrainRimShapedCornerGeometry(
+                { ...corner, upright: [1, 0] },
+                'lip',
+            ),
+        );
+        // The corner starts beside the +x side and ends beside the +z side.
+        assert.deepEqual(round.slice(0, rows), upright.slice(0, rows));
+        assert.deepEqual(round.slice(-rows), folded.slice(0, rows));
+        assert.notDeepEqual(upright, folded);
     });
 
     it('seals lip pieces so the integrated snow hangs no skirts', () => {

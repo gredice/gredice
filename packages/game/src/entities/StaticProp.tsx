@@ -39,11 +39,7 @@ export function StaticProp({
     block,
     rotation,
     weatherDisabled,
-    snowMinCoverage,
-}: EntityInstanceProps & {
-    model: StaticPropModel<StaticPropParts>;
-    snowMinCoverage?: number;
-}) {
+}: EntityInstanceProps & { model: StaticPropModel<StaticPropParts> }) {
     const { materials, nodes } = usePlantModel(model.asset);
     const yaw = useAnimatedEntityYaw(rotation);
     const height = useStackHeight(stack, block);
@@ -76,7 +72,6 @@ export function StaticProp({
                                   : node.material
                         }
                         snow={renderSnow ? part.snow : false}
-                        snowMinCoverage={snowMinCoverage}
                     >
                         {part.skin && <meshStandardMaterial {...part.skin} />}
                     </WeatheredEntityPart>

@@ -117,6 +117,34 @@ export function createTerrainRimLipProfile(): ProfilePoint[] {
     }));
 }
 
+/**
+ * The lip of a snow edge above ground only half a block lower, as along snow
+ * steps. Deep snow there buries the lip's outer face, and a cover that folds
+ * at the round showed no edge: the steps melted into one slope. Here the
+ * whole round lifts and the upright face under it grows with the snow, so
+ * the edge keeps its own shade at any depth. `upright` runs from the usual
+ * fold (0) to this one (1). Bare, both are the same lip.
+ */
+export function createTerrainRimUprightLipProfile(upright = 1): ProfilePoint[] {
+    return createTerrainRimLipProfile().map((point) => {
+        const { normal, snowLayer = 1 } = point;
+        const lifts =
+            normal !== undefined &&
+            point.height >= -terrainRimDimensions.lipReach - 1e-9;
+        // The snow surface lifts a face straight up only while its normal
+        // points up by more than a half. The row at exactly a half would lag
+        // behind the rows around it.
+        const lags = lifts && Math.abs(normal.height - 0.5) < 0.01;
+        return {
+            ...point,
+            snowLayer: snowLayer + ((lifts ? 1 : 0) - snowLayer) * upright,
+            ...(lags
+                ? { normal: { reach: Math.sqrt(1 - 0.51 ** 2), height: 0.51 } }
+                : {}),
+        };
+    });
+}
+
 /** Soil wall from under the lip down to a rounded base. */
 export function createTerrainRimBodyProfile(): ProfilePoint[] {
     const { lipDepth, bodyReach, bodyDepth, bodyBaseRadius } =
@@ -421,6 +449,8 @@ export type TerrainRimStripShape = {
      * overlap; elsewhere it runs to the corner and meets the next tile's.
      */
     inset?: TerrainRimStripInset;
+    /** Snow stands upright here (`createTerrainRimUprightLipProfile`). */
+    upright?: boolean;
 };
 
 export type TerrainRimStripInset = {
@@ -441,6 +471,11 @@ export type TerrainRimCornerShape = {
     k: number;
     bottom: number;
     gradients: readonly [readonly [number, number], readonly [number, number]];
+    /**
+     * How upright snow stands on the lip beside the +x side and beside the
+     * +z side (`createTerrainRimUprightLipProfile`).
+     */
+    upright?: readonly [number, number];
 };
 
 export type TerrainRimPieceShape = TerrainRimCornerShape | TerrainRimStripShape;
@@ -449,7 +484,8 @@ export type TerrainRimPieceShape = TerrainRimCornerShape | TerrainRimStripShape;
 export function terrainRimPieceShapeKey(shape: TerrainRimPieceShape) {
     if (shape.kind === 'corner') {
         const [[ax, az], [bx, bz]] = shape.gradients;
-        return `shaped-corner:${shape.y}/${shape.k}/${shape.bottom}/${ax},${az}/${bx},${bz}`;
+        const upright = shape.upright ? `|up${shape.upright}` : '';
+        return `shaped-corner:${shape.y}/${shape.k}/${shape.bottom}/${ax},${az}/${bx},${bz}${upright}`;
     }
     const nodes = shape.nodes
         .map(({ t, y, k, d }) => `${t},${y},${k}${d ? `,${d}` : ''}`)
@@ -463,7 +499,7 @@ export function terrainRimPieceShapeKey(shape: TerrainRimPieceShape) {
     const insetKey = inset
         ? `|in${inset.width}${inset.mitreStart ? 's' : ''}${inset.mitreEnd ? 'e' : ''}`
         : '';
-    return `strip:${nodes}|${shape.tilt}|${shape.bottom}|${caps}${cuts}${insetKey}`;
+    return `strip:${nodes}|${shape.tilt}|${shape.bottom}|${caps}${cuts}${insetKey}${shape.upright ? '|up' : ''}`;
 }
 
 /**
@@ -524,8 +560,12 @@ function placeSection(
     k: number,
     bottom: number,
     dip = 0,
+    upright = 0,
 ): SectionPoint[] {
-    const profile = createTerrainRimPartProfile(part);
+    const profile =
+        upright > 0 && part === 'lip'
+            ? createTerrainRimUprightLipProfile(upright)
+            : createTerrainRimPartProfile(part);
     const normals = profileNormals(profile);
     if (part === 'lip') {
         const depth = terrainRimDimensions.lipDepth * k;
@@ -751,6 +791,7 @@ export function createTerrainRimStripGeometry(
             node.k,
             shape.bottom,
             part === 'lip' ? (node.d ?? 0) : 0,
+            shape.upright ? 1 : 0,
         );
         const [top] = section;
         if (inset <= 0 || !top) return section;
@@ -870,7 +911,17 @@ export function createTerrainRimShapedCornerGeometry(
     shape: TerrainRimCornerShape,
     part: TerrainRimPart,
 ) {
-    const section = placeSection(part, shape.y, shape.k, shape.bottom);
+    const [uprightX, uprightZ] = shape.upright ?? [0, 0];
+    const sections = Array.from({ length: cornerSteps + 1 }, (_, step) =>
+        placeSection(
+            part,
+            shape.y,
+            shape.k,
+            shape.bottom,
+            0,
+            uprightX + (uprightZ - uprightX) * (step / cornerSteps),
+        ),
+    );
     const tops = shape.gradients.map(([x, z]) => normalize([-x, 1, -z]));
     const mesh: MeshArrays = {
         positions: [],
@@ -879,7 +930,7 @@ export function createTerrainRimShapedCornerGeometry(
         indices: [],
         ...(part === 'lip' ? { snowLayers: [] } : {}),
     };
-    for (let step = 0; step <= cornerSteps; step++) {
+    sections.forEach((section, step) => {
         const share = step / cornerSteps;
         const angle = share * (Math.PI / 2);
         const cos = Math.cos(angle);
@@ -917,8 +968,8 @@ export function createTerrainRimShapedCornerGeometry(
             );
             mesh.snowLayers?.push(point.snowLayer ?? 1);
         }
-    }
-    addGridIndices(mesh, 0, cornerSteps, section.length);
+    });
+    addGridIndices(mesh, 0, cornerSteps, sections[0].length);
     orientTriangles(mesh);
     return toGeometry(mesh);
 }
