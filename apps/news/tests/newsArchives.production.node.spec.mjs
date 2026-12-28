@@ -207,6 +207,23 @@ function pngDimensions(bytes) {
 }
 
 describe('production news archive metadata', () => {
+    it('rejects malformed News paths and keeps revalidation protected', async (t) => {
+        const port = await reservePort();
+        const server = startNextServer(port);
+        t.after(() => stopChild(server.child));
+        const base = `http://127.0.0.1:${port}/novosti`;
+        await waitForPage(base, server);
+        for (const path of ['/sto-je-novo%5C', '/a%5cb', '/api/bad-request']) {
+            const response = await fetch(base + path, { redirect: 'manual' });
+            assert.equal(response.status, 400, path);
+            assert.equal(await response.text(), 'Bad Request');
+        }
+        const auth = await fetch(`${base}/api/revalidate?search=%5C`, {
+            redirect: 'manual',
+        });
+        assert.equal(auth.status, 401);
+    });
+
     it('renders distinct public metadata and 1200x630 PNG previews', {
         timeout: 60_000,
     }, async (testContext) => {
