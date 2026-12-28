@@ -1,84 +1,8 @@
 import { cmsImageObjectPosition } from '@gredice/ui/cms';
-import {
-    GameBackpackIcon,
-    GameBasketIcon,
-    GameBellIcon,
-    GameBlocksIcon,
-    GameCalendarIcon,
-    GameCameraIcon,
-    GameCloudIcon,
-    GameCommunityIcon,
-    GameDeliveryIcon,
-    GameGardenIcon,
-    GameGardenPlanIcon,
-    GameHarvestIcon,
-    GameHealthIcon,
-    GameInformationIcon,
-    GameJournalIcon,
-    GameLeafIcon,
-    GameLightningIcon,
-    GameMarketStallIcon,
-    GamePawIcon,
-    GameRunIcon,
-    GameSeedlingIcon,
-    GameSeedPacketIcon,
-    GameSettingsIcon,
-    GameSnowflakeIcon,
-    GameSunflowerIcon,
-    GameTagIcon,
-    GameTasksIcon,
-    GameTrophyIcon,
-    GameWaterIcon,
-} from '@gredice/ui/GameIcons';
 import Image from 'next/image';
-import autumn from '../assets/AutumnGarden.webp';
-import delivery from '../assets/DeliveryGarden.webp';
-import winter from '../assets/WinterGarden.webp';
 import type { NewsListItem } from '../lib/news';
+import { newsIllustration, newsTopicIcon } from '../lib/newsArtwork';
 import type { ChangelogWeekEntry } from '../lib/weeklyChangelog';
-
-// Match the original covers so a new CMS photo takes precedence.
-const illustratedCovers = new Map([
-    ['zimska-kolekcija-editorial.png', winter],
-    ['25-novih-ukrasa-za-jesenski-vrt-editorial.png', autumn],
-]);
-
-const topicIcons = new Map([
-    ['Biljke', GameLeafIcon],
-    ['Sadnja', GameSeedlingIcon],
-    ['Njega', GameWaterIcon],
-    ['Njega biljaka', GameHealthIcon],
-    ['Zalijevanje', GameWaterIcon],
-    ['Sjetva', GameSeedPacketIcon],
-    ['Staklenik', GameSeedlingIcon],
-    ['Berba', GameHarvestIcon],
-    ['Fotografije', GameCameraIcon],
-    ['Dostava', GameDeliveryIcon],
-    ['Zajednica', GameCommunityIcon],
-    ['Postignuća', GameTrophyIcon],
-    ['Suncokreti', GameSunflowerIcon],
-    ['Suncokret', GameSunflowerIcon],
-    ['Životinje', GamePawIcon],
-    ['Ljubimci', GamePawIcon],
-    ['Zima', GameSnowflakeIcon],
-    ['Jesen', GameLeafIcon],
-    ['Vrijeme', GameCloudIcon],
-    ['Uređenje', GameGardenPlanIcon],
-    ['Uređivanje', GameGardenPlanIcon],
-    ['Dekoracije', GameBlocksIcon],
-    ['Šetnja', GameRunIcon],
-    ['Inventar', GameBackpackIcon],
-    ['Košarica', GameBasketIcon],
-    ['Kupnja', GameBasketIcon],
-    ['Outlet', GameMarketStallIcon],
-    ['Cjenik', GameTagIcon],
-    ['Radnje', GameTasksIcon],
-    ['Raspored', GameCalendarIcon],
-    ['Status', GameInformationIcon],
-    ['Obavijesti', GameBellIcon],
-    ['Postavke', GameSettingsIcon],
-    ['Performanse', GameLightningIcon],
-]);
 
 export function NewsCardCover({
     entry,
@@ -93,11 +17,7 @@ export function NewsCardCover({
 }) {
     const cover = entry.metaImageUrl;
     const filename = cover?.split(/[?#]/u)[0].split('/').at(-1) ?? '';
-    const illustration =
-        entry.slug === 'koliko-kosta-dostava-povrca-u-zagrebu' &&
-        filename.startsWith('plant-closeup-001-')
-            ? delivery
-            : illustratedCovers.get(filename);
+    const illustration = newsIllustration(entry.slug, filename);
 
     // Older weekly covers mix screenshots and headlines that don't fit a square.
     // Keep dedicated artwork at any size and full CMS covers on featured cards.
@@ -105,13 +25,7 @@ export function NewsCardCover({
         (weekly && compact) ||
         ((compact || weekly) && filename.endsWith('-editorial.png'));
     if (!cover || (!illustration && useTopicIcon)) {
-        const Icon =
-            entry.tags.map((tag) => topicIcons.get(tag)).find(Boolean) ??
-            (entry.tags.includes('Vrt')
-                ? GameGardenIcon
-                : 'category' in entry
-                  ? GameJournalIcon
-                  : GameCalendarIcon);
+        const Icon = newsTopicIcon(entry);
         return <Icon aria-hidden className={compact ? 'size-16' : 'size-28'} />;
     }
 
