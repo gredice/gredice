@@ -39,7 +39,7 @@ const livingPlantDefinitionByDead = new WeakMap<
  * It only changes the colours: the key, name and developmental program stay,
  * so the dead plant grows the same skeleton as the living one, and
  * `developmental/deadPlantPose.ts` lets that skeleton collapse. Every preset
- * gets the variant this way, in either style and staked or not.
+ * gets the variant this way, staked or not.
  *
  * The result is cached per source definition, so the same object comes back
  * on every render and template, LOD and sprite caches stay warm.

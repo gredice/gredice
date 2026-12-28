@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
     createWitheredMidrib,
     smoothstep,
@@ -11,8 +9,6 @@ import {
 const LEAF_INSTANCE_WIDTH_SCALE = 0.64;
 /** Waves along each dry rim, from the base to the tip. */
 const RIPPLES = 2.8;
-/** Longest edge of a flat leaf once it is split up so it can roll. */
-const FLAT_LEAF_EDGE_LENGTH = 0.42;
 
 type LeafPositions = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 
@@ -113,10 +109,10 @@ function witherBlade(
 }
 
 /**
- * The blades of a chunky leaf. It is a row of closed lenses of equal size,
- * one per blade or leaflet, each listed from its base to its tip.
+ * The blades of a leaf. It is a row of closed lenses of equal size, one per
+ * blade or leaflet, each listed from its base to its tip.
  */
-function getChunkyBlades(position: LeafPositions, lensCount: number) {
+function getBlades(position: LeafPositions, lensCount: number) {
     const size = position.count / lensCount;
     return Array.from({ length: lensCount }, (_, lens): LeafBlade => {
         const first = lens * size;
@@ -134,56 +130,20 @@ function getChunkyBlades(position: LeafPositions, lensCount: number) {
     });
 }
 
-/** A flat leaf dries as one sheet, leaflets and all. */
-function getFlatBlade(position: LeafPositions): LeafBlade {
-    let height = 0;
-    for (let index = 0; index < position.count; index += 1) {
-        height = Math.max(height, position.getY(index));
-    }
-    return {
-        base: new THREE.Vector3(),
-        first: 0,
-        last: position.count - 1,
-        tip: new THREE.Vector3(0, height, 0),
-    };
-}
-
-/**
- * A flat leaf is an outline with no vertices inside, so rolling it would
- * only move a few corners. Split it up first.
- */
-function splitFlatLeaf(source: THREE.BufferGeometry) {
-    const outline = new THREE.BufferGeometry();
-    outline.setAttribute('position', source.getAttribute('position').clone());
-    outline.setIndex(source.index ? source.index.clone() : null);
-    const split = new TessellateModifier(FLAT_LEAF_EDGE_LENGTH, 4).modify(
-        outline,
-    );
-    outline.dispose();
-    const merged = mergeVertices(split);
-    split.dispose();
-    return merged;
-}
-
 /**
  * Dries a living leaf out (`witheredLeafShape.ts`). Only vertices move, so
  * the leaf keeps its outline, its node and the stalk its leaflets sit on,
- * and closed chunky leaves stay closed. `lensCount` is the number of closed
- * lenses in a chunky leaf, and undefined for a flat one.
+ * and its closed lenses stay closed. `lensCount` is how many of them the
+ * leaf has.
  */
 export function createWitheredLeafGeometry(
     source: THREE.BufferGeometry,
     shape: WitheredLeafShape,
-    lensCount: number | undefined,
+    lensCount: number,
 ) {
-    const geometry =
-        lensCount === undefined ? splitFlatLeaf(source) : source.clone();
+    const geometry = source.clone();
     const position = geometry.getAttribute('position');
-    const blades =
-        lensCount === undefined
-            ? [getFlatBlade(position)]
-            : getChunkyBlades(position, lensCount);
-    for (const blade of blades) {
+    for (const blade of getBlades(position, lensCount)) {
         witherBlade(position, blade, shape);
     }
     position.needsUpdate = true;

@@ -15,7 +15,6 @@ import * as THREE from 'three';
 import { useHoveredBlockStore } from '../../controls/useHoveredBlockStore';
 import { usePlantSceneDetails } from '../../GameSceneDetailContext';
 import type { GeneratedPlantTaskPriority } from '../../generators/plant/hooks/generatedPlantTaskScheduler';
-import { usePlantStyle } from '../../generators/plant/hooks/usePlantStyle';
 import { getLivingPlantDefinition } from '../../generators/plant/lib/deadPlantDefinition';
 import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import {
@@ -815,7 +814,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
     const { data: operations } = operationsQuery;
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
-    const plantStyle = usePlantStyle();
     const isSandbox = Boolean(currentGarden?.isSandbox);
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
@@ -1030,7 +1028,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 const plantDefinition = getInGamePlantDefinition(
                     resolvedPlantPreset,
                     supported,
-                    plantStyle,
                     plantLife.condition,
                 );
                 const visualStage = resolveRaisedBedPlantVisualStage({
@@ -1170,7 +1167,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 const plantDefinition = getInGamePlantDefinition(
                     resolvedPlantPreset,
                     false,
-                    plantStyle,
                     getRaisedBedPlantCondition(planting.lifecycleStatus),
                 );
                 const visualStage = resolveAdvancedSowingPlantVisualStage({
@@ -1221,7 +1217,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
         isSandbox,
         mockGardenProfile,
         operations,
-        plantStyle,
         renderDetails,
         sortData,
     ]);

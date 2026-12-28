@@ -88,7 +88,6 @@ export function PlantGenerator({
                         seed={seed}
                         segments={renderData.stemSegments}
                         stem={plantDefinition.stem}
-                        style={plantDefinition.style}
                         animate={moving}
                         debugName={`PlantStems:${plantDefinition.name}:${seed}:segments:${renderData.stemSegments.length}`}
                     />
@@ -99,7 +98,6 @@ export function PlantGenerator({
                             colors={renderData.leafColors}
                             type={plantDefinition.leaf.type}
                             condition={plantDefinition.condition}
-                            style={plantDefinition.style}
                             animate={moving}
                             debugName={`PlantLeaves:${plantDefinition.name}:${seed}:count:${renderData.leaves.length}`}
                         />

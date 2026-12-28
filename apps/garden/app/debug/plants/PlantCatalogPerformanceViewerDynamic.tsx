@@ -13,18 +13,13 @@ const PlantCatalogPerformanceViewer = dynamic(
 
 export function PlantCatalogPerformanceViewerDynamic({
     condition,
-    plantStyle,
     showLabels = false,
-}: Pick<
-    PlantCatalogPerformanceViewerProps,
-    'condition' | 'plantStyle' | 'showLabels'
->) {
+}: Pick<PlantCatalogPerformanceViewerProps, 'condition' | 'showLabels'>) {
     return (
         <PlantCatalogPerformanceViewer
             className="h-full w-full"
             condition={condition}
             debugHud
-            plantStyle={plantStyle}
             showLabels={showLabels}
         />
     );

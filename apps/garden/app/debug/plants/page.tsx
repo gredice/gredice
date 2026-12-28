@@ -8,7 +8,6 @@ export const instant = false;
 
 type DebugPlantsSearchParams = Promise<{
     catalog?: string | string[];
-    chunkyPlants?: string | string[];
     dead?: string | string[];
     labels?: string | string[];
 }>;
@@ -17,11 +16,7 @@ function isCatalogRequested(value: string | string[] | undefined) {
     return Array.isArray(value) ? value.includes('1') : value === '1';
 }
 
-function getCatalogHref(options: {
-    chunkyPlants: boolean;
-    dead: boolean;
-    labels: boolean;
-}) {
+function getCatalogHref(options: { dead: boolean; labels: boolean }) {
     const query = new URLSearchParams({ catalog: '1' });
     for (const [name, enabled] of Object.entries(options)) {
         if (enabled) {
@@ -40,9 +35,7 @@ export default async function DebugPlantsPage({
     const catalogRequested = isCatalogRequested(query.catalog);
     const labelsRequested = isCatalogRequested(query.labels);
     const deadRequested = isCatalogRequested(query.dead);
-    const chunkyRequested = isCatalogRequested(query.chunkyPlants);
     const catalogOptions = {
-        chunkyPlants: chunkyRequested,
         dead: deadRequested,
         labels: labelsRequested,
     };
@@ -132,7 +125,6 @@ export default async function DebugPlantsPage({
             {catalogRequested ? (
                 <PlantCatalogPerformanceViewerDynamic
                     condition={deadRequested ? 'dead' : 'healthy'}
-                    plantStyle={chunkyRequested ? 'chunky' : 'default'}
                     showLabels={labelsRequested}
                 />
             ) : (

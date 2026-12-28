@@ -11,7 +11,6 @@ import type {
     PackedPlantBounds,
     PackedPlantStemInstances,
 } from '../lib/packedPlantRenderData';
-import type { PlantStyle } from '../lib/plant-definition-types';
 import type { PlantDefinition } from '../lib/plant-definitions';
 import {
     createStemSurfaceUniforms,
@@ -48,7 +47,6 @@ interface StemsProps {
     castShadow?: boolean;
     debugName?: string;
     geometryDetail?: PlantGeometryDetail;
-    style?: PlantStyle;
 }
 
 const EMPTY_STEM_SEGMENTS: PlantStemSegment[] = [];
@@ -63,7 +61,6 @@ export function Stems({
     castShadow,
     debugName,
     geometryDetail = 'full',
-    style = 'default',
 }: StemsProps) {
     const stemRef = useRef<THREE.InstancedMesh | null>(null);
     const instanceCount = packed?.count ?? segments.length;
@@ -81,8 +78,8 @@ export function Stems({
         [stem],
     );
     const geometry = useMemo(
-        () => createPlantStemGeometryShell(geometryDetail, style),
-        [geometryDetail, style],
+        () => createPlantStemGeometryShell(geometryDetail),
+        [geometryDetail],
     );
     const stemRadius = useMemo(
         () => createStaticInstancedBufferAttribute(instanceCapacity, 2),
@@ -142,9 +139,8 @@ export function Stems({
     }, [bounds, geometry, packed, segments, stemRadius, swayPhase]);
 
     useLayoutEffect(
-        () => () =>
-            disposePlantStemGeometryShell(geometry, geometryDetail, style),
-        [geometry, geometryDetail, style],
+        () => () => disposePlantStemGeometryShell(geometry, geometryDetail),
+        [geometry, geometryDetail],
     );
 
     if (instanceCount === 0) {

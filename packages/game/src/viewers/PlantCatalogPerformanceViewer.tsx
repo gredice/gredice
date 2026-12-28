@@ -4,12 +4,9 @@ import { Html, OrbitControls } from '@react-three/drei/legacy';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { GameFlagsContext } from '../GameFlagsContext';
-import { applyPlantStyle } from '../generators/plant/lib/chunkyPlantDefinition';
+import { getChunkyPlantDefinition } from '../generators/plant/lib/chunkyPlantDefinition';
 import { applyPlantCondition } from '../generators/plant/lib/deadPlantDefinition';
-import type {
-    PlantCondition,
-    PlantStyle,
-} from '../generators/plant/lib/plant-definition-types';
+import type { PlantCondition } from '../generators/plant/lib/plant-definition-types';
 import {
     MAX_PLANT_GENERATION,
     type PlantDefinition,
@@ -31,7 +28,6 @@ export interface PlantCatalogPerformanceViewerProps {
     /** Draws every species alive (default) or dead, as a failed crop. */
     condition?: PlantCondition;
     debugHud?: boolean;
-    plantStyle?: PlantStyle;
     showLabels?: boolean;
 }
 
@@ -77,11 +73,9 @@ function CatalogPlant({
 
 function CatalogGrid({
     condition,
-    plantStyle,
     showLabels,
 }: {
     condition: PlantCondition;
-    plantStyle: PlantStyle;
     showLabels: boolean;
 }) {
     return (
@@ -111,7 +105,7 @@ function CatalogGrid({
                         <group scale={CATALOG_PLANT_SCALE}>
                             <CatalogPlant
                                 definition={applyPlantCondition(
-                                    applyPlantStyle(definition, plantStyle),
+                                    getChunkyPlantDefinition(definition),
                                     condition,
                                 )}
                                 plantType={plantType}
@@ -152,7 +146,6 @@ export function PlantCatalogPerformanceViewer({
     className,
     condition = 'healthy',
     debugHud = true,
-    plantStyle = 'default',
     showLabels = false,
 }: PlantCatalogPerformanceViewerProps) {
     const [queryClient] = useState(() => new QueryClient());
@@ -200,7 +193,6 @@ export function PlantCatalogPerformanceViewer({
                         />
                         <CatalogGrid
                             condition={condition}
-                            plantStyle={plantStyle}
                             showLabels={showLabels}
                         />
                         <OrbitControls

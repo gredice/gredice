@@ -13,7 +13,7 @@ import {
 import { getGeneratedPlantTemplateSeed } from './generatedPlantTemplates';
 import type { PlantDefinition } from './plant-definition-types';
 import { getPlantLeafGeometry } from './plantLeafGeometry';
-import { createPlantStemGeometryShell } from './plantStemGeometry';
+import { createPlantStemTubeGeometry } from './plantStemGeometry';
 import { getPlantVegetableGeometry } from './plantVegetableGeometry';
 
 export interface PlantSpriteBake {
@@ -32,7 +32,7 @@ export interface PlantSpriteBatch {
     durationMs: number;
 }
 
-const stem = createPlantStemGeometryShell();
+const stem = createPlantStemTubeGeometry();
 const flower = new CircleGeometry(1, 8);
 const SUPERSAMPLE = 2;
 const GUTTER = 2;
@@ -223,12 +223,11 @@ export function bakePlantSprite(request: PlantSpriteBake) {
             Math.max(segment.endRadius, 0.04),
         );
     }
-    // Chunky leaves grow out from their node instead of centring on it, so
-    // a card of a chunky plant must draw them too to keep its silhouette.
+    // Leaves grow out from their node instead of centring on it, so a card
+    // must draw them too to keep the plant's silhouette.
     const leaf = getPlantLeafGeometry(
         definition.leaf.type,
         'full',
-        definition.style,
         definition.condition,
     );
     for (const [index, matrix] of data.leaves.entries()) {

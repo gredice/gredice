@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getChunkyPlantDefinition } from '../../generators/plant/lib/chunkyPlantDefinition';
 import { getDeadPlantDefinition } from '../../generators/plant/lib/deadPlantDefinition';
 import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import { plantTypes } from '../../generators/plant/lib/plant-definitions';
@@ -67,7 +66,7 @@ test('cluster and detail signatures preserve the ordered seed, generation, scale
     assert.equal(signature.instances, 'bed:0:9:0.75:0:0:3|bed:1:9:0.75:1:0:3');
     assert.equal(
         signature.cluster,
-        `bed|${crop.definition.name}:default:healthy|${crop.renderVariant}|${signature.instances}`,
+        `bed|${crop.definition.name}:healthy|${crop.renderVariant}|${signature.instances}`,
     );
     const replaced = field('bed', 3);
     assert.notEqual(
@@ -79,26 +78,6 @@ test('cluster and detail signatures preserve the ordered seed, generation, scale
         3,
     );
     assert.equal(getGeneratedPlantFieldCards(crop)[0].request.generation, 9);
-});
-
-test('switching the plant style changes the batch signatures', () => {
-    const crop = field('bed');
-    const chunky: GeneratedPlantCardField = {
-        ...crop,
-        definition: getChunkyPlantDefinition(crop.definition),
-    };
-
-    // Both styles share the definition name, so the style must tell them
-    // apart, or batch reconciliation keeps the previous style's batches.
-    assert.equal(chunky.definition.name, crop.definition.name);
-    assert.notEqual(
-        getGeneratedPlantDefinitionSignature(chunky.definition),
-        getGeneratedPlantDefinitionSignature(crop.definition),
-    );
-    assert.notEqual(
-        getGeneratedPlantFieldSignatures(chunky).cluster,
-        getGeneratedPlantFieldSignatures(crop).cluster,
-    );
 });
 
 test('a plant that dies changes the batch signatures', () => {

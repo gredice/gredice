@@ -26,8 +26,8 @@ import {
     PLANT_STEM_MIN_WORLD_RADIUS,
 } from './plant-stem-material';
 import {
-    PLANT_FOLIAGE_UP_BEND,
     PLANT_LEAF_SPECULAR_INTENSITY,
+    PLANT_LEAF_UP_BEND,
 } from './plantPartRendering';
 
 const nativeSway = wgslFn(`
@@ -73,9 +73,6 @@ export type NativePlantPartOptions = {
     roughness: number;
     side?: Side;
     foliage?: boolean;
-    vertexColors?: boolean;
-    /** Shading normal bend toward world up; see `PLANT_FOLIAGE_UP_BEND`. */
-    foliageUpBend?: number;
     produce?: boolean;
     stem?: ReturnType<typeof createStemSurfaceUniforms>;
     uniforms: ReturnType<typeof usePlantSway>;
@@ -86,8 +83,6 @@ export function createNativePlantPart({
     roughness,
     side,
     foliage,
-    vertexColors,
-    foliageUpBend = PLANT_FOLIAGE_UP_BEND,
     produce,
     stem,
     uniforms: u,
@@ -101,7 +96,6 @@ export function createNativePlantPart({
     const material = foliage
         ? new MeshPhysicalNodeMaterial({
               ...parameters,
-              vertexColors: vertexColors ?? false,
               specularIntensity: PLANT_LEAF_SPECULAR_INTENSITY,
           })
         : new MeshStandardNodeMaterial(parameters);
@@ -157,7 +151,7 @@ export function createNativePlantPart({
         );
         material.normalNode = new ConvertNode<'vec3'>(
             leafNormal({
-                bend: float(foliageUpBend),
+                bend: float(PLANT_LEAF_UP_BEND),
                 normal: normalViewGeometry,
                 view: cameraViewMatrix,
             }),

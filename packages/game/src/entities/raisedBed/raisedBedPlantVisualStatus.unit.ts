@@ -322,7 +322,6 @@ function resolveDeadStage(
     const plantDefinition = getInGamePlantDefinition(
         preset,
         false,
-        'chunky',
         life.condition,
     );
     return resolveRaisedBedPlantVisualStage({
@@ -375,7 +374,6 @@ test('every supported plant that died right after sprouting leaves visible remai
         const plantDefinition = getInGamePlantDefinition(
             { ...preset, definition },
             false,
-            'chunky',
             'dead',
         );
         const stage = resolveRaisedBedPlantVisualStage({

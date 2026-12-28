@@ -101,7 +101,6 @@ test('a dead sprite shows the dry leaves the near plant draws', () => {
     const leaf = getPlantLeafGeometry(
         definition.leaf.type,
         'full',
-        definition.style,
         'dead',
     ).getAttribute('position');
     const bounds = new Box2();
