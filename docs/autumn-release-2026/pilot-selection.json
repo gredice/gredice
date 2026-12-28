@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "5b0947c9e16cd1bb7c3f7b1fa63e52476d36490718d6a9b4cda656a965c566a7"
+      "sha256": "08847e06226f0ee9e05a783dee7e5187a5ec071422f07209ec8fc0e0d69f74a3"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -350,7 +350,7 @@
     },
     {
       "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-      "sha256": "158fb893b28cc059a22f8a689df80c8755017798bda52646bea5e258028f35d1"
+      "sha256": "634244f132036ce66f228cabd81b45156cf4b229e89dd5f6c9d2c9a2f89dd292"
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
