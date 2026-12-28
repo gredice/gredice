@@ -1,5 +1,11 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
+    "routes": [
+        {
+            "src": "^/[^?]*(%5[cC]|\\\\).*$",
+            "dest": "/novosti/api/bad-request"
+        }
+    ],
     "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs news",
     "schedules": {
         "news-revalidation": {
