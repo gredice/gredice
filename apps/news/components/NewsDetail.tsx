@@ -14,11 +14,11 @@ import {
 } from '@gredice/ui/cms';
 import { PublicPagePaths } from '@gredice/ui/PublicChrome';
 import { connection } from 'next/server';
-import { basketGuideSections } from '../lib/basketGuide';
+import { deliveryGuideSections } from '../lib/deliveryGuide';
 import type { NewsDetail as NewsDetailEntry } from '../lib/news';
 import { formatNewsDate } from '../lib/news';
 import { AdviceReading } from './AdviceReading';
-import { BasketGuide } from './basketGuide/BasketGuide';
+import { DeliveryGuide } from './deliveryGuide/DeliveryGuide';
 import { sectionsComponentRegistry } from './shared/sectionsComponentRegistry';
 
 export async function NewsDetail({
@@ -86,17 +86,20 @@ export async function NewsDetail({
             />
         </>
     );
-    const guide = basketGuideSections(entry.cmsSlug, sections);
+    const guide =
+        entry.renderMode === 'container' &&
+        entry.renderMaxWidth === 'lg' &&
+        deliveryGuideSections(entry.cmsSlug, sections);
     if (guide && topic) {
         return (
             <article>
-                <BasketGuide
+                <DeliveryGuide
                     entry={entry}
                     sections={guide}
                     viewTransitionName={viewTransitionName}
                 >
                     {breadcrumbs}
-                </BasketGuide>
+                </DeliveryGuide>
                 <AdviceReading
                     topic={topic}
                     tags={entry.tags}
