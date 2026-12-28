@@ -439,6 +439,13 @@ test('farm crops use current fields, logical block offsets and selected planting
             createdAt: new Date('2026-06-08T10:00:00Z'),
         });
     }
+    const deadDate = new Date('2026-06-20T10:00:00Z');
+    await createEvent({
+        ...knownEvents.raisedBedFields.plantUpdateV1(`${second.id}|2`, {
+            status: 'died',
+        }),
+        createdAt: deadDate,
+    });
     const [field] = await db
         .insert(raisedBedFields)
         .values({ raisedBedId: second.id, positionIndex: 0 })
@@ -484,8 +491,14 @@ test('farm crops use current fields, logical block offsets and selected planting
         live.fields.map((f) => f.positionIndex).sort((a, b) => a - b),
         [2, 11],
     );
-    assert.equal(live.fields[0].plantSowDate, sowDate.toISOString());
-    assert.equal(live.fields[0].plantStatus, 'sprouted');
+    const growing = live.fields.find((f) => f.plantStatus === 'sprouted');
+    assert.equal(growing?.plantSowDate, sowDate.toISOString());
+    assert.equal(growing?.plantDeadDate, undefined);
+    // A crop that failed is drawn as it was the day it died.
+    const failed = live.fields.find((f) => f.plantStatus === 'died');
+    assert.equal(failed?.plantSowDate, sowDate.toISOString());
+    assert.equal(failed?.plantDeadDate, deadDate.toISOString());
+    assert.equal(failed?.plantReadyDate, undefined);
     assert.equal(live.plantings[0].anchorPositionIndex, 9);
     assert.equal(live.plantings[0].plantCount, 4);
     assert.deepEqual(live.plantings[0].memberships, [

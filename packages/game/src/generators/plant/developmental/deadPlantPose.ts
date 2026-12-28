@@ -2,6 +2,13 @@ import * as THREE from 'three';
 import { cropLeafPalette } from '../lib/cropPalette';
 import { isStrapLikeLeafType } from '../lib/deadPlantDefinition';
 import type { PlantDefinition } from '../lib/plant-definition-types';
+import { getPlantLeafGeometry } from '../lib/plantLeafGeometry';
+import {
+    getPlantPartSupportPoints,
+    measurePlantPartExtent,
+    type PlantPartExtent,
+} from '../lib/plantPartSupport';
+import { getPlantVegetableGeometry } from '../lib/plantVegetableGeometry';
 import { SeededRNG } from '../lib/rng';
 import {
     getWitheredLeafTip,
@@ -101,6 +108,16 @@ const MIN_STEM_LEAF_SIZE = 0.18;
 const FALLEN_PRODUCE_SHARE = 0.6;
 /** Height of a part's centre line where it lies on the soil, plant units. */
 const SOIL_CLEARANCE = 0.02;
+/** How far a dry blade may press into the soil, in plant units. */
+const LEAF_SOIL_DEPTH = 0.005;
+/** Most a dry leaf is tipped from its pose to settle on the soil, radians. */
+const LEAF_SETTLE_LIMIT = 1;
+/** Tips tried on the way there, then halved twice around the best one. */
+const LEAF_SETTLE_STEP = 0.1;
+/** How much of its sideways lean a leaf keeps once it lies on the soil. */
+const SETTLED_LEAF_LEAN = 0.4;
+/** Share of its own depth a fruit on the soil has pressed into it. */
+const PRODUCE_SOIL_DEPTH = 0.1;
 /** Farthest a leaf or fruit drops from the plant, in plant units. */
 const FALL_RADIUS_LIMIT = 0.36;
 /**
@@ -127,6 +144,7 @@ const MATTED_FROND_WIDTH = 1.35;
 
 const LEVEL = Math.PI / 2;
 const UP = new THREE.Vector3(0, 1, 0);
+const ORIGIN = new THREE.Vector3();
 
 /** Unit vector `pitch` from straight up, turned by `azimuth` like the graph. */
 function toDirection(pitch: number, azimuth: number) {
@@ -196,6 +214,55 @@ function getCollapse(definition: PlantDefinition): Collapse {
     }
 }
 
+/**
+ * How deep a leaf reaches below its node at a pitch, once it is scaled and
+ * twisted about its own length. Turning it to an azimuth changes no height,
+ * so settling a leaf only needs this.
+ */
+function getLeafDepths(
+    support: Float32Array,
+    scale: THREE.Vector3,
+    twist: number,
+) {
+    const count = support.length / 3;
+    const along = new Float32Array(count);
+    const across = new Float32Array(count);
+    const cos = Math.cos(twist);
+    const sin = Math.sin(twist);
+    for (let index = 0; index < count; index += 1) {
+        const x = (support[index * 3] ?? 0) * scale.x;
+        const z = (support[index * 3 + 2] ?? 0) * scale.z;
+        along[index] = (support[index * 3 + 1] ?? 0) * scale.y;
+        across[index] = z * cos - x * sin;
+    }
+    return (pitch: number) => {
+        const up = Math.cos(pitch);
+        const down = Math.sin(pitch);
+        let lowest = 0;
+        for (let index = 0; index < count; index += 1) {
+            lowest = Math.min(
+                lowest,
+                (along[index] ?? 0) * up - (across[index] ?? 0) * down,
+            );
+        }
+        return lowest;
+    };
+}
+
+/** Whether a fruit is longer along its own axis than it is wide. */
+function isLongProduce(support: Float32Array) {
+    let length = 0;
+    let width = 0;
+    for (let offset = 0; offset < support.length; offset += 3) {
+        length = Math.max(length, Math.abs(support[offset + 1] ?? 0));
+        width = Math.max(
+            width,
+            Math.hypot(support[offset] ?? 0, support[offset + 2] ?? 0),
+        );
+    }
+    return length > width;
+}
+
 interface StemPlace {
     /** Azimuth the whole axis falls toward. */
     lean: number;
@@ -257,9 +324,9 @@ export interface DeadPlantSegment {
 
 export interface DeadPlantLeaf {
     color: THREE.Color;
+    /** Where the whole blade lies, for the size of the plant's far cards. */
+    extent: PlantPartExtent;
     matrix: THREE.Matrix4;
-    /** Where the blade ends, for the size of the plant's far cards. */
-    tip: THREE.Vector3;
 }
 
 export interface DeadPlantProduce {
@@ -273,7 +340,8 @@ export interface DeadPlantProduce {
  * lets it collapse: every stem, stalk, leaf and fruit gets a new direction,
  * and the builder carries the parts attached to it along, so the plant stays
  * in one piece without a second skeleton for any of the presets. Everything
- * comes to rest on the soil, never below it.
+ * comes to rest on the soil, never below it: leaves and fruit are rested by
+ * their own shape, not by their centre line.
  *
  * The pose only depends on the graph's seed and organ ids, so the near
  * plant, its sprite and its far card all show the same heap.
@@ -293,6 +361,9 @@ export function createDeadPlantPose(
     const mattedFrond = isMattedFrondLeafType(leafType);
     const leafTip = getWitheredLeafTip(leafType, style);
     const leafTipHeight = getWitheredLeafTipHeight(leafType, style);
+    const leafSupport = getPlantPartSupportPoints(
+        getPlantLeafGeometry(leafType, 'full', style, 'dead'),
+    );
     const organById = new Map(graph.organs.map((organ) => [organ.id, organ]));
     const createRng = (id: string) =>
         new SeededRNG(`${graph.seed}:${graph.plantKey}:dead:${id}`);
@@ -806,17 +877,74 @@ export function createDeadPlantPose(
                         : turned,
                 };
             })();
-            const matrix = new THREE.Matrix4().compose(
-                from,
-                new THREE.Quaternion()
-                    .setFromEuler(
-                        new THREE.Euler(pose.pitch, pose.azimuth, 0, 'YXZ'),
-                    )
-                    .multiply(
-                        new THREE.Quaternion().setFromAxisAngle(UP, pose.twist),
-                    ),
-                scale,
-            );
+            const place = (pitch: number, twist: number, lift: number) => {
+                const matrix = new THREE.Matrix4().compose(
+                    lift > 0 ? from.clone().setY(from.y + lift) : from,
+                    new THREE.Quaternion()
+                        .setFromEuler(
+                            new THREE.Euler(pitch, pose.azimuth, 0, 'YXZ'),
+                        )
+                        .multiply(
+                            new THREE.Quaternion().setFromAxisAngle(UP, twist),
+                        ),
+                    scale,
+                );
+                return {
+                    extent: measurePlantPartExtent(leafSupport, matrix),
+                    matrix,
+                };
+            };
+            let placed = place(pose.pitch, pose.twist, 0);
+            if (placed.extent.bottom < -LEAF_SOIL_DEPTH) {
+                // A dry blade is wide, rolled and twisted, so its rims and
+                // its far end reach lower than its midrib. A leaf that would
+                // dip into the soil settles on it instead: it lies flatter
+                // on its side and tips over until it rests on its lowest
+                // points, and what the soil still holds up lifts it off its
+                // node.
+                const flat = Math.cos(pose.twist) < 0 ? Math.PI : 0;
+                const twist = strap
+                    ? pose.twist
+                    : flat +
+                      Math.atan2(
+                          Math.sin(pose.twist - flat),
+                          Math.cos(pose.twist - flat),
+                      ) *
+                          SETTLED_LEAF_LEAN;
+                const lowest = getLeafDepths(leafSupport, scale, twist);
+                const getLift = (pitch: number) =>
+                    Math.max(0, -LEAF_SOIL_DEPTH - from.y - lowest(pitch));
+                // The smallest tip that frees it, or else the pose that
+                // lifts it least.
+                let pitch = pose.pitch;
+                let lift = getLift(pitch);
+                const tryTip = (candidate: number) => {
+                    const needed = getLift(candidate);
+                    if (needed < lift - 0.0001) {
+                        lift = needed;
+                        pitch = candidate;
+                    }
+                };
+                for (
+                    let tip = LEAF_SETTLE_STEP;
+                    tip <= LEAF_SETTLE_LIMIT + 0.001 && lift > 0;
+                    tip += LEAF_SETTLE_STEP
+                ) {
+                    tryTip(pose.pitch - tip);
+                    tryTip(pose.pitch + tip);
+                }
+                for (const step of [
+                    LEAF_SETTLE_STEP / 2,
+                    LEAF_SETTLE_STEP / 4,
+                ]) {
+                    if (lift > 0) {
+                        const best = pitch;
+                        tryTip(best - step);
+                        tryTip(best + step);
+                    }
+                }
+                placed = place(pitch, twist, lift);
+            }
             const color = leafColor
                 .clone()
                 .lerp(variationColor, rng.nextRange(0, 0.45))
@@ -825,20 +953,18 @@ export function createDeadPlantPose(
                     rng.nextRange(-0.01, 0.05),
                     rng.nextRange(-0.03, 0.02),
                 );
-            return {
-                color,
-                matrix,
-                tip: new THREE.Vector3(0, leafTip.y, leafTip.z).applyMatrix4(
-                    matrix,
-                ),
-            };
+            return { color, ...placed };
         },
 
-        /** Shrivelled produce, hanging on or dropped onto the soil. */
+        /**
+         * Shrivelled produce, hanging on or dropped onto the soil. `growth`
+         * is the share of its full size it is drawn at.
+         */
         poseProduce(
             organ: PlantProduceOrgan,
             position: THREE.Vector3,
             livingColor: THREE.Color,
+            growth: number,
         ): DeadPlantProduce {
             const rng = createRng(organ.id);
             const size = organ.transform.scale[0];
@@ -868,7 +994,20 @@ export function createDeadPlantPose(
             const scale = new THREE.Vector3(0.72, 0.82, 0.72).multiplyScalar(
                 size,
             );
-            const restHeight = size * 0.24;
+            const support = getPlantPartSupportPoints(
+                getPlantVegetableGeometry(organ.produceType, 'full'),
+            );
+            /**
+             * Height of the fruit's centre where it rests on the soil, turned
+             * like this: it lies on its own lowest point, pressed in a little.
+             */
+            const getRestHeight = (turn: THREE.Quaternion) =>
+                -measurePlantPartExtent(
+                    support,
+                    new THREE.Matrix4().compose(ORIGIN, turn, scale),
+                    growth,
+                ).bottom *
+                (1 - PRODUCE_SOIL_DEPTH);
             const stemDirection = organ.parentId
                 ? directionByOrganId.get(organ.parentId)
                 : undefined;
@@ -897,9 +1036,12 @@ export function createDeadPlantPose(
                 rng.nextFloat() >= FALLEN_PRODUCE_SHARE;
             const place = position.clone();
             if (attached) {
-                place.y = Math.max(place.y, restHeight);
+                place.y = Math.max(place.y, getRestHeight(quaternion));
             } else {
-                if (organ.parentId !== null && collapse !== 'sprawl') {
+                // The fruit of a sprawling plant grew on the soil and stays
+                // where it lay; any other has dropped off its stem.
+                const sprawled = collapse === 'sprawl';
+                if (organ.parentId !== null && !sprawled) {
                     place.copy(
                         dropToSoil(
                             rng,
@@ -908,15 +1050,19 @@ export function createDeadPlantPose(
                         ),
                     );
                 }
-                place.y = restHeight;
-                quaternion.setFromEuler(
-                    new THREE.Euler(
-                        LEVEL + rng.nextRange(-0.25, 0.25),
-                        azimuth + rng.nextRange(-1.4, 1.4),
-                        0,
-                        'YXZ',
-                    ),
-                );
+                // A pumpkin sits as it grew. Anything long, or fallen, ends
+                // up on its side.
+                if (!sprawled || isLongProduce(support)) {
+                    quaternion.setFromEuler(
+                        new THREE.Euler(
+                            LEVEL + rng.nextRange(-0.25, 0.25),
+                            azimuth + rng.nextRange(-1.4, 1.4),
+                            0,
+                            'YXZ',
+                        ),
+                    );
+                }
+                place.y = getRestHeight(quaternion);
             }
             return {
                 color,

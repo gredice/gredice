@@ -148,6 +148,9 @@ async function getFarmCrops(
                     active: field.active,
                     plantSortId: field.plantSortId,
                     plantSowDate: field.plantSowDate?.toISOString(),
+                    // A crop that failed is drawn as it was the day it died.
+                    plantReadyDate: field.plantReadyDate?.toISOString(),
+                    plantDeadDate: field.plantDeadDate?.toISOString(),
                     plantStatus: field.plantStatus,
                 });
             }

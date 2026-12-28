@@ -351,11 +351,22 @@ What changed in the renderer:
     acorn cap role, grasses and alliums the hay shade.
   - Flowers are gone. Fruit and roots are left, faded and shrunken; most
     fruit lies on the soil.
+  - Nothing hangs in the air and nothing is buried. A dry leaf that reaches
+    the ground settles on it whole, resting on its rims and its ends, and
+    fruit rests on its own outline at the size it had: long fruit on its
+    side, a pumpkin or melon upright where it grew. Roots and bulbs stay in
+    the ground. The ground is the level where the plant's stem starts, the
+    same as for a living plant. The far card is measured from where the
+    leaves lie (`plantPartSupport.ts`).
   - A tall climber shrivels to a heap over its own field. Its leaves are
     shorter than a field is wide and curl back rather than reach across the
     neighbours or the wall of the bed.
   - The plant keeps the size and stage it had the day it died, and at least
-    45% of its mature growth, so a dead seedling can still be seen.
+    45% of its mature growth, so a dead seedling can still be seen. A scene
+    that draws crops from its own data must therefore pass on
+    `plantDeadDate`, `plantReadyDate` and the status history of the cycle.
+    Garden photos do. The Farm view has the two dates only, so there a crop
+    that died after its first flowers or fruit is drawn from its ready date.
   - It is still: no breathing and no sway.
   - Near plants, sprites and far cards all draw it, each from its own
     template. `/debug/plants?catalog=1&dead=1` shows every species.

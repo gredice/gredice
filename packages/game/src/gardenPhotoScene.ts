@@ -102,7 +102,14 @@ export function createGardenPhotoScene(
                             plantDeadDate: cycle.plantDeadDate,
                             plantHarvestedDate: cycle.plantHarvestedDate,
                             plantRemovedDate: cycle.plantRemovedDate,
-                            statusChanges: [],
+                            // A dead plant is drawn at the last stage it
+                            // had alive, which only this history tells.
+                            statusChanges: cycle.statusChanges.map(
+                                ({ occurredAt, status }) => ({
+                                    occurredAt,
+                                    status,
+                                }),
+                            ),
                             stoppedDate: undefined,
                             cancellationReason: undefined,
                             toBeRemoved: cycle.toBeRemoved,
@@ -194,6 +201,8 @@ export function createGardenPhotoScene(
                             plantSortId,
                             plantStatus,
                             plantSowDate,
+                            plantReadyDate,
+                            plantDeadDate,
                         },
                         j,
                     ) => ({
@@ -203,6 +212,9 @@ export function createGardenPhotoScene(
                         plantSortId,
                         plantStatus,
                         plantSowDate,
+                        // A dead crop stopped growing the day it died.
+                        plantReadyDate,
+                        plantDeadDate,
                     }),
                 ),
                 plantings: bed.plantings?.map((planting, j) => ({

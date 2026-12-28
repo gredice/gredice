@@ -15,6 +15,7 @@ import type { PlantStyle } from '../lib/plant-definition-types';
 import { type PlantDefinition, plantTypes } from '../lib/plant-definitions';
 import { getPlantLeafGeometry } from '../lib/plantLeafGeometry';
 import type { PlantRenderData } from '../lib/plantRenderData';
+import { getPlantVegetableGeometry } from '../lib/plantVegetableGeometry';
 import { getWitheredLeafTip } from '../lib/witheredLeafShape';
 
 /** Width of one field of a raised bed, in world units. */
@@ -38,10 +39,12 @@ const presets = Object.entries(plantTypes).map(([key, definition]) => {
 function renderPlant(
     plantDefinition: PlantDefinition,
     {
+        fruitGrowth = 1,
         generation = 12,
         renderDetailedGeometry = true,
         variant = 0,
     }: {
+        fruitGrowth?: number;
         generation?: number;
         renderDetailedGeometry?: boolean;
         variant?: number;
@@ -49,7 +52,7 @@ function renderPlant(
 ): PlantRenderData {
     return buildGeneratedPlantRenderData({
         flowerGrowth: 1,
-        fruitGrowth: 1,
+        fruitGrowth,
         plantDefinition,
         renderDetailedGeometry,
         showFlowers: true,
@@ -92,6 +95,7 @@ function* deadAndLivingPlants() {
                                 generation,
                                 variant,
                             }),
+                            livingDefinition: living,
                             scale: getInGamePlantInstanceScale(preset, 1),
                         };
                     }
@@ -127,8 +131,8 @@ function getLongestLeaf(data: PlantRenderData, definition: PlantDefinition) {
     );
 }
 
-/** How far the drawn leaves, stems and fruit reach along the soil. */
-function getReach(data: PlantRenderData, definition: PlantDefinition) {
+/** Where the drawn leaves lie, measured on every vertex of every leaf. */
+function getLeafExtent(data: PlantRenderData, definition: PlantDefinition) {
     const leaf = getPlantLeafGeometry(
         definition.leaf.type,
         'full',
@@ -136,13 +140,23 @@ function getReach(data: PlantRenderData, definition: PlantDefinition) {
         definition.condition,
     ).getAttribute('position');
     const point = new Vector3();
+    let bottom = Number.POSITIVE_INFINITY;
+    let top = Number.NEGATIVE_INFINITY;
     let reach = 0;
     for (const matrix of data.leaves) {
         for (let index = 0; index < leaf.count; index += 1) {
             point.fromBufferAttribute(leaf, index).applyMatrix4(matrix);
+            bottom = Math.min(bottom, point.y);
+            top = Math.max(top, point.y);
             reach = Math.max(reach, Math.hypot(point.x, point.z));
         }
     }
+    return { bottom, reach, top };
+}
+
+/** How far the drawn leaves, stems and fruit reach along the soil. */
+function getReach(data: PlantRenderData, definition: PlantDefinition) {
+    let { reach } = getLeafExtent(data, definition);
     for (const { x, z } of [
         ...getStemEnds(data),
         ...data.vegetables.map(({ matrix }) => getPosition(matrix)),
@@ -150,6 +164,32 @@ function getReach(data: PlantRenderData, definition: PlantDefinition) {
         reach = Math.max(reach, Math.hypot(x, z));
     }
     return reach;
+}
+
+/**
+ * Every fruit as it is drawn: how far its lowest point is from the soil in
+ * its own heights, negative under it, and how far its axis tips over.
+ */
+function getFruit(data: PlantRenderData) {
+    const point = new Vector3();
+    return data.vegetables.map(({ growth, matrix, type }) => {
+        const shape = getPlantVegetableGeometry(type, 'full').getAttribute(
+            'position',
+        );
+        const drawn = matrix.clone().scale(new Vector3().setScalar(growth));
+        let bottom = Number.POSITIVE_INFINITY;
+        let top = Number.NEGATIVE_INFINITY;
+        for (let index = 0; index < shape.count; index += 1) {
+            point.fromBufferAttribute(shape, index).applyMatrix4(drawn);
+            bottom = Math.min(bottom, point.y);
+            top = Math.max(top, point.y);
+        }
+        const axis = new Vector3().setFromMatrixColumn(matrix, 1).normalize();
+        return {
+            aboveSoil: bottom / (top - bottom),
+            tilt: Math.acos(Math.min(1, Math.abs(axis.y))),
+        };
+    });
 }
 
 test('every plant in the garden can die, in either style, staked or not', () => {
@@ -186,6 +226,7 @@ test('dead plants come to rest on the soil of their own field', () => {
         definition,
         label,
         living,
+        livingDefinition,
         scale,
     } of deadAndLivingPlants()) {
         for (const { y } of [
@@ -194,8 +235,22 @@ test('dead plants come to rest on the soil of their own field', () => {
         ]) {
             assert.ok(y >= -1e-6, `${label} has a part under the soil`);
         }
+        // A dry blade is rolled and twisted: all of it rests on the soil,
+        // not only its base and its tip.
+        const leaves = getLeafExtent(dead, definition);
         assert.ok(
-            dead.lodSummary.height <= living.lodSummary.height + 1e-6,
+            leaves.bottom > -0.03,
+            `${label} has a leaf ${(-leaves.bottom).toFixed(2)} under the soil`,
+        );
+        // The far card of a living plant is sized by its nodes, not by its
+        // leaf tips, so compare the leaves themselves.
+        assert.ok(
+            Math.max(leaves.top, ...getStemEnds(dead).map(({ y }) => y)) <=
+                Math.max(
+                    getLeafExtent(living, livingDefinition).top,
+                    living.lodSummary.height,
+                ) +
+                    1e-6,
             `${label} grew taller as it died`,
         );
         assert.ok(
@@ -209,6 +264,72 @@ test('dead plants come to rest on the soil of their own field', () => {
                 reach < FIELD_WIDTH * 1.55,
                 `${label} reaches ${reach.toFixed(2)}`,
             );
+        }
+    }
+});
+
+test('fruit of a dead plant lies on the soil, however far it had grown', () => {
+    let fallen = 0;
+    for (const { key, preset } of presets) {
+        // Roots and bulbs stay in the ground where they grew.
+        if (
+            !preset.definition.vegetable.enabled ||
+            preset.definition.development.storage
+        ) {
+            continue;
+        }
+        const { architecture, axes } = preset.definition.development;
+        const lies =
+            architecture === 'rosette' ||
+            axes.habit === 'basal' ||
+            axes.habit === 'prostrate';
+        const definition = getInGamePlantDefinition(
+            preset,
+            false,
+            'chunky',
+            'dead',
+        );
+        for (const fruitGrowth of [0.2, 1]) {
+            for (const variant of [0, 1, 2]) {
+                const fruit = getFruit(
+                    renderPlant(definition, { fruitGrowth, variant }),
+                );
+                assert.ok(fruit.length > 0, key);
+                for (const { aboveSoil } of fruit) {
+                    const label = `${key} at ${fruitGrowth} #${variant}`;
+                    assert.ok(aboveSoil > -0.2, `${label} has buried fruit`);
+                    // Fruit is either on the soil or still on its stem.
+                    if (lies) {
+                        assert.ok(aboveSoil < 0.01, `${label} fruit hovers`);
+                    }
+                    fallen += aboveSoil < 0.01 ? 1 : 0;
+                }
+            }
+        }
+    }
+    assert.ok(fallen > 100);
+});
+
+test('pumpkins and melons stay upright where they grew', () => {
+    for (const key of ['pumpkin', 'melon']) {
+        const preset = presets.find((candidate) => candidate.key === key);
+        assert.ok(preset, key);
+        for (const variant of [0, 1, 2, 3]) {
+            const fruit = getFruit(
+                renderPlant(
+                    getInGamePlantDefinition(
+                        preset.preset,
+                        false,
+                        'chunky',
+                        'dead',
+                    ),
+                    { variant },
+                ),
+            );
+            assert.ok(fruit.length > 0, key);
+            for (const { tilt } of fruit) {
+                assert.ok(tilt < 0.2, `${key} lies on its side`);
+            }
         }
     }
 });
@@ -319,6 +440,20 @@ test('the far card is sized to the heap the near view draws', () => {
         assert.equal(lodSummary.condition, 'dead');
         assert.equal(lodSummary.foliageColor, definition.leaf.color);
         assert.equal(lodSummary.stemColor, definition.stem.color);
+
+        // The card covers the leaves where they really lie: fallen ones on
+        // the soil, and each one arching over its own base and tip.
+        const leaves = getLeafExtent(renderPlant(definition), definition);
+        assert.ok(lodSummary.height > leaves.top - 0.03, `${key} is taller`);
+        assert.ok(
+            lodSummary.canopyWidth > leaves.reach * 2 - 0.06,
+            `${key} is wider`,
+        );
+        assert.ok(
+            lodSummary.canopyCenterY > leaves.bottom &&
+                lodSummary.canopyCenterY < leaves.top,
+            `${key} has its card outside its leaves`,
+        );
     }
     assert.equal(
         renderPlant(plantTypes.tomato).lodSummary.condition,

@@ -254,9 +254,16 @@ export function buildDevelopmentalPlantRenderData({
                 if (deadPose) {
                     const leaf = deadPose.poseLeaf(organ, position);
                     if (leaf) {
+                        // A dry leaf may have dropped off, and it arches
+                        // over its own base and tip: measure where it lies.
+                        const { bottom, reach, top } = leaf.extent;
                         foliageSamples += 1;
-                        foliageSumY += (position.y + leaf.tip.y) / 2;
-                        trackPosition(leaf.tip);
+                        foliageSumY += (bottom + top) / 2;
+                        maxHeight = Math.max(maxHeight, top);
+                        maxHorizontalReach = Math.max(
+                            maxHorizontalReach,
+                            reach,
+                        );
                         if (renderDetailedGeometry) {
                             leaves.push(leaf.matrix);
                             leafColors.push(leaf.color);
@@ -361,6 +368,7 @@ export function buildDevelopmentalPlantRenderData({
                     organ,
                     livingPosition,
                     livingColor,
+                    visibleGrowth,
                 );
                 const color = produce?.color ?? livingColor;
                 const position = produce?.position ?? livingPosition;

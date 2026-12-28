@@ -38,6 +38,15 @@ the plant's own habit and architecture, and the adapter carries along whatever
 is attached to it. A new preset therefore gets its dead variant for free: do
 not add a second graph or per-species rules for it.
 
+What reaches the soil rests on it. A leaf or a fruit is not a point: the
+pose measures it from the outline of its own mesh (`lib/plantPartSupport.ts`),
+settles a leaf that would dip into the soil and sets fruit down at the size it
+is drawn. The same measure sizes the far card, so a new leaf or fruit shape
+needs no numbers of its own here. The soil is the plant's own ground plane
+(`y = 0`), where its stem starts. A raised bed places that plane 0.02 above
+bare soil and just under the top of a mulch layer, for living and dead plants
+alike, so the pose needs no bed-specific height.
+
 The dead variant keeps the key and the development program of the living
 plant. The key seeds the graph, so the plant that dies is the plant that
 stood there. Both variants are cached objects, because the template, summary
