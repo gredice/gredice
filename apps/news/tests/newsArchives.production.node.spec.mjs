@@ -440,8 +440,13 @@ it('keeps archive, category and weekly navigation in the News document', {
         if (request.isNavigationRequest()) documents.push(url.pathname);
         const newsPath =
             url.pathname === '/novosti' || url.pathname.startsWith('/novosti/');
-        // Category changes reuse the archive, including on Back and Forward.
-        if (headers.rsc && (!newsPath || url.searchParams.has('category'))) {
+        // Both filters reuse the archive, including on Back and Forward.
+        if (
+            headers.rsc &&
+            (!newsPath ||
+                url.searchParams.has('category') ||
+                url.searchParams.has('tag'))
+        ) {
             unexpected.push(request.url());
         }
         if (
@@ -510,7 +515,37 @@ it('keeps archive, category and weekly navigation in the News document', {
     }
     await weekly.click();
     await page.waitForURL('**/novosti/sto-je-novo');
-    const week = page.locator('main article a[href*="/tjedan/"]').first();
+    await expect(page.locator('main h1')).toHaveText('Što je novo?');
+    await expect(page.locator('main header img')).toHaveCount(1);
+    const weeks = page.locator('main article a[href*="/tjedan/"]');
+    await expect(weeks.first()).toBeVisible();
+    const totalWeeks = await weeks.count();
+    await expect(page.locator('main img[src*="opengraph-image"]')).toHaveCount(
+        0,
+    );
+    const topic = page.locator('main a[href*="?tag="]').first();
+    if (await topic.count()) {
+        await topic.press('Enter');
+        await page.waitForURL(/\?tag=/u);
+        await expect(topic).toHaveAttribute('aria-current', 'page');
+        await expect(weeks.first()).toBeVisible();
+        await page.goBack();
+        await page.waitForURL(archives[1].publicUrl);
+        await expect(weeks).toHaveCount(totalWeeks);
+        const more = page.getByRole('combobox', { name: 'Ostale teme' });
+        if (await more.count()) {
+            const [selected] = await more.selectOption({ index: 1 });
+            await expect(more).toHaveValue(selected);
+            await page.waitForURL(
+                (url) => url.searchParams.get('tag') === selected,
+            );
+            await expect(weeks.first()).toBeVisible();
+            await page.getByRole('link', { name: 'Sve', exact: true }).click();
+            await page.waitForURL(archives[1].publicUrl);
+            await expect(weeks).toHaveCount(totalWeeks);
+        }
+    }
+    const week = weeks.first();
     await week.hover();
     await week.click();
     await page.waitForURL('**/novosti/sto-je-novo/tjedan/*');

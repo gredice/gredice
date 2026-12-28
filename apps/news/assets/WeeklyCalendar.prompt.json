@@ -1,0 +1,11 @@
+{
+    "file": "WeeklyCalendar.webp",
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "496821ad05b576260b97769fd7f5ebb37c0db127",
+    "references": [
+        "packages/ui/src/GameIcons/assets/calendar.webp",
+        "apps/news/assets/NewsMailbox.webp"
+    ],
+    "prompt": "Create one transparent hero illustration for the Gredice weekly garden updates page. The first image is the calendar design reference, the second is the art direction and bee reference. Match the second reference's warm, sunny, softly shaded 3D toy diorama style, rich cheerful colours, chunky rounded forms, soft bevelled edges, sculpted detail and subtle violet reflected shadows. A handsome large freestanding A-frame desk calendar on a small lush garden tuft, angled slightly towards the left, its golden ochre wooden triangular base visible on the right, with a chunky forest-green top binding and two polished yellow-gold rings. The thick warm ivory paper face has one crisp neat grid of two rows of three raised rounded soft green squares, one square highlighted in golden yellow with a simple ivory check mark. A little smiling honeybee with cream wings hovers by its top left corner. At the base a tiny terracotta pot with a cheerful growing sprout on the left, a sunflower, red tomato and plump leaves on the right, vivid little grass clumps. Make the calendar the main silhouette, legible at small sizes, one cohesive compact vignette slightly wider than tall. Keep all objects and bee completely inside the frame with narrow clear margins. Transparent background, no environment, no shadow plane, no writing, no numbers, no letters, no watermark, no mailbox or envelope.",
+    "processing": "Transparent PNG converted with cwebp -q 88 -alpha_q 100 -resize 720 0"
+}
