@@ -47,10 +47,12 @@ export function NewsCardCover({
     entry,
     compact,
     eager,
+    weekly = false,
 }: {
     entry: NewsListItem | ChangelogWeekEntry;
     compact: boolean;
     eager: boolean;
+    weekly?: boolean;
 }) {
     const cover = entry.metaImageUrl;
     const filename = cover?.split(/[?#]/u)[0].split('/').at(-1) ?? '';
@@ -63,7 +65,9 @@ export function NewsCardCover({
     // Share images contain the headline and a screenshot, illegible as a thumbnail.
     if (
         !cover ||
-        (compact && !illustration && filename.endsWith('-editorial.png'))
+        ((compact || weekly) &&
+            !illustration &&
+            filename.endsWith('-editorial.png'))
     ) {
         const Icon =
             entry.tags.map((tag) => topicIcons.get(tag)).find(Boolean) ??
@@ -84,7 +88,9 @@ export function NewsCardCover({
             sizes={
                 compact
                     ? '(min-width: 640px) 128px, 80px'
-                    : '(min-width: 1280px) 400px, (min-width: 768px) 32vw, 100vw'
+                    : weekly
+                      ? '(min-width: 1280px) 612px, (min-width: 768px) 50vw, 100vw'
+                      : '(min-width: 1280px) 400px, (min-width: 768px) 32vw, 100vw'
             }
             src={illustration ?? cover}
             unoptimized={
