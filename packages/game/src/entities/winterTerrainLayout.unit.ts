@@ -20,6 +20,7 @@ import {
     getSnowTileHiddenSides,
     getSnowTileOverlayPreset,
     getWinterSnowSurfaceGeometry,
+    getWinterStepsSideLips,
     getWinterTerrainLayout,
     getWinterTrackJoins,
     hideSnowTileSides,
@@ -68,6 +69,75 @@ test('flat snow erases buried walls and preserves walls next to lower or sloped 
     assert.equal(hideSnowTileSides(source, 0), source);
     assert.equal(source.index?.count, 36);
     source.dispose();
+});
+
+// The steps' own sides are +x (the back), -z, -x (the front) and +z.
+const steps = (rotation: number, x = 0, z = 0) => {
+    const stack = cell(x, z, 'WinterSnowSteps');
+    stack.blocks[0].rotation = rotation;
+    return stack;
+};
+const beside = [
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+    [0, 1],
+] as const;
+
+test('snow steps hide a side only behind ground as high as both treads', () => {
+    for (const rotation of [0, 1, 2, 3]) {
+        const tile = steps(rotation);
+        const hidden = (...garden: ReturnType<typeof cell>[]) =>
+            getSnowTileHiddenSides(
+                [tile, ...garden],
+                data,
+                tile.position,
+                0,
+                rotation,
+                'stairs',
+            );
+        const side = (local: number, name: string) => {
+            const [x, z] = beside[(local + rotation) % 4];
+            return cell(x, z, name);
+        };
+        assert.equal(hidden(), 0);
+        for (const local of [0, 1, 2, 3]) {
+            assert.equal(hidden(side(local, 'Block_Snow')), 1 << local);
+        }
+        // A flight beside this one covers its side exactly; turned round, it
+        // is lower beside the upper tread.
+        const [x, z] = beside[(1 + rotation) % 4];
+        assert.equal(hidden(steps(rotation, x, z)), 0b0010);
+        assert.equal(hidden(steps((rotation + 2) % 4, x, z)), 0);
+    }
+});
+
+test('the lip on the riser turns the corner only onto a rim', () => {
+    for (const rotation of [0, 1, 2, 3]) {
+        const tile = steps(rotation);
+        const lips = (...garden: ReturnType<typeof cell>[]) =>
+            getWinterStepsSideLips(
+                [tile, ...garden],
+                data,
+                tile.position,
+                0,
+                rotation,
+            );
+        const [x, z] = beside[(1 + rotation) % 4];
+        const [oppositeX, oppositeZ] = beside[(3 + rotation) % 4];
+        assert.deepEqual(lips(), ['folded', 'folded']);
+        assert.deepEqual(lips(cell(x, z, 'Block_Snow')), ['none', 'folded']);
+        assert.deepEqual(lips(cell(oppositeX, oppositeZ, 'Block_Snow')), [
+            'folded',
+            'none',
+        ]);
+        assert.deepEqual(lips(steps(rotation, x, z)), ['none', 'folded']);
+        // The lower tread of a turned flight lies half a block down.
+        assert.deepEqual(lips(steps((rotation + 2) % 4, x, z)), [
+            'upright',
+            'folded',
+        ]);
+    }
 });
 
 test('the overlay fallback keeps terrain mode for plain tiles and tracks', () => {

@@ -30,7 +30,13 @@ import {
 } from '../src/useGameState';
 import { createDateForGameTimeOfDay } from '../src/utils/timeOfDay';
 
-const groundPiece = /^review:Winter(Cliff|SnowSteps)/;
+// What snow lying on a ground piece is drawn as.
+const groundPieceSnow = (name: string) => {
+    if (name.startsWith('review:WinterCliff')) return 'SnowOverlay';
+    if (name.startsWith('review:WinterSnowSteps'))
+        return 'WinterSnowSteps_Snow';
+    return undefined;
+};
 // The banks are snow already and take no second layer.
 const snowBank = /^review:WinterSnowBorder/;
 
@@ -60,6 +66,7 @@ function Loaded({
         const names: string[] = [];
         scene.traverse((root) => {
             if (!root.name.startsWith('review:Winter')) return;
+            const groundSnow = groundPieceSnow(root.name);
             let meshes = 0;
             root.traverse((node) => {
                 if (node instanceof Mesh) meshes++;
@@ -70,8 +77,8 @@ function Loaded({
             // between them.
             if (
                 snow &&
-                groundPiece.test(root.name) &&
-                Boolean(root.getObjectByName('SnowOverlay')) === small
+                groundSnow &&
+                Boolean(root.getObjectByName(groundSnow)) === small
             )
                 throw new Error(
                     `${root.name} does not match the snow tiles around it`,

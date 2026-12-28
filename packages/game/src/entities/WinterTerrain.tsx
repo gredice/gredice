@@ -3,8 +3,10 @@ import { type BufferGeometry, MeshStandardMaterial } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
 import { animated } from '../scene/sceneSpring';
 import { seasonalRoles } from '../scene/seasonalRoles';
+import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import { GroundSnowMinCoverageContext } from '../snow/useGroundSnowSurface';
+import { useLocalSnowCoverReached } from '../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
@@ -25,9 +27,11 @@ import {
 } from './terrainRim/terrainRimSharedResources';
 import { getWinterCliffCap, getWinterCliffRun } from './winterCliffGeometry';
 import { getWinterPropParts } from './winterPropParts';
+import { createWinterStepsSnowGeometry } from './winterStepsSnowGeometry';
 import {
     createWinterShoreGeometry,
     getSnowTileHiddenSides,
+    getWinterStepsSideLips,
     getWinterTerrainLayout,
     getWinterTrackJoins,
     icicleScale,
@@ -308,5 +312,115 @@ export function WinterTrack({
                 );
             })}
         </animated.group>
+    );
+}
+
+const stepsSnowShapes = createSharedTerrainRimResources<BufferGeometry>(
+    (shape) => shape.dispose(),
+);
+
+/**
+ * The steps' snow is the ground's, so it runs on from tile to tread and over
+ * each step without a gap. Bare steps show their ice nosing.
+ */
+export function WinterSteps({
+    block,
+    rotation,
+    stack,
+    stacks,
+    weatherDisabled,
+}: EntityInstanceProps) {
+    const { nodes } = useGameGLTF('WinterSnowSteps');
+    const { data } = useBlockData();
+    const scene = useContext(RetainedEntitySceneContext);
+    const preview = useContext(EntityPreviewContext);
+    const disabled = useGameState(
+        (state) => state.weatherVisualizationDisabled,
+    );
+    const weatherSnow = useSnowOverlayVisible({
+        minCoverage: useContext(GroundSnowMinCoverageContext),
+    });
+    const localSnow = useLocalSnowCoverReached();
+    const snowLies =
+        !preview &&
+        !(weatherDisabled || disabled) &&
+        (weatherSnow || localSnow);
+    const yaw = useAnimatedEntityYaw(rotation);
+    const height = getStackHeight(data, stack, block);
+    return (
+        <animated.group
+            name={`WinterSnowSteps:${block.id}`}
+            position={stack.position.clone().setY(height)}
+            rotation-y={yaw}
+        >
+            {snowLies ? (
+                <SnowySteps
+                    blockId={block.id}
+                    height={height}
+                    position={stack.position}
+                    rotation={rotation}
+                    stacks={scene.length ? scene : (stacks ?? empty)}
+                />
+            ) : (
+                getWinterPropParts('WinterSnowSteps', nodes).map(({ node }) => (
+                    <WeatheredEntityPart
+                        key={node}
+                        node={nodes[node]}
+                        material={nodes[node].material}
+                    />
+                ))
+            )}
+        </animated.group>
+    );
+}
+
+function SnowySteps({
+    blockId,
+    height,
+    position,
+    rotation,
+    stacks,
+}: {
+    blockId: string;
+    height: number;
+    position: Stack['position'];
+    rotation: number;
+    stacks: Stack[];
+}) {
+    const { data } = useBlockData();
+    const sideLips = getWinterStepsSideLips(
+        stacks,
+        data,
+        position,
+        height,
+        rotation,
+    );
+    const geometry = useSharedTerrainRimResource(stepsSnowShapes, {
+        key: sideLips.join(),
+        create: () => createWinterStepsSnowGeometry(...sideLips),
+    });
+    const material = useGroundPatchStandardMaterial({
+        color: groundSurfaceColors.snow,
+        metalness: 0,
+        roughness: seasonalRoles.snow.roughness,
+        surface: 'snow',
+    });
+    return (
+        <SnowTerrainMesh
+            name="WinterSnowSteps_Snow"
+            geometry={geometry}
+            material={material}
+            blockId={blockId}
+            terrainOrigin={[position.x, height, position.z]}
+            terrainRotation={rotation}
+            hiddenSides={getSnowTileHiddenSides(
+                stacks,
+                data,
+                position,
+                height,
+                rotation,
+                'stairs',
+            )}
+        />
     );
 }

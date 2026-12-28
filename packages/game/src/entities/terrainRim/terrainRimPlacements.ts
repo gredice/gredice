@@ -106,6 +106,23 @@ export function terrainRimLipScaleBeside(height: number, neighbour: number) {
 }
 
 /**
+ * Whether snow stands upright on the snow lip along one half of a side
+ * (0: its start half): all along it the ground beside is half a block lower,
+ * as at snow steps (`createTerrainRimUprightLipProfile`).
+ */
+export function terrainSnowLipStandsUpright(
+    heights: readonly number[],
+    neighbourHeights: readonly number[],
+    half: 0 | 1,
+) {
+    return [half * 2, half * 2 + 1].every(
+        (at) =>
+            Math.abs(heights[at] - neighbourHeights[at] - fullLipHeight) <
+            heightEpsilon,
+    );
+}
+
+/**
  * Whether a lip shrinks beside lower terrain (`terrainRimLipScaleBeside`).
  * Soil and sand roll their lip away into a neighbouring slope. Stone,
  * polished stone and gravel are hard edges: tapered to a point, their lip
@@ -444,6 +461,18 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
             const neighbourHeights = neighbours.map((neighbour, side) =>
                 terrainNeighbourSideHeights(neighbour, side),
             );
+            const isSnow = terrainRimSurfaceOf(name) === 'snow';
+            const uprights = ownHeights.map((own, side) =>
+                ([0, 1] as const).map(
+                    (half) =>
+                        isSnow &&
+                        terrainSnowLipStandsUpright(
+                            own,
+                            neighbourHeights[side],
+                            half,
+                        ),
+                ),
+            );
             const bevel = (side: number) =>
                 terrainSideHasBevel(name, entry.rotation, side);
             const joinsStoneAt = (side: number, end: 0 | 3) => {
@@ -510,7 +539,12 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                     entry.rotation,
                     corner,
                 );
+                const upright = [
+                    uprights[corner][1],
+                    uprights[mod4(corner - 1)][0],
+                ];
                 const level =
+                    !upright.some(Boolean) &&
                     Math.abs(height - top) < heightEpsilon &&
                     cornerLipScale === 1 &&
                     gradients.every(([gx, gz]) => gx === 0 && gz === 0);
@@ -538,6 +572,9 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                         ],
                         k: cornerLipScale,
                         y: round(height - top),
+                        ...(upright.some(Boolean)
+                            ? { upright: [+upright[0], +upright[1]] }
+                            : {}),
                     };
                     placements.push({
                         ...shared,
@@ -556,7 +593,9 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
             ownHeights.forEach((heights, side) => {
                 const [first, second] = exposed[side];
                 if (!first && !second) return;
-                const step = Math.abs(heights[1] - heights[2]) > heightEpsilon;
+                const step =
+                    Math.abs(heights[1] - heights[2]) > heightEpsilon ||
+                    uprights[side][0] !== uprights[side][1];
                 const ranges: [0 | 0.5, 0.5 | 1][] =
                     first && second && !step
                         ? [[0, 1]]
@@ -607,7 +646,9 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                             heights[at],
                             neighbourHeights[side][at],
                         );
+                    const upright = uprights[side][from === 0 ? 0 : 1];
                     const level =
+                        !upright &&
                         from === 0 &&
                         to === 1 &&
                         !(hasLip && inset) &&
@@ -634,6 +675,7 @@ export function resolveTerrainRimPlacements<TStack extends GardenStack>(
                             nodes,
                             tilt,
                             ...(inset ? { inset } : {}),
+                            ...(upright ? { upright } : {}),
                         };
                         placements.push({
                             ...shared,
