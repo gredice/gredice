@@ -7,7 +7,7 @@ import {
 } from '@gredice/storage';
 import {
     getStripeCheckoutSessionDiscoveryPage,
-    type StripeCheckoutSessionDiscoveryPageResult,
+    STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS,
 } from '@gredice/stripe/server';
 import { processCheckoutSessionForReconciliation } from './processCheckoutSession';
 import {
@@ -17,14 +17,16 @@ import {
 
 const recentCheckoutWindowMs = 3 * 24 * 60 * 60 * 1_000;
 const discoveryOverlapMs = 5 * 60 * 1_000;
-const discoverySliceMs = 15_000;
 const invocationSoftBudgetMs = 45_000;
-const providerRequestBudgetMs = 5_000;
 // A reconciliation processor can make two sequential five-second Stripe calls
 // before database/fulfillment work. Stop admitting new candidates with 30
 // seconds left in the soft budget so one slow candidate cannot crowd a second
 // one against the platform's 60-second hard limit.
 const recoveryStartReserveMs = 30_000;
+const discoverySliceMs = invocationSoftBudgetMs - recoveryStartReserveMs;
+// Shorten the Stripe timeout after a slow checkpoint. Leave the last
+// fraction of a second for recovery instead of admitting a near-zero timeout.
+const minimumDiscoveryRequestMs = 500;
 const maximumDiscoveryPagesPerInvocation = 100;
 const maximumRecoveryCandidatesPerInvocation = 50;
 const maximumRecoveryCursorOperationsPerInvocation = 100;
@@ -32,11 +34,7 @@ const noStoreHeaders = { 'Cache-Control': 'private, no-store' };
 
 export type StripeCheckoutReconciliationCronDependencies = {
     commitDiscovery: typeof commitStripePaymentDiscoveryCheckpoint;
-    discoverPage: (input: {
-        rangeGte: Date;
-        rangeLte: Date;
-        startingAfter: string | null;
-    }) => Promise<StripeCheckoutSessionDiscoveryPageResult>;
+    discoverPage: typeof getStripeCheckoutSessionDiscoveryPage;
     getDiscoveryCheckpoint: typeof getStripePaymentDiscoveryCheckpoint;
     getRecoveryCursor: typeof getStripePaymentRecoveryCursor;
     health: typeof getStripePaymentProcessingHealth;
@@ -98,31 +96,6 @@ function isInitializedDiscoveryCheckpoint(
     );
 }
 
-async function initializeDiscoveryCheckpoint(
-    checkpoint: Awaited<ReturnType<typeof getStripePaymentDiscoveryCheckpoint>>,
-    invocationNow: Date,
-    dependencies: StripeCheckoutReconciliationCronDependencies,
-) {
-    if (isInitializedDiscoveryCheckpoint(checkpoint)) {
-        return checkpoint;
-    }
-    const initialized = await dependencies.commitDiscovery({
-        enqueueStripePaymentIds: [],
-        expectedRevision: checkpoint.revision,
-        next: {
-            exhaustiveUpperBound: invocationNow,
-            rangeGte: subtractMilliseconds(
-                invocationNow,
-                recentCheckoutWindowMs,
-            ),
-            rangeLte: invocationNow,
-            startingAfter: null,
-        },
-        now: invocationNow,
-    });
-    return initialized.checkpoint;
-}
-
 async function runDiscovery({
     deadlineMs,
     dependencies,
@@ -132,87 +105,136 @@ async function runDiscovery({
     dependencies: StripeCheckoutReconciliationCronDependencies;
     invocationNow: Date;
 }) {
-    let checkpoint = await initializeDiscoveryCheckpoint(
-        await dependencies.getDiscoveryCheckpoint(),
-        invocationNow,
-        dependencies,
-    );
+    let checkpointReadMs = 0;
+    let checkpointInitializationMs = 0;
+    let firstPageTimeoutMs: number | null = null;
+    let budgetExhausted = false;
     let committedSessions = 0;
+    let failed = false;
     let pagesFetched = 0;
     let rangeExhausted = false;
     let stale = false;
 
-    while (pagesFetched < maximumDiscoveryPagesPerInvocation) {
+    const startedAtMs = dependencies.monotonicNowMs();
+    try {
+        let checkpoint = await dependencies
+            .getDiscoveryCheckpoint()
+            .finally(() => {
+                checkpointReadMs = Math.round(
+                    dependencies.monotonicNowMs() - startedAtMs,
+                );
+            });
+        const readAtMs = dependencies.monotonicNowMs();
         if (
-            dependencies.monotonicNowMs() + providerRequestBudgetMs >
-            deadlineMs
+            !isInitializedDiscoveryCheckpoint(checkpoint) &&
+            readAtMs + minimumDiscoveryRequestMs <= deadlineMs
         ) {
-            break;
-        }
-        if (!isInitializedDiscoveryCheckpoint(checkpoint)) {
-            throw new Error(
-                'Stripe checkout discovery checkpoint is not initialized',
-            );
+            const initialized = await dependencies
+                .commitDiscovery({
+                    enqueueStripePaymentIds: [],
+                    expectedRevision: checkpoint.revision,
+                    next: {
+                        exhaustiveUpperBound: invocationNow,
+                        rangeGte: subtractMilliseconds(
+                            invocationNow,
+                            recentCheckoutWindowMs,
+                        ),
+                        rangeLte: invocationNow,
+                        startingAfter: null,
+                    },
+                    now: invocationNow,
+                })
+                .finally(() => {
+                    checkpointInitializationMs = Math.round(
+                        dependencies.monotonicNowMs() - readAtMs,
+                    );
+                });
+            checkpoint = initialized.checkpoint;
+            stale = initialized.status === 'stale';
         }
 
-        const page = await dependencies.discoverPage({
-            rangeGte: checkpoint.rangeGte,
-            rangeLte: checkpoint.rangeLte,
-            startingAfter: checkpoint.startingAfter,
-        });
-        pagesFetched += 1;
-        const exhaustedThroughInvocation =
-            !page.hasMore &&
-            checkpoint.rangeLte.getTime() >= invocationNow.getTime();
-        const nextUpperBound = laterDate(
-            invocationNow,
-            checkpoint.exhaustiveUpperBound,
-        );
-        const next = page.hasMore
-            ? {
-                  exhaustiveUpperBound: checkpoint.exhaustiveUpperBound,
-                  rangeGte: checkpoint.rangeGte,
-                  rangeLte: checkpoint.rangeLte,
-                  startingAfter: page.nextStartingAfter,
-              }
-            : {
-                  exhaustiveUpperBound: nextUpperBound,
-                  rangeGte: subtractMilliseconds(
-                      checkpoint.exhaustiveUpperBound,
-                      discoveryOverlapMs,
-                  ),
-                  rangeLte: nextUpperBound,
-                  startingAfter: null,
-              };
-        const commit = await dependencies.commitDiscovery({
-            enqueueStripePaymentIds: page.sessions.map((session) => session.id),
-            expectedRevision: checkpoint.revision,
-            next,
-            now: invocationNow,
-        });
-        checkpoint = commit.checkpoint;
-        if (commit.status === 'stale') {
-            stale = true;
-            break;
+        while (!stale && pagesFetched < maximumDiscoveryPagesPerInvocation) {
+            const remainingMs = Math.floor(
+                deadlineMs - dependencies.monotonicNowMs(),
+            );
+            if (remainingMs < minimumDiscoveryRequestMs) {
+                budgetExhausted = true;
+                break;
+            }
+            if (!isInitializedDiscoveryCheckpoint(checkpoint)) {
+                throw new Error(
+                    'Stripe checkout discovery checkpoint is not initialized',
+                );
+            }
+
+            const timeoutMs = Math.min(
+                remainingMs,
+                STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS,
+            );
+            firstPageTimeoutMs ??= timeoutMs;
+            const page = await dependencies.discoverPage({
+                rangeGte: checkpoint.rangeGte,
+                rangeLte: checkpoint.rangeLte,
+                startingAfter: checkpoint.startingAfter,
+                timeoutMs,
+            });
+            pagesFetched += 1;
+            const exhaustedThroughInvocation =
+                !page.hasMore &&
+                checkpoint.rangeLte.getTime() >= invocationNow.getTime();
+            const nextUpperBound = laterDate(
+                invocationNow,
+                checkpoint.exhaustiveUpperBound,
+            );
+            const next = page.hasMore
+                ? {
+                      exhaustiveUpperBound: checkpoint.exhaustiveUpperBound,
+                      rangeGte: checkpoint.rangeGte,
+                      rangeLte: checkpoint.rangeLte,
+                      startingAfter: page.nextStartingAfter,
+                  }
+                : {
+                      exhaustiveUpperBound: nextUpperBound,
+                      rangeGte: subtractMilliseconds(
+                          checkpoint.exhaustiveUpperBound,
+                          discoveryOverlapMs,
+                      ),
+                      rangeLte: nextUpperBound,
+                      startingAfter: null,
+                  };
+            const commit = await dependencies.commitDiscovery({
+                enqueueStripePaymentIds: page.sessions.map(
+                    (session) => session.id,
+                ),
+                expectedRevision: checkpoint.revision,
+                next,
+                now: invocationNow,
+            });
+            checkpoint = commit.checkpoint;
+            if (commit.status === 'stale') {
+                stale = true;
+                break;
+            }
+            committedSessions += page.sessions.length;
+            if (exhaustedThroughInvocation) {
+                rangeExhausted = true;
+                break;
+            }
         }
-        committedSessions += page.sessions.length;
-        if (exhaustedThroughInvocation) {
-            rangeExhausted = true;
-            break;
-        }
+    } catch (error) {
+        failed = true;
+        console.error('stripe_payment.reconciliation.discovery_failed', {
+            ...boundedErrorContext(error),
+        });
     }
 
     return {
-        budgetExhausted:
-            !rangeExhausted &&
-            !stale &&
-            dependencies.monotonicNowMs() + providerRequestBudgetMs >
-                deadlineMs,
+        budgetExhausted,
+        checkpointReadMs,
+        checkpointInitializationMs,
         committedSessions,
-        pageLimitReached:
-            !rangeExhausted &&
-            !stale &&
-            pagesFetched >= maximumDiscoveryPagesPerInvocation,
+        failed,
+        firstPageTimeoutMs,
         pagesFetched,
         rangeExhausted,
         stale,
@@ -226,65 +248,73 @@ async function runRecovery({
     deadlineMs: number;
     dependencies: StripeCheckoutReconciliationCronDependencies;
 }) {
-    if (dependencies.monotonicNowMs() + recoveryStartReserveMs > deadlineMs) {
-        return {
-            budgetExhausted: true,
-            candidateLimitReached: false,
-            candidatesTaken: 0,
-            cycleComplete: false,
-            failures: 0,
-            staleReads: 0,
-        };
-    }
-    let cursor = await dependencies.getRecoveryCursor();
+    const canStart = () =>
+        dependencies.monotonicNowMs() + recoveryStartReserveMs <= deadlineMs;
+    let budgetExhausted = false;
     let candidatesTaken = 0;
     let cycleComplete = false;
+    let failed = false;
     let failures = 0;
+    let processed = 0;
     let staleReads = 0;
     let cursorOperations = 0;
 
-    while (
-        candidatesTaken < maximumRecoveryCandidatesPerInvocation &&
-        cursorOperations < maximumRecoveryCursorOperationsPerInvocation
-    ) {
-        if (
-            dependencies.monotonicNowMs() + recoveryStartReserveMs >
-            deadlineMs
+    try {
+        let cursor = canStart() ? await dependencies.getRecoveryCursor() : null;
+        while (
+            candidatesTaken < maximumRecoveryCandidatesPerInvocation &&
+            cursorOperations < maximumRecoveryCursorOperationsPerInvocation
         ) {
-            break;
-        }
-        const candidate = await dependencies.takeRecoveryCandidate({
-            expectedRevision: cursor.revision,
-            now: dependencies.now(),
-        });
-        cursorOperations += 1;
-        cursor = candidate.cursor;
-        if (candidate.status === 'stale') {
-            staleReads += 1;
-            continue;
-        }
-        if (candidate.status === 'cycle_complete') {
-            cycleComplete = true;
-            break;
-        }
-
-        candidatesTaken += 1;
-        try {
-            await dependencies.process(candidate.candidate.stripePaymentId);
-        } catch (error) {
-            failures += 1;
-            console.error('stripe_payment.reconciliation.processing_failed', {
-                ...boundedErrorContext(error),
-                schedulerId: candidate.candidate.schedulerId,
-                stripePaymentId: candidate.candidate.stripePaymentId,
+            if (!cursor || !canStart()) {
+                budgetExhausted = true;
+                break;
+            }
+            const candidate = await dependencies.takeRecoveryCandidate({
+                expectedRevision: cursor.revision,
+                now: dependencies.now(),
             });
+            cursorOperations += 1;
+            cursor = candidate.cursor;
+            if (candidate.status === 'stale') {
+                staleReads += 1;
+                continue;
+            }
+            if (candidate.status === 'cycle_complete') {
+                cycleComplete = true;
+                break;
+            }
+
+            candidatesTaken += 1;
+            // Taking advances the scheduler, not the payment claim. If the
+            // lookup ran long, leave this claim eligible for the next cycle.
+            if (!canStart()) {
+                budgetExhausted = true;
+                break;
+            }
+            try {
+                await dependencies.process(candidate.candidate.stripePaymentId);
+                processed += 1;
+            } catch (error) {
+                failures += 1;
+                console.error(
+                    'stripe_payment.reconciliation.processing_failed',
+                    {
+                        ...boundedErrorContext(error),
+                        schedulerId: candidate.candidate.schedulerId,
+                        stripePaymentId: candidate.candidate.stripePaymentId,
+                    },
+                );
+            }
         }
+    } catch (error) {
+        failed = true;
+        console.error('stripe_payment.reconciliation.recovery_failed', {
+            ...boundedErrorContext(error),
+        });
     }
 
     return {
-        budgetExhausted:
-            !cycleComplete &&
-            dependencies.monotonicNowMs() + recoveryStartReserveMs > deadlineMs,
+        budgetExhausted,
         candidateLimitReached:
             !cycleComplete &&
             (candidatesTaken >= maximumRecoveryCandidatesPerInvocation ||
@@ -292,7 +322,9 @@ async function runRecovery({
                     maximumRecoveryCursorOperationsPerInvocation),
         candidatesTaken,
         cycleComplete,
+        failed,
         failures,
+        processed,
         staleReads,
     };
 }
@@ -325,124 +357,69 @@ export async function handleStripeCheckoutReconciliationCron(
         deadlineMs: discoveryDeadlineMs,
         dependencies: resolved,
         invocationNow,
-    }).then(
-        (result) => ({ result, status: 'fulfilled' as const }),
-        (error: unknown) => ({ error, status: 'rejected' as const }),
-    );
-    if (discovery.status === 'rejected') {
-        console.error('stripe_payment.reconciliation.discovery_failed', {
-            ...boundedErrorContext(discovery.error),
-        });
-    }
-
+    });
+    const discoveryEndedAtMs = resolved.monotonicNowMs();
     const recovery = await runRecovery({
         deadlineMs: invocationDeadlineMs,
         dependencies: resolved,
-    }).then(
-        (result) => ({ result, status: 'fulfilled' as const }),
-        (error: unknown) => ({ error, status: 'rejected' as const }),
-    );
-    if (recovery.status === 'rejected') {
-        console.error('stripe_payment.reconciliation.recovery_failed', {
-            ...boundedErrorContext(recovery.error),
-        });
-    }
+    });
     console.info('stripe_payment.reconciliation.progress', {
-        discoveryBudgetExhausted:
-            discovery.status === 'fulfilled' &&
-            discovery.result.budgetExhausted,
-        discoveryPages:
-            discovery.status === 'fulfilled'
-                ? discovery.result.pagesFetched
-                : 0,
-        discoverySessions:
-            discovery.status === 'fulfilled'
-                ? discovery.result.committedSessions
-                : 0,
-        discoveryStale:
-            discovery.status === 'fulfilled' && discovery.result.stale,
-        recoveryBudgetExhausted:
-            recovery.status === 'fulfilled' && recovery.result.budgetExhausted,
-        recoveryCandidates:
-            recovery.status === 'fulfilled'
-                ? recovery.result.candidatesTaken
-                : 0,
-        recoveryCycleComplete:
-            recovery.status === 'fulfilled' && recovery.result.cycleComplete,
-        recoveryStaleReads:
-            recovery.status === 'fulfilled' ? recovery.result.staleReads : 0,
+        checkpointReadMs: discovery.checkpointReadMs,
+        checkpointInitializationMs: discovery.checkpointInitializationMs,
+        discoveryDurationMs: Math.round(discoveryEndedAtMs - startedAtMs),
+        discoveryFirstPageTimeoutMs: discovery.firstPageTimeoutMs,
+        discoveryBudgetExhausted: discovery.budgetExhausted,
+        discoveryPages: discovery.pagesFetched,
+        discoveryRangeExhausted: discovery.rangeExhausted,
+        discoverySessions: discovery.committedSessions,
+        discoveryStale: discovery.stale,
+        recoveryDurationMs: Math.round(
+            resolved.monotonicNowMs() - discoveryEndedAtMs,
+        ),
+        recoveryBudgetExhausted: recovery.budgetExhausted,
+        recoveryCandidates: recovery.candidatesTaken,
+        recoveryCycleComplete: recovery.cycleComplete,
+        recoveryProcessed: recovery.processed,
+        recoveryFailures: recovery.failures,
+        recoveryStaleReads: recovery.staleReads,
     });
 
     try {
-        const health = await resolved.health({ now: resolved.now() });
+        const observedAt = resolved.now();
+        const health = await resolved.health({ now: observedAt });
         const claimsHealthy =
             health.queuedCount === 0 &&
             health.dueRetryableCount === 0 &&
             health.expiredLeaseCount === 0 &&
             health.manualReviewCount === 0;
-        const discoveryIncomplete =
-            discovery.status === 'fulfilled' &&
-            (!discovery.result.rangeExhausted ||
-                discovery.result.pageLimitReached ||
-                discovery.result.stale);
-        const recoveryIncomplete =
-            recovery.status === 'fulfilled' &&
-            (!recovery.result.cycleComplete ||
-                recovery.result.candidateLimitReached);
         const failed =
-            discovery.status === 'rejected' ||
-            recovery.status === 'rejected' ||
-            (recovery.status === 'fulfilled' && recovery.result.failures > 0);
+            discovery.failed || recovery.failed || recovery.failures > 0;
         const success =
             !failed &&
-            !discoveryIncomplete &&
-            !recoveryIncomplete &&
+            discovery.rangeExhausted &&
+            recovery.cycleComplete &&
             claimsHealthy;
         const status = failed ? 500 : success ? 200 : 503;
         console.info('stripe_payment.reconciliation.health', {
             ...health,
-            observedAt: invocationNow.toISOString(),
+            observedAt: observedAt.toISOString(),
         });
 
         return Response.json(
             {
-                checkoutSessionDiscoveryPages:
-                    discovery.status === 'fulfilled'
-                        ? discovery.result.pagesFetched
-                        : 0,
+                checkoutSessionDiscoveryPages: discovery.pagesFetched,
                 checkoutSessionDiscoveryBudgetExhausted:
-                    discovery.status === 'fulfilled' &&
-                    discovery.result.budgetExhausted,
-                checkoutSessionDiscoveryStale:
-                    discovery.status === 'fulfilled' && discovery.result.stale,
-                checkoutSessionDiscoveryTruncated: discoveryIncomplete,
-                discoveredCheckoutSessions:
-                    discovery.status === 'fulfilled'
-                        ? discovery.result.committedSessions
-                        : 0,
-                failedCheckoutSessions:
-                    recovery.status === 'fulfilled'
-                        ? recovery.result.failures
-                        : 0,
+                    discovery.budgetExhausted,
+                checkoutSessionDiscoveryStale: discovery.stale,
+                checkoutSessionDiscoveryTruncated: !discovery.rangeExhausted,
+                discoveredCheckoutSessions: discovery.committedSessions,
+                failedCheckoutSessions: recovery.failures,
                 health,
-                processedCheckoutSessions:
-                    recovery.status === 'fulfilled'
-                        ? recovery.result.candidatesTaken -
-                          recovery.result.failures
-                        : 0,
-                recoverableCheckoutSessions:
-                    recovery.status === 'fulfilled'
-                        ? recovery.result.candidatesTaken
-                        : 0,
-                recoveryCycleComplete:
-                    recovery.status === 'fulfilled' &&
-                    recovery.result.cycleComplete,
-                recoveryBudgetExhausted:
-                    recovery.status === 'fulfilled' &&
-                    recovery.result.budgetExhausted,
-                recoveryCandidateLimitReached:
-                    recovery.status === 'fulfilled' &&
-                    recovery.result.candidateLimitReached,
+                processedCheckoutSessions: recovery.processed,
+                recoverableCheckoutSessions: recovery.candidatesTaken,
+                recoveryCycleComplete: recovery.cycleComplete,
+                recoveryBudgetExhausted: recovery.budgetExhausted,
+                recoveryCandidateLimitReached: recovery.candidateLimitReached,
                 success,
             },
             { headers: noStoreHeaders, status },

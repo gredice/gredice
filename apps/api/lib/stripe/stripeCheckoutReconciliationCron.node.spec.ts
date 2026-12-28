@@ -125,6 +125,168 @@ test('Stripe reconciliation cron fails closed before invoking dependencies', asy
     assert.strictEqual(calls, 0);
 });
 
+test('slow checkpoint storage leaves time for both ranges and payment recovery', async (t) => {
+    configureCronSecret(t);
+    const info = t.mock.method(console, 'info', () => undefined);
+    const dependencies = baseDependencies();
+    const { getDiscoveryCheckpoint, commitDiscovery, takeRecoveryCandidate } =
+        dependencies;
+    let elapsed = 0;
+    dependencies.monotonicNowMs = () => elapsed;
+    dependencies.now = () => new Date(observedAt.getTime() + elapsed);
+    dependencies.getDiscoveryCheckpoint = async () => {
+        elapsed += 14_000;
+        return getDiscoveryCheckpoint();
+    };
+    const budgets: number[] = [];
+    dependencies.discoverPage = async ({ timeoutMs }) => {
+        assert.ok(timeoutMs);
+        budgets.push(timeoutMs);
+        elapsed += 150;
+        return {
+            hasMore: false,
+            nextStartingAfter: null,
+            sessions: [{ id: 'cs_overlap' }],
+        };
+    };
+    const revisions: number[] = [];
+    dependencies.commitDiscovery = async (input) => {
+        revisions.push(input.expectedRevision);
+        assert.deepEqual(input.enqueueStripePaymentIds, ['cs_overlap']);
+        elapsed += 100;
+        return commitDiscovery(input);
+    };
+    const processed: string[] = [];
+    dependencies.takeRecoveryCandidate = async (input) =>
+        processed.length
+            ? takeRecoveryCandidate(input)
+            : {
+                  status: 'candidate',
+                  candidate: { schedulerId: 1, stripePaymentId: 'cs_overlap' },
+                  cursor: await dependencies.getRecoveryCursor(),
+              };
+    dependencies.process = async (id) => {
+        processed.push(id);
+    };
+
+    const response = await handleStripeCheckoutReconciliationCron(
+        cronRequest('Bearer cron-secret'),
+        dependencies,
+    );
+    const result = await response.json();
+    assert.deepEqual(budgets, [1_000, 750]);
+    assert.deepEqual(revisions, [0, 1]);
+    assert.deepEqual(processed, ['cs_overlap']);
+    assert.equal(response.status, 200);
+    assert.equal(result.checkoutSessionDiscoveryPages, 2);
+    assert.equal(result.checkoutSessionDiscoveryBudgetExhausted, false);
+    assert.equal(result.checkoutSessionDiscoveryTruncated, false);
+    assert.equal(result.processedCheckoutSessions, 1);
+    assert.equal(result.recoveryCycleComplete, true);
+    const progress = info.mock.calls[0].arguments[1];
+    assert.equal(progress.checkpointReadMs, 14_000);
+    assert.equal(progress.discoveryFirstPageTimeoutMs, 1_000);
+    assert.equal(
+        info.mock.calls[1].arguments[1].observedAt,
+        dependencies.now().toISOString(),
+    );
+});
+
+test('slow initialization cannot restart discovery or consume the recovery reserve', async (t) => {
+    configureCronSecret(t);
+    const info = t.mock.method(console, 'info', () => undefined);
+    const dependencies = baseDependencies();
+    const { getDiscoveryCheckpoint, commitDiscovery } = dependencies;
+    let elapsed = 0;
+    dependencies.monotonicNowMs = () => elapsed;
+    dependencies.getDiscoveryCheckpoint = async () => ({
+        ...(await getDiscoveryCheckpoint()),
+        exhaustiveUpperBound: null,
+        rangeGte: null,
+        rangeLte: null,
+    });
+    dependencies.commitDiscovery = async (input) => {
+        assert.deepEqual(input.enqueueStripePaymentIds, []);
+        elapsed += 15_001;
+        return commitDiscovery(input);
+    };
+    const page = t.mock.method(dependencies, 'discoverPage');
+    const cursor = t.mock.method(dependencies, 'getRecoveryCursor');
+    const response = await handleStripeCheckoutReconciliationCron(
+        cronRequest('Bearer cron-secret'),
+        dependencies,
+    );
+    const result = await response.json();
+    assert.equal(page.mock.callCount(), 0);
+    assert.equal(cursor.mock.callCount(), 0);
+    assert.equal(response.status, 503);
+    assert.equal(result.success, false);
+    assert.equal(result.checkoutSessionDiscoveryBudgetExhausted, true);
+    assert.equal(result.checkoutSessionDiscoveryTruncated, true);
+    assert.equal(result.recoveryBudgetExhausted, true);
+    assert.deepEqual(result.health, healthyClaims);
+    const progress = info.mock.calls[0].arguments[1];
+    assert.equal(progress.checkpointInitializationMs, 15_001);
+    assert.equal(progress.discoveryFirstPageTimeoutMs, null);
+});
+
+test('an unusably short discovery window still permits recovery and reports incomplete discovery', async (t) => {
+    configureCronSecret(t);
+    const dependencies = baseDependencies();
+    const { getDiscoveryCheckpoint } = dependencies;
+    let elapsed = 0;
+    dependencies.monotonicNowMs = () => elapsed;
+    dependencies.getDiscoveryCheckpoint = async () => {
+        elapsed += 14_501;
+        return getDiscoveryCheckpoint();
+    };
+    const page = t.mock.method(dependencies, 'discoverPage');
+    const commit = t.mock.method(dependencies, 'commitDiscovery');
+    const response = await handleStripeCheckoutReconciliationCron(
+        cronRequest('Bearer cron-secret'),
+        dependencies,
+    );
+    const result = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(page.mock.callCount(), 0);
+    assert.equal(commit.mock.callCount(), 0);
+    assert.equal(result.checkoutSessionDiscoveryPages, 0);
+    assert.equal(result.checkoutSessionDiscoveryBudgetExhausted, true);
+    assert.equal(result.checkoutSessionDiscoveryTruncated, true);
+    assert.equal(result.recoveryCycleComplete, true);
+    assert.equal(result.recoveryBudgetExhausted, false);
+    assert.deepEqual(result.health, healthyClaims);
+});
+
+test('a late page failure reports prior commits and still runs recovery', async (t) => {
+    configureCronSecret(t);
+    t.mock.method(console, 'error', () => undefined);
+    const dependencies = baseDependencies();
+    dependencies.discoverPage = async ({ startingAfter }) => {
+        if (startingAfter) throw new Error('Stripe unavailable');
+        return {
+            hasMore: true,
+            nextStartingAfter: 'cs_resume',
+            sessions: [{ id: 'cs_resume' }],
+        };
+    };
+    const response = await handleStripeCheckoutReconciliationCron(
+        cronRequest('Bearer cron-secret'),
+        dependencies,
+    );
+    const result = await response.json();
+    assert.equal(response.status, 500);
+    assert.equal(result.checkoutSessionDiscoveryPages, 1);
+    assert.equal(result.discoveredCheckoutSessions, 1);
+    assert.equal(result.checkoutSessionDiscoveryBudgetExhausted, false);
+    assert.equal(result.checkoutSessionDiscoveryTruncated, true);
+    assert.equal(result.recoveryCycleComplete, true);
+    assert.equal(
+        (await dependencies.getDiscoveryCheckpoint()).startingAfter,
+        'cs_resume',
+    );
+});
+
 test('discovery resumes 501 sessions across invocations with one frozen range', async (t) => {
     configureCronSecret(t);
     const firstInvocationAt = new Date('2026-08-03T10:00:00.000Z');
@@ -477,6 +639,36 @@ test('soft budget stops before new work and preserves the recovery cursor', asyn
     assert.deepStrictEqual(processed, ['cs_1', 'cs_2']);
     assert.strictEqual(cursor.afterSchedulerId, 2);
     assert.strictEqual(cursor.throughSchedulerId, 10);
+});
+
+test('slow candidate selection cannot start fulfillment without the full reserve', async (t) => {
+    configureCronSecret(t);
+    const dependencies = baseDependencies();
+    let elapsed = 0;
+    dependencies.monotonicNowMs = () => elapsed;
+    dependencies.takeRecoveryCandidate = async () => {
+        elapsed += 15_001;
+        return {
+            status: 'candidate',
+            candidate: { schedulerId: 1, stripePaymentId: 'cs_deferred' },
+            cursor: await dependencies.getRecoveryCursor(),
+        };
+    };
+    dependencies.health = async () => ({ ...healthyClaims, queuedCount: 1 });
+    const process = t.mock.method(dependencies, 'process');
+    const response = await handleStripeCheckoutReconciliationCron(
+        cronRequest('Bearer cron-secret'),
+        dependencies,
+    );
+    const result = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(process.mock.callCount(), 0);
+    assert.equal(result.recoverableCheckoutSessions, 1);
+    assert.equal(result.processedCheckoutSessions, 0);
+    assert.equal(result.failedCheckoutSessions, 0);
+    assert.equal(result.recoveryBudgetExhausted, true);
+    assert.equal(result.recoveryCycleComplete, false);
+    assert.equal(result.health.queuedCount, 1);
 });
 
 test('one slow recovery candidate prevents another start near the hard limit', async (t) => {

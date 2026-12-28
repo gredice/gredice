@@ -36,6 +36,32 @@ test('Stripe checkout discovery freezes both range bounds and uses bounded provi
     });
 });
 
+test('discovery shortens the Stripe timeout to the remaining budget without enabling retries', async () => {
+    const range = { rangeGte, rangeLte, startingAfter: null };
+    for (const timeoutMs of [750, 12_000]) {
+        await collectStripeCheckoutSessionDiscoveryPage(
+            { ...range, timeoutMs },
+            async (_, options) => {
+                assert.deepEqual(options, {
+                    maxNetworkRetries: 0,
+                    timeout: Math.min(timeoutMs, 5_000),
+                });
+                return { data: [], has_more: false };
+            },
+        );
+    }
+    for (const timeoutMs of [0, -1, 0.5, Number.NaN]) {
+        await assert.rejects(
+            collectStripeCheckoutSessionDiscoveryPage(
+                { ...range, timeoutMs },
+                async () =>
+                    assert.fail('invalid timeout must not reach Stripe'),
+            ),
+            /timeout is invalid/u,
+        );
+    }
+});
+
 test('Stripe checkout discovery can resume beyond 500 sessions without head starvation', async () => {
     const requestedCursors: Array<string | undefined> = [];
     let startingAfter: string | null = null;

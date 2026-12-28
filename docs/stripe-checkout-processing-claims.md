@@ -269,19 +269,35 @@ The authenticated cron response exposes aggregate `queuedCount`,
 `dueRetryableCount`, `manualReviewCount`, `maxAttemptCount`,
 `oldestRecoverableAt`, and `oldestManualReviewAt`. It returns HTTP 500 when
 Stripe discovery, cursor storage, or session processing rejects. It returns
-HTTP 503 while either cursor is budget-limited, a due retry or expired lease
-remains, or a claim needs manual review.
+HTTP 503 while discovery or the recovery cycle is incomplete, a queued claim,
+due retry or expired lease remains, or a claim needs manual review. Zero claim
+counts alone cannot establish that Stripe discovery caught up.
 
-The function has a 60-second platform limit and a 45-second soft work budget:
-up to 15 seconds for discovery and at most 50 recovery candidates. A new
-candidate starts only while at least 30 seconds remain in the soft budget,
-covering two sequential five-second Stripe calls plus 20 seconds of fulfillment
-and database headroom. Every reconciliation Stripe request uses a five-second
-timeout and zero SDK retries. A worker killed beyond the hard platform limit is
-recovered after its lease expires; no detached timeout race continues work
+The function has a 60-second platform limit and a 45-second soft work budget.
+The first 15 seconds cover checkpoint loading, initialization and discovery.
+Each page uses the smaller of five seconds and the remaining discovery time,
+with zero SDK retries. Below 500 ms remaining, discovery stops and the next
+run resumes from the last committed checkpoint. An admitted page still commits
+its claims and cursor together.
+
+Recovery takes at most 50 candidates. It checks for at least 30 seconds left
+in the soft budget before selecting a candidate and again before processing it.
+This covers two sequential five-second Stripe calls with zero configured retries
+plus 20 seconds of fulfillment and database headroom. If selection consumes the
+reserve, the scheduler has advanced but the claim remains eligible for the next
+cycle. The response counts it as recoverable and excludes it from processed and
+failed totals. A worker killed beyond the hard platform limit is
+recovered after its lease expires. No detached timeout race continues work
 after the response. Production rollout must confirm observed maximum cron
 duration stays below 60 seconds and the slowest recovery candidate stays below
 the 30-second start reserve.
+
+For a zero-page run, check `checkpointReadMs` and `checkpointInitializationMs`
+in `stripe_payment.reconciliation.progress`. Both are included in
+`discoveryDurationMs`. A null `discoveryFirstPageTimeoutMs` means the cron
+never started a Stripe request. Compare the two budget flags with
+`recoveryDurationMs`. The health log's `observedAt` is the time used to evaluate due retries
+and expired leases. Check the next run for completed discovery and recovery.
 Logs contain bounded state, attempt, pagination count, scheduler ID, and Stripe
 identity fields, not cart contents, customer data, or raw provider responses.
 

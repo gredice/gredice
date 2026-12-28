@@ -6,7 +6,7 @@ const STRIPE_CHECKOUT_SESSION_PAGE_SIZE = 100;
 const STRIPE_CHECKOUT_SESSION_MAX_PAGES = 100;
 const STRIPE_CHECKOUT_SESSION_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const STRIPE_RECONCILIATION_MAX_NETWORK_RETRIES = 0;
-const STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS = 5_000;
+export const STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS = 5_000;
 const STRIPE_RECONCILIATION_SCAN_BUDGET_MS = 10_000;
 
 const stripeReconciliationRequestOptions = {
@@ -109,10 +109,13 @@ export async function resolveStripeCustomerId(
 }
 
 const stripeCheckoutDiscoveryPageSize = 100;
-const stripeCheckoutDiscoveryRequestOptions = {
-    maxNetworkRetries: STRIPE_RECONCILIATION_MAX_NETWORK_RETRIES,
-    timeout: STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS,
-} satisfies Stripe.RequestOptions;
+
+type StripeCheckoutSessionDiscoveryInput = {
+    rangeGte: Date;
+    rangeLte: Date;
+    startingAfter: string | null;
+    timeoutMs?: number;
+};
 
 type StripeCheckoutSessionDiscoveryPage = {
     data: readonly { id: string }[];
@@ -137,11 +140,8 @@ export async function collectStripeCheckoutSessionDiscoveryPage(
         rangeGte,
         rangeLte,
         startingAfter,
-    }: {
-        rangeGte: Date;
-        rangeLte: Date;
-        startingAfter: string | null;
-    },
+        timeoutMs = STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS,
+    }: StripeCheckoutSessionDiscoveryInput,
     listPage: (
         params: StripeCheckoutSessionDiscoveryPageParams,
         requestOptions: Stripe.RequestOptions,
@@ -156,6 +156,10 @@ export async function collectStripeCheckoutSessionDiscoveryPage(
     ) {
         throw new RangeError('Stripe checkout discovery range is invalid.');
     }
+    // Stripe falls back to its client timeout for zero or fractional values.
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
+        throw new RangeError('Stripe checkout discovery timeout is invalid.');
+    }
     const page = await listPage(
         {
             created: {
@@ -166,7 +170,13 @@ export async function collectStripeCheckoutSessionDiscoveryPage(
             ...(startingAfter ? { starting_after: startingAfter } : {}),
             status: 'complete',
         },
-        stripeCheckoutDiscoveryRequestOptions,
+        {
+            ...stripeReconciliationRequestOptions,
+            timeout: Math.min(
+                timeoutMs,
+                STRIPE_RECONCILIATION_REQUEST_TIMEOUT_MS,
+            ),
+        },
     );
     const nextStartingAfter = page.has_more
         ? (page.data.at(-1)?.id ?? null)
@@ -184,11 +194,9 @@ export async function collectStripeCheckoutSessionDiscoveryPage(
     };
 }
 
-export function getStripeCheckoutSessionDiscoveryPage(input: {
-    rangeGte: Date;
-    rangeLte: Date;
-    startingAfter: string | null;
-}) {
+export function getStripeCheckoutSessionDiscoveryPage(
+    input: StripeCheckoutSessionDiscoveryInput,
+) {
     return collectStripeCheckoutSessionDiscoveryPage(input, (params, options) =>
         getStripe().checkout.sessions.list(params, options),
     );
