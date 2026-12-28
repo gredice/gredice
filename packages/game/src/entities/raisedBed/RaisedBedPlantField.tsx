@@ -23,6 +23,8 @@ import {
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { RaisedBedGeneratedPlantBatch } from './RaisedBedGeneratedPlantBatch';
 import {
+    type RaisedBedPlantLifeField,
+    resolveRaisedBedPlantLife,
     resolveRaisedBedPlantVisualStage,
     shouldRenderRaisedBedPlant,
 } from './raisedBedPlantVisualStatus';
@@ -43,11 +45,10 @@ export function RaisedBedPlantField({
     orientation,
     blockIndex,
 }: {
-    field: {
+    field: RaisedBedPlantLifeField & {
         harvestedVisual?: boolean | null;
         positionIndex: number;
         plantSortId: number | null | undefined;
-        plantStatus?: string | null;
         plantSowDate?: string | null;
         supportedVisual?: boolean;
     };
@@ -130,14 +131,15 @@ export function RaisedBedPlantField({
         germinationWindowMax: sortData?.germinationWindowMax ?? undefined,
         growthWindowMax: sortData?.growthWindowMax ?? undefined,
     });
+    const plantLife = resolveRaisedBedPlantLife(field, currentTime);
     const plantGeneration =
         plantSowDate && resolvedPlantPreset
             ? calculateInGamePlantGeneration({
-                  currentTime,
+                  currentTime: plantLife.grownUntil,
                   sowDate: plantSowDate,
                   lifecycleWindowDays: maturityWindowDays,
                   growthMultiplier: resolvedPlantPreset.growthMultiplier,
-                  plantStatus: field.plantStatus,
+                  plantStatus: plantLife.status,
               })
             : 0;
     const shouldRenderGeneratedPlants =
@@ -154,6 +156,7 @@ export function RaisedBedPlantField({
               resolvedPlantPreset,
               supportedVisual === true,
               plantStyle,
+              plantLife.condition,
           )
         : null;
     const plantVisualStage = plantDefinition
@@ -161,7 +164,7 @@ export function RaisedBedPlantField({
               generation: plantGeneration,
               harvestedVisual,
               plantDefinition,
-              plantStatus: field.plantStatus,
+              plantStatus: plantLife.status,
           })
         : null;
     const approximateFieldPlantHeight = plantDefinition

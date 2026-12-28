@@ -796,7 +796,7 @@ function addReproduction({
                     vector3(0, -plantDefinition.vegetable.baseSize * 0.18, 0),
                 ),
                 rotationRadians: vector3(
-                    Math.PI,
+                    reproduction.produceFacing === 'up' ? 0 : Math.PI,
                     azimuth,
                     rng.nextRange(-0.1, 0.1),
                 ),

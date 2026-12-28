@@ -17,6 +17,7 @@ import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
 import type { PlantCardUniforms } from '../lib/nativePlantBillboardMaterial';
+import type { PlantCondition } from '../lib/plant-definition-types';
 import {
     type BillboardInstanceItem,
     createPlantBillboardInstances,
@@ -43,6 +44,7 @@ export interface PlantBillboardSummary {
     accentRadius?: number;
     canopyCenterY: number;
     canopyWidth: number;
+    condition?: PlantCondition;
     dominantColor: string;
     foliageColor: string;
     hasFoliage: boolean;
@@ -79,6 +81,7 @@ interface PlantBillboardAccent {
 
 interface BillboardInstanceMeshProps {
     animate?: boolean;
+    condition: PlantCondition;
     debugName: string;
     items: BillboardInstanceItem[];
     shape: PlantBillboardShape;
@@ -192,6 +195,7 @@ function getFarClumpAccent(
 
 function BillboardInstanceMesh({
     animate = true,
+    condition,
     debugName,
     items,
     shape,
@@ -211,10 +215,15 @@ function BillboardInstanceMesh({
     const uniforms = useMemo(
         () => ({
             ...swayUniforms,
-            ...createPlantBillboardShapeUniforms(shape),
+            ...createPlantBillboardShapeUniforms(
+                shape,
+                undefined,
+                undefined,
+                condition,
+            ),
             uTint: { value: new THREE.Color('#ffffff') },
         }),
-        [shape, swayUniforms],
+        [condition, shape, swayUniforms],
     );
     usePlantInstanceBufferMetrics({
         extraAllocatedBytes: instances.data.array.byteLength,
@@ -246,17 +255,14 @@ function BillboardInstanceMesh({
     );
 }
 
-/**
- * Far and mid crops are the same leafy clump, so changing between the two
- * never changes the silhouette. The far clump paints its produce or flower
- * dots in; the mid view adds sway, breathing and the dots as cards; a plant
- * without leaves shows its stem there.
- */
-export function PlantBillboardBatch({
-    debugName = 'PlantBillboardBatch',
-    level,
+function PlantBillboardLayer({
     billboards,
-}: PlantBillboardBatchProps) {
+    condition,
+    debugName,
+    level,
+}: Required<PlantBillboardBatchProps> & { condition: PlantCondition }) {
+    // Living plants breathe and sway; dead ones lie still.
+    const moving = condition !== 'dead';
     const clumpItems = useMemo(
         () =>
             billboards
@@ -311,14 +317,11 @@ export function PlantBillboardBatch({
         [billboards, level],
     );
 
-    if (billboards.length === 0) {
-        return null;
-    }
-
     if (level === 'far') {
         return (
             <BillboardInstanceMesh
                 animate={false}
+                condition={condition}
                 debugName={`${debugName}:far:count:${clumpItems.length}`}
                 items={clumpItems}
                 shape={PLANT_BILLBOARD_SHAPE.clump}
@@ -332,6 +335,7 @@ export function PlantBillboardBatch({
             {stemItems.length > 0 && (
                 <BillboardInstanceMesh
                     animate={false}
+                    condition={condition}
                     debugName={`${debugName}:mid:stems:${stemItems.length}`}
                     items={stemItems}
                     shape={PLANT_BILLBOARD_SHAPE.stem}
@@ -340,6 +344,8 @@ export function PlantBillboardBatch({
             )}
             {clumpItems.length > 0 && (
                 <BillboardInstanceMesh
+                    animate={moving}
+                    condition={condition}
                     debugName={`${debugName}:mid:foliage:${clumpItems.length}`}
                     items={clumpItems}
                     shape={PLANT_BILLBOARD_SHAPE.clump}
@@ -348,6 +354,8 @@ export function PlantBillboardBatch({
             )}
             {accentItems.length > 0 && (
                 <BillboardInstanceMesh
+                    animate={moving}
+                    condition={condition}
                     debugName={`${debugName}:mid:accents:${accentItems.length}`}
                     items={accentItems}
                     shape={PLANT_BILLBOARD_SHAPE.dot}
@@ -358,16 +366,61 @@ export function PlantBillboardBatch({
     );
 }
 
+/**
+ * Far and mid crops are the same leafy clump, so changing between the two
+ * never changes the silhouette. The far clump paints its produce or flower
+ * dots in; the mid view adds sway, breathing and the dots as cards; a plant
+ * without leaves shows its stem there. Dead plants are drawn on their own,
+ * without a fresh cap and without motion.
+ */
+export function PlantBillboardBatch({
+    debugName = 'PlantBillboardBatch',
+    level,
+    billboards,
+}: PlantBillboardBatchProps) {
+    const { dead, healthy } = useMemo(() => {
+        const isDead = ({ summary }: PlantBillboardBatchItem) =>
+            summary.condition === 'dead';
+        return {
+            dead: billboards.filter(isDead),
+            healthy: billboards.filter((billboard) => !isDead(billboard)),
+        };
+    }, [billboards]);
+
+    return (
+        <>
+            {healthy.length > 0 && (
+                <PlantBillboardLayer
+                    billboards={healthy}
+                    condition="healthy"
+                    debugName={debugName}
+                    level={level}
+                />
+            )}
+            {dead.length > 0 && (
+                <PlantBillboardLayer
+                    billboards={dead}
+                    condition="dead"
+                    debugName={`${debugName}:dead`}
+                    level={level}
+                />
+            )}
+        </>
+    );
+}
+
 function PlantCardMesh({
     accent,
     card,
     color,
+    condition,
     shape,
     swayUniforms,
 }: {
     accent?: PlantBillboardAccent;
     card: PlantBillboardCard;
     color: string;
+    condition?: PlantCondition;
     shape: PlantBillboardShape;
     swayUniforms: ReturnType<typeof usePlantSway>;
 }) {
@@ -389,10 +442,19 @@ function PlantCardMesh({
                           seed: accentSeed,
                           value: accentValue,
                       },
+                condition,
             ),
             uTint: { value: new THREE.Color(color) },
         }),
-        [accentColor, accentSeed, accentValue, color, shape, swayUniforms],
+        [
+            accentColor,
+            accentSeed,
+            accentValue,
+            color,
+            condition,
+            shape,
+            swayUniforms,
+        ],
     );
 
     return (
@@ -442,6 +504,7 @@ export function PlantBillboard({
                     }
                     card={getPlantBillboardClump(summary)}
                     color={getClumpColor(summary)}
+                    condition={summary.condition}
                     shape={PLANT_BILLBOARD_SHAPE.clump}
                     swayUniforms={swayUniforms}
                 />

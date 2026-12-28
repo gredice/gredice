@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getChunkyPlantDefinition } from '../../generators/plant/lib/chunkyPlantDefinition';
+import { getDeadPlantDefinition } from '../../generators/plant/lib/deadPlantDefinition';
 import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import { plantTypes } from '../../generators/plant/lib/plant-definitions';
 import { buildApproximatePlantLodSummary } from '../../generators/plant/lib/plantLodSummary';
@@ -66,7 +67,7 @@ test('cluster and detail signatures preserve the ordered seed, generation, scale
     assert.equal(signature.instances, 'bed:0:9:0.75:0:0:3|bed:1:9:0.75:1:0:3');
     assert.equal(
         signature.cluster,
-        `bed|${crop.definition.name}:default|${crop.renderVariant}|${signature.instances}`,
+        `bed|${crop.definition.name}:default:healthy|${crop.renderVariant}|${signature.instances}`,
     );
     const replaced = field('bed', 3);
     assert.notEqual(
@@ -96,6 +97,24 @@ test('switching the plant style changes the batch signatures', () => {
     );
     assert.notEqual(
         getGeneratedPlantFieldSignatures(chunky).cluster,
+        getGeneratedPlantFieldSignatures(crop).cluster,
+    );
+});
+
+test('a plant that dies changes the batch signatures', () => {
+    const crop = field('bed');
+    const dead: GeneratedPlantCardField = {
+        ...crop,
+        definition: getDeadPlantDefinition(crop.definition),
+    };
+
+    assert.equal(dead.definition.name, crop.definition.name);
+    assert.notEqual(
+        getGeneratedPlantDefinitionSignature(dead.definition),
+        getGeneratedPlantDefinitionSignature(crop.definition),
+    );
+    assert.notEqual(
+        getGeneratedPlantFieldSignatures(dead).cluster,
         getGeneratedPlantFieldSignatures(crop).cluster,
     );
 });

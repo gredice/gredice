@@ -105,12 +105,15 @@ export function usePlantCards({
         { priority: 90 },
     );
     return useMemo(() => {
+        // Living plants breathe and sway; dead ones lie still on their own.
         const sprites: PlantSpriteItem[] = [];
+        const deadSprites: PlantSpriteItem[] = [];
         const billboards: PlantBillboardBatchItem[] = [];
         sources.forEach((source, index) => {
             const tile = tiles?.[index];
             if (tile) {
-                sprites.push({
+                const dead = source.request.definition.condition === 'dead';
+                (dead ? deadSprites : sprites).push({
                     tile,
                     scale: source.scale,
                     position: source.position,
@@ -121,10 +124,11 @@ export function usePlantCards({
                 billboards.push(source);
             }
         });
+        const spriteCount = sprites.length + deadSprites.length;
         return {
-            spriteCount: sprites.length,
+            spriteCount,
             triangles:
-                2 * sprites.length +
+                2 * spriteCount +
                 getPlantBillboardPrimitiveTriangleCount(
                     level,
                     billboards.map((billboard) => billboard.summary),
@@ -133,6 +137,13 @@ export function usePlantCards({
                 <>
                     {atlas && sprites.length > 0 && (
                         <PlantSpriteBatch items={sprites} atlas={atlas} />
+                    )}
+                    {atlas && deadSprites.length > 0 && (
+                        <PlantSpriteBatch
+                            animate={false}
+                            items={deadSprites}
+                            atlas={atlas}
+                        />
                     )}
                     {billboards.length > 0 && (
                         <PlantBillboardBatch
@@ -148,9 +159,11 @@ export function usePlantCards({
 }
 
 function PlantSpriteBatch({
+    animate = true,
     items,
     atlas,
 }: {
+    animate?: boolean;
     items: readonly PlantSpriteItem[];
     atlas: PlantSpriteAtlas;
 }) {
@@ -158,6 +171,7 @@ function PlantSpriteBatch({
     const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const sway = usePlantSway('raised-bed-sprites', {
         amplitude: 0.055,
+        enabled: animate,
         speed: 1.1,
     });
     const material = useMemo(

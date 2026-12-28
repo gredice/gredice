@@ -338,6 +338,55 @@ What changed in the renderer:
   - The style is part of the plant definition, so it has its own templates,
     and the cards are rasterised from the chunky leaves. Produce is
     unchanged.
+- **Fruit on the soil.** Fruit that grows at soil level lies on the soil,
+  for a living crop as for a dead one (`developmental/restingProduce.ts`).
+  A fruit is drawn around the point it grows from, so without this a
+  pumpkin, melon or zucchini is half buried.
+  - A long fruit that hangs leans away from the plant only as far as the
+    soil makes it, down to lying level: a zucchini lies under its leaves,
+    tip outward.
+  - A round fruit is lifted and sits the way it grew.
+  - A bud that grows tip up stands on its base: the artichoke
+    (`produceFacing: 'up'` in its preset).
+  - Fruit that hangs clear of the soil is not touched. Roots and bulbs
+    grow in the soil on purpose.
+- **Dead crops.** A crop that failed (status `died`, "Neuspjela") dries out
+  and stays in its field until it is removed. All 50 presets have this
+  variant, in both leaf styles, staked or not (`deadPlantDefinition.ts`,
+  `developmental/deadPlantPose.ts`, `witheredLeafShape.ts`):
+  - It is the same plant, with the skeleton it grew alive, so the species
+    still shows. It falls the way it grew: rosettes flop open, vines lie down,
+    soft stems fold over, a stem tied to a stake stays up as a bare stalk with
+    a limp tip, and woody plants keep their branches.
+  - Leaves shrivel and roll up around a drooping midrib. Some have dropped
+    around the foot of the plant and some are gone. Broad leaves turn the
+    acorn cap role, grasses and alliums the hay shade.
+  - Flowers are gone. Fruit and roots are left, faded and shrunken; most
+    fruit lies on the soil.
+  - Nothing hangs in the air and nothing is buried. A dry leaf that reaches
+    the ground settles on it whole, resting on its rims and its ends, and
+    fruit rests on its own outline at the size it had: long fruit on its
+    side, a pumpkin or melon upright where it grew. Roots and bulbs stay in
+    the ground. The ground is the level where the plant's stem starts, the
+    same as for a living plant. The far card is measured from where the
+    leaves lie (`plantPartSupport.ts`).
+  - A tall climber shrivels to a heap over its own field. Its leaves are
+    shorter than a field is wide and curl back rather than reach across the
+    neighbours or the wall of the bed.
+  - The plant keeps the size and stage it had the day it died, and at least
+    45% of its mature growth, so a dead seedling can still be seen. A scene
+    that draws crops from its own data must therefore pass on
+    `plantDeadDate`, `plantReadyDate` and the status history of the cycle.
+    Garden photos do. The Farm view is not sent the history, so its crops
+    carry `plantLastLivingStatus` instead: the one status that decides the
+    stage.
+  - It keeps the level of detail it had alive. A bed measures a dead crop
+    by the living plant, because the remains lie lower and would otherwise
+    turn into the plain far shape while the crops beside them are still
+    drawn in full.
+  - It is still: no breathing and no sway.
+  - Near plants, sprites and far cards all draw it, each from its own
+    template. `/debug/plants?catalog=1&dead=1` shows every species.
 - **Legacy materials.** Matte materials that also had metalness lose the
   metalness when a model loads, because it only darkened them.
 

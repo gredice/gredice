@@ -1,0 +1,42 @@
+{
+  "recordedAt": "2026-12-28T15:20:08.506Z",
+  "scope": "Verify the three autumn arrangements after a dead crop keeps the level of detail it had alive and is drawn at its last living stage where the status history is not sent. The previews, layouts and publication settings stay unchanged.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/dead-plants-input-check-2026-12-28.json",
+      "commit": "279854fed5f03ea6cc3ff19e826bc066c0c9371c"
+    },
+    "candidate": {
+      "parent": "bb707a2a1fe8dd623a1656e1881cd4893db32a68",
+      "tree": "e1bdf1ef5eeceda945eafd3fb562cb79e5ee29a3",
+      "note": "The tree of the change on top of the parent, before this record and the refreshed pins. The parent already holds the change of the last check, so the capture is compared with the same base as in that check."
+    }
+  },
+  "capture": {
+    "command": "pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=3 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "baseTestsPassed": 6,
+    "method": "Render the 72 scenes and three public previews from the candidate and from its base. Compare each PNG byte by byte, and the six capture records apart from the top-level source field."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only Git provenance changed in the six records. The archive retains the original images and records.",
+    "manifestSha256": "6c4961d0e07d04939ffc4a16fcaffc4dddc74bf652bd7d3b663370966874d096",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF.",
+    "manifestNote": "The same manifest as in the last check."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
+      "previousSha256": "158fb893b28cc059a22f8a689df80c8755017798bda52646bea5e258028f35d1",
+      "currentSha256": "634244f132036ce66f228cabd81b45156cf4b229e89dd5f6c9d2c9a2f89dd292",
+      "note": "Measure a dead crop by its living plant when picking the level of detail, and pass on the last status it had alive. The arrangements have no raised beds or planted crops."
+    }
+  ]
+}

@@ -4,22 +4,32 @@ import {
     buildGeneratedPlantRenderData,
     generatePlantTopology,
 } from '../../generators/plant/lib/generatedPlantRenderData';
-import { resolveInGamePlantPreset } from '../../generators/plant/lib/inGamePlantPresets';
+import {
+    calculateInGamePlantGeneration,
+    getInGamePlantDefinition,
+    resolveInGamePlantPreset,
+} from '../../generators/plant/lib/inGamePlantPresets';
+import {
+    MAX_PLANT_GENERATION,
+    plantTypes,
+} from '../../generators/plant/lib/plant-definitions';
 import { buildApproximatePlantLodSummary } from '../../generators/plant/lib/plantLodSummary';
 import {
+    resolveRaisedBedPlantLife,
     resolveRaisedBedPlantVisualStage,
     shouldRenderRaisedBedPlant,
 } from './raisedBedPlantVisualStatus';
 
 const sowDate = '2026-05-23T19:19:50.074Z';
 
-test('raised-bed plants stay visible throughout above-ground lifecycle stages', () => {
+test('raised-bed plants stay visible while anything is above ground, dead plants included', () => {
     for (const plantStatus of [
         'sprouted',
         'firstFlowers',
         'firstFruitSet',
         'ready',
         'harvested',
+        'died',
     ]) {
         assert.equal(
             shouldRenderRaisedBedPlant({ plantSowDate: sowDate, plantStatus }),
@@ -29,7 +39,7 @@ test('raised-bed plants stay visible throughout above-ground lifecycle stages', 
     }
 });
 
-test('raised-bed plants stay as seed visuals before sprouting or after failure', () => {
+test('raised-bed plants stay as seed visuals when nothing came up or the plant is gone', () => {
     for (const plantStatus of [
         undefined,
         'new',
@@ -37,7 +47,6 @@ test('raised-bed plants stay as seed visuals before sprouting or after failure',
         'pendingVerification',
         'sowed',
         'notSprouted',
-        'died',
         'removed',
     ]) {
         assert.equal(
@@ -199,4 +208,190 @@ test('status-driven visuals preserve reproductive stages in detailed plants', ()
     assert.ok(fruiting.vegetables.length > 0);
     assert.ok(ready.vegetables.length > 0);
     assert.equal(harvested.vegetables.length, 0);
+});
+
+const currentTime = new Date('2026-09-20T10:00:00.000Z');
+const plantDeadDate = '2026-07-02T08:00:00.000Z';
+
+function deadField(livingStatuses: readonly string[]) {
+    return {
+        plantCycles: [
+            {
+                active: false,
+                statusChanges: [{ status: 'ready' }, { status: 'harvested' }],
+            },
+            {
+                active: true,
+                statusChanges: [
+                    { status: 'sowed' },
+                    ...livingStatuses.map((status) => ({ status })),
+                    { status: 'died' },
+                ],
+            },
+        ],
+        plantDeadDate,
+        plantStatus: 'died',
+    };
+}
+
+test('living plants grow until now with their own status', () => {
+    assert.deepEqual(
+        resolveRaisedBedPlantLife(
+            { plantReadyDate: plantDeadDate, plantStatus: 'ready' },
+            currentTime,
+        ),
+        { condition: 'healthy', grownUntil: currentTime, status: 'ready' },
+    );
+});
+
+test('a plant that died stopped growing that day at its last living status', () => {
+    for (const statuses of [
+        ['sprouted'],
+        ['sprouted', 'firstFlowers'],
+        ['sprouted', 'firstFlowers', 'firstFruitSet'],
+        ['sprouted', 'ready'],
+        // Marked dead by mistake, brought back, then dead after all.
+        ['sprouted', 'ready', 'died', 'sprouted'],
+    ]) {
+        assert.deepEqual(
+            resolveRaisedBedPlantLife(deadField(statuses), currentTime),
+            {
+                condition: 'dead',
+                grownUntil: new Date(plantDeadDate),
+                status: statuses.at(-1),
+            },
+            statuses.join(' > '),
+        );
+    }
+});
+
+test('dead plants without a status history fall back to their dates', () => {
+    const resolve = (
+        field: Partial<Parameters<typeof resolveRaisedBedPlantLife>[0]>,
+    ) =>
+        resolveRaisedBedPlantLife(
+            { plantStatus: 'died', ...field },
+            currentTime,
+        );
+
+    assert.equal(resolve({}).status, 'sprouted');
+    assert.equal(resolve({ plantReadyDate: plantDeadDate }).status, 'ready');
+    // The Farm garden sends the last living status in place of the history.
+    assert.equal(
+        resolve({ plantLastLivingStatus: 'firstFruitSet' }).status,
+        'firstFruitSet',
+    );
+    assert.equal(
+        resolve({
+            plantLastLivingStatus: 'firstFlowers',
+            plantReadyDate: plantDeadDate,
+        }).status,
+        'firstFlowers',
+    );
+    // The history wins where both are known, and a status that is not a
+    // living one is ignored.
+    assert.equal(
+        resolve({
+            plantCycles: [
+                { active: true, statusChanges: [{ status: 'ready' }] },
+            ],
+            plantLastLivingStatus: 'sprouted',
+        }).status,
+        'ready',
+    );
+    assert.equal(resolve({ plantLastLivingStatus: 'died' }).status, 'sprouted');
+    assert.equal(
+        resolve({ plantCycles: [{ active: true, statusChanges: [] }] }).status,
+        'sprouted',
+    );
+    // Neither a missing nor a later date lets the plant grow past now.
+    assert.equal(resolve({}).grownUntil, currentTime);
+    assert.equal(
+        resolve({ plantDeadDate: '2027-01-01T00:00:00.000Z' }).grownUntil,
+        currentTime,
+    );
+});
+
+function resolveDeadStage(
+    livingStatuses: readonly string[],
+    now = currentTime,
+    preset = resolveInGamePlantPreset(['Rajčica']),
+) {
+    assert.ok(preset);
+    const life = resolveRaisedBedPlantLife(deadField(livingStatuses), now);
+    const plantDefinition = getInGamePlantDefinition(
+        preset,
+        false,
+        'chunky',
+        life.condition,
+    );
+    return resolveRaisedBedPlantVisualStage({
+        generation: calculateInGamePlantGeneration({
+            currentTime: life.grownUntil,
+            growthMultiplier: 1,
+            lifecycleWindowDays: 100,
+            plantStatus: life.status,
+            sowDate,
+        }),
+        plantDefinition,
+        plantStatus: life.status,
+    });
+}
+
+test('dead plants keep the size and produce of the stage they died in', () => {
+    const { phenology, reproduction } = tomato.definition.development;
+    const young = resolveDeadStage(['sprouted']);
+    const fruiting = resolveDeadStage(['sprouted', 'firstFruitSet']);
+    const ready = resolveDeadStage(['sprouted', 'ready']);
+
+    assert.equal(young.key, 'dead');
+    assert.equal(young.showProduce, false);
+    assert.ok(young.generation < reproduction.flowerStart);
+    assert.ok(young.generation >= phenology.maturityGeneration * 0.45);
+
+    assert.equal(fruiting.key, 'deadWithProduce');
+    assert.equal(fruiting.showProduce, true);
+    assert.equal(ready.key, 'deadWithProduce');
+    assert.equal(ready.generation, MAX_PLANT_GENERATION);
+
+    for (const stage of [young, fruiting, ready]) {
+        assert.equal(stage.showFlowers, false);
+        assert.equal(stage.flowerGrowth, 0);
+        assert.equal(stage.fruitGrowth, stage.showProduce ? 1 : 0);
+    }
+});
+
+test('a dead plant does not change as time goes by', () => {
+    assert.deepEqual(
+        resolveDeadStage(['sprouted'], new Date('2026-07-03T00:00:00.000Z')),
+        resolveDeadStage(['sprouted'], new Date('2027-07-03T00:00:00.000Z')),
+    );
+});
+
+test('every supported plant that died right after sprouting leaves visible remains', () => {
+    for (const definition of Object.values(plantTypes)) {
+        const preset = resolveInGamePlantPreset(['Rajčica']);
+        assert.ok(preset);
+        const plantDefinition = getInGamePlantDefinition(
+            { ...preset, definition },
+            false,
+            'chunky',
+            'dead',
+        );
+        const stage = resolveRaisedBedPlantVisualStage({
+            generation: 0,
+            plantDefinition,
+            plantStatus: 'sprouted',
+        });
+        const summary = buildApproximatePlantLodSummary({
+            ...stage,
+            plantDefinition,
+            seed: definition.name,
+        });
+
+        assert.equal(stage.key, 'dead', definition.name);
+        assert.ok(stage.generation > 3, definition.name);
+        assert.equal(summary.hasFoliage, true, definition.name);
+        assert.ok(summary.height > 0.1, definition.name);
+    }
 });

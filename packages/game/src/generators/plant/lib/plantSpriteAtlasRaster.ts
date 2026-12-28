@@ -229,6 +229,7 @@ export function bakePlantSprite(request: PlantSpriteBake) {
         definition.leaf.type,
         'full',
         definition.style,
+        definition.condition,
     );
     for (const [index, matrix] of data.leaves.entries()) {
         project(leaf, matrix, data.leafColors[index]);
