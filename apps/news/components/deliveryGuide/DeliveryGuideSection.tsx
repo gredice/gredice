@@ -8,6 +8,7 @@ import {
 } from '@gredice/ui/GameIcons';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import type { ReactNode } from 'react';
 
 const illustrations = new Map([
     [
@@ -21,13 +22,15 @@ const illustrations = new Map([
     ['pravila-dostave', { icon: GameDeliveryIcon, border: 'border-b-sky-500' }],
 ]);
 
-export function BasketGuideSection({
+export function DeliveryGuideSection({
     tagline,
     header,
     description,
     features,
     ctas,
-}: SectionData) {
+    component,
+    children,
+}: SectionData & { children?: ReactNode }) {
     return (
         <section className="flex min-w-0 flex-col items-start gap-5">
             <div className="flex max-w-3xl flex-col gap-3">
@@ -55,7 +58,8 @@ export function BasketGuideSection({
                     </Typography>
                 )}
             </div>
-            {features?.length ? (
+            {children}
+            {component === 'Feature1' && features?.length ? (
                 <div className="grid w-full gap-5 lg:grid-cols-3">
                     {features.map((feature) => {
                         const id = slugify(feature.header ?? '');

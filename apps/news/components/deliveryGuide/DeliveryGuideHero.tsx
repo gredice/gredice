@@ -2,10 +2,43 @@ import { Button } from '@gredice/ui/Button';
 import { ArrowDown, Truck } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
-import illustration from '../../assets/VegetableBasketAndBed.webp';
+import route from '../../assets/DeliveryRoute.webp';
+import harvest from '../../assets/DigitalGardenHarvest.webp';
+import basket from '../../assets/VegetableBasketAndBed.webp';
+import type { DeliveryGuideData } from '../../lib/deliveryGuide';
 import { formatNewsDate, type NewsDetail } from '../../lib/news';
 
-export function BasketGuideHero({ entry }: { entry: NewsDetail }) {
+export const guideArtwork = {
+    basket: {
+        image: basket,
+        alt: 'Košarica ubranog povrća uz gredicu u kojoj rastu rajčice i bosiljak',
+        photoAlt: 'Podignute gredice pripremljene za sadnju na farmi Gredice',
+        action: 'Usporedi mogućnosti',
+    },
+    price: {
+        image: route,
+        alt: 'Kamionet pun povrća na karti s označenim putem do adrese dostave',
+        photoAlt: 'Mlada biljka niče iz tla u gredici',
+        action: 'Pogledaj cijene dostave',
+    },
+    harvest: {
+        image: harvest,
+        alt: 'Digitalna gredica na zaslonu mobitela uz sanduk svježe ubranog povrća',
+        photoAlt: 'Mlada rajčica uz potporanj u podignutoj gredici',
+        action: 'Pogledaj korake',
+    },
+};
+
+export function DeliveryGuideHero({
+    entry,
+    kind,
+    target,
+}: {
+    entry: NewsDetail;
+    kind: DeliveryGuideData['kind'];
+    target: string;
+}) {
+    const artwork = guideArtwork[kind];
     return (
         <div className="grid items-center gap-6 pt-6 sm:pt-10 lg:grid-cols-2 lg:gap-10">
             <div className="flex flex-col gap-5">
@@ -39,19 +72,19 @@ export function BasketGuideHero({ entry }: { entry: NewsDetail }) {
                     </Typography>
                 )}
                 <Button
-                    href="#usporedba"
+                    href={`#${target}`}
                     navigation="document"
                     color="brand"
                     size="lg"
                     className="self-start"
                     endDecorator={<ArrowDown aria-hidden className="size-4" />}
                 >
-                    Usporedi mogućnosti
+                    {artwork.action}
                 </Button>
             </div>
             <Image
-                src={illustration}
-                alt="Košarica ubranog povrća uz gredicu u kojoj rastu rajčice i bosiljak"
+                src={artwork.image}
+                alt={artwork.alt}
                 preload
                 unoptimized
                 className="mx-auto h-auto w-full max-w-md lg:max-w-xl"
