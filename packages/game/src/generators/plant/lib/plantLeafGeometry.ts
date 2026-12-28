@@ -1,8 +1,13 @@
 import * as THREE from 'three';
-import type { PlantStyle } from './plant-definition-types';
+import type { PlantCondition, PlantStyle } from './plant-definition-types';
 import type { PlantDefinition } from './plant-definitions';
-import { getChunkyPlantLeafGeometry } from './plantChunkyLeafGeometry';
+import {
+    getChunkyPlantLeafGeometry,
+    getChunkyPlantLeafLensCount,
+} from './plantChunkyLeafGeometry';
 import type { PlantGeometryDetail } from './plantPartRendering';
+import { createWitheredLeafGeometry } from './plantWitheredLeafGeometry';
+import { getWitheredLeafRecipe } from './witheredLeafShape';
 
 export type PlantLeafType = PlantDefinition['leaf']['type'];
 
@@ -591,13 +596,47 @@ function foldedLeaf(source: THREE.BufferGeometry) {
     return geometry;
 }
 
+const witheredLeaves = new Map<string, THREE.BufferGeometry>();
+
+/** The shared dry version of a leaf, built on first use. */
+function getWitheredPlantLeafGeometry(
+    type: PlantLeafType,
+    detail: PlantGeometryDetail,
+    style: PlantStyle,
+) {
+    const key = `${type}:${detail}:${style}`;
+    const cached = witheredLeaves.get(key);
+    if (cached) {
+        return cached;
+    }
+    const { shape, sourceType } = getWitheredLeafRecipe(type);
+    const geometry = createWitheredLeafGeometry(
+        getPlantLeafGeometry(sourceType, detail, style),
+        shape,
+        style === 'chunky'
+            ? getChunkyPlantLeafLensCount(sourceType, detail)
+            : undefined,
+    );
+    witheredLeaves.set(key, geometry);
+    return geometry;
+}
+
 // Closed chunky leaves already have volume and their own shading.
-// Only the default flat meshes need the optional fold and vertex tint.
+// Only the default flat meshes need the optional fold and vertex tint, and
+// dry leaves roll up on their own instead.
 export function getPlantLeafGeometry(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
     style: PlantStyle | 'folded' = 'default',
-) {
+    condition: PlantCondition = 'healthy',
+): THREE.BufferGeometry {
+    if (condition === 'dead') {
+        return getWitheredPlantLeafGeometry(
+            type,
+            detail,
+            style === 'folded' ? 'default' : style,
+        );
+    }
     if (style === 'chunky') {
         return getChunkyPlantLeafGeometry(type, detail);
     }
@@ -612,8 +651,9 @@ export function getPlantLeafGeometryTriangleCount(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
     style: PlantStyle = 'default',
+    condition: PlantCondition = 'healthy',
 ) {
-    const geometry = getPlantLeafGeometry(type, detail, style);
+    const geometry = getPlantLeafGeometry(type, detail, style, condition);
     return geometry.index
         ? geometry.index.count / 3
         : geometry.getAttribute('position').count / 3;

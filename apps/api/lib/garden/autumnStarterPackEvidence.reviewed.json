@@ -662,7 +662,7 @@
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-                "sha256": "ed43fa32029e0d4507bf8beba5b010919820f49d7ad2d1a2b340b2c94be60268"
+                "sha256": "158fb893b28cc059a22f8a689df80c8755017798bda52646bea5e258028f35d1"
             },
             {
                 "path": "packages/game/src/entities/GardenScarecrow.tsx",
@@ -1670,7 +1670,7 @@
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-                "sha256": "ed43fa32029e0d4507bf8beba5b010919820f49d7ad2d1a2b340b2c94be60268"
+                "sha256": "158fb893b28cc059a22f8a689df80c8755017798bda52646bea5e258028f35d1"
             },
             {
                 "path": "packages/game/src/entities/FallenLog.tsx",
@@ -2683,7 +2683,7 @@
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-                "sha256": "ed43fa32029e0d4507bf8beba5b010919820f49d7ad2d1a2b340b2c94be60268"
+                "sha256": "158fb893b28cc059a22f8a689df80c8755017798bda52646bea5e258028f35d1"
             },
             {
                 "path": "packages/game/src/entities/GardenTeaTable.tsx",

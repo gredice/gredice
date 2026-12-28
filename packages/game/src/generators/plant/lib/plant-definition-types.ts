@@ -163,6 +163,14 @@ export type PlantLeafType =
  */
 export type PlantStyle = 'chunky' | 'default';
 
+/**
+ * Whether a plant is alive. A `dead` plant keeps the species, style and
+ * skeleton of the living one but is drawn collapsed and dried out. Like the
+ * style, the condition is part of the definition, so dead plants get their
+ * own cached templates, LOD summaries and sprite cards.
+ */
+export type PlantCondition = 'dead' | 'healthy';
+
 export interface ThornDefinition {
     enabled: boolean;
     color: string;
@@ -209,6 +217,7 @@ export interface PlantDefinition {
     };
     thorn?: ThornDefinition;
     style?: PlantStyle;
+    condition?: PlantCondition;
 }
 
 export const MAX_PLANT_GENERATION = 12;

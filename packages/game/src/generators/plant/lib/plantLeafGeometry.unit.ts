@@ -10,6 +10,7 @@ import {
     getPlantLeafGeometryTriangleCount,
     type PlantLeafType,
 } from './plantLeafGeometry';
+import { getWitheredLeafTip } from './witheredLeafShape';
 
 const leafTypes: PlantLeafType[] = [
     'round',
@@ -298,5 +299,111 @@ test('compact chunky leaves cost fewer triangles than full ones', () => {
                 getPlantLeafGeometryTriangleCount(leafType, 'full', 'chunky'),
             `${leafType} compact chunky geometry should be cheaper`,
         );
+    }
+});
+
+function getExtent(geometry: ReturnType<typeof getPlantLeafGeometry>) {
+    geometry.computeBoundingBox();
+    assert.ok(geometry.boundingBox);
+    return geometry.boundingBox.getSize(new THREE.Vector3());
+}
+
+test('every leaf shape has one shared dry version, shrivelled and curled', () => {
+    for (const leafType of leafTypes) {
+        for (const style of ['chunky', 'default'] as const) {
+            for (const detail of ['compact', 'full'] as const) {
+                const label = `${leafType} ${detail} ${style}`;
+                const living = getPlantLeafGeometry(leafType, detail, style);
+                const dry = getPlantLeafGeometry(
+                    leafType,
+                    detail,
+                    style,
+                    'dead',
+                );
+
+                assert.notEqual(dry, living, label);
+                assert.equal(
+                    dry,
+                    getPlantLeafGeometry(leafType, detail, style, 'dead'),
+                    `${label} dry geometry should be shared`,
+                );
+                for (const name of ['position', 'normal']) {
+                    assert.ok(
+                        Array.from(dry.getAttribute(name).array).every(
+                            Number.isFinite,
+                        ),
+                        `${label} dry ${name} should be finite`,
+                    );
+                }
+                assert.ok(
+                    getExtent(dry).y < getExtent(living).y,
+                    `${label} should droop`,
+                );
+                assert.ok(
+                    getExtent(dry).z > 0.3,
+                    `${label} should curl out of its plane`,
+                );
+                assert.ok(
+                    getPlantLeafGeometryTriangleCount(
+                        leafType,
+                        detail,
+                        style,
+                        'dead',
+                    ) <=
+                        Math.max(
+                            getPlantLeafGeometryTriangleCount(
+                                leafType,
+                                detail,
+                                style,
+                            ),
+                            120,
+                        ),
+                    `${label} dry geometry should stay in budget`,
+                );
+            }
+        }
+    }
+});
+
+test('dry chunky leaves stay closed and wound outward', () => {
+    for (const leafType of leafTypes) {
+        for (const detail of ['compact', 'full'] as const) {
+            const dry = getPlantLeafGeometry(
+                leafType,
+                detail,
+                'chunky',
+                'dead',
+            );
+            assert.equal(getOpenEdgeCount(dry), 0, `${leafType} ${detail}`);
+            assert.ok(getSignedVolume(dry) > 0, `${leafType} ${detail}`);
+        }
+    }
+});
+
+test('a dead plant knows where the tips of its dry leaves are', () => {
+    for (const leafType of leafTypes) {
+        for (const style of ['chunky', 'default'] as const) {
+            const { y, z } = getWitheredLeafTip(leafType, style);
+            const positions = getPlantLeafGeometry(
+                leafType,
+                'full',
+                style,
+                'dead',
+            ).getAttribute('position');
+            let nearest = Number.POSITIVE_INFINITY;
+            for (let index = 0; index < positions.count; index += 1) {
+                nearest = Math.min(
+                    nearest,
+                    Math.hypot(
+                        positions.getY(index) - y,
+                        positions.getZ(index) - z,
+                    ),
+                );
+            }
+            assert.ok(
+                nearest < 0.16,
+                `${leafType} ${style} ends ${nearest.toFixed(2)} away`,
+            );
+        }
     }
 });

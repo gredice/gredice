@@ -28,6 +28,22 @@ Three.js geometry. Definitions may also opt into leaf senescence, which lowers
 organ health, warms and contracts the foliage, then removes it at its recorded
 death generation.
 
+## Dead plants
+
+A crop that failed is drawn from the same graph. `getDeadPlantDefinition`
+marks any definition as `condition: 'dead'` and dries its colours, and the
+render data adapter then lets the graph collapse with `createDeadPlantPose`.
+The pose gives every stem, stalk, leaf and fruit a new direction, chosen from
+the plant's own habit and architecture, and the adapter carries along whatever
+is attached to it. A new preset therefore gets its dead variant for free: do
+not add a second graph or per-species rules for it.
+
+The dead variant keeps the key and the development program of the living
+plant. The key seeds the graph, so the plant that dies is the plant that
+stood there. Both variants are cached objects, because the template, summary
+and sprite caches are keyed by the definition.
+
 The unit tests exercise graph integrity and lifecycle stability for all 50
 presets. They also verify that mature graphs honor the organ counts requested
-by each definition and that every preset produces finite render data.
+by each definition and that every preset produces finite render data, alive and
+dead.

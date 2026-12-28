@@ -1,24 +1,37 @@
 import {
+    getActivePlantCycleStatusChanges,
+    type PlantCycleStatusHistoryLike,
+} from '@gredice/js/plants';
+import {
     MAX_PLANT_GENERATION,
+    type PlantCondition,
     type PlantDefinition,
 } from '../../generators/plant/lib/plant-definitions';
 
-const visibleRaisedBedPlantStatuses = new Set([
+const livingRaisedBedPlantStatuses = new Set([
     'sprouted',
     'firstFlowers',
     'firstFruitSet',
     'ready',
     'harvested',
 ]);
+const deadRaisedBedPlantStatus = 'died';
 
 const lifecycleStageInset = 0.05;
 const firstStageGrowth = 0.35;
+/**
+ * Share of its mature growth a dead plant shows at least. The remains of a
+ * plant that died right after sprouting would be too small to notice.
+ */
+const minimumDeadPlantGrowth = 0.45;
 
 export type RaisedBedPlantVisualStage = {
     flowerGrowth: number;
     fruitGrowth: number;
     generation: number;
     key:
+        | 'dead'
+        | 'deadWithProduce'
         | 'default'
         | 'flowering'
         | 'fruiting'
@@ -46,17 +59,19 @@ function getProduceWindow(plantDefinition: PlantDefinition) {
     };
 }
 
-export function resolveRaisedBedPlantVisualStage({
-    generation,
-    harvestedVisual = false,
-    plantDefinition,
-    plantStatus,
-}: {
+type RaisedBedPlantVisualStageOptions = {
     generation: number;
     harvestedVisual?: boolean | null;
     plantDefinition: PlantDefinition;
     plantStatus?: string | null;
-}): RaisedBedPlantVisualStage {
+};
+
+function resolveLivingPlantVisualStage({
+    generation,
+    harvestedVisual = false,
+    plantDefinition,
+    plantStatus,
+}: RaisedBedPlantVisualStageOptions): RaisedBedPlantVisualStage {
     const { phenology, reproduction } = plantDefinition.development;
     const produceWindow = getProduceWindow(plantDefinition);
 
@@ -75,6 +90,8 @@ export function resolveRaisedBedPlantVisualStage({
     }
 
     switch (plantStatus) {
+        // Nothing tells how far a dead plant had grown: leaves only.
+        case deadRaisedBedPlantStatus:
         case 'sprouted': {
             const maximumGeneration = Math.max(
                 phenology.emergenceStart,
@@ -151,6 +168,89 @@ export function resolveRaisedBedPlantVisualStage({
     }
 }
 
+/**
+ * The growth and parts to draw for a plant. A dead one, which its definition
+ * tells, keeps the stage of the status it last had alive: its flowers are
+ * gone and any produce it carried has withered with it.
+ */
+export function resolveRaisedBedPlantVisualStage(
+    options: RaisedBedPlantVisualStageOptions,
+): RaisedBedPlantVisualStage {
+    const stage = resolveLivingPlantVisualStage(options);
+    const { condition, development } = options.plantDefinition;
+    if (condition !== 'dead') {
+        return stage;
+    }
+
+    return {
+        flowerGrowth: 0,
+        fruitGrowth: stage.showProduce ? stage.fruitGrowth : 0,
+        generation: Math.max(
+            stage.generation,
+            development.phenology.maturityGeneration * minimumDeadPlantGrowth,
+        ),
+        key: stage.showProduce ? 'deadWithProduce' : 'dead',
+        showFlowers: false,
+        showProduce: stage.showProduce,
+    };
+}
+
+export function getRaisedBedPlantCondition(
+    plantStatus: string | null | undefined,
+): PlantCondition {
+    return plantStatus === deadRaisedBedPlantStatus ? 'dead' : 'healthy';
+}
+
+/** What a field knows about the life of its plant. */
+export type RaisedBedPlantLifeField = {
+    plantCycles?: readonly PlantCycleStatusHistoryLike[] | null;
+    plantDeadDate?: Date | string | null;
+    plantReadyDate?: Date | string | null;
+    plantStatus?: string | null;
+};
+
+function getLastLivingPlantStatus({
+    plantCycles,
+    plantReadyDate,
+}: RaisedBedPlantLifeField) {
+    const lastLivingChange = getActivePlantCycleStatusChanges(
+        plantCycles,
+    )?.findLast(
+        ({ status }) => status && livingRaisedBedPlantStatuses.has(status),
+    );
+    // Views without the status history still carry the dates.
+    return lastLivingChange?.status ?? (plantReadyDate ? 'ready' : 'sprouted');
+}
+
+/**
+ * How the plant in a field lived: whether it is dead, until when it grew and
+ * the status that decides its stage. A dead plant stopped growing the day it
+ * died and stays at the last stage it had alive.
+ */
+export function resolveRaisedBedPlantLife(
+    field: RaisedBedPlantLifeField,
+    currentTime: Date,
+): { condition: PlantCondition; grownUntil: Date; status?: string | null } {
+    const condition = getRaisedBedPlantCondition(field.plantStatus);
+    if (condition === 'healthy') {
+        return {
+            condition,
+            grownUntil: currentTime,
+            status: field.plantStatus,
+        };
+    }
+
+    const diedAt = field.plantDeadDate
+        ? new Date(field.plantDeadDate)
+        : currentTime;
+    return {
+        condition,
+        grownUntil: diedAt < currentTime ? diedAt : currentTime,
+        status: getLastLivingPlantStatus(field),
+    };
+}
+
+/** Whether something of the plant is above ground, alive or dead. */
 export function shouldRenderRaisedBedPlant({
     plantSowDate,
     plantStatus,
@@ -161,6 +261,7 @@ export function shouldRenderRaisedBedPlant({
     return Boolean(
         plantSowDate &&
             plantStatus &&
-            visibleRaisedBedPlantStatuses.has(plantStatus),
+            (plantStatus === deadRaisedBedPlantStatus ||
+                livingRaisedBedPlantStatuses.has(plantStatus)),
     );
 }

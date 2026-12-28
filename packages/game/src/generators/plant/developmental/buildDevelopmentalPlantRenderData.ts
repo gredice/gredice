@@ -9,11 +9,11 @@ import type {
 } from '../lib/plantRenderData';
 import { SeededRNG } from '../lib/rng';
 import { resolveVegetableColor } from '../lib/vegetableRenderMetadata';
+import { createDeadPlantPose } from './deadPlantPose';
 import type {
     DevelopmentalPlantGraph,
     PlantOrgan,
     PlantOrganTransform,
-    PlantSegmentOrgan,
     PlantVector3,
 } from './developmentalPlantGraph';
 
@@ -66,10 +66,10 @@ function toMatrix(
 }
 
 function toStemSegment(
-    organ: PlantSegmentOrgan,
     start: THREE.Vector3,
     end: THREE.Vector3,
-    visibleGrowth: number,
+    startRadius: number,
+    endRadius: number,
 ): PlantStemSegment | null {
     const direction = end.clone().sub(start);
     const length = direction.length();
@@ -83,13 +83,13 @@ function toStemSegment(
     );
 
     return {
-        endRadius: organ.endRadius * visibleGrowth,
+        endRadius,
         matrix: new THREE.Matrix4().compose(
             start,
             quaternion,
             new THREE.Vector3(1, length, 1),
         ),
-        startRadius: organ.startRadius * visibleGrowth,
+        startRadius,
     };
 }
 
@@ -150,6 +150,10 @@ export function buildDevelopmentalPlantRenderData({
     const thorns: THREE.Matrix4[] = [];
     const vegetables: PlantRenderData['vegetables'] = [];
     const attachmentByOrganId = new Map<string, OrganAttachment>();
+    const deadPose =
+        plantDefinition.condition === 'dead'
+            ? createDeadPlantPose(graph, plantDefinition)
+            : null;
     const baseLeafColor = new THREE.Color(plantDefinition.leaf.color);
     const highlightLeafColor = new THREE.Color(cropLeafPalette.highlight);
     const senescentLeafColor = new THREE.Color(cropLeafPalette.senescent);
@@ -195,27 +199,41 @@ export function buildDevelopmentalPlantRenderData({
             case 'tendril': {
                 const visibleGrowth = organ.developmentStage * organ.health;
                 const matureStart = toVector3(organ.start);
-                const start = matureStart.clone().add(parentOffset);
-                const end = toVector3(organ.end)
+                const livingStart = matureStart.clone().add(parentOffset);
+                const growth = toVector3(organ.end)
                     .sub(matureStart)
-                    .multiplyScalar(visibleGrowth)
-                    .add(start);
+                    .multiplyScalar(visibleGrowth);
+                const placed = deadPose
+                    ? deadPose.poseSegment(organ, livingStart, growth)
+                    : {
+                          end: livingStart.clone().add(growth),
+                          radiusScale: 1,
+                          start: livingStart,
+                      };
                 attachmentByOrganId.set(organ.id, {
-                    current: end,
+                    current: placed?.end ?? livingStart,
                     mature: toVector3(organ.end),
                 });
-                trackPosition(start, organ.startRadius);
-                trackPosition(end, organ.endRadius);
-                maxStemRadius = Math.max(
-                    maxStemRadius,
-                    organ.startRadius,
-                    organ.endRadius,
-                );
+                if (!placed) {
+                    break;
+                }
+
+                const { end, radiusScale, start } = placed;
+                const startRadius = organ.startRadius * radiusScale;
+                const endRadius = organ.endRadius * radiusScale;
+                trackPosition(start, startRadius);
+                trackPosition(end, endRadius);
+                maxStemRadius = Math.max(maxStemRadius, startRadius, endRadius);
                 if (!renderDetailedGeometry) {
                     break;
                 }
 
-                const segment = toStemSegment(organ, start, end, visibleGrowth);
+                const segment = toStemSegment(
+                    start,
+                    end,
+                    startRadius * visibleGrowth,
+                    endRadius * visibleGrowth,
+                );
                 if (segment) {
                     stemSegments.push(segment);
                 }
@@ -230,6 +248,20 @@ export function buildDevelopmentalPlantRenderData({
                 );
                 const visibleGrowth = organ.developmentStage * organ.health;
                 if (!showLeaves || visibleGrowth <= 0.01) {
+                    break;
+                }
+
+                if (deadPose) {
+                    const leaf = deadPose.poseLeaf(organ, position);
+                    if (leaf) {
+                        foliageSamples += 1;
+                        foliageSumY += (position.y + leaf.tip.y) / 2;
+                        trackPosition(leaf.tip);
+                        if (renderDetailedGeometry) {
+                            leaves.push(leaf.matrix);
+                            leafColors.push(leaf.color);
+                        }
+                    }
                     break;
                 }
 
@@ -282,7 +314,8 @@ export function buildDevelopmentalPlantRenderData({
                     attachmentByOrganId,
                 );
                 const visibleGrowth = organ.developmentStage * flowerGrowth;
-                if (!showFlowers || visibleGrowth <= 0.01) {
+                // A dead plant has dropped its flowers.
+                if (deadPose || !showFlowers || visibleGrowth <= 0.01) {
                     break;
                 }
 
@@ -305,7 +338,7 @@ export function buildDevelopmentalPlantRenderData({
             }
             case 'fruit':
             case 'root': {
-                const position = rememberTranslatedAttachment(
+                const livingPosition = rememberTranslatedAttachment(
                     organ.id,
                     organ.transform.position,
                     parentOffset,
@@ -318,12 +351,19 @@ export function buildDevelopmentalPlantRenderData({
 
                 const radius =
                     getTransformRadius(organ.transform) * visibleGrowth;
-                const color = new THREE.Color(
+                const livingColor = new THREE.Color(
                     resolveVegetableColor(
                         organ.produceType,
                         organ.developmentStage,
                     ),
                 );
+                const produce = deadPose?.poseProduce(
+                    organ,
+                    livingPosition,
+                    livingColor,
+                );
+                const color = produce?.color ?? livingColor;
+                const position = produce?.position ?? livingPosition;
                 accentSamples += 1;
                 accentSumY += Math.max(0.04, position.y);
                 // Only the shoulder of a root shows above the soil.
@@ -338,7 +378,9 @@ export function buildDevelopmentalPlantRenderData({
                     vegetables.push({
                         color,
                         growth: visibleGrowth,
-                        matrix: toMatrix(organ.transform, position),
+                        matrix:
+                            produce?.matrix ??
+                            toMatrix(organ.transform, position),
                         type: organ.produceType,
                     });
                 }
@@ -407,6 +449,7 @@ export function buildDevelopmentalPlantRenderData({
                 ? foliageSumY / foliageSamples
                 : Math.max(height * 0.66, 0.16),
         canopyWidth,
+        condition: plantDefinition.condition,
         dominantColor: `#${dominantColor.getHexString()}`,
         foliageColor: plantDefinition.leaf.color,
         hasFoliage: showLeaves && foliageSamples > 0,

@@ -51,6 +51,10 @@ LEAF = {
     "brassica": "#5cc46e",  # cool blue-green of cabbage and kale
     "silver": "#9fd27c",  # olive, artichoke, thyme
     "senescent": "#d8b45c",  # a dying leaf turns straw yellow
+    # A dead plant: grass and allium leaves bleach to straw, broad leaves
+    # crumple to brown. Both stay lighter than the bed soil they lie on.
+    "dry": role("hay_shade"),
+    "crumpled": role("acorn_cap"),
 }
 
 STEM = {
@@ -61,6 +65,9 @@ STEM = {
     "wood": role("trunk"),  # woody shrubs and trees
     # Bark marks on woody stems, about 15% darker than the trunk role.
     "woodDetail": "#9c5b34",
+    # Stalks of a dead plant, straw with brown streaks.
+    "dry": role("hay_shade"),
+    "dryDetail": role("acorn_cap"),
 }
 
 FLOWER = {

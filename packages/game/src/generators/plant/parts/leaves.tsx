@@ -12,7 +12,7 @@ import type {
     PackedPlantBounds,
     PackedPlantLeafInstances,
 } from '../lib/packedPlantRenderData';
-import type { PlantStyle } from '../lib/plant-definition-types';
+import type { PlantCondition, PlantStyle } from '../lib/plant-definition-types';
 import type { PlantDefinition } from '../lib/plant-definitions';
 import {
     applyPackedPlantBounds,
@@ -48,6 +48,7 @@ interface LeavesProps {
     type: PlantDefinition['leaf']['type'];
     animate?: boolean;
     castShadow?: boolean;
+    condition?: PlantCondition;
     debugName?: string;
     geometryDetail?: PlantGeometryDetail;
     style?: PlantStyle;
@@ -65,6 +66,7 @@ export function Leaves({
     type,
     animate = true,
     castShadow,
+    condition = 'healthy',
     debugName,
     geometryDetail = 'full',
     style = 'default',
@@ -82,11 +84,12 @@ export function Leaves({
     });
     const fallbackColor = useMemo(() => new THREE.Color('#ffffff'), []);
     const detail = usePlantDetail('plants');
-    const folded = style === 'default' && detail > 0;
+    const folded = style === 'default' && condition === 'healthy' && detail > 0;
     const sourceGeometry = getPlantLeafGeometry(
         type,
         geometryDetail,
         folded ? 'folded' : style,
+        condition,
     );
     // Chunky leaves are closed and wound outward, so their backs never show,
     // and they keep more of their own shading than flat cards.

@@ -1,6 +1,8 @@
 import { applyPlantStyle } from './chunkyPlantDefinition';
+import { applyPlantCondition } from './deadPlantDefinition';
 import {
     MAX_PLANT_GENERATION,
+    type PlantCondition,
     type PlantDefinition,
     type PlantStyle,
 } from './plant-definition-types';
@@ -308,17 +310,19 @@ const supportedPlantDefinitionCache = new WeakMap<
 
 /**
  * The definition a raised-bed crop is drawn from: staked or caged crops grow
- * straighter, and the chunky style (prototype flag) swaps in fewer, bigger,
- * inflated leaves. Both variants are cached, so the result is stable.
+ * straighter, the chunky style (prototype flag) swaps in fewer, bigger,
+ * inflated leaves, and a crop that failed dries out. All variants are
+ * cached, so the result is stable.
  */
 export function getInGamePlantDefinition(
     preset: ResolvedInGamePlantPreset,
     supported: boolean,
     style: PlantStyle = 'default',
+    condition: PlantCondition = 'healthy',
 ) {
-    return applyPlantStyle(
-        getSupportedPlantDefinition(preset, supported),
-        style,
+    return applyPlantCondition(
+        applyPlantStyle(getSupportedPlantDefinition(preset, supported), style),
+        condition,
     );
 }
 

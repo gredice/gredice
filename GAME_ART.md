@@ -42,6 +42,8 @@ Party Jamboree.
   board spaces, interface motifs, sounds or specific props.
 - Gredice shows a real garden. Stylise a tomato plant's shape and colour, but
   it must still read as a tomato plant.
+- Show what happened in the real bed. A plant that failed ("Neuspjela") stays
+  in its field as a dead one, dry and collapsed, until it is removed.
 
 ## Shape
 
@@ -562,9 +564,9 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Autumn | Canopy gold, amber, orange, red | `#f0c832`, `#f09a38`, `#ee6c2b`, `#e44a2e` | 0.55 | Deciduous canopies and loose leaves, in this order after the summer green. Red replaces the old russet brown. |
 | Autumn | Leaf pile | `#d9733a` | 0.6 | Body of a leaf pile or leaf bed, under leaves in the four canopy colours |
 | Autumn | Pumpkin, light and shade | `#f0803a`, `#f2a640`, `#e2662a` | 0.4 | Pumpkins and squash, also for Halloween |
-| Autumn | Hay, base and shade | `#f2cb5a`, `#dcab48` | 0.8 | Hay, straw, dry grass, seed heads, wicker |
+| Autumn | Hay, base and shade | `#f2cb5a`, `#dcab48` | 0.8 | Hay, straw, dry grass, seed heads, wicker; the shade is also the straw of dead crops all year |
 | Autumn | Apple red | `#ec3c3a` | 0.3 | Harvest apples |
-| Autumn | Nut caramel, acorn cap, conker | `#dc9a4c`, `#c28a50`, `#c4683a` | 0.45, 0.6, 0.35 | Acorns, chestnuts, conkers, mushroom caps, hedgehog |
+| Autumn | Nut caramel, acorn cap, conker | `#dc9a4c`, `#c28a50`, `#c4683a` | 0.45, 0.6, 0.35 | Acorns, chestnuts, conkers, mushroom caps, hedgehog; acorn cap is also the dry leaves of dead crops all year |
 | Autumn | Terracotta | `#e4764a` | 0.4 | Seasonal terracotta pots |
 | Autumn | Aster violet | `#c05ddc` | 0.6 | Asters and other autumn flowers |
 | Autumn | Textile rust | `#e45f3a` | 0.8 | Blanket stripes, patches, bunting |
@@ -1412,7 +1414,7 @@ while the scene renders continuously (`useSceneContinuousRenderReader`).
   between 1.06 and 1.09.
 - Living things breathe at rest: 2% to 3.5% at about one cycle every four
   seconds, each with its own phase. Canopies, crops, flowers and animals
-  qualify. Props do not.
+  qualify. Props and dead crops do not.
 - An animal has several things to do, at least four of its own, and one
   answer to a player who comes close. One without a house moves on after
   each act; one with a house may stay in it. Two of a kind never move in
@@ -2385,6 +2387,7 @@ edited by hand. How the artwork sits in the HUD is in [GAME_UI.md](./GAME_UI.md)
 - [ ] Has a contact shadow, and stands on the ground without a base disc.
 - [ ] Looks right in the meadow and with the detail flags off.
 - [ ] Motion follows the timing rules, including reduced motion.
-- [ ] Crops are recognisable as their species.
+- [ ] Crops are recognisable as their species, and a dead one cannot be
+      mistaken for a living one.
 - [ ] Footprint, pivot and exported object names are unchanged.
 - [ ] Nothing is copied from the reference game.

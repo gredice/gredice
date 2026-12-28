@@ -17,7 +17,12 @@ type PlantField = Pick<
     | 'plantStatus'
     | 'plantSowDate'
 > &
-    Partial<Pick<Field, 'weedState' | 'plantCycles'>>;
+    Partial<
+        Pick<
+            Field,
+            'weedState' | 'plantCycles' | 'plantDeadDate' | 'plantReadyDate'
+        >
+    >;
 
 type PlantBed = Pick<Bed, 'id' | 'blockId' | 'orientation' | 'status'> &
     Partial<Pick<Bed, 'appliedOperations' | 'weedState'>> & {

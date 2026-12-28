@@ -109,7 +109,10 @@ import { RaisedBedGeneratedPlantClusterBatch } from './RaisedBedGeneratedPlantCl
 import { mockPlantPresetLabelsBySortId } from './RaisedBedPlantField';
 import { resolveRaisedBedProtectiveCoverPositions } from './raisedBedAgrotextileRewards';
 import {
+    getRaisedBedPlantCondition,
+    type RaisedBedPlantLifeField,
     type RaisedBedPlantVisualStage,
+    resolveRaisedBedPlantLife,
     resolveRaisedBedPlantVisualStage,
     shouldRenderRaisedBedPlant,
 } from './raisedBedPlantVisualStatus';
@@ -121,11 +124,10 @@ export interface RaisedBedGeneratedPlantFieldBatchBlock {
     position: readonly [number, number, number];
 }
 
-type DisplayedRaisedBedField = {
+type DisplayedRaisedBedField = RaisedBedPlantLifeField & {
     id?: number | string;
     positionIndex: number;
     plantSortId: number | null | undefined;
-    plantStatus?: string | null;
     plantSowDate?: string | null;
 };
 
@@ -926,6 +928,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     )
                     .map((field) => ({
                         id: field.id,
+                        plantCycles: field.plantCycles,
+                        plantDeadDate: field.plantDeadDate,
+                        plantReadyDate: field.plantReadyDate,
                         plantSortId: field.plantSortId,
                         plantStatus: field.plantStatus,
                         plantSowDate: field.plantSowDate,
@@ -993,8 +998,9 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     seedLayoutByPlantsPerRow[
                         seedLayoutByPlantsPerRow.length - 1
                     ];
+                const plantLife = resolveRaisedBedPlantLife(field, currentTime);
                 const plantGeneration = calculateInGamePlantGeneration({
-                    currentTime,
+                    currentTime: plantLife.grownUntil,
                     sowDate: field.plantSowDate ?? '',
                     lifecycleWindowDays: getPlantMaturityWindowDays({
                         germinationWindowMax:
@@ -1007,7 +1013,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                             undefined,
                     }),
                     growthMultiplier: resolvedPlantPreset.growthMultiplier,
-                    plantStatus: field.plantStatus,
+                    plantStatus: plantLife.status,
                 });
                 const plantInstanceScale = getInGamePlantInstanceScale(
                     resolvedPlantPreset,
@@ -1020,11 +1026,12 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     resolvedPlantPreset,
                     supported,
                     plantStyle,
+                    plantLife.condition,
                 );
                 const visualStage = resolveRaisedBedPlantVisualStage({
                     generation: plantGeneration,
                     plantDefinition,
-                    plantStatus: field.plantStatus,
+                    plantStatus: plantLife.status,
                 });
                 const fieldPosition = getFieldPosition({
                     blockIndex,
@@ -1159,6 +1166,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     resolvedPlantPreset,
                     false,
                     plantStyle,
+                    getRaisedBedPlantCondition(planting.lifecycleStatus),
                 );
                 const visualStage = resolveAdvancedSowingPlantVisualStage({
                     lifecycleStatus: planting.lifecycleStatus,

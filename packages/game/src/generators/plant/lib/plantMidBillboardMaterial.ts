@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
 import { plantInstanceBreathSpeedJitterGlsl } from '../../../scene/idleBreathing';
 import { cropLeafPalette } from './cropPalette';
+import type { PlantCondition } from './plant-definition-types';
 import { PLANT_FOLIAGE_UP_BEND } from './plantPartRendering';
 import { SeededRNG } from './rng';
 
@@ -771,9 +772,11 @@ export function createWebGlPlantCardMaterials(
     );
 }
 
-const plantBillboardFoliageHighlight = new THREE.Color(
-    cropLeafPalette.highlight,
-);
+/** Lighter cap of a clump: fresh leaves, or straw on a dead plant. */
+const plantBillboardFoliageHighlights: Record<PlantCondition, THREE.Color> = {
+    dead: new THREE.Color(cropLeafPalette.dry),
+    healthy: new THREE.Color(cropLeafPalette.highlight),
+};
 
 /** View-space offsets, in world units, that keep accents in front. */
 export const PLANT_BILLBOARD_DEPTH_BIAS: Record<PlantBillboardShape, number> = {
@@ -797,6 +800,7 @@ export function createPlantBillboardShapeUniforms(
     shape: PlantBillboardShape,
     capStrength = shape === PLANT_BILLBOARD_SHAPE.clump ? 1 : 0,
     accent?: { color: string; seed: number; value: number },
+    condition: PlantCondition = 'healthy',
 ) {
     const accentColor = new THREE.Color(accent?.color ?? '#ffffff');
     return {
@@ -811,7 +815,9 @@ export function createPlantBillboardShapeUniforms(
         uAccentSeed: { value: accent?.seed ?? 0 },
         uCapStrength: { value: capStrength },
         uDepthBias: { value: PLANT_BILLBOARD_DEPTH_BIAS[shape] },
-        uFoliageHighlight: { value: plantBillboardFoliageHighlight },
+        uFoliageHighlight: {
+            value: plantBillboardFoliageHighlights[condition],
+        },
         uShape: { value: shape },
     };
 }

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LinearFilter, SRGBColorSpace } from 'three';
+import { Box2, LinearFilter, SRGBColorSpace, Vector2, Vector3 } from 'three';
+import { getChunkyPlantDefinition } from './chunkyPlantDefinition';
+import { getDeadPlantDefinition } from './deadPlantDefinition';
+import {
+    buildGeneratedPlantRenderData,
+    generatePlantTopology,
+} from './generatedPlantRenderData';
+import { getGeneratedPlantTemplateSeed } from './generatedPlantTemplates';
 import { plantTypes } from './plant-presets';
+import { getPlantLeafGeometry } from './plantLeafGeometry';
 import { createPlantSpriteAtlas, getPlantSpriteView } from './plantSpriteAtlas';
 import {
     bakePlantSprite,
@@ -43,6 +51,80 @@ test('sprite projections retain transparency and padding across the mature crop 
         }
         assert.ok(covered > 0, definition.key);
     }
+});
+
+test('every dead crop bakes a sprite without a green pixel', () => {
+    for (const source of Object.values(plantTypes)) {
+        const definition = getDeadPlantDefinition(
+            getChunkyPlantDefinition(source),
+        );
+        // Flowers are asked for, but a dead plant has dropped them.
+        const tile = bakePlantSprite({
+            ...sample,
+            definition,
+            fruitGrowth: 0,
+        });
+        assert.ok(tile, definition.key);
+        let covered = 0;
+        for (let i = 0; i < tile.pixels.length; i += 4) {
+            const [red = 0, green = 0, , alpha = 0] = tile.pixels.subarray(
+                i,
+                i + 4,
+            );
+            if (alpha < 102) continue;
+            covered++;
+            assert.ok(green <= red, `${definition.key} has a green pixel`);
+        }
+        assert.ok(covered > 0, definition.key);
+    }
+});
+
+test('a dead sprite shows the dry leaves the near plant draws', () => {
+    // A lettuce is all leaves, so they alone set the middle of its sprite.
+    const definition = getDeadPlantDefinition(
+        getChunkyPlantDefinition(plantTypes.lettuce),
+    );
+    const near = buildGeneratedPlantRenderData({
+        flowerGrowth: 1,
+        fruitGrowth: 1,
+        plantDefinition: definition,
+        renderDetailedGeometry: true,
+        topology: generatePlantTopology({
+            generation: 12,
+            plantDefinition: definition,
+            seed: getGeneratedPlantTemplateSeed({ definition, variant: 0 }),
+        }),
+    });
+    assert.ok(near.leaves.length > 0);
+    assert.equal(near.stemSegments.length + near.vegetables.length, 0);
+
+    const leaf = getPlantLeafGeometry(
+        definition.leaf.type,
+        'full',
+        definition.style,
+        'dead',
+    ).getAttribute('position');
+    const bounds = new Box2();
+    const point = new Vector3();
+    for (const matrix of near.leaves) {
+        for (let index = 0; index < leaf.count; index++) {
+            point.fromBufferAttribute(leaf, index).applyMatrix4(matrix);
+            if (point.y >= 0) {
+                bounds.expandByPoint(new Vector2(point.x, point.y));
+            }
+        }
+    }
+    const middle = bounds.getCenter(new Vector2());
+    const tile = bakePlantSprite({
+        ...sample,
+        azimuth: 0,
+        definition,
+        elevation: 0,
+        variant: 0,
+    });
+    assert.ok(tile);
+    assert.ok(Math.abs(tile.centerX - middle.x) < 1e-6);
+    assert.ok(Math.abs(tile.centerY - middle.y) < 1e-6);
 });
 
 test('same template repeats, camera sectors wrap and visible organs affect the projection', () => {

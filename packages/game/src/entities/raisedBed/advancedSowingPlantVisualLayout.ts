@@ -18,6 +18,8 @@ const selectedPlantingGenerationFractionByStatus = {
     firstFruitSet: 0.72,
     ready: 1,
     harvested: 0.85,
+    // The snapshot does not tell when a planting died: about half grown.
+    died: 0.5,
 } satisfies Record<string, number>;
 
 const plantSlotStepByPlantsPerAxis = [0, 0, 0.13, 0.09, 0.07];

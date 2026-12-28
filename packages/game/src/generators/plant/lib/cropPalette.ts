@@ -21,6 +21,10 @@ export const cropLeafPalette = {
     silver: '#627f4e',
     /** Shows #d8b45d (target #d8b45c). */
     senescent: '#836e3d',
+    /** Shows #dbaa49 (target #dcab48). */
+    dry: '#856833',
+    /** Shows #c28951 (target #c28a50). */
+    crumpled: '#765537',
 } as const;
 
 /** Stem albedo by role. */
@@ -37,6 +41,10 @@ export const cropStemPalette = {
     wood: '#6e442d',
     /** Shows #9c5b34 (target #9c5b34). */
     woodDetail: '#603c2a',
+    /** Shows #dbaa49 (target #dcab48). */
+    dry: '#856833',
+    /** Shows #c28951 (target #c28a50). */
+    dryDetail: '#765537',
 } as const;
 
 /** Petal albedo by role. */

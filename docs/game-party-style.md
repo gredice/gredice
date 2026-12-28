@@ -338,6 +338,27 @@ What changed in the renderer:
   - The style is part of the plant definition, so it has its own templates,
     and the cards are rasterised from the chunky leaves. Produce is
     unchanged.
+- **Dead crops.** A crop that failed (status `died`, "Neuspjela") dries out
+  and stays in its field until it is removed. All 50 presets have this
+  variant, in both leaf styles, staked or not (`deadPlantDefinition.ts`,
+  `developmental/deadPlantPose.ts`, `witheredLeafShape.ts`):
+  - It is the same plant, with the skeleton it grew alive, so the species
+    still shows. It falls the way it grew: rosettes flop open, vines lie down,
+    soft stems fold over, a stem tied to a stake stays up as a bare stalk with
+    a limp tip, and woody plants keep their branches.
+  - Leaves shrivel and roll up around a drooping midrib. Some have dropped
+    around the foot of the plant and some are gone. Broad leaves turn the
+    acorn cap role, grasses and alliums the hay shade.
+  - Flowers are gone. Fruit and roots are left, faded and shrunken; most
+    fruit lies on the soil.
+  - A tall climber shrivels to a heap over its own field. Its leaves are
+    shorter than a field is wide and curl back rather than reach across the
+    neighbours or the wall of the bed.
+  - The plant keeps the size and stage it had the day it died, and at least
+    45% of its mature growth, so a dead seedling can still be seen.
+  - It is still: no breathing and no sway.
+  - Near plants, sprites and far cards all draw it, each from its own
+    template. `/debug/plants?catalog=1&dead=1` shows every species.
 - **Legacy materials.** Matte materials that also had metalness lose the
   metalness when a model loads, because it only darkened them.
 
