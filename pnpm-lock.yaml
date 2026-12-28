@@ -1461,8 +1461,8 @@ importers:
         specifier: workspace:*
         version: link:../storage
       node-forge:
-        specifier: 1.4.4
-        version: 1.4.4
+        specifier: 1.5.0
+        version: 1.5.0
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -3629,6 +3629,7 @@ packages:
   '@mdxeditor/editor@4.5.0':
     resolution: {integrity: sha512-AYFJKZKCMz461WmwYy0rzSED0YNRD0h9SJVJc8fzExXoUM3uyL2iNw6iL1Cu3zqo37UTMBxyDLRH48lP1lvS/A==}
     engines: {node: '>=16'}
+    deprecated: 'Security fixes: upgrade to 5.0.5, or at least 4.6.8 on 4.x. See https://github.com/mdx-editor/editor/security/advisories'
     peerDependencies:
       react: 19.3.1
       react-dom: 19.3.1
@@ -8420,8 +8421,8 @@ packages:
   node-api-version@0.2.1:
     resolution: {integrity: sha512-2xP/IGGMmmSQpI1+O/k72jF/ykvZ89JeuKX3TLJAYPDVLUalrshrLHkeVcCCZqG/eEa635cr8IBYzgnDvM2O8Q==}
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp@13.2.0:
@@ -8690,10 +8691,6 @@ packages:
     resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
-
-  plist@5.1.2:
-    resolution: {integrity: sha512-sAsRKAzFGIdewBCE1IptS7Ncvi0JTjTkFrhjwjT6dDS+R3PIrSLosErSJCfpfnpJ1v5lRh7ZLQnERZnEiUDj/A==}
-    engines: {node: '>=18'}
 
   plist@6.0.0:
     resolution: {integrity: sha512-uqI3/FcO3whDB1wXM1/pLbjaqMAoDjZ201GtgBIVhnXMG7tDmJsTzcDMJlouK6WLtpqaWqaR6bosClchcJC3Aw==}
@@ -17294,7 +17291,7 @@ snapshots:
     dependencies:
       semver: 7.7.4
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-gyp@13.2.0:
     dependencies:
@@ -17564,11 +17561,6 @@ snapshots:
   playwright@1.65.2:
     dependencies:
       playwright-core: 1.65.2
-
-  plist@5.1.2:
-    dependencies:
-      '@xmldom/xmldom': 0.9.12
-      xmlbuilder: 15.1.1
 
   plist@6.0.0:
     dependencies:
