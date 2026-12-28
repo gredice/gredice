@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
     buildChangelogWeeks,
     type ChangelogWeekEntry,
+    changelogPublication,
     changelogWeekCanonicalUrl,
     changelogWeekImageUrl,
     findChangelogWeek,
@@ -49,6 +50,19 @@ describe('weekly changelog summaries', () => {
                 { entries: [1], weekKey: '2026-08-10' },
             ],
         );
+    });
+
+    it('links a Sunday evening UTC update to Monday in Zagreb across the year boundary', () => {
+        const publishedAt = '2026-12-27T23:15:00Z';
+        const [week] = buildChangelogWeeks([entry(1, publishedAt, 'Zima')], {
+            includeCurrentWeek: false,
+        });
+        assert.deepEqual(changelogPublication(publishedAt), {
+            label: '28. prosinca 2026.',
+            href: '/sto-je-novo/tjedan/2026-12-28',
+            rangeLabel: week.rangeLabel,
+        });
+        assert.equal(changelogPublication('invalid'), null);
     });
 
     it('groups updates by day in Zagreb and keeps the newest update first', () => {

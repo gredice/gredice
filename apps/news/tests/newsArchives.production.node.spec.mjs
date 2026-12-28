@@ -580,7 +580,16 @@ it('keeps archive, category and weekly navigation in the News document', {
         await page.locator(`main a[href="${nextReview}"]`).press('Enter');
         await page.waitForURL(new URL(nextReview, archives[1].publicUrl).href);
         await expect(page.locator('main h2 time').first()).toBeVisible();
-        await expect(page.locator('main ol a h3').first()).toBeVisible();
+        const update = page.locator('main ol a').first();
+        const title = await update.locator('h3').textContent();
+        await update.press('Enter');
+        await page.waitForURL('**/novosti/sto-je-novo/*');
+        await expect(page.locator('main h1')).toHaveText(title);
+        await expect(page.locator('main article time')).toBeVisible();
+        const review = page.locator('main article a[href*="/tjedan/"]');
+        await expect(review).toHaveAttribute('href', nextReview);
+        await review.press('Enter');
+        await page.waitForURL(new URL(nextReview, archives[1].publicUrl).href);
     }
     await page.getByRole('link', { name: 'Svi tjedni pregledi' }).click();
     await page.waitForURL('**/novosti/sto-je-novo');

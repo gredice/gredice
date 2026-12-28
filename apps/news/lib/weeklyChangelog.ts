@@ -14,6 +14,12 @@ const monthFormatter = new Intl.DateTimeFormat('hr-HR', {
     timeZone: 'UTC',
     year: 'numeric',
 });
+const publicationFormatter = new Intl.DateTimeFormat('hr-HR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: croatiaTimeZone,
+});
 const weekdayFormatter = new Intl.DateTimeFormat('hr-HR', {
     day: 'numeric',
     month: 'long',
@@ -135,6 +141,20 @@ function formatWeekRange(weekStart: Date, weekEnd: Date) {
     }
 
     return `${dayMonthYearFormatter.format(weekStart)} – ${dayMonthYearFormatter.format(weekEnd)}`;
+}
+
+// An article only needs its own publication time to link to the right review.
+export function changelogPublication(publishedAt: string) {
+    const date = new Date(publishedAt);
+    if (!Number.isFinite(date.getTime())) return null;
+    const weekKey = weekKeyForDate(date);
+    const monday = weekKey && dateFromKey(weekKey);
+    if (!monday) return null;
+    return {
+        label: publicationFormatter.format(date),
+        href: `${internalBasePath}/tjedan/${weekKey}` as const,
+        rangeLabel: formatWeekRange(monday, addDays(monday, 6)),
+    };
 }
 
 function uniqueTags(entries: ChangelogWeekEntry[]) {
