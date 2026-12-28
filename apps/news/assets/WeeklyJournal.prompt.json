@@ -1,0 +1,11 @@
+{
+    "file": "WeeklyJournal.webp",
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "fa8d1f21e97c1612927308595966a515ac1ef998",
+    "references": [
+        "packages/ui/src/GameIcons/assets/journal.webp",
+        "apps/news/assets/WeeklyCalendar.webp"
+    ],
+    "prompt": "Create one isolated transparent hero illustration for Gredice weekly garden journals. Adapt the journal in the first reference into an OPEN garden journal. The second reference gives the art direction, bee, garden tuft and palette. Warm, sunny, softly shaded matte 3D toy diorama, richly coloured chunky sculpted shapes with wide smooth bevels, crisp edges, delicate reflected shadows. The main subject is a substantial open forest green journal with thick warm ivory gently curving pages, golden corner caps, a red ribbon bookmark gracefully dangling down the middle towards the viewer. Prop the open book up at an angle so the pages face the viewer, three-quarter view from a little above. On the left page a single simple embossed bright green sprout with two leaves rooted in a small mound of soil. On the right page a short golden yellow wooden pencil with pink eraser rests diagonally across two or three shallow embossed horizontal lines. A cheerful little smiling honeybee with cream wings hovers just above the left page. The journal sits in a small tuft of garden grass, with a plump ripe red tomato on the left and a small sunflower and leaves at the right. Keep the wide open book dominant and legible at thumbnail size. A single cohesive composition, landscape 3:2 proportions, tight framing but the entire bee, journal and tuft must be inside the margins. Transparent background, no environment, no shadow plane, no calendar, no legible writing, no letters or numbers, no watermark.",
+    "processing": "Transparent PNG converted with cwebp -q 88 -alpha_q 100 -resize 720 0"
+}

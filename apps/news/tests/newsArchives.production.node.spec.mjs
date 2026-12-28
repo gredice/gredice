@@ -545,10 +545,26 @@ it('keeps archive, category and weekly navigation in the News document', {
             await expect(weeks).toHaveCount(totalWeeks);
         }
     }
+    const nextReview =
+        totalWeeks > 1 ? await weeks.nth(1).getAttribute('href') : null;
     const week = weeks.first();
     await week.hover();
     await week.click();
     await page.waitForURL('**/novosti/sto-je-novo/tjedan/*');
+    await expect(page.locator('main article header img')).toHaveAttribute(
+        'src',
+        /WeeklyJournal/u,
+    );
+    await expect(page.locator('main img[src*="opengraph-image"]')).toHaveCount(
+        0,
+    );
+    if (nextReview) {
+        // Either the featured review of an empty week or the older review link.
+        await page.locator(`main a[href="${nextReview}"]`).press('Enter');
+        await page.waitForURL(new URL(nextReview, archives[1].publicUrl).href);
+        await expect(page.locator('main h2 time').first()).toBeVisible();
+        await expect(page.locator('main ol a h3').first()).toBeVisible();
+    }
     await page.getByRole('link', { name: 'Svi tjedni pregledi' }).click();
     await page.waitForURL('**/novosti/sto-je-novo');
     for (const link of [

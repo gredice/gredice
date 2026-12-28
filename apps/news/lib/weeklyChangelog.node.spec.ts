@@ -6,6 +6,7 @@ import {
     changelogWeekCanonicalUrl,
     changelogWeekImageUrl,
     findChangelogWeek,
+    groupChangelogDays,
     isChangelogWeekKey,
 } from './weeklyChangelog.ts';
 
@@ -48,6 +49,30 @@ describe('weekly changelog summaries', () => {
                 { entries: [1], weekKey: '2026-08-10' },
             ],
         );
+    });
+
+    it('groups updates by day in Zagreb and keeps the newest update first', () => {
+        const [week] = buildChangelogWeeks(
+            [
+                entry(1, '2026-08-11T21:59:00Z', 'Utorak'),
+                entry(2, '2026-08-11T22:00:00Z', 'Ponoć'),
+                entry(3, '2026-08-12T10:00:00Z', 'Podne'),
+            ],
+            { includeCurrentWeek: false },
+        );
+        const days = groupChangelogDays(week.entries);
+        assert.deepEqual(
+            days.map(({ day, entries }) => [
+                day,
+                entries.map((item) => item.id),
+            ]),
+            [
+                ['2026-08-12', [3, 2]],
+                ['2026-08-11', [1]],
+            ],
+        );
+        assert.match(days[0].label, /srijeda.*12.*kolovoza/u);
+        assert.deepEqual(groupChangelogDays([]), []);
     });
 
     it('always creates the current week with the more-to-come state', () => {

@@ -14,6 +14,12 @@ const monthFormatter = new Intl.DateTimeFormat('hr-HR', {
     timeZone: 'UTC',
     year: 'numeric',
 });
+const weekdayFormatter = new Intl.DateTimeFormat('hr-HR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: croatiaTimeZone,
+    weekday: 'long',
+});
 const dayOnlyFormatter = new Intl.DateTimeFormat('hr-HR', {
     day: 'numeric',
     timeZone: 'UTC',
@@ -261,6 +267,18 @@ function createChangelogWeek({
             : `Tjedan u Gredicama: ${rangeLabel}`,
         weekKey,
     };
+}
+
+// Entries are already newest first. Use the same Zagreb day boundary as the week.
+export function groupChangelogDays(entries: ChangelogWeekEntry[]) {
+    const days = Map.groupBy(entries, (entry) =>
+        croatiaDateKey(new Date(entry.publishedAt)),
+    );
+    return Array.from(days, ([day, updates]) => ({
+        day,
+        label: weekdayFormatter.format(new Date(updates[0].publishedAt)),
+        entries: updates,
+    }));
 }
 
 export function isChangelogWeekKey(value: string) {
