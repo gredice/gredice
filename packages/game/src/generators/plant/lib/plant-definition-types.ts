@@ -161,18 +161,10 @@ export type PlantLeafType =
     | 'palmate';
 
 /**
- * How a plant's parts are drawn: `default` flat leaf cards and thin
- * cylinders, or `chunky` (prototype) inflated leaves and round-capped stems
- * in the party game style. The style is part of the definition, so chunky
- * plants get their own cached templates, LOD summaries and sprite cards.
- */
-export type PlantStyle = 'chunky' | 'default';
-
-/**
- * Whether a plant is alive. A `dead` plant keeps the species, style and
- * skeleton of the living one but is drawn collapsed and dried out. Like the
- * style, the condition is part of the definition, so dead plants get their
- * own cached templates, LOD summaries and sprite cards.
+ * Whether a plant is alive. A `dead` plant keeps the species and skeleton of
+ * the living one but is drawn collapsed and dried out. The condition is part
+ * of the definition, so dead plants get their own cached templates, LOD
+ * summaries and sprite cards.
  */
 export type PlantCondition = 'dead' | 'healthy';
 
@@ -221,7 +213,6 @@ export interface PlantDefinition {
         baseSize: number;
     };
     thorn?: ThornDefinition;
-    style?: PlantStyle;
     condition?: PlantCondition;
 }
 

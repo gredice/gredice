@@ -1,4 +1,4 @@
-import type { PlantLeafType, PlantStyle } from './plant-definition-types';
+import type { PlantLeafType } from './plant-definition-types';
 
 /**
  * How a living blade dries out. It loses most of its width, rolls its rims up
@@ -93,11 +93,10 @@ const witheredLeafShapes: Record<PlantLeafType, WitheredLeafShape> = {
 };
 
 /**
- * Height of a chunky leaf's tip over its node, in leaf sizes: its own length
- * less the part tucked in behind the node (`plantChunkyLeafGeometry.ts`).
- * Every flat leaf reaches 1.
+ * Height of a leaf's tip over its node, in leaf sizes: its own length less
+ * the part tucked in behind the node (`plantChunkyLeafGeometry.ts`).
  */
-const chunkyTipHeights: Record<PlantLeafType, number> = {
+const leafTipHeights: Record<PlantLeafType, number> = {
     round: 1.3,
     oval: 1.3,
     heart: 1.05,
@@ -135,11 +134,8 @@ export function getWitheredLeafRecipe(type: PlantLeafType): {
 }
 
 /** Height of the living blade a dry leaf comes from, in leaf sizes. */
-export function getWitheredLeafTipHeight(
-    type: PlantLeafType,
-    style: PlantStyle,
-) {
-    return style === 'chunky' ? chunkyTipHeights[type] : 1;
+export function getWitheredLeafTipHeight(type: PlantLeafType) {
+    return leafTipHeights[type];
 }
 
 const MIDRIB_STEPS = 48;
@@ -186,10 +182,10 @@ export function createWitheredMidrib(shape: WitheredLeafShape, length: number) {
  * the living leaf's: it grows along +y and its sky side faces -z, so a
  * drooping tip moves toward +z.
  */
-export function getWitheredLeafTip(type: PlantLeafType, style: PlantStyle) {
+export function getWitheredLeafTip(type: PlantLeafType) {
     const { along, drop } = createWitheredMidrib(
         witheredLeafShapes[type],
-        getWitheredLeafTipHeight(type, style),
+        getWitheredLeafTipHeight(type),
     )(1);
     return { y: along, z: drop };
 }

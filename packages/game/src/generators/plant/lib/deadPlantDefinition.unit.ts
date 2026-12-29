@@ -43,28 +43,17 @@ test('dead variants stay the same object, so plant caches stay warm', () => {
     const tomato = resolvePreset('Rajčica');
 
     for (const supported of [false, true]) {
-        for (const style of ['chunky', 'default'] as const) {
-            const living = getInGamePlantDefinition(tomato, supported, style);
-            const dead = getInGamePlantDefinition(
-                tomato,
-                supported,
-                style,
-                'dead',
-            );
+        const living = getInGamePlantDefinition(tomato, supported);
+        const dead = getInGamePlantDefinition(tomato, supported, 'dead');
 
-            assert.notEqual(dead, living);
-            assert.equal(dead.style, living.style);
-            assert.equal(dead.development, living.development);
-            assert.equal(
-                dead,
-                getInGamePlantDefinition(tomato, supported, style, 'dead'),
-            );
-            assert.equal(getDeadPlantDefinition(dead), dead);
-            assert.equal(applyPlantCondition(living, 'healthy'), living);
-            // The living plant tells how large the dead one stood.
-            assert.equal(getLivingPlantDefinition(dead), living);
-            assert.equal(getLivingPlantDefinition(living), living);
-        }
+        assert.notEqual(dead, living);
+        assert.equal(dead.development, living.development);
+        assert.equal(dead, getInGamePlantDefinition(tomato, supported, 'dead'));
+        assert.equal(getDeadPlantDefinition(dead), dead);
+        assert.equal(applyPlantCondition(living, 'healthy'), living);
+        // The living plant tells how large the dead one stood.
+        assert.equal(getLivingPlantDefinition(dead), living);
+        assert.equal(getLivingPlantDefinition(living), living);
     }
 });
 

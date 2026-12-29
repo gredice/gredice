@@ -8,7 +8,6 @@ export interface GameFeatureFlags {
     enableGardenAvatarFlag?: boolean;
     /** Local art comparison on the game profiling page. */
     foliagePreview?: 'sprigs' | 'layers' | 'lush' | 'clusters';
-    enableGardenChunkyPlantsFlag?: boolean;
     enableGardenMeadowFlag?: boolean;
     enableGardenSwampDetailsFlag?: boolean;
     enableGardenSandDetailsFlag?: boolean;

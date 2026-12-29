@@ -420,7 +420,6 @@ export default async function GameProfilePage({
                 plants: firstValue(params.plants),
                 stone: firstValue(params.stone),
             },
-            firstValue(params.chunky),
         ),
         enableGardenStaticCacheEverywhereFlag:
             resolveGameProfileStaticSceneCacheEverywhere(
@@ -512,9 +511,6 @@ export default async function GameProfilePage({
             data-game-profile-lifecycle={lifecycleProfile ? '1' : '0'}
             data-game-profile-meadow={
                 debugGameFlags.enableGardenMeadowFlag ? '1' : '0'
-            }
-            data-game-profile-chunky-plants={
-                debugGameFlags.enableGardenChunkyPlantsFlag ? '1' : '0'
             }
             data-game-profile-quality={quality ?? 'auto'}
             data-game-profile-adaptive-high={adaptiveHigh ? '1' : '0'}

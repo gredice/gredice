@@ -11,7 +11,6 @@ import {
     getInGamePlantInstanceScale,
     resolveInGamePlantPreset,
 } from '../lib/inGamePlantPresets';
-import type { PlantStyle } from '../lib/plant-definition-types';
 import { type PlantDefinition, plantTypes } from '../lib/plant-definitions';
 import { getPlantLeafGeometry } from '../lib/plantLeafGeometry';
 import type { PlantRenderData } from '../lib/plantRenderData';
@@ -20,8 +19,6 @@ import { getWitheredLeafTip } from '../lib/witheredLeafShape';
 
 /** Width of one field of a raised bed, in world units. */
 const FIELD_WIDTH = 0.27;
-
-const styles = ['chunky', 'default'] as const satisfies PlantStyle[];
 
 /** Names the garden uses for the presets it does not find by their key. */
 const presetLabels: Partial<Record<string, string>> = {
@@ -69,36 +66,29 @@ function renderPlant(
 /** Every plant the garden can draw, dead and alive, in each of its forms. */
 function* deadAndLivingPlants() {
     for (const { key, preset } of presets) {
-        for (const style of styles) {
-            for (const supported of [false, true]) {
-                const definition = getInGamePlantDefinition(
-                    preset,
-                    supported,
-                    style,
-                    'dead',
-                );
-                const living = getInGamePlantDefinition(
-                    preset,
-                    supported,
-                    style,
-                );
-                for (const generation of [5.4, 12]) {
-                    for (const variant of [0, 1]) {
-                        yield {
-                            dead: renderPlant(definition, {
-                                generation,
-                                variant,
-                            }),
-                            definition,
-                            label: `${key} ${style} ${supported ? 'staked' : 'free'} at ${generation} #${variant}`,
-                            living: renderPlant(living, {
-                                generation,
-                                variant,
-                            }),
-                            livingDefinition: living,
-                            scale: getInGamePlantInstanceScale(preset, 1),
-                        };
-                    }
+        for (const supported of [false, true]) {
+            const definition = getInGamePlantDefinition(
+                preset,
+                supported,
+                'dead',
+            );
+            const living = getInGamePlantDefinition(preset, supported);
+            for (const generation of [5.4, 12]) {
+                for (const variant of [0, 1]) {
+                    yield {
+                        dead: renderPlant(definition, {
+                            generation,
+                            variant,
+                        }),
+                        definition,
+                        label: `${key} ${supported ? 'staked' : 'free'} at ${generation} #${variant}`,
+                        living: renderPlant(living, {
+                            generation,
+                            variant,
+                        }),
+                        livingDefinition: living,
+                        scale: getInGamePlantInstanceScale(preset, 1),
+                    };
                 }
             }
         }
@@ -118,10 +108,7 @@ function getPosition(matrix: Matrix4) {
 
 /** Length of the longest drawn leaf, in a straight line from base to tip. */
 function getLongestLeaf(data: PlantRenderData, definition: PlantDefinition) {
-    const { y, z } = getWitheredLeafTip(
-        definition.leaf.type,
-        definition.style ?? 'default',
-    );
+    const { y, z } = getWitheredLeafTip(definition.leaf.type);
     return Math.max(
         ...data.leaves.map((matrix) =>
             new Vector3(0, y, z)
@@ -136,7 +123,6 @@ function getLeafExtent(data: PlantRenderData, definition: PlantDefinition) {
     const leaf = getPlantLeafGeometry(
         definition.leaf.type,
         'full',
-        definition.style,
         definition.condition,
     ).getAttribute('position');
     const point = new Vector3();
@@ -192,7 +178,7 @@ function getFruit(data: PlantRenderData) {
     });
 }
 
-test('every plant in the garden can die, in either style, staked or not', () => {
+test('every plant in the garden can die, staked or not', () => {
     let plants = 0;
     for (const { dead, label, living } of deadAndLivingPlants()) {
         plants += 1;
@@ -217,7 +203,7 @@ test('every plant in the garden can die, in either style, staked or not', () => 
             assert.ok(r > g && g > b, `${label} has a leaf that is not brown`);
         }
     }
-    assert.equal(plants, 50 * 2 * 2 * 2 * 2);
+    assert.equal(plants, 50 * 2 * 2 * 2);
 });
 
 test('dead plants come to rest on the soil of their own field', () => {
@@ -283,12 +269,7 @@ test('fruit of a dead plant lies on the soil, however far it had grown', () => {
             architecture === 'rosette' ||
             axes.habit === 'basal' ||
             axes.habit === 'prostrate';
-        const definition = getInGamePlantDefinition(
-            preset,
-            false,
-            'chunky',
-            'dead',
-        );
+        const definition = getInGamePlantDefinition(preset, false, 'dead');
         for (const fruitGrowth of [0.2, 1]) {
             for (const variant of [0, 1, 2]) {
                 const fruit = getFruit(
@@ -317,12 +298,7 @@ test('pumpkins and melons stay upright where they grew', () => {
         for (const variant of [0, 1, 2, 3]) {
             const fruit = getFruit(
                 renderPlant(
-                    getInGamePlantDefinition(
-                        preset.preset,
-                        false,
-                        'chunky',
-                        'dead',
-                    ),
+                    getInGamePlantDefinition(preset.preset, false, 'dead'),
                     { variant },
                 ),
             );
@@ -343,11 +319,10 @@ test('climbers fold to the ground unless a stake holds them', () => {
             continue;
         }
         const getHeightLeft = (supported: boolean) =>
-            renderPlant(
-                getInGamePlantDefinition(preset, supported, 'chunky', 'dead'),
-            ).lodSummary.height /
-            renderPlant(getInGamePlantDefinition(preset, supported, 'chunky'))
-                .lodSummary.height;
+            renderPlant(getInGamePlantDefinition(preset, supported, 'dead'))
+                .lodSummary.height /
+            renderPlant(getInGamePlantDefinition(preset, supported)).lodSummary
+                .height;
 
         assert.ok(getHeightLeft(false) < 0.35, `${key} still stands`);
         assert.ok(getHeightLeft(true) > 0.5, `${key} fell off its stake`);
@@ -364,11 +339,11 @@ test('rosettes and grasses collapse in one piece', () => {
         plants += 1;
         for (const variant of [0, 1, 2, 3]) {
             const dead = renderPlant(
-                getInGamePlantDefinition(preset, false, 'chunky', 'dead'),
+                getInGamePlantDefinition(preset, false, 'dead'),
                 { variant },
             );
             const living = renderPlant(
-                getInGamePlantDefinition(preset, false, 'chunky'),
+                getInGamePlantDefinition(preset, false),
                 { variant },
             );
             assert.equal(dead.leaves.length, living.leaves.length, key);
@@ -423,12 +398,7 @@ test('a dead plant falls the same way every time it is built', () => {
 
 test('the far card is sized to the heap the near view draws', () => {
     for (const { key, preset } of presets) {
-        const definition = getInGamePlantDefinition(
-            preset,
-            false,
-            'chunky',
-            'dead',
-        );
+        const definition = getInGamePlantDefinition(preset, false, 'dead');
         const { lodSummary } = renderPlant(definition);
 
         assert.deepEqual(

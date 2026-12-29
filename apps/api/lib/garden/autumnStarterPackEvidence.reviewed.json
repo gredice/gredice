@@ -662,7 +662,7 @@
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-                "sha256": "634244f132036ce66f228cabd81b45156cf4b229e89dd5f6c9d2c9a2f89dd292"
+                "sha256": "44c1b895e840e3fbf938ad5ba4af46697914f8fb589b449622ba5a381e39d032"
             },
             {
                 "path": "packages/game/src/entities/GardenScarecrow.tsx",
@@ -806,7 +806,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
+                "sha256": "43cd05b028658f187b4092954b97267882e41f28b07244426658a7968fb3691f"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -1670,7 +1670,7 @@
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-                "sha256": "634244f132036ce66f228cabd81b45156cf4b229e89dd5f6c9d2c9a2f89dd292"
+                "sha256": "44c1b895e840e3fbf938ad5ba4af46697914f8fb589b449622ba5a381e39d032"
             },
             {
                 "path": "packages/game/src/entities/FallenLog.tsx",
@@ -1814,7 +1814,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
+                "sha256": "43cd05b028658f187b4092954b97267882e41f28b07244426658a7968fb3691f"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -2683,7 +2683,7 @@
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-                "sha256": "634244f132036ce66f228cabd81b45156cf4b229e89dd5f6c9d2c9a2f89dd292"
+                "sha256": "44c1b895e840e3fbf938ad5ba4af46697914f8fb589b449622ba5a381e39d032"
             },
             {
                 "path": "packages/game/src/entities/GardenTeaTable.tsx",
@@ -2819,7 +2819,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "67592958c4b37f557575e768d26dba6740f44f61d4d2713d344dd919bfe3d723"
+                "sha256": "43cd05b028658f187b4092954b97267882e41f28b07244426658a7968fb3691f"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",

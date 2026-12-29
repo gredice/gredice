@@ -339,17 +339,16 @@ export function createDeadPlantPose(
 ) {
     const collapse = getCollapse(definition);
     const { axes } = definition.development;
-    const style = definition.style ?? 'default';
     const leafType = definition.leaf.type;
     const strap = isStrapLikeLeafType(leafType);
     // A tomato frond keeps its stalk with big leaflets along it; the small
     // leaflets of a carrot or parsley frond mat into a single ragged blade.
-    const frond = leafType === 'compound' && style === 'chunky';
+    const frond = leafType === 'compound';
     const mattedFrond = isMattedFrondLeafType(leafType);
-    const leafTip = getWitheredLeafTip(leafType, style);
-    const leafTipHeight = getWitheredLeafTipHeight(leafType, style);
+    const leafTip = getWitheredLeafTip(leafType);
+    const leafTipHeight = getWitheredLeafTipHeight(leafType);
     const leafSupport = getPlantPartSupportPoints(
-        getPlantLeafGeometry(leafType, 'full', style, 'dead'),
+        getPlantLeafGeometry(leafType, 'full', 'dead'),
     );
     const organById = new Map(graph.organs.map((organ) => [organ.id, organ]));
     const createRng = (id: string) =>
@@ -708,12 +707,10 @@ export function createDeadPlantPose(
         const scale = new THREE.Vector3(
             ...organ.transform.scale,
         ).multiplyScalar(size);
-        if (style === 'chunky') {
-            // Flat leaves are centred on their node and cover the stalk as
-            // they are; chunky ones only start there.
-            scale.y += (witheredStalk * leafShrink * 0.85) / leafTipHeight;
-        }
-        if (mattedFrond && style === 'chunky') {
+        // A leaf only starts at its node, so it has to grow over the stalk
+        // to cover it.
+        scale.y += (witheredStalk * leafShrink * 0.85) / leafTipHeight;
+        if (mattedFrond) {
             scale.x *= MATTED_FROND_WIDTH;
             scale.z *= MATTED_FROND_WIDTH;
         }

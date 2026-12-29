@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getChunkyPlantDefinition } from './chunkyPlantDefinition';
 import {
     calculateInGamePlantGeneration,
     getInGamePlantDefinition,
@@ -69,7 +70,11 @@ test('supported climbing and upright crops use a straighter main stem', () => {
 
     assert.ok(tomato);
     assert.ok(cucumber);
-    assert.equal(getInGamePlantDefinition(tomato, false), tomato.definition);
+    // A crop without support is its preset in the chunky look, and no more.
+    assert.equal(
+        getInGamePlantDefinition(tomato, false),
+        getChunkyPlantDefinition(tomato.definition),
+    );
     assert.equal(
         getInGamePlantDefinition(tomato, true).development.axes
             .mainStemHorizontalScale,

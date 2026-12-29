@@ -9,7 +9,6 @@ import {
     getInGamePlantDefinition,
     resolveInGamePlantPreset,
 } from '../lib/inGamePlantPresets';
-import type { PlantStyle } from '../lib/plant-definition-types';
 import {
     type PlantDefinition,
     plantTypes,
@@ -23,8 +22,6 @@ import type { PlantRenderData } from '../lib/plantRenderData';
 import { getPlantVegetableGeometry } from '../lib/plantVegetableGeometry';
 import type { PlantProduceOrgan } from './developmentalPlantGraph';
 import { PRODUCE_SOIL_DEPTH, restLivingFruit } from './restingProduce';
-
-const styles = ['chunky', 'default'] as const satisfies PlantStyle[];
 
 /** Names the garden uses for the presets it does not find by their key. */
 const presetLabels: Partial<Record<string, string>> = {
@@ -114,33 +111,25 @@ test('no fruit of a living plant is buried, at any size', () => {
         }
         const preset = resolveInGamePlantPreset([presetLabels[key] ?? key]);
         assert.ok(preset, key);
-        for (const style of styles) {
-            for (const supported of [false, true]) {
-                const living = getInGamePlantDefinition(
-                    preset,
-                    supported,
-                    style,
-                    'healthy',
-                );
-                for (const generation of [7, 9, 12]) {
-                    for (const fruitGrowth of [0.2, 0.6, 1]) {
-                        const { vegetables } = renderPlant(
-                            living,
-                            fruitGrowth,
-                            generation,
-                            generation % 3,
+        for (const supported of [false, true]) {
+            const living = getInGamePlantDefinition(preset, supported);
+            for (const generation of [7, 9, 12]) {
+                for (const fruitGrowth of [0.2, 0.6, 1]) {
+                    const { vegetables } = renderPlant(
+                        living,
+                        fruitGrowth,
+                        generation,
+                        generation % 3,
+                    );
+                    for (const vegetable of vegetables) {
+                        const { bottom, centre } = measureVegetable(vegetable);
+                        const depth = centre - bottom;
+                        assert.ok(
+                            bottom >= -depth * PRODUCE_SOIL_DEPTH - 1e-6,
+                            `${key} generation ${generation.toString()} growth ${fruitGrowth.toString()}: fruit reaches ${bottom.toFixed(4)} under the soil`,
                         );
-                        for (const vegetable of vegetables) {
-                            const { bottom, centre } =
-                                measureVegetable(vegetable);
-                            const depth = centre - bottom;
-                            assert.ok(
-                                bottom >= -depth * PRODUCE_SOIL_DEPTH - 1e-6,
-                                `${key} ${style} generation ${generation.toString()} growth ${fruitGrowth.toString()}: fruit reaches ${bottom.toFixed(4)} under the soil`,
-                            );
-                            if (bottom < 1e-6) {
-                                resting += 1;
-                            }
+                        if (bottom < 1e-6) {
+                            resting += 1;
                         }
                     }
                 }
@@ -242,17 +231,15 @@ test('a long fruit leans only as far as the soil makes it', () => {
 test('an artichoke bud stands tip up on the soil', () => {
     const preset = resolveInGamePlantPreset(['artichoke']);
     assert.ok(preset);
-    for (const style of styles) {
-        const { vegetables } = renderPlant(
-            getInGamePlantDefinition(preset, false, style, 'healthy'),
-            1,
-            12,
-            0,
-        );
-        assert.ok(vegetables.length > 0);
-        for (const vegetable of vegetables) {
-            assert.ok(getTipDirection(vegetable.matrix).y > 0.99, style);
-            assert.ok(measureVegetable(vegetable).top > 0.2, style);
-        }
+    const { vegetables } = renderPlant(
+        getInGamePlantDefinition(preset, false),
+        1,
+        12,
+        0,
+    );
+    assert.ok(vegetables.length > 0);
+    for (const vegetable of vegetables) {
+        assert.ok(getTipDirection(vegetable.matrix).y > 0.99);
+        assert.ok(measureVegetable(vegetable).top > 0.2);
     }
 });
