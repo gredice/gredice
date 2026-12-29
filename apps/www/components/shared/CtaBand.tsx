@@ -63,6 +63,7 @@ export function CtaBand({
                     {secondaryAction ? (
                         <Button
                             href={secondaryAction.href}
+                            prefetch={false}
                             size="lg"
                             variant="outlined"
                             className="border-brand-foreground/40 bg-transparent text-brand-foreground hover:bg-brand-foreground/10"

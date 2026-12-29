@@ -93,6 +93,11 @@ export function PublicChromeProvider({
 }) {
     return (
         <QueryClientProvider client={publicChromeQueryClient}>
+            {/* React hoists this inline rule into both document heads. Chromium
+                checks the destination before it can read a streamed body style. */}
+            <style href="public-view-transitions" precedence="default">
+                {'@view-transition { navigation: auto; }'}
+            </style>
             <ThemeProvider attribute="class" disableTransitionOnChange>
                 <WinterModeProvider apiBasePath={apiBasePath}>
                     <PublicEnvironmentProvider

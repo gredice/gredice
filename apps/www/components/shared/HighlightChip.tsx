@@ -45,7 +45,7 @@ export function HighlightChip({
     }
 
     return (
-        <Link href={href} className={linkClassName}>
+        <Link href={href} prefetch={false} className={linkClassName}>
             {icon}
             {children}
         </Link>

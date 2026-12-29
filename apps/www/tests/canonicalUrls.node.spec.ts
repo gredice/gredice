@@ -229,19 +229,31 @@ test('news filters reject stale and test-only values', () => {
     assert.equal(hasNewsFilterResults(undefined, 0), true);
 });
 
-test('WWW forwards News before resolving Flight and segment paths', async () => {
+test('WWW routes the sky directly to the API before forwarding News and its Flight paths', async () => {
     const rewrites = await nextConfig.rewrites?.();
     assert.ok(rewrites && !Array.isArray(rewrites));
 
     const newsRoutes = rewrites.beforeFiles?.filter(({ source }) =>
         source.startsWith('/novosti'),
     );
+    const apiRoute = rewrites.afterFiles?.find(
+        ({ source }) => source === '/api/gredice/:path*',
+    );
+    assert.ok(apiRoute && newsRoutes?.[0]);
+    assert.equal(
+        new URL(newsRoutes[0].destination).origin,
+        new URL(apiRoute.destination).origin,
+    );
     assert.deepEqual(
-        newsRoutes?.map(({ source, destination }) => [
+        newsRoutes.map(({ source, destination }) => [
             source,
             new URL(destination).pathname,
         ]),
         [
+            [
+                '/novosti/api/gredice/api/data/weather/sky',
+                '/api/data/weather/sky',
+            ],
             ['/novosti', '/novosti'],
             ['/novosti/:path*', '/novosti/:path*'],
         ],
