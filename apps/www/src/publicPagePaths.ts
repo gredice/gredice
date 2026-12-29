@@ -1,3 +1,5 @@
+export const ADVICE_PATH = '/savjeti';
+
 export const COMPANION_PLANTING_SLUG = 'biljni-susjedi';
 export const COMPANION_PLANTING_PATH = `/${COMPANION_PLANTING_SLUG}`;
 export const COMPANION_PLANTING_LAST_REVIEWED = '2026-06-13';
