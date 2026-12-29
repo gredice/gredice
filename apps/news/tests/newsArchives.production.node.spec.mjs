@@ -457,10 +457,10 @@ it('keeps archive, category and weekly navigation in the News document', {
         if (request.isNavigationRequest()) {
             documents.push(url.pathname);
             if (url.pathname === '/savjeti') {
-                // WWW does not opt into cross-document view transitions.
+                // Match the shared transition policy on the WWW document.
                 return route.fulfill({
                     contentType: 'text/html',
-                    body: '<!doctype html><h1>Savjeti</h1>',
+                    body: '<!doctype html><style>@view-transition { navigation: auto; }</style><h1>Savjeti</h1>',
                 });
             }
         }
