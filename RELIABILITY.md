@@ -78,15 +78,26 @@ with person read/write access restricted to that EU project. The first attempt
 runs after commit. The minute dispatcher uses a timestamp hint and hourly
 recovery. Recheck a missing profile after two minutes to allow ingestion.
 For a unique match, checkpoint the provider UUID, request deletion including
-events and recordings, then discard the local identifier. Delete the queue
-entry after provider verification. Never delete a merged profile on a partial
-match or log identifiers, provider replies or tokens.
+events and recordings, then discard the local identifier. A submitted job
+needs a matching deletion status before removal. Every matching record must
+be completed with a valid `delete_verified_at` timestamp. Never delete a merged
+profile on a partial match or log identifiers, provider replies or tokens.
 
-Investigate repeated retries or an oldest job over one day. Check deployment
-credentials and provider status first. Backoff caps at six hours. Resolve
-ambiguous identities with the provider before retrying. Do not clear the
-queue to silence an alert. Previously sent signup alerts containing personal
-data need targeted removal from Slack. New alerts carry no account details.
+Failed attempts warn immediately. Investigate repeated retries and jobs still
+awaiting submission after one day. Check deployment credentials and provider
+status first. The claim count includes successful status polls. Backoff caps
+at six hours.
+
+[PostHog Cloud batches person deletions on weekends](https://posthog.com/docs/privacy/data-storage#asynchronous-data-deletion)
+with a two-day cutoff. For alerting, allow a full UTC weekend. Starting
+Monday at 00:00 UTC, investigate any still-pending request submitted by the
+preceding Thursday at 00:00 UTC. Later submissions get the following weekend.
+This threshold affects warnings only. Keep polling until verification.
+Resolve ambiguous identities with the provider before retrying.
+Do not clear the queue to silence an alert.
+
+Previously sent signup alerts containing personal data need targeted removal
+from Slack. New alerts carry no account details.
 Provider log retention, backups and mail delivered to recipients are separate
 from active storage and must be checked separately during privacy reviews.
 
