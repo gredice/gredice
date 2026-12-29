@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const hub = '/savjeti';
@@ -103,6 +104,49 @@ test.describe('garden advice hub', () => {
                     ).toBeVisible();
             }
         });
+    });
+
+    test('finishes both client navigation streams for Biljni susjedi', async ({
+        page,
+    }) => {
+        await page.goto(hub);
+        const root = page.locator('html');
+        await expect(root).toHaveAttribute('data-public-environment', 'on');
+        await root.evaluate((el) => {
+            el.dataset.navigationProbe = 'advice';
+        });
+
+        const main = page.getByRole('main');
+        const guide = '/biljni-susjedi';
+        // A 200 and a rendered heading can both precede a late abort.
+        const streams: Request[] = [];
+        const record = (request: Request) => {
+            const path = new URL(request.url()).pathname;
+            if (request.headers().rsc && (path === hub || path === guide)) {
+                streams.push(request);
+            }
+        };
+        page.on('requestfinished', record);
+        page.on('requestfailed', record);
+
+        await main.locator(`a[href="${guide}"]`).press('Enter');
+        await expect(main.locator('h1')).toHaveText('Biljni susjedi');
+        await expect.poll(() => streams.length).toBe(1);
+        await main
+            .locator(`nav[aria-label="Breadcrumb"] a[href="${hub}"]`)
+            .press('Enter');
+        await expect(main.locator('h1')).toHaveText(title);
+        await expect(root).toHaveAttribute('data-navigation-probe', 'advice');
+        await expect.poll(() => streams.length).toBe(2);
+        expect(
+            streams.map((request) => ({
+                path: new URL(request.url()).pathname,
+                failure: request.failure(),
+            })),
+        ).toEqual([
+            { path: guide, failure: null },
+            { path: hub, failure: null },
+        ]);
     });
 
     for (const width of [360, 768, 1280, 1536]) {
