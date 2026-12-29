@@ -1,0 +1,10 @@
+{
+    "generatedWith": "built-in image_gen",
+    "file": "PlantingPlanner.webp",
+    "references": [
+        "apps/www/assets/CompanionPlanting.webp",
+        "apps/www/assets/RaisedBedMaintenance.webp"
+    ],
+    "processing": "330px reference previews. Transparent PNG converted with cwebp -q 88 -alpha_q 100 -resize 1152 0.",
+    "prompt": "Use case: stylized-concept. A single transparent cutout hero illustration for Gredice's garden advice and planting plans website. Landscape 3:2 composition. Use the supplied references as visual references for Gredice's specific chunky rounded high-end toy-like 3D illustration, soft tactile surfaces, bright rich green foliage, golden honey-colored wood, soft ambient occlusion, clean bevels and warm light.\nSubject: an open, slightly angled garden planner with ivory pages and a thick dark-green cover, seen from above in 3/4 view. Left page has a charming hand-drawn, simple planting plan with a fine green two-by-three grid, tiny colored drawings of lettuces, radishes and sprouts neatly in the squares. A chunky sharpened yellow wooden pencil rests diagonally across the lower left margin leaving the plan readable. A red-orange ribbon bookmark hangs from the center seam. On the RIGHT page a miniature real three-dimensional wooden raised bed magically sprouts from the book like a pop-up. The honey timber bed contains rich brown soil, small bright green lettuce leaves, a few red radish tops and one taller tomato plant with three red tomatoes on a stake. A single cute hovering golden bee above the garden, like the supplied example. The relationship between the drawn plan on the left and the colorful miniature garden on the right should be immediately obvious, simple and playful.\nClear readable silhouette and strong balanced proportions at a small size, polished soft light from top left. Fill most of the canvas with the whole book and garden, safe clear margin all around. Absolutely no text, no numbers, no letters, no watermark or logo. No human, no surrounding scene, no ground plane, no backdrop or outer glow, no cast shadows outside the object. Entire object isolated on genuine transparent alpha."
+}
