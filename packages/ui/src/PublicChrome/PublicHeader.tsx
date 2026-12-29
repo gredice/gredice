@@ -27,6 +27,9 @@ function NavLinkButton({
     return (
         <Button
             {...publicNavigationLink(href, linkMode)}
+            // Returning from News mounts a fresh WWW document. Avoid starting
+            // speculative Flight streams for every visible WWW destination.
+            prefetch={linkMode === 'relative' ? false : undefined}
             variant="plain"
             size="sm"
             className={[

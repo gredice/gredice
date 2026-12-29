@@ -141,6 +141,9 @@ export function PageNav({
                             <LogoLink
                                 className="block min-w-0 [&>svg]:max-w-full"
                                 href={logoHref}
+                                {...(logoNavigation === 'client' && {
+                                    prefetch: false,
+                                })}
                                 onClick={closeMobileMenu}
                             >
                                 {logo}

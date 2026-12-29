@@ -454,7 +454,16 @@ it('keeps archive, category and weekly navigation in the News document', {
         const request = route.request();
         const url = new URL(request.url());
         const headers = request.headers();
-        if (request.isNavigationRequest()) documents.push(url.pathname);
+        if (request.isNavigationRequest()) {
+            documents.push(url.pathname);
+            if (url.pathname === '/savjeti') {
+                // WWW does not opt into cross-document view transitions.
+                return route.fulfill({
+                    contentType: 'text/html',
+                    body: '<!doctype html><h1>Savjeti</h1>',
+                });
+            }
+        }
         const newsPath =
             url.pathname === '/novosti' || url.pathname.startsWith('/novosti/');
         // Both filters reuse the archive, including on Back and Forward.
@@ -607,7 +616,18 @@ it('keeps archive, category and weekly navigation in the News document', {
         await weekly.click();
         await page.waitForURL(archives[1].publicUrl);
     }
+    assert.deepEqual(documents, ['/novosti']);
+
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page
+        .locator('header')
+        .getByRole('link', { name: /Savjeti/u })
+        .click();
+    await page.waitForURL('https://www.gredice.com/savjeti');
+    await expect(page.locator('h1')).toHaveText('Savjeti');
     await page.unrouteAll({ behavior: 'wait' });
     assert.deepEqual(unexpected, []);
-    assert.deepEqual(documents, ['/novosti']);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(documents, ['/novosti', '/savjeti']);
 });

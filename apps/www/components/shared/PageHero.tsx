@@ -59,6 +59,7 @@ export function PageHero({
                     </NavigatingButton>
                     <Button
                         href={secondaryAction.href}
+                        prefetch={false}
                         size="lg"
                         color="neutral"
                         variant="outlined"

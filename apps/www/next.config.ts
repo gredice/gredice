@@ -162,6 +162,12 @@ const nextConfig: NextConfig = {
             // Forward the original path and Flight headers before Vercel
             // resolves them to WWW's .rsc or .segments paths. News owns both.
             beforeFiles: [
+                // Avoid a second CDN cache lifetime through News. The sky
+                // snapshot expires at an absolute time shared by both apps.
+                {
+                    source: '/novosti/api/gredice/api/data/weather/sky',
+                    destination: `${apiHost}/api/data/weather/sky`,
+                },
                 {
                     source: '/novosti',
                     destination: `${newsHost}/novosti`,

@@ -84,6 +84,38 @@ test.describe('WWW to News navigation', () => {
         }
     }
 
+    test('returning from News does not start speculative WWW streams', async ({
+        page,
+    }) => {
+        const streams: string[] = [];
+        const destinations = new Set(['/', '/biljke', '/cjenik', '/savjeti']);
+        page.on('request', (request) => {
+            const path = new URL(request.url()).pathname;
+            if (request.headers().rsc && destinations.has(path)) {
+                streams.push(path);
+            }
+        });
+        await page.route(
+            (url) => url.pathname === '/novosti',
+            (route) =>
+                route.fulfill({
+                    contentType: 'text/html',
+                    body: '<!doctype html><a href="/savjeti">Savjeti</a>',
+                }),
+        );
+        await page.goto('/savjeti');
+        const root = page.locator('html');
+        await expect(root).toHaveAttribute('data-public-environment', 'on');
+        await page.locator('header a[href="/novosti"]').click();
+        await page.getByRole('link', { name: 'Savjeti' }).click();
+        await expect(page).toHaveURL(/\/savjeti$/u);
+        await expect(root).toHaveAttribute('data-public-environment', 'on');
+        await page.locator('header a[href="/biljke"]').hover();
+        // Let the viewport and hover prefetch queues run after hydration.
+        await page.waitForTimeout(750);
+        expect(streams).toEqual([]);
+    });
+
     test('keeps client navigation for header links within WWW', async ({
         page,
     }) => {
