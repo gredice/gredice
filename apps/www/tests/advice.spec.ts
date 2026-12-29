@@ -26,6 +26,12 @@ test.describe('garden advice hub', () => {
             );
             const main = page.getByRole('main');
             await expect(main.locator('h1')).toHaveText(title);
+            await expect(
+                main.getByRole('img', { name: /Otvoreni planer/ }),
+            ).toBeInViewport();
+            await expect(
+                main.locator('a[href="#planovi-za-malu-gredicu"]'),
+            ).toBeVisible();
             await expect(main.locator('h3,h4,h5,h6')).toHaveCount(0);
             await expect(
                 main.locator('nav[aria-label="Breadcrumb"]'),
@@ -125,6 +131,25 @@ test.describe('garden advice hub', () => {
             await entry.press('Enter');
             await expect(page).toHaveURL(/\/savjeti$/u);
             const main = page.getByRole('main');
+            await main
+                .getByRole('link', { name: 'Planovi sadnje', exact: true })
+                .press('Enter');
+            await expect(page).toHaveURL(/\/savjeti#planovi-za-malu-gredicu$/u);
+            const plans = main.getByRole('heading', {
+                name: 'Planovi za malu gredicu',
+            });
+            await expect(plans).toBeInViewport({ ratio: 1 });
+            await expect
+                .poll(async () =>
+                    plans.evaluate((heading) => {
+                        const header = document.querySelector('header');
+                        return (
+                            heading.getBoundingClientRect().top >=
+                            (header?.getBoundingClientRect().bottom ?? 0)
+                        );
+                    }),
+                )
+                .toBe(true);
             const guide = main.locator('a[href="/vodic-za-prvu-gredicu"]');
             await guide.focus();
             await page.keyboard.press('Tab');
