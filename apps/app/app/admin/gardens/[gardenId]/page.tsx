@@ -20,12 +20,9 @@ import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { auth } from '../../../../lib/auth/auth';
-import {
-    type ListSearchParams,
-    listHref,
-    listValue,
-} from '../../../../lib/utils/listQuery';
+import { listHref, listValue } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { parsePositiveIntegerRouteParam } from '../../../../src/routeParams';
 import { RaisedBedsTableCard } from '../../accounts/[accountId]/RaisedBedsTableCard';
 import { AdminGardenVisibilityToggle } from './AdminGardenVisibilityToggle';
 
@@ -62,12 +59,10 @@ function GardenPreviewCard({
 export default async function GardenPage({
     params,
     searchParams,
-}: {
-    searchParams: Promise<ListSearchParams>;
-    params: Promise<{ gardenId: number }>;
-}) {
+}: PageProps<'/admin/gardens/[gardenId]'>) {
     await auth(['admin']);
-    const { gardenId } = await params;
+    const gardenId = parsePositiveIntegerRouteParam((await params).gardenId);
+    if (!gardenId || gardenId > 2147483647) notFound();
     const from = listValue((await searchParams).from);
     const garden = await getGarden(gardenId);
 
