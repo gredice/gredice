@@ -648,7 +648,15 @@ export function CmsPageSectionLibrary({
                 placeholder="Pretraži sekcije"
                 startDecorator={<Search className="ml-3 size-4 shrink-0" />}
                 value={query}
-                onChange={(event) => onQueryChange(event.target.value)}
+                onChange={(event) => {
+                    // The form around it saves after every change it hears of.
+                    event.stopPropagation();
+                    onQueryChange(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                    // It would send the form and create a new page.
+                    if (event.key === 'Enter') event.preventDefault();
+                }}
             />
             <Stack spacing={3}>
                 {Object.entries(groupedPresets).map(([category, items]) => (

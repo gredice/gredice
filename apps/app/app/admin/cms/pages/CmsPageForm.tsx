@@ -81,8 +81,10 @@ import {
 } from '@gredice/ui/SidePanelLayout';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { unstable_rethrow } from 'next/navigation';
 import {
     type ReactNode,
+    type SubmitEvent,
     useActionState,
     useEffect,
     useId,
@@ -95,8 +97,14 @@ import {
     AdminPageHeader,
     DesktopNavCollapseOnMount,
 } from '../../../../components/admin/navigation';
+import { DateTimeField } from '../../../../components/shared/fields/DateTimeField';
 import { sectionsComponentRegistry } from '../../../../components/shared/sectionsComponentRegistry';
+import { UnsavedChangesGuard } from '../../../../components/shared/UnsavedChangesGuard';
+import { useUnsavedChangesGuard } from '../../../../components/shared/useUnsavedChangesGuard';
 import { KnownPages } from '../../../../src/KnownPages';
+import type { RecordSaveResult } from '../recordSaveQueue';
+import { SaveConflictNotice } from '../SaveConflictNotice';
+import { useRecordSaves } from '../useRecordSaves';
 import type { CmsPageAutosaveState, CmsPageFormState } from './actions';
 import { CmsPageCoverImageField } from './CmsPageCoverImageField';
 import type {
@@ -104,6 +112,8 @@ import type {
     CmsPageSectionData,
 } from './CmsPageFormTypes';
 import { CmsPageMarkdownEditor } from './CmsPageMarkdownEditor';
+import { CmsPageRemovedSectionNotice } from './CmsPageRemovedSectionNotice';
+import { CmsPageSaveStatus } from './CmsPageSaveStatus';
 import { CmsPageSectionFields } from './CmsPageSectionFields';
 import {
     CmsPageSectionLibrary,
@@ -118,6 +128,7 @@ import {
     cmsPagePreviewViewportClassNames,
     useCmsPreviewViewportSupport,
 } from './CmsPreviewViewport';
+import { sectionWithItemIds } from './cmsPageSectionItemIds';
 
 type CmsPageFormProps = {
     faqEntries?: SharedFaqEntry[];
@@ -129,7 +140,7 @@ type CmsPageFormProps = {
     action: (
         previousState: CmsPageFormState,
         formData: FormData,
-    ) => Promise<CmsPageFormState>;
+    ) => Promise<CmsPageAutosaveState>;
     autosaveAction?: (formData: FormData) => Promise<CmsPageAutosaveState>;
     deleteAction?: () => Promise<void>;
 };
@@ -175,6 +186,9 @@ const renderMaxWidthOptions: CmsPageRenderMaxWidth[] = [
     'lg',
     'xl',
 ];
+
+const unansweredCreateMessage =
+    'Nema potvrde da je promjena spremljena. Provjeri internetsku vezu pa pokušaj ponovno.';
 
 const cmsPageNavigatorCollapsedStorageKey =
     'gredice:cms-pages:editor:navigator-collapsed';
@@ -282,7 +296,7 @@ function editableSection(
 ): CmsPageEditableSection {
     return {
         id: `${section.component}-${occurrence}`,
-        data: section,
+        data: sectionWithItemIds(section),
     };
 }
 
@@ -605,31 +619,22 @@ function isMarkdownBlockField(
     return field.type === 'textarea' && field.key === 'markdown';
 }
 
-function formatLastSavedAt(value: number | null) {
-    if (!value) return null;
-    return new Intl.DateTimeFormat('hr-HR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-    }).format(new Date(value));
-}
-
-function formatDateTimeLocalValue(value: Date | string | null | undefined) {
-    if (!value) {
-        return '';
+/** Sends the form over the version and the status of the page this tab has. */
+async function sendCmsPageForm(
+    save: (formData: FormData) => Promise<CmsPageAutosaveState>,
+    formData: FormData,
+    version: string | null,
+    shownState: CmsPageState,
+): Promise<RecordSaveResult> {
+    formData.set('updatedAt', version ?? '');
+    formData.set('expectedState', shownState);
+    const result = await save(formData);
+    if (result.success) {
+        return { status: 'saved', updatedAt: result.updatedAt };
     }
-
-    const date = typeof value === 'string' ? new Date(value) : value;
-    if (Number.isNaN(date.getTime())) {
-        return '';
-    }
-
-    const pad = (part: number) => String(part).padStart(2, '0');
-    return (
-        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-            date.getDate(),
-        )}` + `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-    );
+    return result.conflict
+        ? { status: 'conflict' }
+        : { status: 'failed', errors: [result.message] };
 }
 
 function normalizeCmsPageSlugInput(value: string) {
@@ -744,7 +749,22 @@ export function CmsPageForm({
     autosaveAction,
     deleteAction,
 }: CmsPageFormProps) {
-    const [state, formAction, pending] = useActionState(action, null);
+    const [state, formAction, isCreating] = useActionState<
+        CmsPageFormState,
+        FormData
+    >(async (previousState, formData) => {
+        try {
+            return await action(previousState, formData);
+        } catch (error) {
+            unstable_rethrow(error);
+            console.error('Creating a CMS page failed:', error);
+            return { success: false, message: unansweredCreateMessage };
+        }
+    }, null);
+    const [isPublishing, startPublishing] = useTransition();
+    const [publishError, setPublishError] = useState<string | null>(null);
+    const pending = isCreating || isPublishing;
+    const submitError = state?.success === false ? state.message : publishError;
     const [isDeletePending, startDeleteTransition] = useTransition();
     const reactId = useId();
     const resolvedFormId = formId ?? reactId;
@@ -776,9 +796,12 @@ export function CmsPageForm({
     const currentPageState = normalizeFormPageState(page?.state);
     const isPublished = currentPageState === 'published';
     const isInReview = currentPageState === 'in-review';
-    const [publishedAt, setPublishedAt] = useState(() =>
-        formatDateTimeLocalValue(page?.publishedAt ?? template?.publishedAt),
-    );
+    // A save can wait its turn while the page is being published, so it takes
+    // the status only when it is sent.
+    const shownState = useRef(currentPageState);
+    useEffect(() => {
+        shownState.current = currentPageState;
+    }, [currentPageState]);
     const publishButtonLabel = page ? 'Objavi' : 'Kreiraj i objavi';
     const reviewButtonLabel = page ? 'Označi za pregled' : 'Kreiraj za pregled';
     const newSectionIdPrefix = useMemo(
@@ -852,29 +875,49 @@ export function CmsPageForm({
         () => stringifySections(sections, pageRenderMode, pageRenderMaxWidth),
         [pageRenderMaxWidth, pageRenderMode, sections],
     );
-    const serializedContent = rawMode
-        ? rawContent
-        : preserveFallbackContent && sections.length === 0
-          ? (page?.content ?? '')
-          : builderContent;
+    // Text that the visual editor cannot show stays until a section replaces it.
+    const keepsRawContent =
+        rawMode || (preserveFallbackContent && sections.length === 0);
+    const serializedContent = keepsRawContent ? rawContent : builderContent;
     const formRef = useRef<HTMLFormElement>(null);
     const [formRevision, setFormRevision] = useState(0);
     const autosaveSnapshot = useMemo(
         () => JSON.stringify({ content: serializedContent, formRevision }),
         [serializedContent, formRevision],
     );
-    const latestAutosaveSnapshot = useRef(autosaveSnapshot);
-    const [autosaveStatus, setAutosaveStatus] = useState('saved');
-    const [autosaveMessage, setAutosaveMessage] = useState<string | null>(null);
+    const saves = useRecordSaves({
+        autosave: autosaveAction
+            ? () => {
+                  if (!formRef.current) {
+                      return null;
+                  }
+
+                  const formData = new FormData(formRef.current);
+                  formData.set('content', serializedContent);
+                  return (version) =>
+                      sendCmsPageForm(
+                          autosaveAction,
+                          formData,
+                          version,
+                          shownState.current,
+                      );
+              }
+            : undefined,
+        delay: 600,
+        snapshot: autosaveSnapshot,
+        version: page?.updatedAt.toISOString() ?? null,
+    });
+    useUnsavedChangesGuard(saves.isUnsaved && saves.isStuck);
     const [deleteError, setDeleteError] = useState<string | null>(null);
-    const [lastSavedAt, setLastSavedAt] = useState<number | null>(
-        () => page?.updatedAt?.getTime() ?? null,
-    );
-    const [lastSavedSnapshot, setLastSavedSnapshot] =
-        useState(autosaveSnapshot);
     const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
         null,
     );
+    const [removedSection, setRemovedSection] = useState<{
+        section: CmsPageEditableSection;
+        index: number;
+    } | null>(null);
+    const [isPagePanelOpen, setIsPagePanelOpen] = useState(true);
+    const [isSectionPanelOpen, setIsSectionPanelOpen] = useState(true);
     const [insertAtEnd, setInsertAtEnd] = useState(false);
     const [sectionSearch, setSectionSearch] = useState('');
     const [previewViewport, setPreviewViewport] =
@@ -967,57 +1010,6 @@ export function CmsPageForm({
         setInsertAtEnd(true);
         setSelectedSectionId(null);
     };
-
-    useEffect(() => {
-        latestAutosaveSnapshot.current = autosaveSnapshot;
-    }, [autosaveSnapshot]);
-
-    useEffect(() => {
-        if (!autosaveAction) {
-            return;
-        }
-
-        if (autosaveSnapshot === lastSavedSnapshot) {
-            setAutosaveStatus('saved');
-            return;
-        }
-
-        setAutosaveStatus('unsaved');
-        const timer = setTimeout(async () => {
-            const form = formRef.current;
-            if (!form) {
-                return;
-            }
-
-            const snapshotToSave = autosaveSnapshot;
-            setAutosaveStatus('saving');
-            const formData = new FormData(form);
-            formData.set('content', serializedContent);
-
-            const result = await autosaveAction(formData);
-            if (latestAutosaveSnapshot.current !== snapshotToSave) {
-                return;
-            }
-
-            if (!result.success) {
-                setAutosaveStatus('failed');
-                setAutosaveMessage(result.message);
-                return;
-            }
-
-            setAutosaveStatus('saved');
-            setAutosaveMessage(result.message);
-            setLastSavedSnapshot(snapshotToSave);
-            setLastSavedAt(Date.now());
-        }, 600);
-
-        return () => clearTimeout(timer);
-    }, [
-        autosaveAction,
-        autosaveSnapshot,
-        serializedContent,
-        lastSavedSnapshot,
-    ]);
 
     useEffect(() => {
         if (sections.length === 0) {
@@ -1165,7 +1157,6 @@ export function CmsPageForm({
     const metaTitleHelperText = isCustomMetaTitle
         ? 'Prilagođeni meta naslov.'
         : 'Automatski se popunjava iz naslova stranice.';
-    const formattedLastSavedAt = formatLastSavedAt(lastSavedAt);
     const canDeletePage = Boolean(page && deleteAction && !isPublished);
 
     const handleDeletePage = () => {
@@ -1192,7 +1183,10 @@ export function CmsPageForm({
         nextSectionId.current += 1;
         const id = `${newSectionIdPrefix}-${sectionId}`;
         setSections((current) => {
-            const entry = { id, data: structuredClone(data) };
+            const entry = {
+                id,
+                data: sectionWithItemIds(structuredClone(data)),
+            };
             if (typeof index === 'number') {
                 const safeIndex = Math.max(0, Math.min(index, current.length));
                 return [
@@ -1217,14 +1211,22 @@ export function CmsPageForm({
     };
 
     const pageDetailsPanel = (
-        <PanelSection title="Stranica" contentClassName="px-4 pt-1">
+        <PanelSection
+            key="page"
+            title="Stranica"
+            contentClassName="px-4 pt-1"
+            open={isPagePanelOpen}
+            onOpenChange={setIsPagePanelOpen}
+        >
             <Stack spacing={4}>
-                <input
-                    name="state"
-                    type="hidden"
-                    value={currentPageState}
-                    readOnly
-                />
+                {page ? (
+                    <input
+                        name="updatedAt"
+                        type="hidden"
+                        value={saves.version ?? ''}
+                        readOnly
+                    />
+                ) : null}
                 <SelectItems<CmsPageContentKind>
                     name="contentKind"
                     label="Vrsta sadržaja"
@@ -1244,7 +1246,9 @@ export function CmsPageForm({
                         },
                     ]}
                     onValueChange={(nextContentKind) => {
+                        if (nextContentKind === contentKind) return;
                         setContentKind(nextContentKind);
+                        setFormRevision((current) => current + 1);
                         if (!isCustomSlug) {
                             const nextSlug = automaticSlugForTitle(
                                 title,
@@ -1317,6 +1321,9 @@ export function CmsPageForm({
                                                 canonicalPathFromSlug(nextSlug),
                                             );
                                         }
+                                        setFormRevision(
+                                            (current) => current + 1,
+                                        );
                                     }}
                                 >
                                     <Close className="size-3.5" />
@@ -1376,14 +1383,20 @@ export function CmsPageForm({
                         setFormRevision((current) => current + 1);
                     }}
                 />
-                <Input
+                <DateTimeField
                     name="publishedAt"
                     label="Datum objave"
-                    type="datetime-local"
-                    value={publishedAt}
+                    defaultValue={page?.publishedAt ?? template?.publishedAt}
                     fullWidth
-                    helperText="Određuje javni datum i poredak novosti. Ako ostane prazno, objava dobiva trenutno vrijeme pri objavi."
-                    onChange={(event) => setPublishedAt(event.target.value)}
+                    helperText={
+                        isPublished
+                            ? 'Objavljena stranica uvijek ima datum. Prazno polje ostavlja spremljeni.'
+                            : 'Određuje javni datum i poredak novosti. Ako ostane prazno, objava dobiva trenutno vrijeme pri objavi.'
+                    }
+                    // A date emptied part by part is no change for the browser.
+                    onValueChange={() =>
+                        setFormRevision((current) => current + 1)
+                    }
                 />
                 <CmsPageCoverImageField
                     name="metaImageUrl"
@@ -1405,42 +1418,7 @@ export function CmsPageForm({
                         setFormRevision((current) => current + 1);
                     }}
                 />
-                {autosaveAction && (
-                    <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-3">
-                            <Typography level="body3" secondary>
-                                Zadnje spremanje
-                            </Typography>
-                            <Typography
-                                level="body3"
-                                className={
-                                    autosaveStatus === 'failed'
-                                        ? 'text-right text-red-600'
-                                        : 'text-right'
-                                }
-                                secondary={autosaveStatus !== 'failed'}
-                                semiBold={autosaveStatus !== 'saved'}
-                            >
-                                {autosaveStatus === 'failed'
-                                    ? 'Spremanje nije uspjelo.'
-                                    : autosaveStatus === 'unsaved'
-                                      ? 'Nespremljene promjene'
-                                      : autosaveStatus === 'saving'
-                                        ? 'Spremanje u tijeku...'
-                                        : (formattedLastSavedAt ??
-                                          'Nije dostupno')}
-                            </Typography>
-                        </div>
-                        {autosaveStatus === 'failed' && autosaveMessage ? (
-                            <Typography
-                                level="body3"
-                                className="text-right text-red-600"
-                            >
-                                {autosaveMessage}
-                            </Typography>
-                        ) : null}
-                    </div>
-                )}
+                {autosaveAction && <CmsPageSaveStatus saves={saves} />}
             </Stack>
         </PanelSection>
     );
@@ -1465,7 +1443,7 @@ export function CmsPageForm({
     );
 
     const seoPanel = (
-        <PanelSection title="SEO" contentClassName="px-4 pt-1">
+        <PanelSection key="seo" title="SEO" contentClassName="px-4 pt-1">
             <Stack spacing={4}>
                 <Input
                     name="metaTitle"
@@ -1488,6 +1466,9 @@ export function CmsPageForm({
                                     onClick={() => {
                                         setIsCustomMetaTitle(false);
                                         setMetaTitle(title);
+                                        setFormRevision(
+                                            (current) => current + 1,
+                                        );
                                     }}
                                 >
                                     <Close className="size-3.5" />
@@ -1642,7 +1623,7 @@ export function CmsPageForm({
                         value="in-review"
                         variant="outlined"
                         fullWidth
-                        disabled={!publishReady}
+                        disabled={!publishReady || saves.hasConflict}
                         loading={pending}
                         startDecorator={<Megaphone className="size-4" />}
                     >
@@ -1656,7 +1637,7 @@ export function CmsPageForm({
                         value="published"
                         variant="solid"
                         fullWidth
-                        disabled={!publishReady}
+                        disabled={!publishReady || saves.hasConflict}
                         loading={pending}
                         startDecorator={<Megaphone className="size-4" />}
                     >
@@ -1670,6 +1651,7 @@ export function CmsPageForm({
                         value="draft"
                         variant="outlined"
                         fullWidth
+                        disabled={saves.hasConflict}
                         loading={pending}
                     >
                         Vrati u izradu
@@ -1782,7 +1764,7 @@ export function CmsPageForm({
                     }
                     setRawMode(true);
                     setRawError(null);
-                    setRawContent(builderContent);
+                    setRawContent(serializedContent);
                 }}
             >
                 <Code className="size-4" />
@@ -1963,11 +1945,28 @@ export function CmsPageForm({
         });
     };
 
-    const removeSection = (sectionId: string) => {
+    const removeSection = (section: CmsPageEditableSection) => {
+        setRemovedSection({ section, index: sections.indexOf(section) });
+        setIsSectionPanelOpen(true);
         setSections((current) =>
-            current.filter((section) => section.id !== sectionId),
+            current.filter((candidate) => candidate.id !== section.id),
         );
     };
+
+    const removedSectionNotice = (
+        <CmsPageRemovedSectionNotice
+            sectionId={removedSection?.section.id ?? null}
+            onUndo={() => {
+                if (removedSection) {
+                    insertSectionData(
+                        removedSection.section.data,
+                        removedSection.index,
+                    );
+                    setRemovedSection(null);
+                }
+            }}
+        />
+    );
 
     const handleSectionDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
@@ -2105,7 +2104,7 @@ export function CmsPageForm({
                 className="size-7 px-0"
                 aria-label="Ukloni sekciju"
                 title="Ukloni sekciju"
-                onClick={() => removeSection(selectedSection.id)}
+                onClick={() => removeSection(selectedSection)}
             >
                 <Delete className="size-4" />
             </Button>
@@ -2117,6 +2116,55 @@ export function CmsPageForm({
                   (field) => !isMarkdownBlockField(field),
               )
             : (selectedSectionComponent?.fields ?? []);
+
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+        if (rawMode) {
+            try {
+                setRawContent(formatJsonContent(rawContent));
+                setRawError(null);
+            } catch {
+                event.preventDefault();
+                setRawError(
+                    'JSON nije valjan. Ispravi sadržaj prije spremanja.',
+                );
+                return;
+            }
+        }
+
+        if (!page) {
+            return;
+        }
+
+        // An open page is saved in turn with its automatic saves.
+        event.preventDefault();
+        const formData = new FormData(
+            event.currentTarget,
+            event.nativeEvent.submitter,
+        );
+        setPublishError(null);
+        startPublishing(async () => {
+            const result = await saves.save({
+                snapshot: autosaveSnapshot,
+                send: async (version) => {
+                    const answer = await sendCmsPageForm(
+                        (pageForm) => action(null, pageForm),
+                        formData,
+                        version,
+                        shownState.current,
+                    );
+                    // The queue asks again after a lost answer. What it then
+                    // learns replaces the message about that answer.
+                    if (answer.status !== 'failed') {
+                        setPublishError(null);
+                    }
+                    return answer;
+                },
+            });
+            if (result?.status === 'failed') {
+                setPublishError(result.errors.join(' '));
+            }
+        });
+    };
 
     return (
         <>
@@ -2130,24 +2178,44 @@ export function CmsPageForm({
                 id={resolvedFormId}
                 ref={formRef}
                 action={formAction}
-                onChange={() => setFormRevision((current) => current + 1)}
-                onSubmit={(event) => {
-                    if (!rawMode) {
-                        return;
-                    }
-
-                    try {
-                        setRawContent(formatJsonContent(rawContent));
-                        setRawError(null);
-                    } catch {
-                        event.preventDefault();
-                        setRawError(
-                            'JSON nije valjan. Ispravi sadržaj prije spremanja.',
-                        );
+                inert={isCreating}
+                // What has no name is not sent, such as a check in the list or
+                // a tag that is still being typed.
+                onChange={(event) => {
+                    if (event.target.name) {
+                        setFormRevision((current) => current + 1);
                     }
                 }}
+                // A field in a folded panel cannot say what is missing.
+                onInvalid={() => {
+                    setRightPanelCollapsed(false);
+                    setIsPagePanelOpen(true);
+                    setIsSectionPanelOpen(true);
+                }}
+                // React empties the form after its action, a refused one too.
+                onReset={(event) => event.preventDefault()}
+                onSubmit={handleSubmit}
             >
+                {autosaveAction ? (
+                    // Enter in a field presses the first submit button of the
+                    // form. Without this one it would change the status.
+                    <button
+                        aria-hidden
+                        className="sr-only"
+                        onClick={(event) => event.preventDefault()}
+                        tabIndex={-1}
+                        type="submit"
+                    />
+                ) : (
+                    <UnsavedChangesGuard failed={state?.success === false} />
+                )}
                 <Stack spacing={6}>
+                    {saves.hasConflict ? (
+                        <SaveConflictNotice
+                            hasUnsavedChanges={saves.isUnsaved}
+                            record="page"
+                        />
+                    ) : null}
                     <Stack spacing={4}>
                         {preserveFallbackContent && (
                             <Card className="p-3 text-sm text-amber-700">
@@ -2245,13 +2313,18 @@ export function CmsPageForm({
                                             !selectedSection &&
                                             sectionLibraryPanel}
                                         {pageDetailsPanel}
-                                        {selectedSection && (
+                                        {selectedSection ? (
                                             <PanelSection
                                                 title="Sekcija"
                                                 action={selectedSectionActions}
                                                 contentClassName="px-4 pt-1"
+                                                open={isSectionPanelOpen}
+                                                onOpenChange={
+                                                    setIsSectionPanelOpen
+                                                }
                                             >
                                                 <Stack spacing={4}>
+                                                    {removedSectionNotice}
                                                     <Row
                                                         spacing={2}
                                                         className="items-start justify-between"
@@ -2344,7 +2417,20 @@ export function CmsPageForm({
                                                     />
                                                 </Stack>
                                             </PanelSection>
-                                        )}
+                                        ) : removedSection ? (
+                                            <PanelSection
+                                                title="Sekcija"
+                                                contentClassName="px-4 pt-1"
+                                                open={isSectionPanelOpen}
+                                                onOpenChange={
+                                                    setIsSectionPanelOpen
+                                                }
+                                            >
+                                                <Stack spacing={4}>
+                                                    {removedSectionNotice}
+                                                </Stack>
+                                            </PanelSection>
+                                        ) : null}
 
                                         {seoPanel}
                                         {publishReadinessPanel}
@@ -2593,9 +2679,13 @@ export function CmsPageForm({
                         )}
                     </Stack>
 
-                    {state?.message && (
-                        <Typography level="body2" className="text-red-600">
-                            {state.message}
+                    {submitError && (
+                        <Typography
+                            level="body2"
+                            className="text-red-600"
+                            role="alert"
+                        >
+                            {submitError}
                         </Typography>
                     )}
                 </Stack>
