@@ -45,7 +45,7 @@ export function OperationCard({
                     <OperationImage
                         variant="game"
                         operation={operation}
-                        size={compact ? 48 : 80}
+                        size={compact ? 48 : 72}
                     />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere">
