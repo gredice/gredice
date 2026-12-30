@@ -1,19 +1,21 @@
-'use server';
-
+import 'server-only';
 import {
     getAttributeDefinitions,
     getEntityRaw,
     upsertAttributeValue,
 } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
+import { auth } from '../../../../lib/auth/auth';
 import { revalidatePublicDirectoryPagesForEntityType } from '../../../../lib/revalidation/publicDirectoryPages';
 import { KnownPages } from '../../../../src/KnownPages';
 
+// Not a Server Action: only the entity page's own import action calls this.
 export async function importEntityData(
     entityType: string,
     entityId: number,
     formData: FormData,
 ) {
+    const authData = await auth(['admin']);
     console.debug(
         `Importing data for entity: ${entityId} of type: ${entityType}`,
     );
@@ -64,13 +66,19 @@ export async function importEntityData(
                 `Attribute "${name}" is a ${definition.dataType} reference and must be a numeric entity ID; received: ${JSON.stringify(value)}.`,
             );
         }
-        await upsertAttributeValue({
-            entityId,
-            entityTypeName: entityType,
-            attributeDefinitionId: definition.id,
-            value: stringValue,
-            order: '0',
-        });
+        await upsertAttributeValue(
+            {
+                entityId,
+                entityTypeName: entityType,
+                attributeDefinitionId: definition.id,
+                value: stringValue,
+                order: '0',
+            },
+            {
+                id: authData.userId,
+                name: authData.user.userName,
+            },
+        );
         console.debug(
             `Imported attribute: ${name} with value: ${value} for entity: ${entityId}`,
         );

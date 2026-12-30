@@ -12,6 +12,10 @@ Use this guide for auth, secrets, validation, payments, private data, and unsafe
   Next.js can render them concurrently. A layout can return a login screen while
   page data is still serialized in HTML or the React Server Component stream.
   Keep client UI in child components and check Server Actions separately.
+- Start each Server Action in `apps/app` with `await auth([...])`, directly or
+  through a helper. Anyone can call an action whose ID is in a public script
+  without opening its page. `apps/app/lib/auth/serverActions.unit.mjs` enforces
+  this and lists the exceptions.
 - Preserve impersonation and session handling patterns where they already exist.
 
 Use `verifyAccessJwt` for session cookies, bearer authentication, session refresh,
