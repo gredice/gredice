@@ -1,3 +1,4 @@
+import type { NotSproutedPlanting } from '@gredice/js/plants';
 import type {
     RaisedBedPlantingWithFields,
     SelectedRaisedBedPlantingTaskCommandIdentity,
@@ -10,6 +11,7 @@ type SelectedPlantingPresentationTask = Pick<
     | 'block'
     | 'completion'
     | 'identity'
+    | 'purchase'
     | 'scheduledDate'
     | 'sowingLocation'
     | 'status'
@@ -20,6 +22,7 @@ export type SelectedPlantingPresentationSource = Pick<
     | 'configurationSource'
     | 'id'
     | 'lifecycleStatus'
+    | 'lifecycleStatusChanges'
     | 'plantCount'
     | 'plantSortId'
     | 'plantsPerAxis'
@@ -34,7 +37,10 @@ export type SelectedPlantingPresentationSource = Pick<
     selectedTask: SelectedPlantingPresentationTask | null;
 };
 
-export type AdminSelectedPlantingScheduleItem = {
+export type AdminSelectedPlantingScheduleItem = Pick<
+    NotSproutedPlanting,
+    'purchase' | 'statusChanges'
+> & {
     anchorRaisedBedFieldId: number;
     assignedUserIds: string[];
     block: {
@@ -135,6 +141,7 @@ export function buildAdminSelectedPlantingScheduleItem({
         plantingId: planting.id,
         plantName: resolvedPlantName,
         plantsPerAxis: planting.plantsPerAxis,
+        purchase: task.purchase,
         raisedBedId,
         scheduledDate: task.scheduledDate,
         selectedSeedingDistanceCm: planting.selectedSeedingDistanceCm,
@@ -142,5 +149,8 @@ export function buildAdminSelectedPlantingScheduleItem({
         spanColumns: planting.spanColumns,
         spanRows: planting.spanRows,
         status: task.status,
+        statusChanges: planting.lifecycleStatusChanges.map(({ status }) => ({
+            status,
+        })),
     };
 }

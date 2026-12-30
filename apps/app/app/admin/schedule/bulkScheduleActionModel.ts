@@ -13,6 +13,15 @@ export type BulkFieldTarget = {
     expectedPlantSortId: number;
 };
 
+// The cancel dialog promises a refund and a message only for targets with a
+// customer, so every caller has to say which ones have one.
+export type BulkCancelOperationTarget = BulkOperationTarget & {
+    notifiesCustomer: boolean;
+};
+export type BulkCancelFieldTarget = BulkFieldTarget & {
+    notifiesCustomer: boolean;
+};
+
 type BulkScheduleTarget =
     | (BulkOperationTarget & { kind: 'operation' })
     | (BulkFieldTarget & { kind: 'field' });

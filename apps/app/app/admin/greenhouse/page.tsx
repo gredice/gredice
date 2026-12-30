@@ -20,6 +20,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { ListSearch } from '../../../components/admin/ListSearch';
+import { fieldStatusChangeNotifiesCustomer } from '../../../components/raised-beds/fieldStatusNotification';
 import { SelectedPlantingOperationControl } from '../../../components/raised-beds/SelectedPlantingOperationControl';
 import { SelectedPlantingStatusControl } from '../../../components/raised-beds/SelectedPlantingStatusControl';
 import { getSelectedPlantingStatusControl } from '../../../components/raised-beds/selectedPlantingStatusControls';
@@ -36,6 +37,7 @@ import {
 import { isOperationInActivePlantCycle } from './operationMatching';
 import { SeedlingTransplantingQuickAction } from './SeedlingTransplantingQuickAction';
 import { SproutedDateQuickAction } from './SproutedDateQuickAction';
+import { formatSproutedDate } from './sproutedDateInput';
 
 export const dynamic = 'force-dynamic';
 
@@ -467,6 +469,15 @@ export default async function GreenhousePage({
                                                                 field.plantGrowthDate ??
                                                                 null
                                                             }
+                                                            notifiesCustomer={
+                                                                Boolean(
+                                                                    raisedBed.accountId,
+                                                                ) &&
+                                                                fieldStatusChangeNotifiesCustomer(
+                                                                    field.plantStatus,
+                                                                    'sprouted',
+                                                                )
+                                                            }
                                                         />
                                                     ) : statusControl?.options.some(
                                                           (option) =>
@@ -480,8 +491,8 @@ export default async function GreenhousePage({
                                                             initialStatus="sprouted"
                                                             label={
                                                                 field.plantGrowthDate
-                                                                    ? field.plantGrowthDate.toLocaleDateString(
-                                                                          'hr-HR',
+                                                                    ? formatSproutedDate(
+                                                                          field.plantGrowthDate,
                                                                       )
                                                                     : 'Datum klijanja'
                                                             }

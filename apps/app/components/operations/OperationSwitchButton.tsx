@@ -14,6 +14,7 @@ import {
     switchOperationEntityAction,
 } from '../../app/(actions)/operationActions';
 import { canSwitchOperationTaskEntity } from '../../app/admin/schedule/scheduleShared';
+import { SubmitButton } from '../shared/SubmitButton';
 
 export type OperationSwitchOption = {
     id: number;
@@ -149,16 +150,12 @@ export function OperationSwitchButton({
                         >
                             Odustani
                         </Button>
-                        <Button
-                            type="submit"
-                            loading={isPending}
-                            disabled={
-                                isPending ||
-                                selectedEntityId === currentEntityValue
-                            }
+                        <SubmitButton
+                            pendingLabel="Spremanje…"
+                            disabled={selectedEntityId === currentEntityValue}
                         >
                             Promijeni
-                        </Button>
+                        </SubmitButton>
                     </Row>
                 </Stack>
             </form>

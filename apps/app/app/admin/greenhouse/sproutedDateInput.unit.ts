@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
     dateInputToTimestamp,
+    formatSproutedDate,
     getSproutedDateInputError,
 } from './sproutedDateInput.ts';
 
@@ -51,6 +52,20 @@ describe('greenhouse sprouted date input', () => {
             }) ?? '',
             /između zadnjeg datuma životnog ciklusa/,
         );
+    });
+
+    it('shows the day in Zagreb when the server clock runs on UTC', () => {
+        const timeZone = process.env.TZ;
+        process.env.TZ = 'UTC';
+        try {
+            assert.equal(
+                formatSproutedDate(new Date('2026-08-04T22:30:00Z')),
+                '05. 08. 2026.',
+            );
+        } finally {
+            if (timeZone === undefined) delete process.env.TZ;
+            else process.env.TZ = timeZone;
+        }
     });
 
     it('rejects malformed and impossible calendar dates', () => {

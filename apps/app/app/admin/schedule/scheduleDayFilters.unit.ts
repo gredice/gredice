@@ -289,6 +289,13 @@ test('selected planting presentation preserves exact identity and full footprint
         configurationSource: 'selected',
         id: 71,
         lifecycleStatus: 'planned',
+        lifecycleStatusChanges: [
+            {
+                eventId: 902,
+                occurredAt: new Date('2026-05-14T08:00:00.000Z'),
+                status: 'sowed',
+            },
+        ],
         memberships: [
             { isAnchor: true, raisedBedFieldId: 101 },
             { isAnchor: false, raisedBedFieldId: 102 },
@@ -308,6 +315,11 @@ test('selected planting presentation preserves exact identity and full footprint
                 expectedPlantSortId: 501,
                 kind: 'selected',
                 plantingId: 71,
+            },
+            purchase: {
+                cartItemId: 31,
+                currency: 'sunflower',
+                sunflowerAmount: 1200,
             },
             scheduledDate: '2026-05-14',
             sowingLocation: 'direct',
@@ -329,6 +341,8 @@ test('selected planting presentation preserves exact identity and full footprint
     assert.deepEqual(item.physicalPositionNumbers, [1, 2, 4, 5]);
     assert.equal(item.anchorRaisedBedFieldId, 101);
     assert.equal(item.plantCount, 1);
+    assert.deepEqual(item.purchase, selectedPlanting.selectedTask.purchase);
+    assert.deepEqual(item.statusChanges, [{ status: 'sowed' }]);
     assert.equal(
         item.label,
         'Sijanje: Tikvica · 2 × 2 polja · gustoća 1 × 1 · ukupno 1 biljka · razmak 60 cm',

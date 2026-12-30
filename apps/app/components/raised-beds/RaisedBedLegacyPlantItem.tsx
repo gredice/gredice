@@ -1,4 +1,5 @@
 import type { PlantSortData } from '@gredice/client';
+import type { NotSproutedPlanting } from '@gredice/js/plants';
 import type {
     getRaisedBed,
     getRaisedBedFieldPlantCycles,
@@ -132,6 +133,7 @@ type RaisedBedFieldTileProps = {
         value: string;
         label: string;
     }>;
+    withoutEconomy: NotSproutedPlanting['withoutEconomy'];
 };
 
 export function RaisedBedLegacyPlantItem({
@@ -143,6 +145,7 @@ export function RaisedBedLegacyPlantItem({
     plantSort: sort,
     raisedBedId,
     moveTargetOptions,
+    withoutEconomy,
 }: RaisedBedFieldTileProps) {
     const plantLabel = field
         ? getSortLabel(sort, field.plantSortId)
@@ -263,6 +266,12 @@ export function RaisedBedLegacyPlantItem({
                 expectedPlantStatusEventId={field.plantStatusEventId ?? null}
                 date={dateItems.find((item) => item.current)?.value ?? null}
                 dateItems={dateItems}
+                planting={{
+                    sowedAt: activePlantCycle.plantSowDate,
+                    statusChanges: activePlantCycle.statusChanges,
+                    purchase: activePlantCycle.purchase,
+                    withoutEconomy,
+                }}
                 compact
                 className={raisedBedFieldCardButtonClassName}
             />

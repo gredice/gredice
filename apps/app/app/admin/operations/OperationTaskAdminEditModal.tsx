@@ -17,9 +17,9 @@ import { UserAvatar } from '@gredice/ui/UserAvatar';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 import { updateOperationTaskAdminAction } from '../../(actions)/operationTaskAdminActions';
+import { OperationTaskDateInput } from './OperationTaskDateInput';
 import {
     operationTaskDateFields,
-    operationTaskDateInputValue,
     operationTaskWithStatus,
 } from './operationTaskAdminModel';
 
@@ -47,12 +47,14 @@ export function OperationTaskAdminEditModal({
     initialValues,
     operationOptions,
     assignableUsers,
+    hasCustomer,
 }: {
     operationId: number;
     taskVersionEventId: number;
     initialValues: OperationTaskAdminValues;
     operationOptions: { id: number; label: string }[];
     assignableUsers: OperationAssignedUser[];
+    hasCustomer: boolean;
 }) {
     const router = useRouter();
     const approvalId = useId();
@@ -62,6 +64,13 @@ export function OperationTaskAdminEditModal({
     const [error, setError] = useState<string | null>(null);
     const [conflict, setConflict] = useState(false);
     const openedVersion = useRef(taskVersionEventId);
+    // Cancelling has its own button, which offers a refund and a notice.
+    const statusOptions = operationTaskStatuses.filter(
+        (status) =>
+            status !== 'canceled' ||
+            initialValues.status === 'canceled' ||
+            values.status === 'canceled',
+    );
 
     function onOpenChange(nextOpen: boolean) {
         if (saving) return;
@@ -147,7 +156,7 @@ export function OperationTaskAdminEditModal({
                             <SelectItems
                                 label="Status"
                                 value={values.status}
-                                items={operationTaskStatuses.map((status) => ({
+                                items={statusOptions.map((status) => ({
                                     value: status,
                                     label: statusLabels[status],
                                 }))}
@@ -161,6 +170,14 @@ export function OperationTaskAdminEditModal({
                                 }
                             />
                         </div>
+                        {hasCustomer &&
+                            initialValues.status === 'canceled' &&
+                            values.status !== 'canceled' && (
+                                <p className="text-sm">
+                                    Ako su suncokreti za ovu radnju već vraćeni,
+                                    ostaju kupcu i ne vraćaju se ponovno.
+                                </p>
+                            )}
                         <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
                             <label
                                 htmlFor={approvalId}
@@ -240,30 +257,20 @@ export function OperationTaskAdminEditModal({
                             </legend>
                             <div className="grid gap-3 sm:grid-cols-2">
                                 {operationTaskDateFields.map((field) => (
-                                    <Input
+                                    <OperationTaskDateInput
                                         key={field.name}
-                                        label={field.label}
-                                        fullWidth
-                                        type="datetime-local"
-                                        step="1"
+                                        {...field}
                                         required={
                                             field.name === 'timestamp' ||
                                             field.name === 'createdAt'
                                         }
-                                        value={operationTaskDateInputValue(
-                                            values[field.name],
-                                        )}
-                                        onChange={(event) => {
-                                            const value = event.target.value;
+                                        value={values[field.name]}
+                                        onValueChange={(value) =>
                                             setValues((current) => ({
                                                 ...current,
-                                                [field.name]: value
-                                                    ? new Date(
-                                                          value,
-                                                      ).toISOString()
-                                                    : null,
-                                            }));
-                                        }}
+                                                [field.name]: value,
+                                            }))
+                                        }
                                     />
                                 ))}
                             </div>

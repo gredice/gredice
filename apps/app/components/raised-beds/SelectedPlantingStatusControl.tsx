@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { updateSelectedPlantingLifecycleStatusAction } from '../../app/(actions)/selectedRaisedBedPlantingActions';
 import { dateInputToTimestamp } from '../../app/admin/greenhouse/sproutedDateInput';
+import { NotSproutedConsequences } from './NotSproutedConsequences';
 import type { SelectedPlantingStatusControlModel } from './selectedPlantingStatusControls';
 
 function dateInput(value: string | Date) {
@@ -38,9 +39,9 @@ export function SelectedPlantingStatusControl({
     const [pending, startTransition] = useTransition();
     const option = control.options.find((item) => item.value === status);
     const maximumDate = dateInput(new Date());
+    const timestamp = dateInputToTimestamp(date);
 
     function save() {
-        const timestamp = dateInputToTimestamp(date);
         if (
             !option ||
             !timestamp ||
@@ -155,6 +156,12 @@ export function SelectedPlantingStatusControl({
                 max={maximumDate}
                 disabled={pending}
             />
+            {option?.value === 'notSprouted' && timestamp && (
+                <NotSproutedConsequences
+                    planting={control.notSprouted}
+                    changedAt={timestamp}
+                />
+            )}
             {error && (
                 <p role="alert" className="text-sm text-red-600">
                     {error}

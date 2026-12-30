@@ -20,6 +20,7 @@ import {
 import { RaisedBedSelectedPlantItem } from './RaisedBedSelectedPlantItem';
 import {
     getAccountBedOperations,
+    getBedGarden,
     getBedOperationDefinitions,
     type RaisedBedDetail,
 } from './raisedBedDetailData';
@@ -98,14 +99,20 @@ export async function RaisedBedFieldsTable({
 }: {
     raisedBed: RaisedBedDetail;
 }) {
-    const { id: raisedBedId, fields } = raisedBed;
-    const [sortsData, operationDefinitions, bedOperations] = await Promise.all([
-        getEntitiesFormatted<PlantSortData>('plantSort'),
-        getBedOperationDefinitions(),
-        raisedBed.accountId
-            ? getAccountBedOperations(raisedBed.accountId, raisedBedId)
-            : [],
-    ]);
+    const { id: raisedBedId, fields, accountId, gardenId } = raisedBed;
+    const [sortsData, operationDefinitions, bedOperations, garden] =
+        await Promise.all([
+            getEntitiesFormatted<PlantSortData>('plantSort'),
+            getBedOperationDefinitions(),
+            accountId ? getAccountBedOperations(accountId, raisedBedId) : [],
+            accountId && gardenId ? getBedGarden(accountId, gardenId) : null,
+        ]);
+    const withoutEconomy =
+        !accountId || !gardenId
+            ? 'noCustomer'
+            : garden?.isSandbox
+              ? 'playGarden'
+              : undefined;
     const sortOptions = sortsData
         .map((sort) => ({
             value: String(sort.id),
@@ -410,6 +417,7 @@ export async function RaisedBedFieldsTable({
                                         moveTargetOptions={
                                             content.moveTargetOptions
                                         }
+                                        withoutEconomy={withoutEconomy}
                                     />
                                 );
                             })}

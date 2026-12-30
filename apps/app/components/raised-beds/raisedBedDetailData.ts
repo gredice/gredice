@@ -38,12 +38,16 @@ export const getBedOperationDefinitions = cache(() =>
     getEntitiesFormatted<EntityStandardized>('operation'),
 );
 
-export const getBedGardenName = cache(
+export const getBedGarden = cache(
     async (accountId: string, gardenId: number) => {
         const gardens = await getAccountGardensMetadata(accountId);
-        return gardens.find((garden) => garden.id === gardenId)?.name ?? null;
+        return gardens.find((garden) => garden.id === gardenId);
     },
 );
+
+export async function getBedGardenName(accountId: string, gardenId: number) {
+    return (await getBedGarden(accountId, gardenId))?.name ?? null;
+}
 
 export async function getBedOperationRows(
     accountId: string,

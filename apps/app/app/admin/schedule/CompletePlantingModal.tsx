@@ -68,6 +68,7 @@ export function CompletePlantingModal({
                     Jeste li sigurni da želite označiti da je posijano:{' '}
                     <strong>{label}</strong>?
                 </Typography>
+                <Typography>Kupac će dobiti obavijest.</Typography>
                 <Row spacing={2} justifyContent="end">
                     <Button
                         variant="outlined"

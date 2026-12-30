@@ -18,6 +18,7 @@ interface VerifyOperationModalBaseProps {
     operationId: number;
     expectedTaskVersionEventId: number;
     label: string;
+    notifiesCustomer: boolean;
     onConfirm?: () => unknown | Promise<unknown>;
 }
 
@@ -39,6 +40,7 @@ export function VerifyOperationModal({
     operationId,
     expectedTaskVersionEventId,
     label,
+    notifiesCustomer,
     onConfirm,
     trigger,
     renderTrigger,
@@ -102,6 +104,9 @@ export function VerifyOperationModal({
                         Jeste li sigurni da želite verificirati radnju:{' '}
                         <strong>{label}</strong>?
                     </Typography>
+                    {notifiesCustomer ? (
+                        <Typography>Kupac će dobiti obavijest.</Typography>
+                    ) : null}
                     <Row spacing={2} justifyContent="end">
                         <Button
                             variant="outlined"

@@ -368,6 +368,9 @@ export function BulkPhotoOperationImportModal({
                     </Typography>
                 )}
 
+                {preview.groups.some(
+                    ({ target }) => target.notifiesCustomer,
+                ) && <Typography>Kupci će dobiti obavijest.</Typography>}
                 {isSubmitting && (
                     <Typography level="body2">
                         Učitavanje fotografija i završavanje radnji je u

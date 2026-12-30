@@ -1,7 +1,5 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
-import { Input } from '@gredice/ui/Input';
 import { Modal } from '@gredice/ui/Modal';
 import { Stack } from '@gredice/ui/Stack';
 import { Switch } from '@gredice/ui/Switch';
@@ -9,7 +7,9 @@ import { Typography } from '@gredice/ui/Typography';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { getEntities } from '../../../components/shared/attributes/actions/entitiesActions';
+import { DateTimeField } from '../../../components/shared/fields/DateTimeField';
 import { UserPickerField } from '../../../components/shared/fields/UserPickerField';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { bulkCreateOperationsAction } from '../../(actions)/operationActions';
 import { SelectEntity } from '../raised-beds/[raisedBedId]/SelectEntity';
 import { OperationCreateTrigger } from './OperationCreateTrigger';
@@ -19,16 +19,6 @@ import {
 } from './TargetsSelectionList';
 
 const unassignedValue = '__unassigned__';
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-
-    return (
-        <Button type="submit" disabled={pending}>
-            {pending ? 'Kreiranje u tijeku...' : 'Kreiraj'}
-        </Button>
-    );
-}
 
 export type OperationCreateModalProps = {
     farms: Array<{
@@ -110,7 +100,7 @@ export function OperationCreateModal({
         setSelectedTargetsCount(0);
         setApproveOnCreate(false);
         formRef.current?.reset();
-    }, [state?.success]);
+    }, [state]);
 
     const handleSubmit = (formData: FormData) => {
         setSelectedTargetsCount(formData.getAll('targets').length);
@@ -135,9 +125,8 @@ export function OperationCreateModal({
                         value={selectedOperationId}
                         onChange={setSelectedOperationId}
                     />
-                    <Input
+                    <DateTimeField
                         name="scheduledDate"
-                        type="datetime-local"
                         label="Planirani datum (opcionalno)"
                     />
                     <UserPickerField
@@ -189,10 +178,13 @@ export function OperationCreateModal({
                         raisedBeds={raisedBeds}
                         mode={selectionMode}
                     />
-                    <SubmitButton />
+                    <SubmitButton pendingLabel="Kreiranje…">
+                        Kreiraj
+                    </SubmitButton>
                     {state?.message && (
                         <Typography
                             level="body2"
+                            role={state.success ? undefined : 'alert'}
                             className={
                                 state.success
                                     ? 'text-green-600'
