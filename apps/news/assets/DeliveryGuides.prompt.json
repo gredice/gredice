@@ -1,0 +1,24 @@
+{
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "6ba08d03152722f9b8950019f4a225dbb4dc2828",
+    "processing": "Each transparent PNG converted with cwebp -q 88 -alpha_q 100 -resize 1080 0",
+    "illustrations": [
+        {
+            "file": "DeliveryRoute.webp",
+            "references": [
+                "apps/www/assets/DeliveryTruck.webp",
+                "packages/ui/src/GameIcons/assets/location.webp",
+                "apps/news/assets/VegetableBasketAndBed.webp"
+            ],
+            "prompt": "Create a single wide, landscape 3:2 transparent cutout editorial illustration for the Gredice garden delivery price guide. Adapt the supplied cream and forest-green vegetable truck from reference 1 and coral map marker from reference 2 into one cohesive tactile, softly modeled matte 3D toy diorama. Preserve the truck’s leaf motif, rounded features, wooden side rails, tomato, lettuce and carrots. On the LEFT half, make the truck the main subject, facing slightly towards the viewer and left, front wheels just crossing the edge of a softly folded open light green map. On the RIGHT half of the same map, a cheerful oversized upright coral location pin with a hollow circular center and cream trim. Connect the two with a curving dashed trail following the map. Show a few ivory streets, a blue stream and one or two tiny plump trees on the map. No text. Aim for a simple memorable silhouette readable at small size; cohesive, not separate icons. Match reference 3’s softly illuminated warm rounded toy aesthetic and saturated garden palette. Slightly elevated three-quarter view. Modelled contact shadows on the map only. Fill the image with a balanced horizontal composition with a narrow safe transparent margin all around. Nothing clipped. No lettering, numbers, UI, prices, people, floor, scenery, background, or cast shadows outside the objects."
+        },
+        {
+            "file": "DigitalGardenHarvest.webp",
+            "references": [
+                "apps/news/assets/VegetableBasketAndBed.webp",
+                "packages/ui/src/GameIcons/assets/harvest-crate.webp"
+            ],
+            "prompt": "A single wide landscape 3:2 transparent cutout editorial illustration for Gredice, from a digital garden to a real harvest. Using the first reference adapt the living raised bed and bee, and use the exact tactile wooden vegetable crate from the second reference. On the LEFT a chunky green smartphone in landscape orientation lies at a slight tilt, like a low platform, turquoise screen facing up. A miniature three-dimensional garden grows directly out of the screen with a small wooden raised bed, staked tomato plant with ripe red tomatoes and yellow blossoms and plump basil. Leave the rounded phone bezel, a side button and a little speaker slot clearly visible. On the RIGHT, right next to the phone and overlapping its right corner just a little, a full sized honey wooden harvest crate overflowing with green lettuce, orange carrots with leaves, cucumber and ripe red tomatoes. One little hovering bee above the tomato flowers. No text. Single harmonious scene matching the first reference’s warm tactile matte 3D toy style, gentle rounded forms, soft top-left highlights and rich garden colors. Both subjects equally important, full silhouettes, a consistent slightly elevated three-quarter view and same baseline. Make it read well at small scale. Fill the canvas with a balanced horizontal composition leaving narrow transparent margins on all sides. Nothing clipped. No icons, words, lettering, badges, arrows, people, hands, floor, scenery, background or cast shadows outside the objects."
+        }
+    ]
+}

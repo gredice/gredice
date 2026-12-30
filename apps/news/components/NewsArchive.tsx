@@ -1,144 +1,145 @@
 import { Container } from '@gredice/ui/Container';
-import { PageHeader } from '@gredice/ui/PageHeader';
-import { Timeline, TimelineEntry, TimelineGroup } from '@gredice/ui/Timeline';
-import type { Route } from 'next';
+import { Typography } from '@gredice/ui/Typography';
 import { permanentRedirect } from 'next/navigation';
+import { Suspense } from 'react';
 import {
-    formatNewsDate,
     getBlogPosts,
     getChangelogEntries,
+    type NewsListItem,
     uniqueNewsValues,
 } from '../lib/news';
 import {
     isKnownNewsFilter,
     normalizeNewsFilterValue,
 } from '../lib/newsFilters';
-import { buildNewsTimeline } from '../lib/newsTimeline';
-import { getNewsArticleViewTransitionName } from '../lib/viewTransitions';
-import { buildChangelogWeeks } from '../lib/weeklyChangelog';
+import { buildNewsTimeline, splitNewsHighlights } from '../lib/newsTimeline';
+import {
+    buildChangelogWeeks,
+    type ChangelogWeek,
+} from '../lib/weeklyChangelog';
 import { EmptyNewsState } from './EmptyNewsState';
-import { NewsArchiveNavigation } from './NewsArchiveNavigation';
+import { NewsArchiveHero } from './NewsArchiveHero';
+import { NewsArchiveContent, NewsArchiveView } from './NewsArchiveView';
 import { NewsCard } from './NewsCard';
-import { NewsCategoryFilter } from './NewsCategoryFilter';
-import { WeeklyChangelogCard } from './WeeklyChangelogCard';
 
 export async function NewsArchive({
     activeCategory,
 }: {
     activeCategory?: string;
 }) {
-    const normalizedCategory = normalizeNewsFilterValue(activeCategory);
     const [allPosts, changelogEntries] = await Promise.all([
         getBlogPosts(),
-        getChangelogEntries(),
+        activeCategory ? [] : getChangelogEntries(),
     ]);
     const categories = uniqueNewsValues(allPosts, (item) => item.category);
     if (!isKnownNewsFilter(categories, activeCategory)) {
         permanentRedirect('/');
     }
-    const visiblePosts = allPosts.filter((post) => {
-        if (
-            normalizedCategory &&
-            normalizeNewsFilterValue(post.category ?? undefined) !==
-                normalizedCategory
-        ) {
-            return false;
-        }
-
-        return true;
+    const postsByCategory = Map.groupBy(allPosts, (post) =>
+        normalizeNewsFilterValue(post.category ?? undefined),
+    );
+    const categoryViews = categories.map((name) => {
+        const posts = postsByCategory.get(normalizeNewsFilterValue(name)) ?? [];
+        return {
+            name,
+            count: posts.length,
+            content: (
+                <NewsArchiveItems
+                    visiblePosts={posts}
+                    changelogWeeks={[]}
+                    activeCategory={name}
+                />
+            ),
+        };
     });
+    // Direct category visits can load the cached overview on demand.
     const changelogWeeks = activeCategory
         ? []
-        : buildChangelogWeeks(changelogEntries);
-    const eagerChangelogWeekKey = changelogWeeks[0]?.weekKey;
-    const timelineGroups = buildNewsTimeline(visiblePosts, changelogWeeks);
-    const totalItems = timelineGroups.reduce(
-        (total, group) => total + group.items.length,
-        0,
+        : buildChangelogWeeks(changelogEntries, { includeCurrentWeek: false });
+    const overview = activeCategory ? null : (
+        <NewsArchiveItems
+            visiblePosts={allPosts}
+            changelogWeeks={changelogWeeks}
+        />
     );
-    let itemIndex = 0;
 
     return (
-        <Container className="grid gap-8 pt-8 pb-10 md:pt-12">
-            <PageHeader
-                tagline="Blog i tjedni pregledi"
-                header="Novosti iz Gredica"
-                subHeader="Priče, korisni vodiči i tjedni pregled razvoja Gredica."
-            />
-            <NewsArchiveNavigation active={activeCategory ? undefined : 'news'}>
-                <NewsCategoryFilter
-                    activeCategory={activeCategory}
-                    categories={categories.map((name) => ({
-                        name,
-                        count: allPosts.filter(
-                            (post) =>
-                                normalizeNewsFilterValue(
-                                    post.category ?? undefined,
-                                ) === normalizeNewsFilterValue(name),
-                        ).length,
-                    }))}
-                />
-            </NewsArchiveNavigation>
-            {totalItems > 0 ? (
-                <Timeline className="isolate">
-                    {timelineGroups.map((group, groupIndex) => (
-                        <TimelineGroup
-                            hasItems={group.items.length > 0}
-                            isFirst={groupIndex === 0}
-                            key={group.monthKey}
-                            label={group.monthLabel}
-                        >
-                            {group.items.map((item) => {
-                                const currentItemIndex = itemIndex;
-                                itemIndex += 1;
+        <Container className="grid grid-cols-1 gap-5 pb-12 sm:gap-9">
+            <NewsArchiveHero />
+            <Suspense
+                fallback={
+                    <NewsArchiveContent
+                        categories={categoryViews}
+                        activeCategory={activeCategory}
+                    >
+                        {overview}
+                    </NewsArchiveContent>
+                }
+            >
+                <NewsArchiveView categories={categoryViews}>
+                    {overview}
+                </NewsArchiveView>
+            </Suspense>
+        </Container>
+    );
+}
 
-                                return (
-                                    <TimelineEntry
-                                        index={currentItemIndex}
-                                        isLast={
-                                            currentItemIndex === totalItems - 1
-                                        }
-                                        key={item.key}
-                                        label={
-                                            item.kind === 'blog'
-                                                ? (formatNewsDate(
-                                                      item.blog.publishedAt,
-                                                  ) ?? 'Bez datuma')
-                                                : item.week.rangeLabel
-                                        }
-                                    >
-                                        {item.kind === 'blog' ? (
-                                            <NewsCard
-                                                entry={item.blog}
-                                                href={
-                                                    `/${item.blog.slug}` as Route
-                                                }
-                                                kind="blog"
-                                                viewTransitionName={getNewsArticleViewTransitionName(
-                                                    'blog',
-                                                    item.blog.slug,
-                                                )}
-                                            />
-                                        ) : (
-                                            <WeeklyChangelogCard
-                                                eager={
-                                                    item.week.weekKey ===
-                                                    eagerChangelogWeekKey
-                                                }
-                                                week={item.week}
-                                            />
-                                        )}
-                                    </TimelineEntry>
-                                );
-                            })}
-                        </TimelineGroup>
+function NewsArchiveItems({
+    visiblePosts,
+    changelogWeeks,
+    activeCategory,
+}: {
+    visiblePosts: NewsListItem[];
+    changelogWeeks: ChangelogWeek[];
+    activeCategory?: string;
+}) {
+    const eagerChangelogWeekKey = changelogWeeks[0]?.weekKey;
+    const timelineGroups = buildNewsTimeline(visiblePosts, changelogWeeks);
+    const { highlights, remaining } = splitNewsHighlights(timelineGroups);
+
+    return (
+        <>
+            {highlights.length ? (
+                <section
+                    aria-label={activeCategory ?? 'Izdvojeno'}
+                    className="grid grid-cols-1 gap-5 md:grid-cols-3 xl:gap-6"
+                >
+                    {highlights.map((item, index) => (
+                        <NewsCard
+                            key={item.key}
+                            item={item}
+                            eager={
+                                item.kind === 'blog'
+                                    ? index === 0
+                                    : item.week.weekKey ===
+                                      eagerChangelogWeekKey
+                            }
+                        />
                     ))}
-                </Timeline>
+                </section>
             ) : (
                 <EmptyNewsState title="Još nema novosti">
                     Trenutačno nema objavljenih novosti.
                 </EmptyNewsState>
             )}
-        </Container>
+            {remaining.map((group) => (
+                <section
+                    key={group.monthKey}
+                    className="grid grid-cols-1 gap-5 pt-3"
+                >
+                    <Typography
+                        level="h2"
+                        className="text-2xl first-letter:uppercase sm:text-3xl"
+                    >
+                        {group.monthLabel}
+                    </Typography>
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                        {group.items.map((item) => (
+                            <NewsCard key={item.key} item={item} compact />
+                        ))}
+                    </div>
+                </section>
+            ))}
+        </>
     );
 }

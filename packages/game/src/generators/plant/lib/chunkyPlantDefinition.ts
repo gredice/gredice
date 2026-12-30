@@ -1,14 +1,10 @@
-import type {
-    PlantDefinition,
-    PlantLeafType,
-    PlantStyle,
-} from './plant-definition-types';
+import type { PlantDefinition, PlantLeafType } from './plant-definition-types';
 
 /**
- * Chunky crops (prototype) trade many small leaves for a few big ones, the
- * "few large masses" of GAME_ART.md: about half the leaves, each a little
- * bigger and growing out from its node instead of centred on it, so a crop
- * keeps roughly its canopy while every leaf reads on its own.
+ * Chunky crops trade the many small leaves of a preset for a few big ones,
+ * the "few large masses" of GAME_ART.md: about half the leaves, each a
+ * little bigger and growing out from its node instead of centred on it, so
+ * a crop keeps roughly its canopy while every leaf reads on its own.
  */
 export const CHUNKY_FOLIAGE_COUNT_SCALE = 0.55;
 export const CHUNKY_LEAF_SIZE_SCALE = 1.15;
@@ -205,16 +201,20 @@ const chunkyPlantDefinitionCache = new WeakMap<
     PlantDefinition,
     PlantDefinition
 >();
+const chunkyPlantDefinitions = new WeakSet<PlantDefinition>();
 
 /**
- * The chunky variant of a plant definition. The result is cached per source
- * definition, so the same object comes back on every render and template,
- * LOD and sprite caches keyed by the definition stay warm.
+ * The definition a plant is drawn from: a preset shaped into the chunky
+ * look. Every plant is drawn this way, so shape a preset once, where it
+ * enters the generator, and derive other variants, such as the dead one,
+ * from the result. The result is cached per source definition, so the same
+ * object comes back on every render and template, LOD and sprite caches
+ * keyed by the definition stay warm; passing a result back in returns it.
  */
 export function getChunkyPlantDefinition(
     definition: PlantDefinition,
 ): PlantDefinition {
-    if (definition.style === 'chunky') {
+    if (chunkyPlantDefinitions.has(definition)) {
         return definition;
     }
     const cached = chunkyPlantDefinitionCache.get(definition);
@@ -228,7 +228,6 @@ export function getChunkyPlantDefinition(
     const bush = isChunkyBush(definition);
     const chunkyDefinition: PlantDefinition = {
         ...definition,
-        style: 'chunky',
         development: {
             ...definition.development,
             axes: getChunkyAxes(definition),
@@ -257,14 +256,6 @@ export function getChunkyPlantDefinition(
         },
     };
     chunkyPlantDefinitionCache.set(definition, chunkyDefinition);
+    chunkyPlantDefinitions.add(chunkyDefinition);
     return chunkyDefinition;
-}
-
-export function applyPlantStyle(
-    definition: PlantDefinition,
-    style: PlantStyle,
-): PlantDefinition {
-    return style === 'chunky'
-        ? getChunkyPlantDefinition(definition)
-        : definition;
 }

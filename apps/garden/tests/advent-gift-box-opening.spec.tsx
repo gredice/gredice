@@ -44,7 +44,7 @@ test('a placed gift selected in the 2D garden opens only after the server unlock
                 },
             });
         }
-        if (path === '/api/gardens/1') {
+        if (path === '/api/gardens/selected') {
             return route.fulfill({
                 json: { id: 1, name: 'Testni vrt', raisedBeds: [], stacks: {} },
             });

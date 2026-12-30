@@ -448,6 +448,14 @@ export async function sendEmail({
     const emailHtml = await render(template);
     const emailPlaintext = await render(template, { plainText: true });
 
+    // Account messages can contain one-time credentials in either representation
+    // (including URL fragments). Keep the rendered copy only for the provider.
+    const accountMail =
+        messageType === 'account' || templateName?.startsWith('account-');
+    const loggedBody = accountMail
+        ? { htmlBody: null, textBody: null }
+        : { htmlBody: emailHtml, textBody: emailPlaintext };
+
     const emailLog =
         existingEmailLogId !== undefined
             ? await (async () => {
@@ -461,14 +469,13 @@ export async function sendEmail({
                       existingEmailLogId,
                       {
                           attachments: buildAttachmentMetadata(attachments),
-                          htmlBody: emailHtml,
+                          ...loggedBody,
                           messageType: messageType ?? null,
                           providerMessageId:
                               existing.providerMessageId ??
                               providerOperationId ??
                               null,
                           templateName: templateName ?? null,
-                          textBody: emailPlaintext,
                       },
                   );
                   if (!updated) {
@@ -492,8 +499,7 @@ export async function sendEmail({
                   }),
                   attachments: buildAttachmentMetadata(attachments),
                   metadata: metadata ?? {},
-                  htmlBody: emailHtml,
-                  textBody: emailPlaintext,
+                  ...loggedBody,
                   status: 'queued',
               });
 
@@ -574,7 +580,9 @@ export async function sendEmail({
                 sentAt: finalStatus === 'sent' ? new Date() : null,
                 completedAt: new Date(),
                 errorCode: response.error?.code ?? null,
-                errorMessage: response.error?.message ?? null,
+                errorMessage: accountMail
+                    ? null
+                    : (response.error?.message ?? null),
             });
         }
 
@@ -601,7 +609,9 @@ export async function sendEmail({
             try {
                 await updateEmailMessageLog(emailLog.id, {
                     status: submissionIsUncertain ? 'sending' : 'failed',
-                    errorMessage,
+                    errorMessage: accountMail
+                        ? 'Failed to send account email.'
+                        : errorMessage,
                     completedAt: submissionIsUncertain ? null : new Date(),
                 });
             } catch {

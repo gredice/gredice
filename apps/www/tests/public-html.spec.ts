@@ -9,6 +9,27 @@ const hardBudget = 1_800_000;
 
 const markdownHeaders = { Accept: 'text/markdown' };
 
+test('malformed paths stop before canonicalization, Markdown and News rewrites', async ({
+    request,
+}) => {
+    for (const path of [
+        '/biljke%5C',
+        '/biljke%5c.md',
+        '/novosti/sto-je-novo%5C',
+        '/api/bad-request',
+    ]) {
+        const response = await request.get(path, {
+            headers: markdownHeaders,
+            maxRedirects: 0,
+        });
+        expect(response.status(), path).toBe(400);
+        expect(await response.text()).toBe('Bad Request');
+    }
+    const valid = await request.get('/biljke?search=%5C', { maxRedirects: 0 });
+    expect(valid.status()).toBe(200);
+    expect(valid.headers()['content-type']).toContain('text/html');
+});
+
 test('public schema links the garden service and shows the same breadcrumbs in HTML', async ({
     request,
 }) => {
@@ -815,9 +836,10 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                         }
                         await expect(
                             page
-                                .getByText('Vrijeme za sijanje', {
-                                    exact: true,
-                                })
+                                .locator('main')
+                                .getByText(
+                                    /^(Vrijeme za sijanje|Sadnja sada)$/u,
+                                )
                                 .first(),
                         ).toBeAttached();
                         // Cards plant straight into the Garden without nesting

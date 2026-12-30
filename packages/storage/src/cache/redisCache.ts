@@ -18,6 +18,9 @@ type RedisCacheOptions = {
 const DEFAULT_TTL_SECONDS = 60;
 const DEFAULT_JITTER_RATIO = 0.15;
 const DEFAULT_MAX_PAYLOAD_BYTES = 512 * 1024;
+// Redis looks at 10 keys per SCAN by default, which turns one cache clear into
+// hundreds of requests.
+const SCAN_KEYS_PER_REQUEST = 1000;
 
 const redisClients: Partial<Record<RedisCacheNamespace, Redis>> = {};
 const disabledNamespaces = new Set<RedisCacheNamespace>();
@@ -257,6 +260,21 @@ export async function redisCached<T>(
     }
 }
 
+async function scanRedisKeys(client: Redis) {
+    const keys: string[] = [];
+    let cursor = '0';
+
+    do {
+        const [nextCursor, page] = await client.scan(cursor, {
+            count: SCAN_KEYS_PER_REQUEST,
+        });
+        cursor = nextCursor;
+        keys.push(...page);
+    } while (cursor !== '0');
+
+    return keys;
+}
+
 export async function redisCachedInfo(
     namespace: RedisCacheNamespace = 'plants',
 ) {
@@ -266,17 +284,8 @@ export async function redisCachedInfo(
             return null;
         }
 
-        const keys: string[] = [];
-        let cursor = '0';
-
-        do {
-            const scanResult = await client.scan(cursor);
-            cursor = scanResult[0];
-            keys.push(...scanResult[1]);
-        } while (cursor !== '0');
-
         return {
-            keys,
+            keys: await scanRedisKeys(client),
         };
     } catch (error) {
         console.error('Error fetching Redis info:', error);
@@ -318,14 +327,7 @@ export async function bustRedisCacheByPrefixes(
             return [];
         }
 
-        const keys: string[] = [];
-        let cursor = '0';
-
-        do {
-            const scanResult = await client.scan(cursor);
-            cursor = scanResult[0];
-            keys.push(...scanResult[1]);
-        } while (cursor !== '0');
+        const keys = await scanRedisKeys(client);
 
         const environmentPrefixes = projectPrefixes.flatMap((projectPrefix) =>
             prefixes.map((prefix) =>

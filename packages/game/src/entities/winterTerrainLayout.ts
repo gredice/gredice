@@ -16,15 +16,18 @@ import {
     readTriangle,
     type Triangle3,
 } from './blockFaceCoverage';
+import { terrainSnowLipStandsUpright } from './terrainRim/terrainRimPlacements';
 import {
     cornerOffset,
     createTerrainColumnLookup,
     mod4,
     rotateQuarter,
     sideOffsets,
+    type TerrainShape,
     terrainBlockSideHeights,
     terrainColumnCornerHeight,
     terrainNeighbourSideHeights,
+    terrainSideProfile,
 } from './terrainRim/terrainShapes';
 
 export const winterTileHeight = 0.4;
@@ -67,9 +70,9 @@ export function getSnowTileHiddenSides(
     position: Pick<GardenStack['position'], 'x' | 'z'>,
     base: number,
     rotation = 0,
+    shape: TerrainShape = 'flat',
 ) {
     const columns = getTerrainColumns(stacks, data);
-    const top = base + winterTileHeight;
     return sideOffsets.reduce((mask, _, side) => {
         const worldSide = mod4(side + rotation);
         const offset = sideOffsets[worldSide];
@@ -77,14 +80,53 @@ export function getSnowTileHiddenSides(
             position.x + offset.x,
             position.z + offset.z,
         );
+        const profile = terrainSideProfile(shape, rotation, worldSide);
         const buried = neighbour?.some(
             (tile) =>
                 tile.base <= base + epsilon &&
-                Math.min(...terrainBlockSideHeights(tile, worldSide + 2)) >=
-                    top - epsilon,
+                terrainNeighbourSideHeights([tile], worldSide).every(
+                    (height, at) =>
+                        height >=
+                        base + winterTileHeight * profile[at] - epsilon,
+                ),
         );
         return buried ? mask | (1 << side) : mask;
     }, 0);
+}
+
+/**
+ * The rim lip that runs along the upper of two snow steps on one side:
+ * `none` where the ground beside it is as high, else how its snow stands
+ * (`terrainSnowLipStandsUpright`).
+ */
+export type WinterStepsSideLip = 'none' | 'folded' | 'upright';
+
+/** The lips on the steps' own -Z and +Z sides. */
+export function getWinterStepsSideLips(
+    stacks: readonly GardenStack[],
+    data: BlockData[] | null | undefined,
+    position: Pick<GardenStack['position'], 'x' | 'z'>,
+    base: number,
+    rotation = 0,
+): [WinterStepsSideLip, WinterStepsSideLip] {
+    const columns = getTerrainColumns(stacks, data);
+    const top = base + winterTileHeight;
+    // The upper step is the second half of the -Z side and the first half of
+    // the +Z side.
+    const lipOn = (side: 1 | 3, half: 0 | 1) => {
+        const worldSide = mod4(side + rotation);
+        const offset = sideOffsets[worldSide];
+        const beside = terrainNeighbourSideHeights(
+            columns.columnAt(position.x + offset.x, position.z + offset.z),
+            worldSide,
+        );
+        // The point beside the riser.
+        if (beside[half + 1] >= top - epsilon) return 'none';
+        return terrainSnowLipStandsUpright([top, top, top, top], beside, half)
+            ? 'upright'
+            : 'folded';
+    };
+    return [lipOn(1, 1), lipOn(3, 0)];
 }
 
 const snowTileGeometries = new WeakMap<

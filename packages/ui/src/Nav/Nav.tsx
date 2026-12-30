@@ -7,7 +7,7 @@ import type {
     ReactNode,
 } from 'react';
 import { useEffect, useId, useState } from 'react';
-import { Button } from '../Button';
+import { Button, type ButtonLinkProps } from '../Button';
 import { Container } from '../Container';
 import { IconButton } from '../IconButton';
 import { Close, Menu as MenuIcon } from '../icons';
@@ -24,6 +24,7 @@ export type NavLinkItem = {
 export type PageNavProps = PropsWithChildren<{
     logo: ReactNode;
     logoHref?: string;
+    logoNavigation?: ButtonLinkProps['navigation'];
     links?: (NavLinkItem | ReactElement)[];
 }>;
 
@@ -52,9 +53,11 @@ function renderNavItem(item: NavLinkItem | ReactElement, mobile = false) {
 export function PageNav({
     logo,
     logoHref = '/',
+    logoNavigation = 'client',
     links,
     children,
 }: PageNavProps) {
+    const LogoLink = logoNavigation === 'document' ? 'a' : Link;
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);
     const menuId = useId();
@@ -135,13 +138,16 @@ export function PageNav({
                         )}
                     >
                         <div className="flex h-full min-w-0 flex-1 flex-col items-start justify-center md:flex-none">
-                            <Link
+                            <LogoLink
                                 className="block min-w-0 [&>svg]:max-w-full"
                                 href={logoHref}
+                                {...(logoNavigation === 'client' && {
+                                    prefetch: false,
+                                })}
                                 onClick={closeMobileMenu}
                             >
                                 {logo}
-                            </Link>
+                            </LogoLink>
                         </div>
                         <Row spacing={0} className="min-w-0 shrink-0">
                             <nav className="hidden md:block">

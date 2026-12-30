@@ -17,7 +17,15 @@ type PlantField = Pick<
     | 'plantStatus'
     | 'plantSowDate'
 > &
-    Partial<Pick<Field, 'weedState' | 'plantCycles'>>;
+    Partial<
+        Pick<
+            Field,
+            'weedState' | 'plantCycles' | 'plantDeadDate' | 'plantReadyDate'
+        >
+    > & {
+        /** For a snapshot that carries no status history. */
+        plantLastLivingStatus?: string | null;
+    };
 
 type PlantBed = Pick<Bed, 'id' | 'blockId' | 'orientation' | 'status'> &
     Partial<Pick<Bed, 'appliedOperations' | 'weedState'>> & {

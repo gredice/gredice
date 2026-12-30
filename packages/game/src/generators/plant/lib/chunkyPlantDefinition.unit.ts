@@ -32,8 +32,7 @@ function getPresetDefinitions(label: string) {
 test('chunky crops grow about half as many leaves, each bigger', () => {
     const { chunky, source } = getPresetDefinitions('Salata');
 
-    assert.equal(chunky.style, 'chunky');
-    assert.equal(source.style, undefined);
+    assert.notEqual(chunky, source);
     assert.equal(source.development.foliage.count, 20);
     assert.equal(chunky.development.foliage.count, 11);
     assert.equal(chunky.leaf.size, source.leaf.size * CHUNKY_LEAF_SIZE_SCALE);
@@ -198,24 +197,13 @@ test('chunky definitions are stable per source definition', () => {
         const preset = resolveInGamePlantPreset([label]);
         assert.ok(preset, label);
         for (const supported of [false, true]) {
-            const chunky = getInGamePlantDefinition(
-                preset,
-                supported,
-                'chunky',
-            );
-            assert.equal(
-                chunky,
-                getInGamePlantDefinition(preset, supported, 'chunky'),
-            );
+            const chunky = getInGamePlantDefinition(preset, supported);
+            assert.equal(chunky, getInGamePlantDefinition(preset, supported));
+            // Shaping a preset twice gives the same plant, not a smaller one.
             assert.equal(getChunkyPlantDefinition(chunky), chunky);
             assert.equal(
-                getInGamePlantDefinition(preset, supported, 'default'),
-                getInGamePlantDefinition(preset, supported),
-            );
-            assert.equal(
-                chunky.development.axes.mainStemHorizontalScale,
-                getInGamePlantDefinition(preset, supported).development.axes
-                    .mainStemHorizontalScale,
+                getChunkyPlantDefinition(preset.definition),
+                getChunkyPlantDefinition(preset.definition),
             );
         }
     }

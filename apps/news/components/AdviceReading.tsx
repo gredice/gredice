@@ -6,14 +6,17 @@ import {
 } from '@gredice/js/advice';
 import { getPublishedAdviceGuides } from '@gredice/storage';
 import { PublicPagePaths } from '@gredice/ui/PublicChrome';
+import { cx } from '@gredice/ui/utils';
 import { connection } from 'next/server';
 
 export async function AdviceReading({
     topic,
     tags,
+    className,
 }: {
     topic: AdviceTopic;
     tags: string[];
+    className?: string;
 }) {
     const links: { href: string; label: string }[] = [];
     if (topic === 'season') {
@@ -64,7 +67,10 @@ export async function AdviceReading({
     return (
         <nav
             aria-label="Povezani vodiči"
-            className="mx-auto w-full max-w-4xl px-4 pb-10 sm:px-6 lg:px-8"
+            className={cx(
+                'mx-auto w-full max-w-4xl px-4 pb-10 sm:px-6 lg:px-8',
+                className,
+            )}
         >
             <h2 className="text-xl font-semibold">Pročitaj i ovo</h2>
             <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3">

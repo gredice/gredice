@@ -14,6 +14,18 @@ const monthFormatter = new Intl.DateTimeFormat('hr-HR', {
     timeZone: 'UTC',
     year: 'numeric',
 });
+const publicationFormatter = new Intl.DateTimeFormat('hr-HR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: croatiaTimeZone,
+});
+const weekdayFormatter = new Intl.DateTimeFormat('hr-HR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: croatiaTimeZone,
+    weekday: 'long',
+});
 const dayOnlyFormatter = new Intl.DateTimeFormat('hr-HR', {
     day: 'numeric',
     timeZone: 'UTC',
@@ -131,6 +143,20 @@ function formatWeekRange(weekStart: Date, weekEnd: Date) {
     return `${dayMonthYearFormatter.format(weekStart)} – ${dayMonthYearFormatter.format(weekEnd)}`;
 }
 
+// An article only needs its own publication time to link to the right review.
+export function changelogPublication(publishedAt: string) {
+    const date = new Date(publishedAt);
+    if (!Number.isFinite(date.getTime())) return null;
+    const weekKey = weekKeyForDate(date);
+    const monday = weekKey && dateFromKey(weekKey);
+    if (!monday) return null;
+    return {
+        label: publicationFormatter.format(date),
+        href: `${internalBasePath}/tjedan/${weekKey}` as const,
+        rangeLabel: formatWeekRange(monday, addDays(monday, 6)),
+    };
+}
+
 function uniqueTags(entries: ChangelogWeekEntry[]) {
     const tags = new Map<string, string>();
 
@@ -150,7 +176,7 @@ function uniqueTags(entries: ChangelogWeekEntry[]) {
     return Array.from(tags.values());
 }
 
-function changeCountLabel(count: number) {
+export function changeCountLabel(count: number) {
     return count === 1
         ? '1 promjena'
         : count >= 2 && count <= 4
@@ -261,6 +287,18 @@ function createChangelogWeek({
             : `Tjedan u Gredicama: ${rangeLabel}`,
         weekKey,
     };
+}
+
+// Entries are already newest first. Use the same Zagreb day boundary as the week.
+export function groupChangelogDays(entries: ChangelogWeekEntry[]) {
+    const days = Map.groupBy(entries, (entry) =>
+        croatiaDateKey(new Date(entry.publishedAt)),
+    );
+    return Array.from(days, ([day, updates]) => ({
+        day,
+        label: weekdayFormatter.format(new Date(updates[0].publishedAt)),
+        entries: updates,
+    }));
 }
 
 export function isChangelogWeekKey(value: string) {

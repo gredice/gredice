@@ -141,7 +141,7 @@ const meta = {
             control: 'inline-radio',
             options: ['relative', 'www-origin'],
             description:
-                '`relative` keeps www paths as they are. `www-origin` prefixes them with the www origin, as News does.',
+                '`relative` uses main-site paths. `www-origin` keeps News links in the News router and prefixes main-site paths with the www origin.',
         },
     },
     parameters: {
@@ -247,7 +247,7 @@ export const NewsSite: Story = {
     parameters: {
         docs: {
             description: {
-                story: 'News renders the footer with `linkMode="www-origin"`, so its links leave `/novosti` for the www site. External links such as the status page stay as they are.',
+                story: 'Novosti and Što je novo use the News router. Other site links open the main website, and external links keep their original destinations.',
             },
         },
     },

@@ -11,7 +11,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'CtaBand closes a public page with a bright brand band and the main "Složi svoju gredicu" action. Pages set their own heading, copy, optional secondary link and illustration.',
+                    'CtaBand closes a public page with a bright brand band. The primary action defaults to "Složi svoju gredicu". Guides can link to the catalogue instead.',
             },
         },
     },
@@ -46,6 +46,18 @@ export const RaisedBedPage: Story = {
         description:
             'Odaberi biljke u aplikaciji, a tim na OPG-u pripremi tlo, posadi ih i brine o njima.',
         image: RaisedBedMaintenance,
+    },
+};
+
+export const PlantGuide: Story = {
+    args: {
+        title: 'Planiraš što posaditi sljedeće?',
+        description: 'U katalogu biljaka provjeri dobre i loše susjede.',
+        primaryAction: { href: '/biljke', label: 'Pregledaj biljke' },
+        secondaryAction: {
+            href: '/vodic-za-prvu-gredicu',
+            label: 'Vodič za prvu gredicu',
+        },
     },
 };
 

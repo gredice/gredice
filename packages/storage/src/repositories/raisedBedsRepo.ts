@@ -1427,6 +1427,51 @@ async function getAllRaisedBedsUncached() {
     }));
 }
 
+/**
+ * Beds with only the sowings an admin still has to confirm or verify. Sidebar
+ * counts load on every admin page, so this skips the history of all other
+ * fields and plantings that `getAllRaisedBeds` replays.
+ */
+export async function getRaisedBedsWithPlantingsToReview() {
+    return cacheScheduleRead(
+        scheduleCacheKeys.adminPlantingsToReview(),
+        getRaisedBedsWithPlantingsToReviewUncached,
+        scheduleCacheTtls.raisedBeds,
+    );
+}
+
+async function getRaisedBedsWithPlantingsToReviewUncached() {
+    const adminRaisedBeds = await storage()
+        .select({
+            id: raisedBeds.id,
+            physicalId: raisedBeds.physicalId,
+            status: raisedBeds.status,
+        })
+        .from(raisedBeds)
+        .leftJoin(gardens, eq(raisedBeds.gardenId, gardens.id))
+        .where(and(eq(raisedBeds.isDeleted, false), excludeSandboxRaisedBeds));
+    const raisedBedIds = adminRaisedBeds.map((raisedBed) => raisedBed.id);
+    const [fieldsByRaisedBedId, plantingsByRaisedBedId] = await Promise.all([
+        getRaisedBedFieldsWithEventsForBeds(raisedBedIds, storage(), {
+            plantStatuses: ['new', 'pendingVerification'],
+        }),
+        getRaisedBedPlantingsForRaisedBeds(raisedBedIds, storage(), {
+            selectedAwaitingVerification: true,
+        }),
+    ]);
+
+    return adminRaisedBeds
+        .map((raisedBed) => ({
+            ...raisedBed,
+            fields: fieldsByRaisedBedId.get(raisedBed.id) ?? [],
+            plantings: plantingsByRaisedBedId.get(raisedBed.id) ?? [],
+        }))
+        .filter(
+            ({ fields, plantings }) =>
+                fields.length > 0 || plantings.length > 0,
+        );
+}
+
 export async function getAllRaisedBedsFiltered(filters?: { status?: string }) {
     // Build where conditions
     const whereConditions = [

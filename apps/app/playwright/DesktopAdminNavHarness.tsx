@@ -14,8 +14,10 @@ const quickActions = getDefaultDashboardQuickActions(
 
 export function DesktopAdminNavHarness({
     pathname = '/admin',
+    pendingApprovalTasksCount = 119,
 }: {
     pathname?: string;
+    pendingApprovalTasksCount?: number | null;
 } = {}) {
     return (
         <PathnameContext.Provider value={pathname}>
@@ -26,7 +28,7 @@ export function DesktopAdminNavHarness({
                     shadowTypes: [],
                     pendingCmsPagesReviewCount: 0,
                     pendingAchievementsCount: 0,
-                    pendingApprovalTasksCount: 119,
+                    pendingApprovalTasksCount,
                     pendingCommunityEditRequestsCount: 0,
                     unconfirmedScheduleTasksCount: 0,
                     quickActions,

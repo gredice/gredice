@@ -1,8 +1,8 @@
 import {
-    type EntityStandardized,
-    getEntitiesFormatted,
+    getPublicOutletOfferList,
     getPublicOutletOffers,
-    type OutletOfferWithAvailability,
+    getPublicOutletPlantSorts,
+    publicOutletOfferResponse,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { publicSecurity } from '../../../lib/docs/security';
@@ -34,86 +34,11 @@ const outletOffersQuerySchema = z.object({
     ...paginationQuery(),
 });
 
-function wwwOrigin() {
-    return (
-        process.env.NEXT_PUBLIC_GREDICE_WWW_ORIGIN?.replace(/\/+$/u, '') ??
-        'https://www.gredice.com'
-    );
-}
-
-function plantSortImageUrl(plantSort: EntityStandardized) {
-    return (
-        plantSort.image?.cover?.url ??
-        plantSort.images?.cover?.url ??
-        plantSort.information?.plant?.image?.cover?.url ??
-        plantSort.information?.plant?.images?.cover?.url ??
-        null
-    );
-}
-
-function outletOfferResponse(
-    offer: Omit<OutletOfferWithAvailability, 'adminNotes'>,
-    plantSort: EntityStandardized,
-) {
-    const imageUrls =
-        offer.imageUrls.length > 0
-            ? offer.imageUrls
-            : plantSortImageUrl(plantSort)
-              ? [plantSortImageUrl(plantSort) ?? '']
-              : [];
-
-    return {
-        id: offer.id,
-        plantSort: {
-            id: plantSort.id,
-            name:
-                plantSort.information?.label ??
-                plantSort.information?.name ??
-                'Sadnica',
-            description:
-                plantSort.information?.shortDescription ??
-                plantSort.information?.description ??
-                null,
-            imageUrl: plantSortImageUrl(plantSort),
-            plant: plantSort.information?.plant
-                ? {
-                      id: plantSort.information.plant.id,
-                      name:
-                          plantSort.information.plant.information?.label ??
-                          plantSort.information.plant.information?.name ??
-                          null,
-                  }
-                : null,
-        },
-        sowingDate: offer.sowingDate.toISOString(),
-        initialPlantStatus: offer.initialPlantStatus,
-        imageUrls,
-        outletPrice: offer.outletPriceCents / 100,
-        comparePrice:
-            typeof offer.comparePriceCents === 'number'
-                ? offer.comparePriceCents / 100
-                : null,
-        quantity: offer.quantity,
-        remainingQuantity: offer.remainingQuantity,
-        reservedQuantity: offer.reservedQuantity,
-        soldQuantity: offer.soldQuantity,
-        startAt: offer.startAt.toISOString(),
-        endAt: offer.endAt.toISOString(),
-        url: `${wwwOrigin()}/outlet?offer=${offer.id}`,
-    };
-}
-
-async function getPlantSortsById() {
-    const plantSorts =
-        await getEntitiesFormatted<EntityStandardized>('plantSort');
-    return new Map(plantSorts.map((plantSort) => [plantSort.id, plantSort]));
-}
-
 export function createOutletRoutes({
     listOffers = getPublicOutletOffers,
     findOffer = async (offerId: number) =>
         (await listOffers()).find((offer) => offer.id === offerId) ?? null,
-    loadPlantSorts = getPlantSortsById,
+    loadPlantSorts = getPublicOutletPlantSorts,
 } = {}) {
     return {
         getOffers: route(
@@ -145,31 +70,20 @@ export function createOutletRoutes({
                 );
                 const boundary =
                     cursor === undefined ? undefined : codec.decode(cursor);
-                const offers = await listOffers({ includeSoldOut });
-                const plantSortsById = offers.length
-                    ? await loadPlantSorts()
-                    : new Map<number, EntityStandardized>();
-                const items = offers.flatMap((offer) => {
-                    const sort = plantSortsById.get(offer.plantSortId);
-                    return sort ? [outletOfferResponse(offer, sort)] : [];
+                const items = await getPublicOutletOfferList({
+                    includeSoldOut,
+                    listOffers,
+                    loadPlantSorts,
                 });
-
-                const now = Date.now();
                 setCacheControl(context, outletCacheControl);
-                const after = items
-                    .filter(
-                        (offer) =>
-                            Date.parse(offer.endAt) > now &&
-                            (!boundary ||
-                                offer.endAt > boundary.endAt ||
-                                (offer.endAt === boundary.endAt &&
-                                    offer.id < boundary.id)),
-                    )
-                    .sort(
-                        (left, right) =>
-                            left.endAt.localeCompare(right.endAt) ||
-                            right.id - left.id,
-                    );
+                const after = boundary
+                    ? items.filter(
+                          (offer) =>
+                              offer.endAt > boundary.endAt ||
+                              (offer.endAt === boundary.endAt &&
+                                  offer.id < boundary.id),
+                      )
+                    : items;
                 return context.json(
                     cursorPage(after, limit, (row) =>
                         codec.encode({ id: row.id, endAt: row.endAt }),
@@ -224,7 +138,9 @@ export function createOutletRoutes({
                 }
 
                 setCacheControl(context, outletCacheControl);
-                return context.json(outletOfferResponse(offer, plantSort));
+                return context.json(
+                    publicOutletOfferResponse(offer, plantSort),
+                );
             },
         ),
     };

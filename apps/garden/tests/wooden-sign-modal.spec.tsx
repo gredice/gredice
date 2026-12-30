@@ -76,9 +76,11 @@ async function mockWoodenSignRequests(
 
         if (
             request.method() === 'GET' &&
-            pathname ===
-                `/api/gredice/api/gardens/${woodenSignTestGardenId.toString()}`
+            pathname === '/api/gredice/api/gardens/selected'
         ) {
+            expect(request.headers()['x-gredice-garden-id']).toBe(
+                String(woodenSignTestGardenId),
+            );
             await fulfillJson(route, gardenApiResponse(responseMessage));
             return;
         }

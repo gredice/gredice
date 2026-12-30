@@ -15,7 +15,7 @@ function matchingRoute(pathname: string) {
     return config.routes.find(({ src }) => new RegExp(src).test(pathname));
 }
 
-test('routes backslashes in API paths to the bad request handler', () => {
+test('routes backslashes in API and documentation paths to the bad request handler', () => {
     for (const pathname of [
         '/api/feedback%5C',
         '/api/feedback%5c',
@@ -24,6 +24,9 @@ test('routes backslashes in API paths to the bad request handler', () => {
         '/api/feedback\\',
         '/api/feedback/%5Cextra',
         '/api/other%5C/path',
+        '/docs/auth%5C',
+        '/docs/feedback%5c',
+        '/checkout%5C',
     ]) {
         const route = matchingRoute(pathname);
         assert.ok(route, pathname);
@@ -51,7 +54,9 @@ test('leaves feedback and ordinary unknown paths to Next', async () => {
         '/api/feedback/00000000-0000-4000-8000-000000000001',
         '/api/feedback%255C',
         '/api/directories/pages/zeleni%20vrt',
-        '/docs/feedback%5C',
+        '/docs/auth',
+        '/docs/auth%255C',
+        '/api/feedback?test=%5C',
         '/api/unknown',
     ]) {
         assert.equal(matchingRoute(pathname), undefined, pathname);

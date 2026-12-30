@@ -46,7 +46,7 @@ type SelectedPlantingFilterRaisedBed<
 export function getScheduledFieldsForDay(
     isToday: boolean,
     dateKey: string,
-    raisedBeds: RaisedBed[],
+    raisedBeds: readonly Pick<RaisedBed, 'physicalId' | 'fields'>[],
     timeZone: string,
 ) {
     return raisedBeds

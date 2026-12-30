@@ -17,12 +17,14 @@ import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { merchantReturnPolicy } from '../../../src/merchantReturnPolicy';
 import { matchesPageAlias } from '../../../src/pageAliases';
+import { PlantGuideLinks } from '../PlantGuideLinks';
 import { GrowthAttributeCards } from './GrowthAttributeCards';
 import { getPlantInforationSections } from './getPlantInforationSections';
 import { HarvestAttributeCards } from './HarvestAttributeCards';
 import { InformationSection } from './InformationSection';
 import { PlantFurtherReading } from './PlantFurtherReading';
 import { PlantHealthSection } from './PlantHealthSection';
+import { PlantObservations } from './PlantObservations';
 import { PlantPageHeader } from './PlantPageHeader';
 import { PlantRelationshipsSection } from './PlantRelationshipsSection';
 import { PlantSortsList } from './PlantSortsList';
@@ -100,6 +102,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                 return (
                     <HarvestAttributeCards
                         attributes={plant.attributes}
+                        calendar={plant.calendar}
                         plantName={plant.information.name}
                     />
                 );
@@ -200,6 +203,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                             editEntityName={plant.information.name}
                         />
                     ))}
+                <PlantObservations plantId={plant.id} />
                 <PlantTips plant={plant} publicPath={plantPath} />
                 <PlantHealthSection
                     health={plant.health}
@@ -217,6 +221,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                     relationships={plant.relationships}
                 />
                 <PlantFurtherReading />
+                <PlantGuideLinks plantSlug={plant.slug || alias} />
                 <RelatedFaq placement="plant" />
                 <PageContributors
                     edit={{

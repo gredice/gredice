@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { cropLeafPalette } from './cropPalette';
 import {
+    createPlantBillboardShapeUniforms,
     getMidBillboardAccentCards,
     getMidBillboardSwayPhase,
     getPlantBillboardAccentDots,
@@ -16,6 +18,7 @@ import {
     midBillboardVertexShader,
     PLANT_BILLBOARD_ACCENT_DOTS,
     PLANT_BILLBOARD_ACCENT_RADIUS_LIMIT,
+    PLANT_BILLBOARD_SHAPE,
     packPlantBillboardClumpAccent,
     unpackPlantBillboardClumpAccent,
 } from './plantMidBillboardMaterial';
@@ -245,6 +248,20 @@ describe('mid plant billboard material', () => {
         );
         assert.match(midBillboardFragmentShader, /mod\(steps, 64\.0\)/);
         assert.match(midBillboardVertexShader, /instanceAccent/);
+    });
+
+    it('caps a dead clump with straw instead of fresh leaves', () => {
+        const getCap = (condition?: 'dead' | 'healthy') =>
+            `#${createPlantBillboardShapeUniforms(
+                PLANT_BILLBOARD_SHAPE.clump,
+                undefined,
+                undefined,
+                condition,
+            ).uFoliageHighlight.value.getHexString()}`;
+
+        assert.equal(getCap(), cropLeafPalette.highlight);
+        assert.equal(getCap('healthy'), cropLeafPalette.highlight);
+        assert.equal(getCap('dead'), cropLeafPalette.dry);
     });
 
     it('counts one clump or stem and the accent dots each mid summary needs', () => {

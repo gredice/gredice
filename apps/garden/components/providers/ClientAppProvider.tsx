@@ -7,11 +7,24 @@ import { NotificationsContainer } from '@gredice/ui/notifications';
 import { NuqsAdapter } from '@gredice/ui/nuqs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import { type PropsWithChildren, useState } from 'react';
+import { type PropsWithChildren, type ReactNode, useState } from 'react';
 import { markReturningUser } from '../../lib/auth/returningUser';
 import { TemporaryAccountLoginModal } from '../auth/TemporaryAccountLoginModal';
 import { GardenAcquisition } from '../game/GardenAcquisition';
 import { GardenThemeProvider } from './GardenThemeProvider';
+
+// Account links can carry credentials or addresses. Keep analytics,
+// session recording and feedback out of the entire login and recovery flow.
+function isPrivateAccountPage(pathname: string) {
+    return pathname === '/racun/brisanje' || pathname.startsWith('/prijava/');
+}
+
+export function GardenObservability({
+    application,
+    children,
+}: PropsWithChildren<{ application: ReactNode }>) {
+    return isPrivateAccountPage(usePathname()) ? application : children;
+}
 
 export type User = {
     id: string;
@@ -75,6 +88,7 @@ export function ClientAppProvider({ children }: PropsWithChildren) {
             }),
     );
     const pathname = usePathname();
+    const privateAccountPage = isPrivateAccountPage(pathname);
     const publicSample =
         isKestenijadaPublicSamplePath(pathname) ||
         isPumpkinTrailPublicPath(pathname);
@@ -87,13 +101,16 @@ export function ClientAppProvider({ children }: PropsWithChildren) {
                     <QueryClientProvider client={queryClient}>
                         <AuthProvider currentUserFactory={currentUserFactory}>
                             {children}
-                            {process.env.NODE_ENV !== 'development' &&
+                            {!privateAccountPage &&
+                                process.env.NODE_ENV !== 'development' &&
                                 (process.env.NEXT_PUBLIC_POSTHOG_KEY ||
                                     process.env
                                         .NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) && (
                                     <GardenAcquisition />
                                 )}
-                            <TemporaryAccountLoginModal />
+                            {!privateAccountPage && (
+                                <TemporaryAccountLoginModal />
+                            )}
                             <NotificationsContainer />
                         </AuthProvider>
                     </QueryClientProvider>

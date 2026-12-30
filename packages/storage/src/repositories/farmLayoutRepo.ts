@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { getLastLivingPlantStatus } from '@gredice/js/plants';
 import { getFieldPhysicalPositionIndex } from '@gredice/js/raisedBeds';
 import { and, asc, desc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import {
@@ -148,6 +149,15 @@ async function getFarmCrops(
                     active: field.active,
                     plantSortId: field.plantSortId,
                     plantSowDate: field.plantSowDate?.toISOString(),
+                    // A crop that failed is drawn as it was the day it died,
+                    // at the last stage it had alive. Only that one status
+                    // leaves the server, not the history it comes from.
+                    plantReadyDate: field.plantReadyDate?.toISOString(),
+                    plantDeadDate: field.plantDeadDate?.toISOString(),
+                    plantLastLivingStatus:
+                        field.plantStatus === 'died'
+                            ? getLastLivingPlantStatus(field.plantCycles)
+                            : undefined,
                     plantStatus: field.plantStatus,
                 });
             }

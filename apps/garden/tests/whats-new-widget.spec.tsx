@@ -71,7 +71,7 @@ async function mockWhatsNewApi(
         const method = request.method();
         const { pathname, searchParams } = new URL(request.url());
 
-        if (pathname.includes('/api/users/current')) {
+        if (pathname.endsWith('/api/users/current') && method === 'GET') {
             await fulfillJson(route, {
                 avatarUrl: null,
                 birthday: null,
@@ -88,7 +88,7 @@ async function mockWhatsNewApi(
             return;
         }
 
-        if (pathname.includes('/api/users/test-user') && method === 'PATCH') {
+        if (pathname.endsWith('/api/users/current') && method === 'PATCH') {
             const patch = request.postDataJSON();
             userPatches.push(patch);
             whatsNewLastSeenAt = patch.whatsNewLastSeenAt;

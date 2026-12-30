@@ -3,18 +3,29 @@ import 'server-only';
 import {
     getCmsPagesReadyForReviewCount,
     getPendingAchievementsCount,
+    getPendingCommunityEditRequestsCount,
+    getRaisedBedsWithPlantingsToReview,
     getSetting,
     SettingsKeys,
 } from '@gredice/storage';
-import { adminRequestRead } from './adminRequestReads';
+import { adminRequestCount, adminRequestRead } from './adminRequestReads';
 
-export const getAdminCmsReviewCount = adminRequestRead(
+export const getAdminCmsReviewCount = adminRequestCount(
     'navigation.cms-review-count',
     getCmsPagesReadyForReviewCount,
 );
-export const getAdminPendingAchievementsCount = adminRequestRead(
+export const getAdminPendingAchievementsCount = adminRequestCount(
     'navigation.achievement-count',
     getPendingAchievementsCount,
+);
+export const getAdminPendingCommunityEditRequestsCount = adminRequestCount(
+    'navigation.community-edit-count',
+    getPendingCommunityEditRequestsCount,
+);
+/** Shared by the approvals count and the schedule count. */
+export const getAdminPlantingsToReview = adminRequestRead(
+    'navigation.plantings-to-review',
+    getRaisedBedsWithPlantingsToReview,
 );
 export const getAdminDashboardQuickActionsSetting = adminRequestRead(
     'navigation.quick-actions-setting',

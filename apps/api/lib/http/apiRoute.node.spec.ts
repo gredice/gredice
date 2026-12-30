@@ -10,7 +10,8 @@ test('native preflight preserves the allowed headers, methods, and both cache ke
         headers: {
             Origin: 'https://vrt.gredice.com',
             'Access-Control-Request-Method': 'PATCH',
-            'Access-Control-Request-Headers': 'authorization,content-type',
+            'Access-Control-Request-Headers':
+                'authorization,content-type,x-gredice-expected-user-id,x-gredice-garden-id',
         },
     });
 
@@ -29,7 +30,7 @@ test('native preflight preserves the allowed headers, methods, and both cache ke
     );
     assert.equal(
         response.headers.get('access-control-allow-headers'),
-        'Origin,Content-Type,Authorization',
+        'Origin,Content-Type,Authorization,X-Gredice-Expected-User-Id,X-Gredice-Expected-Account-Id,X-Gredice-Garden-Id,X-Gredice-Raised-Bed-Id,X-Garden-Preview-Phase,X-Garden-Preview-Source-Revision,X-Garden-Preview-Renderer-Version',
     );
     assert.equal(
         response.headers.get('access-control-allow-methods'),

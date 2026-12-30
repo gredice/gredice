@@ -64,15 +64,43 @@ test('account auth diagnostics omit addresses from requests, tokens, and errors'
             getPostHogClient: async () => ({ capture: () => undefined }),
         },
     });
-    const { createJwt } = await import('./auth');
+    const { createJwt, createAccountEmailJwt } = await import('./auth');
     const { default: routes } = await import(
         '../../app/api/_handlers/authRoutes'
     );
     const app = apiTestApp(routes, '/api/auth');
 
-    const missingToken = await createJwt(missingEmail, '1h');
-    const oauthToken = await createJwt(oauthEmail, '1h');
-    const passwordToken = await createJwt(passwordEmail, '1h');
+    const missingToken = await createAccountEmailJwt(
+        'missing-user',
+        missingEmail,
+        'password_reset',
+    );
+    const missingVerification = await createAccountEmailJwt(
+        'missing-user',
+        missingEmail,
+        'email_verify',
+    );
+    const oauthToken = await createAccountEmailJwt(
+        'oauth-user',
+        oauthEmail,
+        'password_reset',
+    );
+    const oauthVerification = await createAccountEmailJwt(
+        'oauth-user',
+        oauthEmail,
+        'email_verify',
+    );
+    const passwordToken = await createAccountEmailJwt(
+        'password-user',
+        passwordEmail,
+        'password_reset',
+    );
+    const legacyEmailToken = await createJwt(passwordEmail, '1h');
+    const sessionToken = await createJwt('password-user', '15m');
+    const deletionToken = await createJwt(
+        { sub: 'user', accountId: 'account' },
+        '72h',
+    );
     const expiredToken = await createJwt(passwordEmail, new Date(0));
     const userNotFound = { error: 'User not found' };
     const invalidToken = { error: 'Token is invalid' };
@@ -89,14 +117,25 @@ test('account auth diagnostics omit addresses from requests, tokens, and errors'
             body: userNotFound,
             log: missingUserLog,
         })),
-        ...['change-password', 'verify-email'].map((route) => ({
-            name: `${route} with an expired token containing an email`,
-            route,
-            request: { token: expiredToken, password },
-            status: 400,
-            body: invalidToken,
-            log: invalidTokenLog,
-        })),
+        ...['change-password', 'verify-email'].flatMap((route) =>
+            Object.entries({
+                'account deletion links': deletionToken,
+                'expired links': expiredToken,
+                'old address-only links': legacyEmailToken,
+                'session tokens': sessionToken,
+                'links for the other action':
+                    route === 'change-password'
+                        ? oauthVerification
+                        : passwordToken,
+            }).map(([reason, token]) => ({
+                name: `${route} rejects ${reason}`,
+                route,
+                request: { token, password },
+                status: 400,
+                body: invalidToken,
+                log: invalidTokenLog,
+            })),
+        ),
         {
             name: 'change password for a missing user',
             route: 'change-password',
@@ -128,7 +167,7 @@ test('account auth diagnostics omit addresses from requests, tokens, and errors'
         {
             name: 'verify email for a missing user',
             route: 'verify-email',
-            request: { token: missingToken },
+            request: { token: missingVerification },
             status: 400,
             body: invalidToken,
             log: missingUserLog,
@@ -136,7 +175,7 @@ test('account auth diagnostics omit addresses from requests, tokens, and errors'
         {
             name: 'verify email for a user without a password login',
             route: 'verify-email',
-            request: { token: oauthToken },
+            request: { token: oauthVerification },
             status: 400,
             body: invalidToken,
             log: ['debug', 'User login not found'],

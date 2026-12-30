@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import type { PlantStyle } from './plant-definition-types';
 import {
     createPlantGeometryShell,
     disposePlantGeometryShell,
@@ -87,30 +86,19 @@ function createStemTopologyTemplate(radialSegments: number, capRings = 0) {
     return geometry;
 }
 
-// Every branch and petiole uses the same unit-length topology. Four sides
-// save two triangles per segment in the overview without changing the taper
-// or the attachment points. Mutable radii stay on the batch-local shell.
-const stemTopologyTemplates = {
-    full: createStemTopologyTemplate(5),
-    compact: createStemTopologyTemplate(4),
-};
-
 /**
- * Chunky stems (prototype): rounder sections and a round cap on every
- * segment, so joints and tips read as soft clay instead of cut tubes.
+ * Every branch and petiole uses the same unit-length topology: round
+ * sections with a round cap on every segment, so joints and tips read as
+ * soft clay instead of cut tubes. The compact one saves triangles in the
+ * overview without changing the taper or the attachment points. Mutable
+ * radii stay on the batch-local shell.
  */
-const chunkyStemTopologyTemplates: Partial<
+const stemTopologyTemplates: Partial<
     Record<PlantGeometryDetail, THREE.BufferGeometry>
 > = {};
 
-function getStemTopologyTemplate(
-    detail: PlantGeometryDetail,
-    style: PlantStyle,
-) {
-    if (style !== 'chunky') {
-        return stemTopologyTemplates[detail];
-    }
-    const cached = chunkyStemTopologyTemplates[detail];
+function getStemTopologyTemplate(detail: PlantGeometryDetail) {
+    const cached = stemTopologyTemplates[detail];
     if (cached) {
         return cached;
     }
@@ -118,21 +106,27 @@ function getStemTopologyTemplate(
         detail === 'compact'
             ? createStemTopologyTemplate(6, 1)
             : createStemTopologyTemplate(8, 2);
-    chunkyStemTopologyTemplates[detail] = template;
+    stemTopologyTemplates[detail] = template;
     return template;
 }
 
 export function createPlantStemGeometryShell(
     detail: PlantGeometryDetail = 'full',
-    style: PlantStyle = 'default',
 ) {
-    return createPlantGeometryShell(getStemTopologyTemplate(detail, style));
+    return createPlantGeometryShell(getStemTopologyTemplate(detail));
 }
 
 export function disposePlantStemGeometryShell(
     geometry: THREE.BufferGeometry,
     detail: PlantGeometryDetail = 'full',
-    style: PlantStyle = 'default',
 ) {
-    disposePlantGeometryShell(geometry, getStemTopologyTemplate(detail, style));
+    disposePlantGeometryShell(geometry, getStemTopologyTemplate(detail));
+}
+
+/**
+ * A plain five-sided tube from y 0 to 1. Sprite cards project it segment by
+ * segment and leave the round caps out.
+ */
+export function createPlantStemTubeGeometry() {
+    return createStemTopologyTemplate(5);
 }

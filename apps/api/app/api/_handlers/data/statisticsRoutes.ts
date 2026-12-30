@@ -1,7 +1,4 @@
-import {
-    getPublicPlantStatisticsCounts,
-    publicReadCached,
-} from '@gredice/storage';
+import { getPublicPlantStatistics } from '@gredice/storage';
 import { publicSecurity } from '../../../../lib/docs/security';
 import { describeRoute } from '../../../../lib/http/apiOpenApi';
 import { defineApiRoute } from '../../../../lib/http/apiRoute';
@@ -22,12 +19,7 @@ const app = {
         }),
         async (context) => {
             try {
-                let hit = true;
-                const [plantsCount, plantSortsCount, plantPlaceCount] =
-                    await publicReadCached('statistics:plants:v1', () => {
-                        hit = false;
-                        return getPublicPlantStatisticsCounts();
-                    }, ['entities', 'entity_types', 'events:plant-placements']);
+                const { hit, statistics } = await getPublicPlantStatistics();
 
                 context.header(
                     'Cache-Control',
@@ -37,11 +29,7 @@ const app = {
                     'Server-Timing',
                     `plant-statistics;desc=TypeScript${hit ? 'Hit' : 'Miss'}`,
                 );
-                return context.json({
-                    totalPlants: plantsCount,
-                    totalPlantSorts: plantSortsCount,
-                    totalPlantedPlants: plantPlaceCount,
-                });
+                return context.json(statistics);
             } catch (error) {
                 console.error('Error fetching plant statistics:', error);
                 return context.json(

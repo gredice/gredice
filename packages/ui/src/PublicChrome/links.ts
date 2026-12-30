@@ -30,7 +30,7 @@ export const PublicPagePaths = {
     Refunds: '/povrati-i-povrat-novca',
     Referrals: '/preporuke',
     MySuggestions: '/moji-prijedlozi',
-    SowingCalendar: '/kalendar-sjetve',
+    SowingCalendar: '/biljke?pregled=kalendar',
     FirstRaisedBedGuide: '/vodic-za-prvu-gredicu',
     AboutUs: '/o-nama',
     PublicApiDocs: '/docs',
@@ -101,6 +101,23 @@ export function publicChromeHref(
     }
 
     return `${getBrowserWwwOrigin()}${href}`;
+}
+
+// News uses the same public origin as WWW but its router adds /novosti.
+export function publicNavigationLink(href: string, mode: PublicChromeLinkMode) {
+    const inNews = mode === 'www-origin';
+    const targetsNews =
+        href === PublicPagePaths.News ||
+        href.startsWith(`${PublicPagePaths.News}/`);
+    const navigation: 'client' | 'document' =
+        inNews === targetsNews ? 'client' : 'document';
+    return {
+        href:
+            inNews && targetsNews
+                ? href.slice(PublicPagePaths.News.length) || '/'
+                : publicChromeHref(href, mode),
+        navigation,
+    };
 }
 
 export function publicUserProfileHref(

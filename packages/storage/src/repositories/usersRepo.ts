@@ -29,6 +29,7 @@ import { createEvent, knownEvents } from './eventsRepo';
 import { createDefaultGardenForAccount } from './gardensRepo';
 import { userAchievementExtras } from './userAchievementProgress';
 import { randomUserDisplayName } from './userDisplayNames';
+import { readVerifiedLoginData } from './userLoginEmail';
 
 type StorageClient = ReturnType<typeof storage>;
 type TransactionClient = Parameters<
@@ -42,6 +43,7 @@ export const temporaryActivityTouchIntervalMs = 60 * 60 * 1000;
 
 export interface OAuthUserData {
     email: string;
+    emailVerified?: boolean;
     providerUserId: string;
     provider: 'google' | 'facebook';
 }
@@ -737,6 +739,12 @@ export async function createUserWithPassword(
     return userId;
 }
 
+function verifiedOAuthEmail(data: OAuthUserData, userName: string) {
+    if (data.emailVerified !== true || typeof data.email !== 'string') return;
+    const email = data.email.trim().toLowerCase();
+    return email === userName.trim().toLowerCase() ? email : undefined;
+}
+
 export async function createOrUpdateUserWithOauth(
     data: OAuthUserData,
     loggedInUserId?: string,
@@ -756,28 +764,31 @@ export async function createOrUpdateUserWithOauth(
         },
     });
     if (existingLogin) {
-        if (
-            loggedInUserIsTemporary &&
-            loggedInUserId &&
-            loggedInUserId !== existingLogin.userId
-        ) {
-            return {
-                userId: existingLogin.userId,
-                loginId: existingLogin.id,
-                isNewUser: false,
-                temporaryUserIdToRetire: loggedInUserId,
-            };
+        const switchingUser =
+            loggedInUserId && loggedInUserId !== existingLogin.userId;
+        if (switchingUser && !loggedInUserIsTemporary) {
+            throw new Error('Provider not assigned to the user.');
         }
 
-        if (loggedInUserId && loggedInUserId !== existingLogin.userId) {
-            throw new Error('Provider not assigned to the user.');
+        // Older OAuth logins recorded only the provider subject. Refresh the
+        // mailbox proof on login, including when a provider no longer verifies it.
+        const loginData = readVerifiedLoginData(existingLogin.loginData);
+        const verifiedEmail = verifiedOAuthEmail(
+            data,
+            existingLogin.user.userName,
+        );
+        if (loginData && loginData.verifiedEmail !== verifiedEmail) {
+            await updateLoginData(existingLogin.id, {
+                ...loginData,
+                verifiedEmail,
+            });
         }
 
         return {
             userId: existingLogin.userId,
             loginId: existingLogin.id,
             isNewUser: false,
-            temporaryUserIdToRetire: undefined,
+            temporaryUserIdToRetire: switchingUser ? loggedInUserId : undefined,
         };
     }
 
@@ -844,7 +855,13 @@ export async function createOrUpdateUserWithOauth(
                 userId: existingUser.id,
                 loginType: data.provider,
                 loginId: data.providerUserId,
-                loginData: JSON.stringify({ isVerified: true }),
+                loginData: JSON.stringify({
+                    isVerified: true,
+                    verifiedEmail: verifiedOAuthEmail(
+                        data,
+                        existingUser.userName,
+                    ),
+                }),
             })
             .returning({ id: userLogins.id })
     )[0].id;
@@ -893,6 +910,34 @@ export async function clearLoginFailedAttempts(loginId: number) {
         .where(eq(userLogins.id, loginId));
 }
 
+// Only the request that flips the verified flag should send the welcome
+// email. Re-read under lock so concurrent password changes are preserved.
+export async function verifyPasswordLoginOnce(loginId: number, email: string) {
+    return storage().transaction(async (db) => {
+        const [login] = await db
+            .select({ data: userLogins.loginData })
+            .from(userLogins)
+            .where(
+                and(
+                    eq(userLogins.id, loginId),
+                    eq(userLogins.loginType, 'password'),
+                    eq(userLogins.loginId, email),
+                ),
+            )
+            .for('update');
+        if (!login) return 'missing';
+        const data: unknown = JSON.parse(login.data);
+        if (!data || typeof data !== 'object' || Array.isArray(data))
+            return 'missing';
+        if ('isVerified' in data && data.isVerified === true) return 'verified';
+        await db
+            .update(userLogins)
+            .set({ loginData: JSON.stringify({ ...data, isVerified: true }) })
+            .where(eq(userLogins.id, loginId));
+        return 'first';
+    });
+}
+
 export async function updateLoginData(
     loginId: number,
     data: Record<string, unknown>,
@@ -921,40 +966,42 @@ export async function cleanupInactiveTemporaryAccounts(options?: {
     const now = options?.now ?? new Date();
     const cutoff = new Date(now.getTime() - inactiveDays * 24 * 60 * 60 * 1000);
     const candidates = await storage().query.users.findMany({
+        columns: { id: true },
         where: and(eq(users.isTemporary, true), lt(users.lastActiveAt, cutoff)),
-        with: {
-            accounts: true,
-        },
+        with: { accounts: { columns: { accountId: true } } },
         limit: batchSize,
     });
 
     let deletedUsers = 0;
     let deletedAccounts = 0;
     const failedUserIds: string[] = [];
-    const { deleteAccountWithDependencies } = await import(
+    const { deleteInactiveTemporaryAccount } = await import(
         './accountDeletionRepo'
     );
 
     for (const candidate of candidates) {
         try {
-            if (candidate.accounts.length === 0) {
-                await deleteUserAuthenticationData(candidate.id);
-                await storage().delete(users).where(eq(users.id, candidate.id));
-                deletedUsers++;
-                continue;
-            }
-
-            for (const accountUser of candidate.accounts) {
-                await deleteAccountWithDependencies(
-                    accountUser.accountId,
+            // An unassigned user still needs the locked activity check, and
+            // credentials must roll back if a dependency prevents deletion.
+            const memberships = candidate.accounts.length
+                ? candidate.accounts
+                : [undefined];
+            for (const membership of memberships) {
+                const outcome = await deleteInactiveTemporaryAccount(
                     candidate.id,
+                    cutoff,
+                    membership?.accountId,
                 );
-                deletedAccounts++;
+                if (!outcome) continue;
+                if (membership) deletedAccounts++;
+                if (outcome.deletedUser) {
+                    deletedUsers++;
+                    break;
+                }
             }
-            deletedUsers++;
         } catch (error) {
             console.error('Failed to clean up temporary user', {
-                error,
+                error: error instanceof Error ? error.name : 'Unknown error',
                 userId: candidate.id,
             });
             failedUserIds.push(candidate.id);

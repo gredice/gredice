@@ -82,7 +82,7 @@ export function UserProfileCard() {
     return (
         <GameSettingsCard>
             <form
-                className="flex flex-col gap-3"
+                className="ph-no-capture ph-mask flex flex-col gap-3"
                 onSubmit={handleProfileUpdate}
             >
                 <div className="flex min-w-0 items-start gap-4">

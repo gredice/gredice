@@ -18,7 +18,7 @@ async function sample(page: import('@playwright/test').Page) {
     );
 }
 async function source(page: import('@playwright/test').Page, missing = false) {
-    await page.route('**/api/gardens/942', async (route) => {
+    await page.route('**/api/gardens/selected', async (route) => {
         const garden = createPackLayoutFixtureGarden();
         const stacks: Record<
             string,

@@ -13,6 +13,7 @@ import {
     type PublicChromeLinkMode,
     PublicPagePaths,
     publicChromeHref,
+    publicNavigationLink,
 } from './links';
 import { PublicEnvironmentFooterControls } from './PublicEnvironmentFooterControls';
 import { PublicEnvironmentFooterLandscape } from './PublicEnvironmentFooterLandscape';
@@ -297,14 +298,14 @@ function sectionsData(linkMode: PublicChromeLinkMode): SectionData[] {
                         },
                         {
                             label: 'Novosti',
-                            href: publicChromeHref(
+                            ...publicNavigationLink(
                                 PublicPagePaths.News,
                                 linkMode,
                             ),
                         },
                         {
                             label: 'Što je novo',
-                            href: publicChromeHref(
+                            ...publicNavigationLink(
                                 PublicPagePaths.WhatsNew,
                                 linkMode,
                             ),

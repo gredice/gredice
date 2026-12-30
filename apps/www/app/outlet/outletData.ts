@@ -1,53 +1,38 @@
 import { clientPublic } from '@gredice/client';
 import { collectCursorPages } from '@gredice/js/paginationClient';
+import type { publicOutletOfferResponse } from '@gredice/storage';
+import 'server-only';
+import { PublicApiResponseError, readPublicApi } from '../../lib/publicApiRead';
 
-export type OutletOffer = {
-    id: number;
-    plantSort: {
-        id: number;
-        name: string;
-        description: string | null;
-        imageUrl: string | null;
-        plant: {
-            id: number;
-            name: string | null;
-        } | null;
-    };
-    sowingDate: string;
-    initialPlantStatus: string;
-    imageUrls: string[];
-    outletPrice: number;
-    comparePrice: number | null;
-    quantity: number;
-    remainingQuantity: number;
-    reservedQuantity: number;
-    soldQuantity: number;
-    startAt: string;
-    endAt: string;
-    url: string;
-};
+export type OutletOffer = ReturnType<typeof publicOutletOfferResponse>;
 
-export async function readOutletOffers() {
+async function readOutletOffers(signal: AbortSignal) {
     return collectCursorPages<OutletOffer>(async (cursor) => {
+        signal.throwIfAborted();
         const response = await clientPublic().api.outlet.offers.$get(
             { query: { cursor } },
-            { init: { cache: 'no-store' } },
+            { init: { cache: 'no-store', signal } },
         );
-        if (!response.ok)
-            throw new Error(
-                `Outlet offers request failed with ${response.status}`,
-            );
+        if (!response.ok) throw new PublicApiResponseError(response);
         return response.json();
     });
 }
 
-export async function getOutletOffers(read = readOutletOffers) {
-    try {
-        return await read();
-    } catch (error) {
-        console.error('Failed to fetch outlet offers', error);
-        return [];
-    }
+export async function getOutletOffers() {
+    const offers = await readPublicApi({
+        read: readOutletOffers,
+        // A challenge on any page invalidates the whole paginated read.
+        async recover(signal) {
+            const { getPublicOutletOfferList } = await import(
+                '@gredice/storage'
+            );
+            signal.throwIfAborted();
+            return getPublicOutletOfferList({ signal });
+        },
+        failureMessage: 'Failed to fetch outlet offers',
+        recoveryMessage: 'Recovered outlet offers after edge challenge',
+    });
+    return offers ?? [];
 }
 
 export function outletOfferImage(offer: OutletOffer) {

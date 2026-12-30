@@ -5,7 +5,9 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { useCallback, useState } from 'react';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useGardenAccountGroups } from '../../hooks/useGardenAccountGroups';
 import { useUserLogins } from '../../hooks/useUserLogins';
+import { useIsLocalHudPreview } from '../../localPreview';
 import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import {
     GameCandyButton,
@@ -15,12 +17,18 @@ import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
 import { gameSettingsHintClassName } from '../../shared-ui/game-pieces/gameSettingsClassNames';
+import { AccountDeletionButton } from './AccountDeletionButton';
 import { CompanyGoogle } from './CompanyGoogle';
 import { FacebookLoginButton } from './FacebookLoginButton';
 import { GoogleLoginButton } from './GoogleLoginButton';
 
 export function SecurityTab() {
     const currentUser = useCurrentUser();
+    const preview = useIsLocalHudPreview();
+    const user = currentUser.data;
+    const canRequestDeletion = !preview && user?.isTemporary === false;
+    const groups = useGardenAccountGroups(!canRequestDeletion);
+    const activeAccount = groups.data?.find((group) => group.isCurrent);
     const { data: userLogins, isLoading: userLoginsLoading } = useUserLogins(
         currentUser.data?.id,
     );
@@ -53,7 +61,7 @@ export function SecurityTab() {
     }, [currentUser.data?.userName]);
 
     return (
-        <Stack spacing={6}>
+        <Stack spacing={6} className="ph-no-capture ph-mask">
             <GameSectionHeader icon={<GameLockIcon aria-hidden />}>
                 Sigurnost
             </GameSectionHeader>
@@ -109,7 +117,7 @@ export function SecurityTab() {
                     {!userLoginsLoading && (
                         <>
                             <span className={gameSettingsHintClassName}>
-                                Poveži svoj račun društvene mrežame za bržu i
+                                Poveži svoj račun s društvenim mrežama za bržu i
                                 sigurniju prijavu.
                             </span>
                             {facebookConnected && (
@@ -153,6 +161,41 @@ export function SecurityTab() {
                         </>
                     )}
                 </GameSettingsCard>
+                {canRequestDeletion && (
+                    <GameSettingsCard tone="ripe">
+                        <GameSettingsRow
+                            label="Brisanje računa"
+                            description="Provjeri što će se ukloniti prije nego što zatražiš poveznicu za potvrdu. Brisanje je trajno."
+                        />
+                        {groups.isPending ? (
+                            <Spinner
+                                loading
+                                loadingLabel="Učitavanje računa..."
+                            />
+                        ) : groups.isError || !activeAccount ? (
+                            <GameNotice
+                                role="alert"
+                                tone="ripe"
+                                action={
+                                    <GameCandyButton
+                                        tone="cream"
+                                        onClick={() => void groups.refetch()}
+                                    >
+                                        Pokušaj ponovno
+                                    </GameCandyButton>
+                                }
+                            >
+                                Ne možemo učitati aktivni račun.
+                            </GameNotice>
+                        ) : (
+                            <AccountDeletionButton
+                                key={`${user.id}:${activeAccount.accountId}`}
+                                accountId={activeAccount.accountId}
+                                userId={user.id}
+                            />
+                        )}
+                    </GameSettingsCard>
+                )}
             </Stack>
         </Stack>
     );

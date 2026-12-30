@@ -1,113 +1,111 @@
-import { cmsImageObjectPosition } from '@gredice/ui/cms';
+import { ArrowRight } from '@gredice/ui/icons';
+import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import type { Route } from 'next';
-import Link from 'next/link';
-import { formatNewsDate } from '../lib/news';
-
-export type NewsCardKind = 'blog' | 'changelog';
-
-export type NewsCardEntry = {
-    category?: string | null;
-    excerpt?: string | null;
-    metaImagePoiX?: number | null;
-    metaImagePoiY?: number | null;
-    metaImageUrl?: string | null;
-    publishedAt?: string | null;
-    slug: string;
-    tags: string[];
-    title: string;
-};
-
-const kindLabels = {
-    blog: 'Blog',
-    changelog: 'Što je novo',
-} satisfies Record<NewsCardKind, string>;
+import { formatNewsDate, type NewsListItem } from '../lib/news';
+import type { NewsTimelineItem } from '../lib/newsTimeline';
+import { getNewsArticleViewTransitionName } from '../lib/viewTransitions';
+import { type ChangelogWeek, changeCountLabel } from '../lib/weeklyChangelog';
+import { NewsCardCover } from './NewsCardCover';
+import { NewsLink } from './NewsLink';
 
 export function NewsCard({
-    entry,
-    href,
-    kind,
-    showDate = true,
-    showKindLabel = true,
-    viewTransitionName,
+    item,
+    compact = false,
+    eager = false,
 }: {
-    entry: NewsCardEntry;
-    href: Route;
-    kind: NewsCardKind;
-    showDate?: boolean;
-    showKindLabel?: boolean;
-    viewTransitionName?: string;
+    item: NewsTimelineItem<NewsListItem, ChangelogWeek>;
+    compact?: boolean;
+    eager?: boolean;
 }) {
-    const dateLabel =
-        showDate && entry.publishedAt
-            ? formatNewsDate(entry.publishedAt)
-            : null;
-    const hasMetadata = showKindLabel || entry.category || dateLabel;
+    const week = item.kind === 'changelog' ? item.week : undefined;
+    const entry = item.kind === 'blog' ? item.blog : item.week.entries[0];
+    if (!entry) return null;
+    const label =
+        item.kind === 'blog'
+            ? item.blog.category || 'Blog'
+            : item.week.isCurrentWeek
+              ? 'Ovaj tjedan'
+              : 'Tjedni pregled';
 
+    const href = week?.href ?? `/${entry.slug}`;
     return (
-        <article className="w-full">
-            <Link
-                className={`news-card-view-transition grid overflow-hidden rounded-md border bg-card shadow-xs transition-colors hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
-                    entry.metaImageUrl
-                        ? 'md:grid-cols-[minmax(0,1fr)_10rem]'
-                        : ''
-                }`}
-                href={href}
-                style={viewTransitionName ? { viewTransitionName } : undefined}
+        <article className="min-w-0">
+            <NewsLink
+                href={href as Route}
+                className={cx(
+                    'news-card-view-transition group flex h-full overflow-hidden rounded-2xl border border-tertiary border-b-4 bg-card transition-colors hover:border-brand/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+                    compact ? 'items-center gap-4 p-3 sm:p-4' : 'flex-col',
+                )}
+                style={
+                    item.kind === 'blog'
+                        ? {
+                              viewTransitionName:
+                                  getNewsArticleViewTransitionName(
+                                      'blog',
+                                      entry.slug,
+                                  ),
+                          }
+                        : undefined
+                }
             >
-                <div className="grid content-start gap-3 p-5">
-                    {entry.tags.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {entry.tags.map((tag) => (
-                                <span
-                                    key={tag}
-                                    className="rounded-sm border bg-secondary px-2 py-1 text-xs font-semibold uppercase tracking-normal text-secondary-foreground"
-                                >
-                                    {tag}
-                                </span>
-                            ))}
-                        </div>
-                    ) : null}
-                    {hasMetadata ? (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold uppercase text-muted-foreground">
-                            {showKindLabel ? (
-                                <span className="rounded-sm border bg-background px-2 py-1 text-foreground">
-                                    {kindLabels[kind]}
-                                </span>
-                            ) : null}
-                            {entry.category ? (
-                                <span>{entry.category}</span>
-                            ) : null}
-                            {dateLabel ? <span>{dateLabel}</span> : null}
-                        </div>
-                    ) : null}
-                    <div className="grid gap-2">
-                        <h2 className="text-xl font-bold leading-tight">
-                            {entry.title}
-                        </h2>
-                        {entry.excerpt ? (
-                            <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">
-                                {entry.excerpt}
-                            </p>
-                        ) : null}
-                    </div>
+                <div
+                    className={cx(
+                        'relative grid shrink-0 place-items-center overflow-hidden bg-brand/5',
+                        compact
+                            ? 'size-20 rounded-xl sm:h-24 sm:w-32'
+                            : 'aspect-[16/9] w-full',
+                    )}
+                >
+                    <NewsCardCover
+                        entry={entry}
+                        compact={compact}
+                        eager={eager}
+                    />
                 </div>
-                {entry.metaImageUrl ? (
-                    <div className="aspect-[16/9] border-t bg-muted/30 md:aspect-auto md:min-h-36 md:border-l md:border-t-0">
-                        {/* biome-ignore lint/performance/noImgElement: CMS images are remote author content. */}
-                        <img
-                            alt=""
-                            className="h-full w-full object-cover"
-                            src={entry.metaImageUrl}
-                            style={{
-                                objectPosition: cmsImageObjectPosition(
-                                    entry.metaImagePoiX,
-                                    entry.metaImagePoiY,
-                                ),
-                            }}
-                        />
+                <div
+                    className={cx(
+                        'flex min-w-0 flex-1 flex-col items-start',
+                        compact ? 'gap-2' : 'gap-3 p-5 md:max-lg:p-4 xl:p-6',
+                    )}
+                >
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary-foreground">
+                        <span className="font-medium text-brand">
+                            {label}
+                            {week &&
+                                week.entries.length > 1 &&
+                                ` · ${changeCountLabel(week.entries.length)}`}
+                        </span>
+                        <span>
+                            {week?.rangeLabel ??
+                                formatNewsDate(entry.publishedAt)}
+                        </span>
                     </div>
-                ) : null}
-            </Link>
+                    <Typography
+                        component={compact ? 'h3' : 'h2'}
+                        level={compact ? 'h6' : 'h4'}
+                        semiBold
+                        className="text-pretty leading-snug [overflow-wrap:anywhere] md:max-lg:text-xl"
+                    >
+                        {entry.title}
+                    </Typography>
+                    {!compact && entry.excerpt && (
+                        <Typography
+                            level="body1"
+                            secondary
+                            className="line-clamp-3 leading-relaxed"
+                        >
+                            {entry.excerpt}
+                        </Typography>
+                    )}
+                    {!compact && (
+                        <span className="mt-auto flex items-center gap-2 pt-3 font-medium text-brand">
+                            {week ? 'Pregledaj tjedan' : 'Pročitaj članak'}
+                            <ArrowRight aria-hidden className="size-4" />
+                        </span>
+                    )}
+                </div>
+            </NewsLink>
         </article>
     );
 }

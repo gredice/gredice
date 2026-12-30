@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { PlantDefinition } from './plant-definition-types';
+import type { PlantCondition, PlantDefinition } from './plant-definition-types';
 import type { VegetableData } from './vegetableRenderMetadata';
 
 export interface PlantStemSegment {
@@ -19,6 +19,8 @@ export interface PlantLodSummary {
     accentRadius?: number;
     canopyCenterY: number;
     canopyWidth: number;
+    /** Dead plants get a straw cap instead of a fresh one, and lie still. */
+    condition?: PlantCondition;
     dominantColor: string;
     foliageColor: string;
     hasFoliage: boolean;

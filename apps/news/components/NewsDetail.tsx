@@ -14,9 +14,11 @@ import {
 } from '@gredice/ui/cms';
 import { PublicPagePaths } from '@gredice/ui/PublicChrome';
 import { connection } from 'next/server';
+import { deliveryGuideSections } from '../lib/deliveryGuide';
 import type { NewsDetail as NewsDetailEntry } from '../lib/news';
 import { formatNewsDate } from '../lib/news';
 import { AdviceReading } from './AdviceReading';
+import { DeliveryGuide } from './deliveryGuide/DeliveryGuide';
 import { sectionsComponentRegistry } from './shared/sectionsComponentRegistry';
 
 export async function NewsDetail({
@@ -58,38 +60,62 @@ export async function NewsDetail({
             await getEntitiesFormatted<SharedFaqEntry>('faq'),
         );
     }
+    const breadcrumbs = topic && (
+        <>
+            <script type="application/ld+json">
+                {JSON.stringify(
+                    createPublicBreadcrumbStructuredData(trail),
+                ).replace(/</g, '\\u003c')}
+            </script>
+            <Breadcrumbs
+                className="[&_li:has(a)]:shrink-0"
+                items={trail.map(({ label, href }) =>
+                    href
+                        ? {
+                              label: (
+                                  <a
+                                      className="truncate text-sm underline-offset-4 hover:underline"
+                                      href={href}
+                                  >
+                                      {label}
+                                  </a>
+                              ),
+                          }
+                        : { label },
+                )}
+            />
+        </>
+    );
+    const guide =
+        entry.renderMode === 'container' &&
+        entry.renderMaxWidth === 'lg' &&
+        deliveryGuideSections(entry.cmsSlug, sections);
+    if (guide && topic) {
+        return (
+            <article>
+                <DeliveryGuide
+                    entry={entry}
+                    sections={guide}
+                    viewTransitionName={viewTransitionName}
+                >
+                    {breadcrumbs}
+                </DeliveryGuide>
+                <AdviceReading
+                    topic={topic}
+                    tags={entry.tags}
+                    className="max-w-[1280px] sm:px-4 lg:px-4"
+                />
+            </article>
+        );
+    }
+
     return (
         <article className="grid grid-cols-1 gap-8">
             <header
                 className="news-card-view-transition mx-auto grid w-full min-w-0 max-w-4xl grid-cols-1 gap-4 px-4 pt-10 sm:px-6 lg:px-8"
                 style={viewTransitionName ? { viewTransitionName } : undefined}
             >
-                {topic && (
-                    <>
-                        <script type="application/ld+json">
-                            {JSON.stringify(
-                                createPublicBreadcrumbStructuredData(trail),
-                            ).replace(/</g, '\\u003c')}
-                        </script>
-                        <Breadcrumbs
-                            className="[&_li:has(a)]:shrink-0"
-                            items={trail.map(({ label, href }) =>
-                                href
-                                    ? {
-                                          label: (
-                                              <a
-                                                  className="truncate text-sm underline-offset-4 hover:underline"
-                                                  href={href}
-                                              >
-                                                  {label}
-                                              </a>
-                                          ),
-                                      }
-                                    : { label },
-                            )}
-                        />
-                    </>
-                )}
+                {breadcrumbs}
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
                     {entry.category ? <span>{entry.category}</span> : null}
                     {entry.publishedAt ? (

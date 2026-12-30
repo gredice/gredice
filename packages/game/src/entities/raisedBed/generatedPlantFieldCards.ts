@@ -20,14 +20,14 @@ const signatures = new WeakMap<
 >();
 
 /**
- * A plant definition's part of a batch signature. Plant styles share the
- * definition name, so the style is included: switching it at runtime must
- * replace the batches and cards drawn from the previous definition.
+ * A plant definition's part of a batch signature. The dead variant shares
+ * the definition name, so the condition is included: a plant that dies must
+ * replace the batches and cards drawn from the living definition.
  */
 export function getGeneratedPlantDefinitionSignature(
     definition: PlantDefinition,
 ) {
-    return `${definition.name}:${definition.style ?? 'default'}`;
+    return `${definition.name}:${definition.condition ?? 'healthy'}`;
 }
 
 export function getGeneratedPlantFieldSignatures(

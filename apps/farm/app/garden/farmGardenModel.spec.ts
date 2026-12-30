@@ -149,7 +149,11 @@ test('the isometric view keeps crops attached to both halves of a moved or turne
         positionIndex: 13,
         plantSortId: 1,
         plantSowDate: '2026-06-02T10:00:00Z',
-        plantStatus: 'ready',
+        // A crop that failed is drawn as it was the day it died.
+        plantReadyDate: '2026-08-20T10:00:00Z',
+        plantDeadDate: '2026-09-01T10:00:00Z',
+        plantLastLivingStatus: 'ready',
+        plantStatus: 'died',
     };
     const crops = {
         beds: [{ id: 12, physicalId: '3', fields: [field], plantings: [] }],

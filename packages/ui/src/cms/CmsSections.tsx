@@ -27,6 +27,7 @@ import {
     Success,
     Warning,
 } from '../icons';
+import { Link as ClientLink } from '../Link';
 import { Markdown } from '../Markdown';
 import { Stack } from '../Stack';
 import { StyledHtml } from '../StyledHtml';
@@ -1327,15 +1328,21 @@ export function Footer1(props: SectionData) {
                                             {feature.header}
                                         </Typography>
                                         <Stack spacing={3}>
-                                            {feature.ctas?.map((cta) => (
-                                                <a
-                                                    className="cms-footer-link"
-                                                    href={cta.href}
-                                                    key={cta.label}
-                                                >
-                                                    {cta.label}
-                                                </a>
-                                            ))}
+                                            {feature.ctas?.map((cta) => {
+                                                const FooterLink =
+                                                    cta.navigation === 'client'
+                                                        ? ClientLink
+                                                        : 'a';
+                                                return (
+                                                    <FooterLink
+                                                        className="cms-footer-link"
+                                                        href={cta.href}
+                                                        key={cta.label}
+                                                    >
+                                                        {cta.label}
+                                                    </FooterLink>
+                                                );
+                                            })}
                                         </Stack>
                                     </Stack>
                                 ))}

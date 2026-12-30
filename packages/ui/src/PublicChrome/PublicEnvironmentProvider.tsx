@@ -127,13 +127,15 @@ export function PublicEnvironmentProvider({
                 typeof payload.validUntil === 'string'
                     ? Date.parse(payload.validUntil)
                     : Number.NaN;
+            // An expired CDN response must not refresh the stored sky or
+            // schedule a one-second refetch loop while the cache catches up.
+            if (validUntil <= Date.now()) return null;
             return { weather, validUntil };
         },
         refetchInterval: (query) => {
             const until = query.state.data?.validUntil;
-            return until && Number.isFinite(until)
-                ? Math.max(1000, until - Date.now() + 1000)
-                : 5 * 60_000;
+            const now = Date.now();
+            return until && until > now ? until - now + 1000 : 5 * 60_000;
         },
         retry: 1,
         staleTime: (query) => {

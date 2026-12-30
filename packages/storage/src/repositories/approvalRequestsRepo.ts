@@ -1,5 +1,5 @@
 import 'server-only';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { v4 as uuidV4 } from 'uuid';
 import { isSelectedRaisedBedPlantingStatusTransitionAllowed } from '../helpers/selectedRaisedBedPlantingLifecycle';
 import { events, gardens, raisedBeds } from '../schema';
@@ -591,14 +591,55 @@ async function reviewApprovalRequest(
         : storage().transaction(async (tx) => run(tx));
 }
 
+/**
+ * The events that pending requests are built from. Leaves out everything up to a
+ * request's review, so that reading the pending requests does not load every
+ * request ever made. Only a review in the form `appendApprovalReview` writes is
+ * trusted here. The replay in `getApprovalRequests` decides about any other.
+ *
+ * Reads the approval events once. Looking up the review of each event instead
+ * can take seconds with 10,000 requests, depending on the plan Postgres picks.
+ */
+function getUnreviewedApprovalEvents(db: DatabaseClient) {
+    const isReview = and(
+        inArray(events.type, [
+            knownEventTypes.approvalRequests.approve,
+            knownEventTypes.approvalRequests.reject,
+        ]),
+        sql`jsonb_typeof(${events.data} -> 'reviewedBy') = 'string'`,
+        sql`(${events.data} ->> 'reviewedBy') <> ''`,
+        sql`(${events.data} ->> 'reviewedAt') ~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3])(:[0-5][0-9]){2}[.][0-9]{3}Z$'`,
+    );
+    const approvalEvents = db
+        .select({
+            ...getTableColumns(events),
+            isReviewed: sql<boolean | null>`bool_or(${isReview}) over (
+                partition by ${events.aggregateId}
+                order by ${events.createdAt} desc, ${events.id} desc
+            )`.as('is_reviewed'),
+        })
+        .from(events)
+        .where(inArray(events.type, approvalRequestEventTypes))
+        .as('approval_events');
+
+    return db
+        .select()
+        .from(approvalEvents)
+        .where(sql`${approvalEvents.isReviewed} is not true`)
+        .orderBy(asc(approvalEvents.createdAt), asc(approvalEvents.id));
+}
+
 export async function getApprovalRequests(
     filter?: ApprovalRequestsFilter,
     db: DatabaseClient = storage(),
 ) {
-    const approvalEvents = await db.query.events.findMany({
-        where: inArray(events.type, approvalRequestEventTypes),
-        orderBy: [asc(events.createdAt), asc(events.id)],
-    });
+    const approvalEvents =
+        filter?.status === 'pending'
+            ? await getUnreviewedApprovalEvents(db)
+            : await db.query.events.findMany({
+                  where: inArray(events.type, approvalRequestEventTypes),
+                  orderBy: [asc(events.createdAt), asc(events.id)],
+              });
 
     const requestsById = new Map<string, ApprovalRequest>();
 

@@ -155,7 +155,7 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
         }),
     );
     await page.route(
-        /\/api\/gredice\/api\/(?:delivery\/requests|gardens\/8001\/operations)/,
+        /\/api\/gredice\/api\/(?:delivery\/requests|gardens\/(?:8001|selected)\/operations)/,
         (route) => {
             authenticatedViewerRequests.push(route.request().url());
             return route.fulfill({

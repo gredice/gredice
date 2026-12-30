@@ -3,30 +3,35 @@
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
 import { Close } from '@gredice/ui/icons';
-import { calendarMonthLocativeNames } from '../../lib/plants/calendarActivities';
+import {
+    calendarMonthLocativeNames,
+    seasonActivity,
+} from '../../lib/plants/calendarActivities';
 import {
     type PlantArchiveFilterDefaults,
     usePlantArchiveFilters,
 } from './usePlantArchiveFilters';
 
-/** Shown only while a month filter is active, so there is no empty row otherwise. */
 export function PlantsActiveFilters({
     filters,
 }: {
     filters: PlantArchiveFilterDefaults;
 }) {
-    const { activity, clearFilters, month, search, setMonthFilter } =
+    const { activity, clearFilters, clearSeason, month, search } =
         usePlantArchiveFilters(filters);
-    if (!month) {
+    const selected = seasonActivity(activity);
+    if (!month && !selected.singleActivity) {
         return null;
     }
 
-    const label = `${activity === 'berba' ? 'Berba' : 'Sijanje'} u ${calendarMonthLocativeNames[month - 1] ?? ''}`;
+    const label = month
+        ? `${selected.name} u ${calendarMonthLocativeNames[month - 1] ?? ''}`
+        : selected.name;
     return (
         <div className="flex flex-wrap items-center gap-2">
             <Chip
                 variant="outlined"
-                onClick={() => setMonthFilter(null)}
+                onClick={clearSeason}
                 aria-label={`Ukloni filter: ${label}`}
             >
                 {label}

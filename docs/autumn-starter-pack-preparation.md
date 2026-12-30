@@ -580,6 +580,28 @@ base matched byte for byte in all 72 scenes and the three public previews.
 Only Git provenance changed in the six capture records. The evidence and
 pilot selection track the new hash.
 
+The [dead plant comparison](autumn-starter-pack-review-2026/dead-plants-input-check-2026-12-28.json)
+covers `RaisedBedGeneratedPlantFieldBatches.tsx`, which now draws a crop that
+failed as a dead plant. The arrangements have no raised beds or planted crops.
+Fresh captures of the change and of its base matched byte for byte in all 72
+scenes and the three public previews. Only Git provenance changed in the six
+capture records. The evidence and pilot selection track the new hash.
+
+The [dead plant detail comparison](autumn-starter-pack-review-2026/dead-plant-detail-input-check-2026-12-28.json)
+covers the same file after a dead crop keeps the level of detail it had alive
+and its last living stage. Fresh captures of the change and of its base again
+matched byte for byte in all 72 scenes and the three public previews. Only Git
+provenance changed in the six capture records. The evidence and pilot
+selection track the new hash.
+
+The [single plant style comparison](autumn-starter-pack-review-2026/single-plant-style-input-check-2026-12-28.json)
+covers the same file and `packages/game/src/useGameState.ts` after the flat
+crop look and the switch between the two looks are removed. A fresh capture of
+the change matched the base and the candidate of the last check byte for byte
+in all 72 scenes and the three public previews. Only Git provenance changed in
+the six capture records. The evidence and pilot selection track the new
+hashes.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.
