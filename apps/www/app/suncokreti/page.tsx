@@ -1,9 +1,9 @@
+import { minimumShoppingCartAmountEur } from '@gredice/js/shoppingCart';
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
 import { Container } from '@gredice/ui/Container';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Navigate } from '@gredice/ui/icons';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
 import {
     SunflowerPackageVisual,
@@ -20,6 +20,7 @@ import {
     CardTitle,
 } from '../../components/shared/Card';
 import { RewardsNav } from '../../components/shared/RewardsNav';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
 import {
     createPublicMetadata,
@@ -29,7 +30,7 @@ import {
     getPublicSunflowerPackages,
     type PublicSunflowerPackage,
 } from '../../lib/sunflowerPackages';
-import { sunflowerRateLabel } from '../../lib/sunflowerRate';
+import { sunflowerRateLabel, sunflowersPerEuro } from '../../lib/sunflowerRate';
 import { KnownPages } from '../../src/KnownPages';
 
 export const revalidate = 86400;
@@ -96,7 +97,8 @@ function packageCard(pkg: PublicSunflowerPackage) {
                     </Typography>
                     {pkg.bonusSunflowers > 0 ? (
                         <Typography level="body2" className="text-primary">
-                            +{sunflowerFormatter.format(pkg.bonusSunflowers)}{' '}
+                            Uključeno{' '}
+                            {sunflowerFormatter.format(pkg.bonusSunflowers)}{' '}
                             bonus suncokreta
                         </Typography>
                     ) : null}
@@ -131,6 +133,14 @@ export default async function SunflowersPage() {
     const mainPackages = packages.filter(
         (pkg) => pkg.role === 'main' && pkg.showInPrimaryList,
     );
+    // The catalogue total already includes the bonus. Use a repeatable offer
+    // and a sample order at the same minimum as checkout.
+    const exampleCost = Math.round(
+        minimumShoppingCartAmountEur * sunflowersPerEuro,
+    );
+    const examplePackage = mainPackages.find(
+        (pkg) => !pkg.isOneTime && pkg.sunflowers >= exampleCost,
+    );
     const upsellPackages = packages.filter((pkg) => pkg.role === 'upsell');
     const offers = [...initialOffer, ...mainPackages, ...upsellPackages].map(
         (pkg) => ({
@@ -150,7 +160,7 @@ export default async function SunflowersPage() {
     const prices = offers.map((offer) => offer.price);
 
     return (
-        <Container maxWidth="lg" padded={false}>
+        <Container maxWidth="lg" padded={false} className="py-8 sm:py-12">
             {firstOffer && (
                 <StructuredDataScript
                     data={{
@@ -181,21 +191,117 @@ export default async function SunflowersPage() {
                     }}
                 />
             )}
-            <Stack spacing={6}>
-                <PageHeader
-                    header="Suncokreti"
-                    subHeader="Gredice bodovi za vrtne akcije u tvojoj gredici"
-                    padded
-                    visual={
+            <PublicBreadcrumbs
+                className="mb-8"
+                items={[
+                    { label: 'Početna', href: KnownPages.Landing },
+                    { label: 'Suncokreti' },
+                ]}
+            />
+            <Stack spacing={8}>
+                <header className="grid items-center gap-6 lg:grid-cols-[1.4fr_1fr] lg:gap-10">
+                    <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3">
+                        <div className="space-y-3">
+                            <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                                <GameSunflowerIcon
+                                    aria-hidden
+                                    className="size-6"
+                                />
+                                Gredice saldo
+                            </p>
+                            <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+                                Suncokreti
+                            </h1>
+                        </div>
                         <Image
                             src={sunflowerMascotArtwork}
-                            alt="Suncokret"
-                            width={192}
-                            height={192}
+                            alt=""
+                            className="size-16 sm:row-span-2 sm:size-36"
+                            width={144}
+                            height={144}
                             priority
                         />
-                    }
-                />
+                        <p className="col-span-full max-w-xl text-muted-foreground sm:col-span-1 sm:text-lg">
+                            Suncokretima plaćaš sadnju, njegu i berbu u svojoj
+                            gredici. Pri plaćanju vrijedi orijentacijski odnos{' '}
+                            <strong className="text-foreground">
+                                {sunflowerRateLabel}
+                            </strong>
+                            .
+                        </p>
+                        <div className="col-span-full flex flex-wrap gap-3">
+                            <Button
+                                href={packageCtaUrl()}
+                                endDecorator={<Navigate className="size-4" />}
+                            >
+                                Otvori vrt
+                            </Button>
+                            <Button
+                                href={KnownPages.Pricing}
+                                variant="outlined"
+                            >
+                                Pogledaj cjenik
+                            </Button>
+                        </div>
+                    </div>
+                    {examplePackage && (
+                        <section
+                            aria-labelledby="sunflower-example"
+                            className="earth-card rounded-2xl border border-b-4 p-5 sm:p-6"
+                        >
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <h2
+                                        id="sunflower-example"
+                                        className="text-lg font-semibold"
+                                    >
+                                        Primjer potrošnje
+                                    </h2>
+                                    <p className="text-sm">
+                                        {examplePackage.name} ·{' '}
+                                        {packagePrice(examplePackage)}
+                                    </p>
+                                </div>
+                                <SunflowerPackageVisual
+                                    aria-hidden
+                                    packageCode={examplePackage.code}
+                                    className="size-16 shrink-0"
+                                />
+                            </div>
+                            <dl className="mt-3 space-y-2 text-sm tabular-nums">
+                                <div className="flex justify-between gap-2">
+                                    <dt>Suncokreti iz paketa</dt>
+                                    <dd>
+                                        {sunflowerFormatter.format(
+                                            examplePackage.sunflowers,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <dt>
+                                        Narudžba od{' '}
+                                        {euroFormatter.format(
+                                            minimumShoppingCartAmountEur,
+                                        )}
+                                    </dt>
+                                    <dd>
+                                        −
+                                        {sunflowerFormatter.format(exampleCost)}
+                                    </dd>
+                                </div>
+                                <div className="flex justify-between gap-2 border-t pt-3 font-semibold">
+                                    <dt>Preostali suncokreti</dt>
+                                    <dd>
+                                        {sunflowerFormatter.format(
+                                            examplePackage.sunflowers -
+                                                exampleCost,
+                                        )}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </section>
+                    )}
+                </header>
 
                 <RewardsNav current="sunflowers" />
 
@@ -203,35 +309,17 @@ export default async function SunflowersPage() {
                     className="space-y-4"
                     aria-labelledby="sunflower-packages-title"
                 >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                        <Typography
-                            level="h4"
-                            component="h2"
-                            id="sunflower-packages-title"
-                        >
-                            Paketi suncokreta
-                        </Typography>
-                        <Button
-                            href={packageCtaUrl()}
-                            variant="outlined"
-                            endDecorator={<Navigate className="size-4" />}
-                        >
-                            Otvori vrt
-                        </Button>
-                    </div>
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-4 py-3 text-sm text-card-foreground">
-                        <GameSunflowerIcon
-                            aria-hidden
-                            className="size-5 shrink-0"
-                        />
-                        <strong className="tabular-nums">
-                            {sunflowerRateLabel}
-                        </strong>
-                        <span className="text-muted-foreground">
-                            Orijentacijski odnos pri korištenju salda. Bonus je
-                            dodatni broj suncokreta koji se dodaje na Gredice
-                            saldo.
-                        </span>
+                    <Typography
+                        level="h4"
+                        component="h2"
+                        id="sunflower-packages-title"
+                    >
+                        Paketi suncokreta
+                    </Typography>
+                    <p className="text-sm text-muted-foreground">
+                        Uz svaki paket vidiš ukupan broj suncokreta koji se
+                        dodaje na saldo. U taj je broj već uračunat eventualni
+                        bonus.
                     </p>
 
                     {packages.length === 0 ? (
