@@ -301,6 +301,13 @@ export default async function AdminFarmerPayoutsPage() {
                                                     <PayoutListField label="Odbij">
                                                         <RejectPayoutForm
                                                             id={payout.id}
+                                                            requestedAmount={
+                                                                payout.requestedAmount
+                                                            }
+                                                            farmerName={
+                                                                payout.displayName ??
+                                                                payout.userName
+                                                            }
                                                         />
                                                     </PayoutListField>
                                                 </div>

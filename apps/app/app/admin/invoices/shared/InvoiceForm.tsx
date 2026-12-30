@@ -1,6 +1,8 @@
 'use client';
 
+import { calculateInvoiceAmounts } from '@gredice/js/invoices';
 import type { getInvoice } from '@gredice/storage';
+import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Checkbox } from '@gredice/ui/Checkbox';
@@ -14,17 +16,20 @@ import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useUnsavedChangesGuard } from '../../../../components/shared/useUnsavedChangesGuard';
 import { KnownPages } from '../../../../src/KnownPages';
 import { updateInvoiceAction } from '../[invoiceId]/edit/actions';
 // Import actions based on mode
 import {
     createInvoiceAction,
     getAccountDetailsAction,
-    getShoppingCartItemsWithEntityNamesAction,
     getShoppingCartsAction,
     getTransactionsAction,
 } from '../create/actions';
+import { cartInvoiceItems, cartTotalLabel } from './cartInvoiceItems';
+import { findInvoiceMismatch } from './findInvoiceMismatch';
+import { UnitPriceField } from './UnitPriceField';
 
 const statusOptions = [
     { value: 'draft', label: 'Nacrt' },
@@ -34,12 +39,21 @@ const statusOptions = [
 
 const currencyOptions = [{ value: 'eur', label: 'EUR (€)' }];
 
+const saveErrorMessage = 'Došlo je do pogreške. Pokušaj ponovno.';
+
+const noCustomer = { billToEmail: '', billToName: '' };
+
 interface InvoiceItem {
     id?: number;
     description: string;
     quantity: string;
     unitPrice: string;
-    totalPrice: string;
+    /** Linked from a cart, but the catalogue has no price for it. */
+    isPriceUnknown?: boolean;
+}
+
+function needsPrice({ isPriceUnknown, unitPrice }: InvoiceItem) {
+    return isPriceUnknown === true && unitPrice === '';
 }
 
 interface InvoiceFormProps {
@@ -55,6 +69,7 @@ export default function InvoiceForm({
 }: InvoiceFormProps) {
     const router = useRouter();
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const [showTransactionModal, setShowTransactionModal] = useState(false);
     const [showShoppingCartModal, setShowShoppingCartModal] = useState(false);
     const [transactions, setTransactions] = useState<
@@ -70,6 +85,9 @@ export default function InvoiceForm({
     const [loadingTransactions, setLoadingTransactions] = useState(false);
     const [loadingShoppingCarts, setLoadingShoppingCarts] = useState(false);
     const [isAccountReadOnly, setIsAccountReadOnly] = useState(false);
+    const [accountError, setAccountError] = useState<string | null>(null);
+    const wantedAccountId = useRef('');
+    const filledIn = useRef(noCustomer);
 
     // Initialize form data based on mode
     const [formData, setFormData] = useState({
@@ -119,16 +137,24 @@ export default function InvoiceForm({
                   description: item.description || '',
                   quantity: item.quantity?.toString() || '1',
                   unitPrice: item.unitPrice?.toString() || '0',
-                  totalPrice: item.totalPrice?.toString() || '0',
               })) ?? [])
             : [
                   {
                       description: '',
                       quantity: '1',
                       unitPrice: '0',
-                      totalPrice: '0',
                   },
               ],
+    );
+
+    const [openedForm] = useState({ formData, items });
+    // A refresh of the page brings a newer `invoice`, but not into the fields.
+    const [updatedAt] = useState(invoice?.updatedAt.toISOString() ?? '');
+    const isSaved = useRef(false);
+    useUnsavedChangesGuard(
+        () =>
+            !isSaved.current &&
+            JSON.stringify({ formData, items }) !== JSON.stringify(openedForm),
     );
 
     const handleInputChange = (field: string, value: string) => {
@@ -138,57 +164,63 @@ export default function InvoiceForm({
         }));
 
         // Auto-populate account details when accountId changes (only in create mode)
-        if (field === 'accountId' && value && mode === 'create') {
+        if (field === 'accountId' && mode === 'create') {
             populateAccountDetails(value);
-        }
-
-        // Reset read-only state when accountId is cleared
-        if (field === 'accountId' && !value) {
-            setIsAccountReadOnly(false);
         }
     };
 
     const populateAccountDetails = async (accountId: string) => {
+        wantedAccountId.current = accountId;
+        setAccountError(null);
+        // What nobody changed belongs to the customer chosen before.
+        const { billToEmail, billToName } = filledIn.current;
+        filledIn.current = noCustomer;
+        setFormData((prev) => ({
+            ...prev,
+            billToEmail:
+                prev.billToEmail === billToEmail ? '' : prev.billToEmail,
+            billToName: prev.billToName === billToName ? '' : prev.billToName,
+        }));
+        setIsAccountReadOnly(false);
+        if (!accountId) {
+            return;
+        }
+
         try {
             const result = await getAccountDetailsAction(accountId);
-            if (result.success && result.account) {
-                setFormData((prev) => ({
-                    ...prev,
-                    billToEmail: result.account.email,
-                    billToName:
-                        result.account.displayName || result.account.email,
-                }));
+            const account = result.account;
+            if (wantedAccountId.current !== accountId) {
+                return;
+            }
+            if (!result.success) {
+                setAccountError(`Podaci kupca nisu učitani. ${result.error}`);
+            } else if (account) {
+                const customer = {
+                    billToEmail: account.email,
+                    billToName: account.displayName || account.email,
+                };
+                filledIn.current = customer;
+                setFormData((prev) => ({ ...prev, ...customer }));
                 setIsAccountReadOnly(true);
             }
         } catch (error) {
             console.error('Error fetching account details:', error);
+            if (wantedAccountId.current === accountId) {
+                setAccountError(
+                    `Podaci kupca nisu učitani. ${saveErrorMessage}`,
+                );
+            }
         }
     };
 
     const handleItemChange = (
         index: number,
-        field: keyof InvoiceItem,
+        field: 'description' | 'quantity' | 'unitPrice',
         value: string,
     ) => {
         setItems((prev) => {
             const newItems = [...prev];
             newItems[index] = { ...newItems[index], [field]: value };
-
-            // Auto-calculate total price for quantity and unit price changes
-            if (field === 'quantity' || field === 'unitPrice') {
-                const quantity =
-                    parseFloat(
-                        field === 'quantity' ? value : newItems[index].quantity,
-                    ) || 0;
-                const unitPrice =
-                    parseFloat(
-                        field === 'unitPrice'
-                            ? value
-                            : newItems[index].unitPrice,
-                    ) || 0;
-                newItems[index].totalPrice = (quantity * unitPrice).toFixed(2);
-            }
-
             return newItems;
         });
     };
@@ -196,7 +228,7 @@ export default function InvoiceForm({
     const addItem = () => {
         setItems((prev) => [
             ...prev,
-            { description: '', quantity: '1', unitPrice: '0', totalPrice: '0' },
+            { description: '', quantity: '1', unitPrice: '0' },
         ]);
     };
 
@@ -204,22 +236,6 @@ export default function InvoiceForm({
         if (items.length > 1) {
             setItems((prev) => prev.filter((_, i) => i !== index));
         }
-    };
-
-    const calculateTotals = () => {
-        const subtotal = items.reduce(
-            (sum, item) => sum + (parseFloat(item.totalPrice) || 0),
-            0,
-        );
-        const taxRate = 0.25; // 25% VAT (Croatian standard rate)
-        const taxAmount = formData.vatEnabled ? subtotal * taxRate : 0;
-        const total = subtotal + taxAmount;
-
-        return {
-            subtotal: subtotal.toFixed(2),
-            taxAmount: taxAmount.toFixed(2),
-            total: total.toFixed(2),
-        };
     };
 
     const fetchTransactions = async () => {
@@ -267,14 +283,12 @@ export default function InvoiceForm({
             ...prev,
             accountId: transaction.accountId || '',
             transactionId: transaction.id.toString(),
-            currency: transaction.currency?.toUpperCase() || 'EUR',
+            currency: transaction.currency?.toLowerCase() || 'eur',
             notes: `Ponuda za transakciju ${transaction.id}`,
         }));
 
         // Auto-populate account details
-        if (transaction.accountId) {
-            await populateAccountDetails(transaction.accountId);
-        }
+        await populateAccountDetails(transaction.accountId || '');
 
         // Create invoice item from transaction
         const transactionAmount = transaction.amount
@@ -285,7 +299,6 @@ export default function InvoiceForm({
                 description: `Transakcija ${transaction.stripePaymentId}`,
                 quantity: '1',
                 unitPrice: transactionAmount,
-                totalPrice: transactionAmount,
             },
         ]);
 
@@ -302,11 +315,6 @@ export default function InvoiceForm({
             return;
         }
 
-        // Get enhanced items with entity names
-        const enhancedItems = await getShoppingCartItemsWithEntityNamesAction(
-            cart.items,
-        );
-
         setFormData((prev) => ({
             ...prev,
             accountId: cart.accountId || '',
@@ -315,75 +323,44 @@ export default function InvoiceForm({
         }));
 
         // Auto-populate account details
-        if (cart.accountId) {
-            await populateAccountDetails(cart.accountId);
-        }
+        await populateAccountDetails(cart.accountId || '');
 
-        // Convert shopping cart items to invoice items
-        const invoiceItems = enhancedItems.map((item) => {
-            return {
-                description:
-                    item.entityName ||
-                    `${item.entityTypeName}: ${item.entityId}`,
-                quantity: '1',
-                unitPrice: item.price.toFixed(2),
-                totalPrice: item.price.toFixed(2),
-            };
-        });
-
-        setItems(invoiceItems);
+        setItems(cartInvoiceItems(cart.items));
         setShowShoppingCartModal(false);
     };
 
-    const { subtotal, taxAmount, total } = calculateTotals();
+    const { lines, subtotal, taxAmount, totalAmount } = calculateInvoiceAmounts(
+        items,
+        formData.vatEnabled,
+    );
+    const mismatch =
+        invoice &&
+        findInvoiceMismatch(invoice) &&
+        findInvoiceMismatch({ ...invoice, invoiceItems: lines });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
+        setError(null);
 
         try {
             if (mode === 'create') {
-                const invoiceData = {
-                    accountId: formData.accountId,
-                    transactionId: formData.transactionId,
-                    currency: formData.currency,
-                    status: formData.status,
-                    billToName: formData.billToName,
-                    billToEmail: formData.billToEmail,
-                    billToAddress: formData.billToAddress,
-                    billToCity: formData.billToCity,
-                    billToState: formData.billToState,
-                    billToZip: formData.billToZip,
-                    billToCountry: formData.billToCountry,
-                    notes: formData.notes,
-                    terms: formData.terms,
-                    subtotal: subtotal.toString(),
-                    taxAmount: taxAmount.toString(),
-                    totalAmount: total.toString(),
+                const result = await createInvoiceAction({
+                    ...formData,
                     issueDate: new Date(formData.issueDate),
                     dueDate: new Date(formData.dueDate),
-                    items: items
-                        .filter((item) => item.description.trim() !== '')
-                        .map((item) => ({
-                            description: item.description,
-                            quantity: item.quantity.toString(),
-                            unitPrice: item.unitPrice.toString(),
-                            totalPrice: (
-                                Number(item.quantity) * Number(item.unitPrice)
-                            ).toString(),
-                        })),
-                };
-
-                const result = await createInvoiceAction(invoiceData);
+                    items,
+                });
 
                 if (result.success) {
+                    isSaved.current = true;
                     if (onSuccess && result.invoiceId) {
                         onSuccess(result.invoiceId);
                     } else {
                         window.location.href = '/admin/invoices';
                     }
                 } else {
-                    alert(`Greška prilikom kreiranja ponude: ${result.error}`);
+                    setError(result.error ?? saveErrorMessage);
                 }
             } else {
                 if (!invoice) {
@@ -392,42 +369,29 @@ export default function InvoiceForm({
                 }
 
                 // Edit mode
-                const invoiceData = {
+                const result = await updateInvoiceAction({
                     ...formData,
                     id: invoice.id,
-                    subtotal: subtotal,
-                    taxAmount: taxAmount,
-                    totalAmount: total,
-                    vatEnabled: formData.vatEnabled,
-                    items: items.map((item) => ({
-                        id: item.id,
-                        description: item.description,
-                        quantity: parseFloat(item.quantity),
-                        unitPrice: parseFloat(item.unitPrice),
-                        totalPrice: parseFloat(item.totalPrice),
-                    })),
-                };
-
-                const result = await updateInvoiceAction(invoiceData);
+                    updatedAt,
+                    items,
+                });
                 if (result.success) {
+                    isSaved.current = true;
                     if (onSuccess) {
                         onSuccess(invoice.id);
                     } else {
                         router.push(KnownPages.Invoice(invoice.id));
                     }
                 } else {
-                    alert(`Greška pri ažuriranju ponude: ${result.error}`);
+                    setError(result.error ?? saveErrorMessage);
                 }
             }
         } catch (error) {
             console.error('Error submitting invoice:', error);
-            alert(
-                mode === 'create'
-                    ? 'Greška prilikom kreiranja ponude'
-                    : 'Greška pri ažuriranju ponude',
-            );
+            setError(saveErrorMessage);
         } finally {
-            setIsSubmitting(false);
+            // After a save the page moves on. A second click must not save again.
+            setIsSubmitting(isSaved.current);
         }
     };
 
@@ -452,15 +416,12 @@ export default function InvoiceForm({
                         </Typography>
                         <Row spacing={4}>
                             <Button
-                                type="button"
                                 variant="outlined"
                                 color="neutral"
-                                onClick={() =>
-                                    router.push(
-                                        mode === 'create' || !invoice
-                                            ? KnownPages.Invoices
-                                            : KnownPages.Invoice(invoice.id),
-                                    )
+                                href={
+                                    mode === 'create' || !invoice
+                                        ? KnownPages.Invoices
+                                        : KnownPages.Invoice(invoice.id)
                                 }
                             >
                                 Odustani
@@ -480,6 +441,16 @@ export default function InvoiceForm({
                             </Button>
                         </Row>
                     </Row>
+                    {error && (
+                        <Alert color="danger">
+                            Ponuda nije spremljena. {error}
+                        </Alert>
+                    )}
+                    {mismatch && (
+                        <Alert color="warning">
+                            {mismatch} Spremanjem ponuda dobiva zbroj stavki.
+                        </Alert>
+                    )}
 
                     <Row spacing={4} alignItems="stretch">
                         <Stack spacing={4} className="flex-1">
@@ -572,6 +543,15 @@ export default function InvoiceForm({
                                                     fullWidth
                                                 />
                                             </div>
+                                        )}
+                                        {accountError && (
+                                            <Typography
+                                                level="body3"
+                                                color="danger"
+                                                role="alert"
+                                            >
+                                                {accountError}
+                                            </Typography>
                                         )}
                                         <Row spacing={4}>
                                             <SelectItems
@@ -711,8 +691,13 @@ export default function InvoiceForm({
                                                 className="w-full"
                                             >
                                                 <Input
-                                                    label="Email"
+                                                    label={
+                                                        mode === 'edit'
+                                                            ? 'Email *'
+                                                            : 'Email'
+                                                    }
                                                     type="email"
+                                                    required={mode === 'edit'}
                                                     value={formData.billToEmail}
                                                     onChange={(e) =>
                                                         handleInputChange(
@@ -786,7 +771,7 @@ export default function InvoiceForm({
                                                 Ukupno
                                             </Typography>
                                             <Typography level="h3" semiBold>
-                                                €{total}
+                                                €{totalAmount}
                                             </Typography>
                                         </Row>
                                     </Stack>
@@ -860,8 +845,12 @@ export default function InvoiceForm({
                             <Stack spacing={4}>
                                 {items.map((item, index) => (
                                     <Card
-                                        key={item.id || index}
-                                        className="border-l-4 border-l-primary"
+                                        key={item.id ?? `new-${index}`}
+                                        className={
+                                            needsPrice(item)
+                                                ? 'border-l-4 border-l-red-500'
+                                                : 'border-l-4 border-l-primary'
+                                        }
                                     >
                                         <CardContent className="pt-4">
                                             <Stack spacing={4}>
@@ -877,6 +866,7 @@ export default function InvoiceForm({
                                                             Opis *
                                                         </Typography>
                                                         <Input
+                                                            aria-label={`Opis, stavka ${index + 1}`}
                                                             value={
                                                                 item.description
                                                             }
@@ -901,12 +891,15 @@ export default function InvoiceForm({
                                                             items.length === 1
                                                         }
                                                         className="mt-6"
-                                                        aria-labelledby="delete-item"
+                                                        aria-label={`Ukloni stavku ${index + 1}`}
                                                     >
                                                         <Delete />
                                                     </IconButton>
                                                 </Row>
-                                                <Row spacing={4}>
+                                                <Row
+                                                    spacing={4}
+                                                    alignItems="start"
+                                                >
                                                     <Stack
                                                         spacing={2}
                                                         className="flex-1"
@@ -915,6 +908,7 @@ export default function InvoiceForm({
                                                             Količina *
                                                         </Typography>
                                                         <Input
+                                                            aria-label={`Količina, stavka ${index + 1}`}
                                                             type="number"
                                                             step="0.01"
                                                             min="1"
@@ -941,22 +935,23 @@ export default function InvoiceForm({
                                                             Jedinična cijena (€)
                                                             *
                                                         </Typography>
-                                                        <Input
-                                                            type="number"
-                                                            step="0.01"
+                                                        <UnitPriceField
+                                                            isMissing={needsPrice(
+                                                                item,
+                                                            )}
+                                                            label={`Jedinična cijena (€), stavka ${index + 1}`}
                                                             value={
                                                                 item.unitPrice
                                                             }
-                                                            onChange={(e) =>
+                                                            onValueChange={(
+                                                                value,
+                                                            ) =>
                                                                 handleItemChange(
                                                                     index,
                                                                     'unitPrice',
-                                                                    e.target
-                                                                        .value,
+                                                                    value,
                                                                 )
                                                             }
-                                                            required
-                                                            fullWidth
                                                         />
                                                     </Stack>
                                                     <Stack
@@ -967,8 +962,10 @@ export default function InvoiceForm({
                                                             Ukupno (€)
                                                         </Typography>
                                                         <Input
+                                                            aria-label={`Ukupno (€), stavka ${index + 1}`}
                                                             value={
-                                                                item.totalPrice
+                                                                lines[index]
+                                                                    .totalPrice
                                                             }
                                                             disabled
                                                             readOnly
@@ -1156,19 +1153,9 @@ export default function InvoiceForm({
                                                         alignItems="start"
                                                     >
                                                         <Typography semiBold>
-                                                            {(
-                                                                cart.items?.reduce(
-                                                                    (
-                                                                        sum: number,
-                                                                        item,
-                                                                    ) =>
-                                                                        sum +
-                                                                        (item.amount ||
-                                                                            0),
-                                                                    0,
-                                                                ) || 0
-                                                            ).toFixed(2)}
-                                                            €
+                                                            {cartTotalLabel(
+                                                                cart.items,
+                                                            )}
                                                         </Typography>
                                                         <Chip
                                                             className="w-fit"

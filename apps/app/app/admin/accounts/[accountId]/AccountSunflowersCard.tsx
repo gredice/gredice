@@ -6,7 +6,6 @@ import {
     knownEventTypes,
 } from '@gredice/storage';
 import { BlockImage, getBlockImageUrl } from '@gredice/ui/BlockImage';
-import { Button } from '@gredice/ui/Button';
 import {
     Card,
     CardContent,
@@ -49,6 +48,7 @@ import {
     scrollableTableCardOverflowClassName,
 } from '../../../../components/admin/cards/tableCardLayout';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
 
@@ -399,12 +399,12 @@ export async function AccountSunflowersCard({
                                         ]}
                                     />
                                 </div>
-                                <Button
-                                    type="submit"
+                                <SubmitButton
+                                    pendingLabel="Dodjeljivanje…"
                                     startDecorator={<Add className="size-5" />}
                                 >
                                     Dodjeli
-                                </Button>
+                                </SubmitButton>
                             </Stack>
                         </form>
                     </Stack>

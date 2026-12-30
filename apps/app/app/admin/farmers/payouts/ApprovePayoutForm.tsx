@@ -8,6 +8,7 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState, useTransition } from 'react';
+import { ConfirmActionButton } from '../../../../components/shared/ConfirmActionButton';
 import {
     approvePayoutAction,
     rejectPayoutAction,
@@ -264,19 +265,24 @@ export function ApprovePayoutForm({
                     {isPending ? 'Obrađuje se...' : 'Odobri'}
                 </Button>
             </Row>
+            <Typography level="body3" className="text-muted-foreground">
+                Farmer će dobiti obavijest.
+            </Typography>
         </Stack>
     );
 }
 
-export function RejectPayoutForm({ id }: { id: number }) {
+export function RejectPayoutForm({
+    id,
+    requestedAmount,
+    farmerName,
+}: {
+    id: number;
+    requestedAmount: string;
+    farmerName: string;
+}) {
     const [reason, setReason] = useState('');
-    const [isPending, startTransition] = useTransition();
-
-    const handleReject = () => {
-        startTransition(async () => {
-            await rejectPayoutAction(id, reason.trim() || undefined);
-        });
-    };
+    const amount = formatPrice(parseAmountInput(requestedAmount));
 
     return (
         <Stack spacing={2}>
@@ -287,14 +293,20 @@ export function RejectPayoutForm({ id }: { id: number }) {
                 maxLength={500}
                 className="w-56"
             />
-            <Button
+            <ConfirmActionButton
                 size="sm"
                 variant="outlined"
-                disabled={isPending}
-                onClick={handleReject}
+                action={() =>
+                    rejectPayoutAction(id, reason.trim() || undefined)
+                }
+                dialogTitle="Odbijanje isplate"
+                question={`Odbiti isplatu od ${amount} za „${farmerName}”?`}
+                explanation="Farmer će dobiti obavijest. Odbijeni zahtjev ne možeš kasnije odobriti, ali farmer može poslati novi."
+                confirmLabel="Odbij isplatu"
+                errorMessage="Isplata nije odbijena. Pokušaj ponovno."
             >
-                {isPending ? 'Obrađuje se...' : 'Odbij'}
-            </Button>
+                Odbij
+            </ConfirmActionButton>
         </Stack>
     );
 }

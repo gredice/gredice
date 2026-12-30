@@ -39,7 +39,6 @@ export default async function EditInvoicePage({
                         items={[
                             {
                                 label: <AdminBreadcrumbLevelSelector />,
-                                href: KnownPages.Invoices,
                             },
                             {
                                 label: `${invoice.invoiceNumber}`,

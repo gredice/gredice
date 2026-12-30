@@ -8,6 +8,9 @@ import {
     parseBillingPreviewSearchParams,
 } from './billingPreviewModel';
 
+// The preview is made on the server, which may run in UTC.
+process.env.TZ = 'UTC';
+
 test('formats money with Croatian currency conventions', () => {
     assert.equal(formatBillingMoney('1234.5', 'eur'), '1.234,50\u00a0€');
     assert.equal(formatBillingMoney('not-a-number', 'eur'), '-');
@@ -122,6 +125,41 @@ test('builds receipt preview line item from receipt totals without invoice', () 
     assert.equal(model.lineItems[0]?.quantity, '1');
     assert.equal(model.lineItems[0]?.unitPrice, '50,00\u00a0€');
     assert.equal(model.lineItems[0]?.totalPrice, '50,00\u00a0€');
+});
+
+test('shows dates and times on the Zagreb clock', () => {
+    const invoice = buildInvoicePreviewModel({
+        invoiceNumber: 'PON-TEST',
+        status: 'paid',
+        subtotal: '10.00',
+        taxAmount: '0.00',
+        totalAmount: '10.00',
+        currency: 'eur',
+        issueDate: new Date('2026-07-05T22:30:00Z'),
+        dueDate: new Date('2026-12-31T23:30:00Z'),
+        invoiceItems: [],
+    });
+    const receipt = buildReceiptPreviewModel({
+        receiptNumber: '9',
+        yearReceiptNumber: '2026-9',
+        subtotal: '10.00',
+        taxAmount: '0.00',
+        totalAmount: '10.00',
+        currency: 'eur',
+        paymentMethod: 'card',
+        cisStatus: 'confirmed',
+        cisTimestamp: new Date('2026-12-31T23:30:00Z'),
+        issuedAt: new Date('2026-07-05T10:15:00Z'),
+    });
+
+    assert.equal(invoice.issuedAt, '6. srp 2026.');
+    assert.equal(invoice.dueAt, '1. sij 2027.');
+    assert.equal(receipt.issuedAt, '5. srp 2026. 12:15');
+    assert.equal(
+        receipt.fiscalization.find((field) => field.label === 'CIS vrijeme')
+            ?.value,
+        '1. sij 2027. 00:30',
+    );
 });
 
 test('parses preview search params with safe defaults', () => {
