@@ -12,6 +12,8 @@ import { Down } from '@gredice/ui/icons';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { useRouter } from 'next/navigation';
 import { type ChangeEvent, useActionState, useEffect, useState } from 'react';
+import { SubmitButton } from '../../../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../../../components/shared/UnsavedChangesGuard';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { getSocialProviderDefinition } from '../../../../../../src/social/providers/definitions';
 import {
@@ -22,7 +24,6 @@ import {
     type SocialAccountActionState,
     saveSocialAccountAction,
 } from '../../../../../(actions)/socialAccountActions';
-import { SocialPublishingSubmitButton } from '../../../../social-publishing/SocialPublishingSubmitButton';
 import { SettingsCardBody } from '../../../_components/SettingsCardBody';
 import { SettingsCardFooter } from '../../../_components/SettingsCardFooter';
 import { SettingsFormMessage } from '../../../_components/SettingsFormMessage';
@@ -143,6 +144,7 @@ export function SocialIntegrationAccountForm({
     const isProfile = provider === 'x' || provider === 'tiktok';
     return (
         <form action={formAction} className="min-w-0 space-y-4 wrap-anywhere">
+            <UnsavedChangesGuard failed={state?.ok === false} />
             <input type="hidden" name="provider" value={provider} />
             {account && <input type="hidden" name="id" value={account.id} />}
             <input
@@ -295,12 +297,9 @@ export function SocialIntegrationAccountForm({
                             </p>
                         )}
                     </div>
-                    <SocialPublishingSubmitButton
-                        pendingLabel="Spremanje…"
-                        variant="solid"
-                    >
+                    <SubmitButton pendingLabel="Spremanje…" variant="solid">
                         {account ? 'Spremi promjene' : 'Dodaj račun'}
-                    </SocialPublishingSubmitButton>
+                    </SubmitButton>
                 </SettingsCardFooter>
             </div>
         </form>

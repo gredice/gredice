@@ -993,33 +993,32 @@ export function DatabaseWorkspace({
                     save={saveColumn}
                 />
             )}
-            {canEdit && dialog && dialog.type !== 'column' && (
-                <Modal
-                    open
-                    onOpenChange={(visible) => {
-                        if (!visible && !pending) open();
+            {canEdit && dialog?.type === 'create' && (
+                <DatabaseRecordForm
+                    parent={container}
+                    rows={records}
+                    columns={db.columns}
+                    values={dialog.values}
+                    relations={relations}
+                    pending={pending}
+                    error={error}
+                    close={() => open()}
+                    add={async (title, values) => {
+                        await add(title, values);
                     }}
-                    title={
-                        dialog.type === 'create'
-                            ? 'Novi zapis'
-                            : 'Potvrda uklanjanja'
-                    }
-                    dismissible={!pending}
-                    className="ph-no-capture max-w-md"
-                >
-                    {dialog.type === 'create' ? (
-                        <DatabaseRecordForm
-                            parent={container}
-                            rows={records}
-                            columns={db.columns}
-                            values={dialog.values}
-                            relations={relations}
-                            pending={pending}
-                            add={async (title, values) => {
-                                await add(title, values);
-                            }}
-                        />
-                    ) : (
+                />
+            )}
+            {canEdit &&
+                (dialog?.type === 'trash' || dialog?.type === 'view') && (
+                    <Modal
+                        open
+                        onOpenChange={(visible) => {
+                            if (!visible && !pending) open();
+                        }}
+                        title="Potvrda uklanjanja"
+                        dismissible={!pending}
+                        className="ph-no-capture max-w-md"
+                    >
                         <div className="space-y-4">
                             <p className="break-words">
                                 {dialog.type === 'trash'
@@ -1046,14 +1045,16 @@ export function DatabaseWorkspace({
                                 </Button>
                             </div>
                         </div>
-                    )}
-                    {error && (
-                        <p className="mt-3 text-sm text-red-600" role="alert">
-                            {error}
-                        </p>
-                    )}
-                </Modal>
-            )}
+                        {error && (
+                            <p
+                                className="mt-3 text-sm text-red-600"
+                                role="alert"
+                            >
+                                {error}
+                            </p>
+                        )}
+                    </Modal>
+                )}
         </section>
     );
 }

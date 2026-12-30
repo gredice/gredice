@@ -4,7 +4,6 @@ import {
     getCommunityEditRequest,
     parseCommunityEntitySuggestionRequest,
 } from '@gredice/storage';
-import { Button } from '@gredice/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Chip, type ColorPaletteProp } from '@gredice/ui/Chip';
 import { ExternalLink } from '@gredice/ui/icons';
@@ -16,6 +15,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
 import {
@@ -637,20 +637,24 @@ function ReviewActions({
                 className="space-y-3"
             >
                 <ReviewNote />
-                <Button color="success" type="submit">
+                <SubmitButton color="success" pendingLabel="Spremanje…">
                     {isEntitySuggestion
                         ? 'Označi obrađenim'
                         : 'Odobri i primijeni'}
-                </Button>
+                </SubmitButton>
             </form>
             <form
                 action={rejectCommunityEditRequestAction.bind(null, request.id)}
                 className="space-y-3"
             >
                 <ReviewNote />
-                <Button color="danger" type="submit" variant="outlined">
+                <SubmitButton
+                    color="danger"
+                    pendingLabel="Spremanje…"
+                    variant="outlined"
+                >
                     Odbij
-                </Button>
+                </SubmitButton>
             </form>
             <form
                 action={markCommunityEditRequestConflictedAction.bind(
@@ -660,9 +664,13 @@ function ReviewActions({
                 className="space-y-3"
             >
                 <ReviewNote />
-                <Button color="warning" type="submit" variant="outlined">
+                <SubmitButton
+                    color="warning"
+                    pendingLabel="Spremanje…"
+                    variant="outlined"
+                >
                     Označi konflikt
-                </Button>
+                </SubmitButton>
             </form>
         </div>
     );

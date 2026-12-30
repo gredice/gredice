@@ -1,25 +1,16 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { useActionState, useEffect, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../components/shared/UnsavedChangesGuard';
 import { updateFarmSnowAccumulationAction } from '../../../(actions)/farmActions';
 
 type FarmSnowAccumulationFormProps = {
     farmId: number;
     snowAccumulation: number;
 };
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-    return (
-        <Button type="submit" disabled={pending}>
-            {pending ? 'Spremanje…' : 'Spremi'}
-        </Button>
-    );
-}
 
 export function FarmSnowAccumulationForm({
     farmId,
@@ -41,6 +32,7 @@ export function FarmSnowAccumulationForm({
 
     return (
         <form action={formAction} className="space-y-2">
+            <UnsavedChangesGuard failed={state?.success === false} />
             <Stack spacing={2}>
                 <Input
                     name="snowAccumulation"
@@ -53,7 +45,7 @@ export function FarmSnowAccumulationForm({
                     onChange={(event) => setAccumulation(event.target.value)}
                 />
                 <input type="hidden" name="farmId" value={farmId} />
-                <SubmitButton />
+                <SubmitButton pendingLabel="Spremanje…">Spremi</SubmitButton>
                 {state && (
                     <p
                         className={`text-sm ${

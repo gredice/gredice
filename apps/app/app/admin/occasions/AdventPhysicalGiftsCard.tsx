@@ -9,6 +9,7 @@ import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { KnownPages } from '../../../src/KnownPages';
 import {
     markAdvent2026GiftFulfilled,
@@ -35,9 +36,13 @@ export function AdventPhysicalGiftsCard({
                     Fizički pokloni za Advent 2026.
                 </Typography>
                 <form action={prepareAdvent2026GiftSurvey}>
-                    <Button type="submit" size="sm" variant="outlined">
+                    <SubmitButton
+                        pendingLabel="Otvaranje…"
+                        size="sm"
+                        variant="outlined"
+                    >
                         Otvori anketu za preuzimanje
-                    </Button>
+                    </SubmitButton>
                 </form>
                 {gifts.length === 0 ? (
                     <Typography level="body2">

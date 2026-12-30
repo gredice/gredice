@@ -14,6 +14,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { KnownPages } from '../../../src/KnownPages';
 import { seedDeliverySatisfactionSurveyAction } from './actions';
 import { SurveyWorkspaceShell } from './SurveyWorkspaceShell';
@@ -56,9 +57,12 @@ export function SurveyIndexView({
                     <Button href={KnownPages.SurveyCreate}>Nova anketa</Button>
                     <form action={seedDeliverySatisfactionSurveyAction}>
                         <input name="publish" type="hidden" value="true" />
-                        <Button type="submit" variant="outlined">
+                        <SubmitButton
+                            pendingLabel="Priprema…"
+                            variant="outlined"
+                        >
                             Pripremi anketu dostave
-                        </Button>
+                        </SubmitButton>
                     </form>
                 </Row>
             }
