@@ -3,12 +3,12 @@
 import type { PlantData, PlantSortData } from '@gredice/client';
 import { Button } from '@gredice/ui/Button';
 import { Edit, Reset } from '@gredice/ui/icons';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useCallback, useState } from 'react';
 import { Card, CardOverflow } from '../../../../components/shared/Card';
+import { DirectoryHeader } from '../../../../components/shared/DirectoryHeader';
 import { KnownPages } from '../../../../src/KnownPages';
 import { PlantBlockImage } from '../../PlantBlockImage';
 import { resolveProceduralPlantType } from '../../plantNamesWithProceduralModels';
@@ -16,6 +16,10 @@ import { PlantGrowthControls } from './PlantGrowthControls';
 import { PlantViewerDynamic } from './PlantViewerDynamic';
 
 const MAX_GENERATION = 12;
+
+// The catalogue uses a shorter canvas than the game's default viewer.
+// Leave room for the tall trees, as in the 3D plant gallery snapshots.
+const tallPlants = new Set(['figtree', 'olivetree', 'youngappletree']);
 
 function getLifecycleWeeks(plant: PlantData): number {
     const attrs = plant.attributes;
@@ -73,17 +77,38 @@ export function PlantGrowthViewer({
     const seed = selectedSort ? `sort-${selectedSort.id}` : `plant-${plant.id}`;
 
     return (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-            <Card className="w-full self-start overflow-hidden border-tertiary border-b-4">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(18rem,2fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+            <div className="lg:col-start-2">
+                <DirectoryHeader
+                    visual={
+                        <PlantBlockImage
+                            plantName={plant.information.name}
+                            alt=""
+                            className="size-full object-contain"
+                            width={144}
+                            height={144}
+                        />
+                    }
+                    tagline="Biljka u 3D vrtu"
+                    header={plant.information.name}
+                />
+            </div>
+            <Card className="w-full self-start overflow-hidden rounded-2xl border-tertiary border-b-4 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                 <CardOverflow className="relative">
                     <section
                         aria-label={`Interaktivni 3D prikaz biljke ${plant.information.name}`}
-                        className="relative h-[360px] w-full sm:aspect-[8/5] sm:h-auto sm:max-h-[500px]"
+                        className="relative h-[360px] w-full bg-brand/5 sm:h-[460px]"
                         onPointerDown={() => setHasInteractedWithViewer(true)}
                     >
                         <PlantViewerDynamic
                             key={viewerResetKey}
                             plantType={plantType}
+                            zoom={tallPlants.has(plantType) ? 128 : 190}
+                            orbitTarget={[
+                                0,
+                                tallPlants.has(plantType) ? 1.35 : 1.05,
+                                0,
+                            ]}
                             generation={generation}
                             seed={seed}
                             className="h-full w-full"
@@ -116,25 +141,6 @@ export function PlantGrowthViewer({
                 </CardOverflow>
             </Card>
             <Stack spacing={6}>
-                <Row spacing={4} alignItems="start">
-                    <Card className="shrink-0">
-                        <CardOverflow>
-                            <PlantBlockImage
-                                plantName={plant.information.name}
-                                width={80}
-                                height={80}
-                            />
-                        </CardOverflow>
-                    </Card>
-                    <Stack spacing={2}>
-                        <Typography level="h4" component="h1">
-                            {plant.information.name}
-                        </Typography>
-                        <Typography level="body2">
-                            {plant.information.description}
-                        </Typography>
-                    </Stack>
-                </Row>
                 <PlantGrowthControls
                     currentWeeks={currentWeeks}
                     totalWeeks={totalWeeks}
@@ -184,13 +190,30 @@ export function PlantGrowthViewer({
                         </fieldset>
                     </Stack>
                 )}
-                <Button
-                    className="w-fit"
-                    startDecorator={<Edit />}
-                    href={`${KnownPages.BlockPlantGenerator}?plant=${plantType}`}
+                <Typography
+                    level="body1"
+                    secondary
+                    className="max-w-prose text-pretty"
                 >
-                    Uredi biljku
-                </Button>
+                    {plant.information.description}
+                </Typography>
+                <div className="flex flex-wrap gap-3">
+                    <Button
+                        href={KnownPages.Plant(
+                            plant.slug || plant.information.name,
+                        )}
+                        color="brand"
+                    >
+                        Pogledaj u katalogu
+                    </Button>
+                    <Button
+                        variant="outlined"
+                        startDecorator={<Edit />}
+                        href={`${KnownPages.BlockPlantGenerator}?plant=${plantType}`}
+                    >
+                        Uredi biljku
+                    </Button>
+                </div>
             </Stack>
         </div>
     );

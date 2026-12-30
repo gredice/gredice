@@ -41,11 +41,12 @@ export function GardenPetCard({
                 className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"
                 noHeader
             >
-                <div className="relative aspect-square overflow-hidden rounded-lg border bg-muted/40">
+                <div className="relative aspect-video overflow-hidden rounded-xl bg-brand/5 md:aspect-square">
                     <BlockImage
                         alt={`Dom ${pet.genitive} u 3D vrtu`}
                         blockName={pet.homeBlockName}
                         fill
+                        className="object-contain"
                         sizes="(max-width: 768px) 100vw, 224px"
                     />
                 </div>

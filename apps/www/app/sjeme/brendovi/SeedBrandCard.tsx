@@ -30,6 +30,9 @@ export function SeedBrandCard({
                 </Stack>
             }
             href={KnownPages.SeedBrand(brand.slug || brand.information.name)}
+            mediaClassName={
+                brand.information.logo?.url ? 'bg-white' : undefined
+            }
             mediaViewTransitionName={getSeedBrandLogoViewTransitionName(
                 brand.id,
             )}

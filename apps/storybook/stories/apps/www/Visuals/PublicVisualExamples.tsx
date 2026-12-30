@@ -99,10 +99,13 @@ export function PublicVisualExamples() {
                             issue={{
                                 id: 1,
                                 href: '/bolesti',
-                                title: 'Bolesti biljaka',
+                                title: 'Bakterijska pjegavost rajčice i paprike',
                                 kind: 'disease',
-                                shortDescription:
-                                    'Prepoznavanje simptoma i briga o biljkama.',
+                                affectedPlants: [
+                                    { id: 1, slug: 'rajcica', name: 'Rajčica' },
+                                    { id: 2, slug: 'paprika', name: 'Paprika' },
+                                ],
+                                operationCount: 2,
                             }}
                         />
                     </div>

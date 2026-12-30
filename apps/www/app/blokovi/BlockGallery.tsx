@@ -20,18 +20,21 @@ function BlockGalleryItem(
     const { showPrices = true, ...entity } = props;
     return (
         <ItemCard
+            mediaClassName="bg-brand/5"
             label={
                 <Row
-                    spacing={2}
+                    className="flex-wrap gap-x-2 gap-y-1"
                     justifyContent={cx(showPrices ? 'space-between' : 'center')}
                 >
-                    <Typography>{entity.information.label}</Typography>
+                    <Typography className="min-w-0 wrap-anywhere" semiBold>
+                        {entity.information.label}
+                    </Typography>
                     {showPrices &&
                         entity.prices &&
                         entity.prices.sunflowers > 0 && (
                             <Typography
                                 level="body2"
-                                className="flex flex-row gap-2"
+                                className="flex items-center gap-1 tabular-nums"
                             >
                                 <GameSunflowerIcon className="size-5 shrink-0" />
                                 <span>{entity.prices.sunflowers}</span>
@@ -44,6 +47,9 @@ function BlockGalleryItem(
             <BlockImage
                 blockName={entity.information.name}
                 fill
+                alt={entity.information.label}
+                aria-hidden
+                className="object-contain motion-safe:transition-transform motion-safe:group-hover:scale-105"
                 sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
             />
         </ItemCard>

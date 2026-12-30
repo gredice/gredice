@@ -1,8 +1,10 @@
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { GameSeedlingIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { PageFilterInputNoSSR } from '../../../components/shared/PageFilterInputNoSSR';
+import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { getPlantsData } from '../../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
@@ -22,21 +24,28 @@ export const metadata: Metadata = createPublicMetadata({
 export default async function BlockPlantsPage() {
     const plants = await getPlantsData();
     return (
-        <Stack>
-            <PageHeader
-                padded
+        <Stack spacing={6} className="pb-12">
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Blokovi', href: KnownPages.Blocks },
+                    { label: 'Biljke' },
+                ]}
+            />
+            <DirectoryHeader
+                visual={<GameSeedlingIcon aria-hidden className="size-full" />}
                 tagline={pageCategory}
                 header="Biljke"
-                subHeader="Pregledaj kako biljke rastu u 3D prikazu."
+                subHeader="Odaberi biljku i istraži njezine faze rasta u 3D prikazu."
             >
                 <Suspense>
                     <PageFilterInputNoSSR
                         searchParamName="pretraga"
+                        placeholder="Pretraži biljke..."
                         fieldName="plant-search"
-                        className="lg:flex items-start justify-end"
+                        className="w-full [&>div]:bg-card"
                     />
                 </Suspense>
-            </PageHeader>
+            </DirectoryHeader>
             <Suspense>
                 <PlantBlockGallery plants={plants} />
             </Suspense>
