@@ -1,7 +1,23 @@
 import 'server-only';
+import {
+    calculateInvoiceAmounts,
+    findInvoiceProblem,
+    type InvoiceLine,
+} from '@gredice/js/invoices';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
-import { and, desc, eq, gte, isNull, like, lte, sql } from 'drizzle-orm';
+import {
+    and,
+    desc,
+    eq,
+    gte,
+    inArray,
+    isNull,
+    like,
+    lte,
+    sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
+import { neonPoolErrorDetails } from '../neonPoolError';
 import {
     type InsertInvoice,
     type InsertInvoiceItem,
@@ -16,6 +32,7 @@ import {
 } from '../schema';
 import { storage } from '../storage';
 import { createEvent, knownEvents } from './eventsRepo';
+import { matchesVersion, nextVersion } from './recordVersion';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -109,62 +126,56 @@ export async function createInvoice(
 
     const maxRetries = 10;
     let attempt = 0;
-    let lastError: Error | null = null;
+    let lastError: unknown;
 
     while (attempt < maxRetries) {
         try {
             const invoiceNumber = await generateInvoiceNumber();
-            const invoiceId = (
-                await storage()
+            // Together, so an offer can never be stored without its lines.
+            return await storage().transaction(async (tx) => {
+                const [created] = await tx
                     .insert(invoices)
                     .values({
                         ...invoice,
                         invoiceNumber,
                     })
-                    .returning({ id: invoices.id })
-            )[0].id;
+                    .returning({ id: invoices.id });
+                if (!created) {
+                    throw new Error('Failed to create invoice');
+                }
+                const invoiceId = created.id;
 
-            if (typeof invoiceId !== 'number') {
-                throw new Error('Failed to create invoice');
-            }
+                if (items && items.length > 0) {
+                    await tx
+                        .insert(invoiceItems)
+                        .values(items.map((item) => ({ ...item, invoiceId })));
+                }
 
-            if (items && items.length > 0) {
-                const invoiceItemsData = items.map((item) => ({
-                    ...item,
-                    invoiceId: invoiceId as number,
-                }));
-                await storage().insert(invoiceItems).values(invoiceItemsData);
-            }
+                await createEvent(
+                    knownEvents.invoices.createdV1(invoiceId.toString(), {
+                        accountId: invoice.accountId,
+                        invoiceNumber: invoiceNumber,
+                        totalAmount: invoice.totalAmount,
+                        status: invoice.status || 'draft',
+                    }),
+                    tx,
+                );
 
-            await createEvent(
-                knownEvents.invoices.createdV1(invoiceId.toString(), {
-                    accountId: invoice.accountId,
-                    invoiceNumber: invoiceNumber,
-                    totalAmount: invoice.totalAmount,
-                    status: invoice.status || 'draft',
-                }),
-            );
-
-            return invoiceId;
+                return invoiceId;
+            });
         } catch (error) {
             attempt++;
-            lastError = error as Error;
+            // The query error quotes every value, also the customer's name and
+            // address. The error of the database itself is its cause.
+            lastError = error instanceof Error ? (error.cause ?? error) : error;
 
-            // Check if the error is a unique constraint violation for invoice_number
-            const isUniqueConstraintError =
-                error instanceof Error &&
-                (error.message.includes('unique constraint') ||
-                    error.message.includes('duplicate key') ||
-                    error.message.includes('UNIQUE violation') ||
-                    error.message.includes('invoice_number'));
-
-            if (!isUniqueConstraintError || attempt >= maxRetries) {
+            if (!isInvoiceNumberTaken(lastError) || attempt >= maxRetries) {
                 break;
             }
 
-            console.warn(
-                `Retrying invoice creation (${attempt}/${maxRetries}) due to unique constraint violation: ${error.message}`,
-            );
+            console.warn('Retrying invoice creation, the number was taken', {
+                attempt,
+            });
 
             // Wait a small random amount before retrying to reduce collision chances
             await new Promise((resolve) =>
@@ -173,8 +184,18 @@ export async function createInvoice(
         }
     }
 
-    throw new Error(
-        `Failed to create invoice after ${attempt} attempts. Last error: ${lastError?.message}`,
+    throw new Error(`Failed to create invoice after ${attempt} attempts`, {
+        cause: lastError,
+    });
+}
+
+function isInvoiceNumberTaken(error: unknown) {
+    return (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === '23505' &&
+        'constraint' in error &&
+        error.constraint === 'invoices_invoice_number_unique'
     );
 }
 
@@ -182,7 +203,8 @@ export async function getInvoice(invoiceId: number) {
     return storage().query.invoices.findFirst({
         where: and(eq(invoices.id, invoiceId), eq(invoices.isDeleted, false)),
         with: {
-            invoiceItems: true,
+            // Saving an offer rewrites its lines, which can change their order.
+            invoiceItems: { orderBy: invoiceItems.id },
             account: true,
             transaction: true,
         },
@@ -275,15 +297,37 @@ async function withReceiptInvoiceGenerationLock<T>(
     });
 }
 
-export async function ensureInvoiceForTransaction({
-    billingSnapshot,
-    items,
-    transactionId,
-}: {
+type InvoiceForTransactionInput = {
     billingSnapshot?: InvoiceForTransactionBillingSnapshot;
     items: InvoiceForTransactionLineItem[];
     transactionId: number;
-}): Promise<EnsureInvoiceForTransactionResult> {
+};
+
+/**
+ * Gives the invoice of a paid transaction and creates it when there is none.
+ * Nothing repeats this after a payment, so a failure gets a second try. That
+ * one first looks for what the first may have stored. It does not depend on the
+ * reason: after a dropped connection the rollback fails too and hides it.
+ */
+export async function ensureInvoiceForTransaction(
+    input: InvoiceForTransactionInput,
+) {
+    try {
+        return await findOrCreateInvoiceForTransaction(input);
+    } catch (error) {
+        console.warn('Retrying the invoice of a paid transaction', {
+            transactionId: input.transactionId,
+            error: neonPoolErrorDetails(error),
+        });
+        return findOrCreateInvoiceForTransaction(input);
+    }
+}
+
+async function findOrCreateInvoiceForTransaction({
+    billingSnapshot,
+    items,
+    transactionId,
+}: InvoiceForTransactionInput): Promise<EnsureInvoiceForTransactionResult> {
     return withInvoiceTransactionGenerationLock(transactionId, async () => {
         const existingInvoices = await getAllInvoices({ transactionId });
         if (existingInvoices.length > 0) {
@@ -679,6 +723,111 @@ export async function updateInvoice(invoice: UpdateInvoice) {
     }
 }
 
+export type UpdateInvoiceWithItemsResult =
+    | { status: 'updated' }
+    | { status: 'refused'; message: string };
+
+/**
+ * Saves an offer and its lines together. `items` is the complete list: a line
+ * with an `id` is updated, one without is added, and a missing one is deleted.
+ * A line somebody else added is missing too, so an offer that changed since
+ * `expectedUpdatedAt` is refused. The totals always come from the lines.
+ */
+export async function updateInvoiceWithItems(
+    invoice: Omit<UpdateInvoice, 'subtotal' | 'taxAmount' | 'totalAmount'>,
+    items: (InvoiceLine & { id?: number })[],
+    {
+        expectedUpdatedAt,
+        vatEnabled,
+    }: { expectedUpdatedAt: Date; vatEnabled: boolean },
+): Promise<UpdateInvoiceWithItemsResult> {
+    const problem = findInvoiceProblem(items, vatEnabled);
+    if (problem) {
+        return { status: 'refused', message: problem };
+    }
+    const { lines, ...totals } = calculateInvoiceAmounts(items, vatEnabled);
+
+    return storage().transaction(async (tx) => {
+        // The lock keeps the offer editable until the lines are saved.
+        const [current] = await tx
+            .select({
+                status: invoices.status,
+                isExpectedVersion: sql<boolean>`${matchesVersion(invoices.updatedAt, expectedUpdatedAt)}`,
+            })
+            .from(invoices)
+            .where(
+                and(eq(invoices.id, invoice.id), eq(invoices.isDeleted, false)),
+            )
+            .for('update');
+        if (!current) {
+            return { status: 'refused', message: 'Ponuda više ne postoji.' };
+        }
+        const status = invoice.status ?? current.status;
+        if (!canEditInvoice(current.status) || !canEditInvoice(status)) {
+            return {
+                status: 'refused',
+                message:
+                    'Uređivati se mogu samo ponude u statusu „Nacrt” ili „Na čekanju”.',
+            };
+        }
+
+        const storedItems = await tx
+            .select({ id: invoiceItems.id })
+            .from(invoiceItems)
+            .where(eq(invoiceItems.invoiceId, invoice.id));
+        const storedIds = storedItems.map(({ id }) => id);
+        const keptIds = lines.flatMap(({ id }) => id ?? []);
+        if (
+            !current.isExpectedVersion ||
+            new Set(keptIds).size !== keptIds.length ||
+            !keptIds.every((id) => storedIds.includes(id))
+        ) {
+            return {
+                status: 'refused',
+                message:
+                    'Stavke ove ponude su se u međuvremenu promijenile. Osvježi stranicu i pokušaj ponovno.',
+            };
+        }
+
+        const removedIds = storedIds.filter((id) => !keptIds.includes(id));
+        if (removedIds.length > 0) {
+            await tx
+                .delete(invoiceItems)
+                .where(inArray(invoiceItems.id, removedIds));
+        }
+        for (const line of lines) {
+            const { id, quantity, unitPrice, totalPrice } = line;
+            const description = line.description.trim();
+            const values = { description, quantity, unitPrice, totalPrice };
+            if (id === undefined) {
+                await tx
+                    .insert(invoiceItems)
+                    .values({ ...values, invoiceId: invoice.id });
+            } else {
+                await tx
+                    .update(invoiceItems)
+                    .set(values)
+                    .where(eq(invoiceItems.id, id));
+            }
+        }
+
+        await tx
+            .update(invoices)
+            .set({
+                ...invoice,
+                ...totals,
+                updatedAt: nextVersion(expectedUpdatedAt),
+            })
+            .where(eq(invoices.id, invoice.id));
+        await createEvent(
+            knownEvents.invoices.updatedV1(invoice.id.toString(), { status }),
+            tx,
+        );
+
+        return { status: 'updated' };
+    });
+}
+
 // Invoice status validation and transition functions
 export type InvoiceStatus = 'draft' | 'pending' | 'sent' | 'paid' | 'cancelled';
 
@@ -697,7 +846,7 @@ export function isValidStatusTransition(
     return validTransitions[currentStatus]?.includes(newStatus) ?? false;
 }
 
-export function canEditInvoice(status: InvoiceStatus): boolean {
+export function canEditInvoice(status: string): boolean {
     return status === 'draft' || status === 'pending';
 }
 
@@ -1031,7 +1180,7 @@ export async function getReceipt(receiptId: number) {
         with: {
             invoice: {
                 with: {
-                    invoiceItems: true,
+                    invoiceItems: { orderBy: invoiceItems.id },
                 },
             },
         },

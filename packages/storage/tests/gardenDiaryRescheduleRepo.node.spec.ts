@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { operationCanceledNotificationType } from '@gredice/js/notifications';
 import {
     acceptOperation,
+    administerOperationTask,
     cancelGardenDiaryOperation,
     cancelGardenDiaryRaisedBedField,
+    cancelOperationTaskWithRefund,
+    cancelPlantingTaskWithRefund,
     convertOutletReservationForCartItem,
     createAccount,
     createAttributeDefinition,
@@ -12,6 +16,7 @@ import {
     createEvent,
     createOperation,
     createOutletOffer,
+    deleteRaisedBedFieldEventById,
     earnSunflowers,
     GardenDiaryCancelError,
     GardenDiaryRescheduleError,
@@ -27,17 +32,21 @@ import {
     getRaisedBedFieldPlantCycles,
     getSunflowers,
     knownEvents,
+    mergeRaisedBeds,
+    moveRaisedBedFieldPlantHistory,
     type RaisedBedFieldPlantPurchase,
     rescheduleGardenDiaryOperation,
     rescheduleGardenDiaryRaisedBedField,
     reserveOutletOffer,
     setCartItemPaid,
     spendSunflowers,
+    storage,
     updateEntity,
     upsertAttributeValue,
     upsertEntityType,
     upsertOrRemoveCartItem,
     upsertRaisedBedField,
+    users,
 } from '@gredice/storage';
 import {
     createTestBlock,
@@ -312,6 +321,59 @@ async function createScheduledOperation({
     });
 
     return operationId;
+}
+
+async function cancelOperationAsAdmin(
+    operationId: number,
+    refundAmount: number,
+) {
+    const operation = await getOperationById(operationId);
+    return cancelOperationTaskWithRefund({
+        canceledBy: 'admin-1',
+        ...(await expectedOperationIdentity(operationId)),
+        expectedStatus: operation.status,
+        notificationRequested: true,
+        operationId,
+        operatorNotificationRequested: false,
+        reason: 'Test',
+        refundAmount,
+    });
+}
+
+/** Sets a canceled task back to planned, as the admin's task editor does. */
+async function reopenOperation(operationId: number, scheduledDate: string) {
+    const adminId = randomUUID();
+    await storage()
+        .insert(users)
+        .values({ id: adminId, userName: `admin-${adminId}`, role: 'admin' });
+    const operation = await getOperationById(operationId);
+    await administerOperationTask({
+        operationId,
+        updatedBy: adminId,
+        expectedTaskVersionEventId: operation.taskVersionEventId,
+        values: {
+            entityId: operation.entityId,
+            status: 'planned',
+            isAccepted: false,
+            assignedUserIds: [],
+            timestamp: operation.timestamp.toISOString(),
+            createdAt: operation.createdAt.toISOString(),
+            assignedAt: null,
+            scheduledDate,
+            scheduledAt: scheduledDate,
+            completedAt: null,
+            verifiedAt: null,
+            blockedAt: null,
+            canceledAt: null,
+            requestNote: '',
+            blockReasonCode: '',
+            blockReasonLabel: '',
+            blockNote: '',
+            error: '',
+            errorCode: '',
+            cancelReason: '',
+        },
+    });
 }
 
 async function createUnscheduledPlannedOperation({
@@ -820,6 +882,126 @@ test('cancelGardenDiaryOperation rolls back a failed refund and resumes a failed
     assert.equal(notifications.length, 1);
 });
 
+for (const [name, laterPrice] of [
+    ['at the same price', 2500],
+    ['after its price changed', 4000],
+] as const) {
+    test(`a reopened operation is not refunded again ${name}`, async () => {
+        createTestDb();
+        const { accountId, gardenId, raisedBedId } =
+            await createDiaryRescheduleContext();
+        const scheduledDate = '2026-06-04T00:00:00.000Z';
+        const operationId = await createScheduledOperation({
+            accountId,
+            gardenId,
+            raisedBedId,
+            scheduledDate,
+        });
+        const balance = await getSunflowers(accountId);
+
+        const first = await cancelOperationAsAdmin(operationId, 2500);
+        assert.equal(first.refundAmount, 2500);
+        assert.equal(await getSunflowers(accountId), balance + 2500);
+
+        await reopenOperation(operationId, scheduledDate);
+        const reopened = await expectedOperationIdentity(operationId);
+        const second = await cancelOperationAsAdmin(operationId, laterPrice);
+
+        assert.equal(second.created, true);
+        assert.equal(second.refundAmount, 0);
+        assert.equal((await getOperationById(operationId)).status, 'canceled');
+        assert.equal(await getSunflowers(accountId), balance + 2500);
+
+        // A repeated request reads the amount from the stored cancellation.
+        const repeated = await cancelOperationTaskWithRefund({
+            canceledBy: 'admin-1',
+            ...reopened,
+            expectedStatus: 'planned',
+            notificationRequested: true,
+            operationId,
+            operatorNotificationRequested: false,
+            reason: 'Test',
+            refundAmount: laterPrice,
+        });
+        assert.equal(repeated.created, false);
+        assert.equal(repeated.refundAmount, 0);
+        assert.equal(await getSunflowers(accountId), balance + 2500);
+    });
+}
+
+test('a customer who cancels a reopened operation reads about no refund', async () => {
+    createTestDb();
+    const { accountId, gardenId, raisedBedId } =
+        await createDiaryRescheduleContext();
+    const scheduledDate = '2026-06-04T00:00:00.000Z';
+    const operationId = await createScheduledOperation({
+        accountId,
+        entityId: await createPricedOperationEntity(),
+        gardenId,
+        raisedBedId,
+        scheduledDate,
+    });
+    const balance = await getSunflowers(accountId);
+    const cancel = async () =>
+        cancelGardenDiaryOperation({
+            accountId,
+            canceledBy: 'user-1',
+            ...(await expectedOperationIdentity(operationId)),
+            gardenId,
+            operationId,
+            referenceDate: new Date('2026-06-03T12:00:00.000Z'),
+        });
+
+    assert.equal((await cancel()).refundAmount, 2500);
+    await reopenOperation(operationId, scheduledDate);
+    assert.equal((await cancel()).refundAmount, 0);
+
+    assert.equal(await getSunflowers(accountId), balance + 2500);
+    const messages = (
+        await getNotificationsByAccount(accountId, false, 0, 10)
+    ).map(({ content }) => content);
+    assert.equal(messages.length, 2);
+    assert.equal(
+        messages.filter((content) => content.includes('🌻')).length,
+        1,
+    );
+});
+
+test('two cancellations at the same moment refund a reopened operation once', async () => {
+    createTestDb();
+    const { accountId, gardenId, raisedBedId } =
+        await createDiaryRescheduleContext();
+    const scheduledDate = '2026-06-04T00:00:00.000Z';
+    const operationId = await createScheduledOperation({
+        accountId,
+        gardenId,
+        raisedBedId,
+        scheduledDate,
+    });
+    const balance = await getSunflowers(accountId);
+
+    // Canceled without a refund first, so this refund is still open.
+    assert.equal(
+        (await cancelOperationAsAdmin(operationId, 0)).refundAmount,
+        0,
+    );
+    await reopenOperation(operationId, scheduledDate);
+    const results = await Promise.all([
+        cancelOperationAsAdmin(operationId, 2500),
+        cancelOperationAsAdmin(operationId, 2500),
+    ]);
+
+    assert.deepEqual(results.map(({ created }) => created).sort(), [
+        false,
+        true,
+    ]);
+    assert.deepEqual(
+        results.map(({ refundAmount }) => refundAmount),
+        [2500, 2500],
+    );
+    assert.equal(await getSunflowers(accountId), balance + 2500);
+});
+
 test('cancelGardenDiaryOperation preserves pending-verification completion evidence', async () => {
     createTestDb();
     const { accountId, gardenId, raisedBedId } =
@@ -1271,6 +1453,111 @@ test('cancelGardenDiaryRaisedBedField refunds each distinct plant cycle at the s
     assert.notEqual(firstPlantCycleEventId, secondPlantCycleEventId);
     assert.equal(await getSunflowers(accountId), balanceBeforeCancel + 3000);
 });
+
+type DiaryContext = Awaited<ReturnType<typeof createDiaryRescheduleContext>>;
+
+for (const { place, moveSowing } of [
+    {
+        place: 'in the same field',
+        moveSowing: async ({ raisedBedId }: DiaryContext) => ({
+            raisedBedId,
+            positionIndex: 0,
+        }),
+    },
+    {
+        place: 'after a move to another field',
+        moveSowing: async (
+            { raisedBedId }: DiaryContext,
+            sourcePlantPlaceEventId: number,
+        ) => {
+            await moveRaisedBedFieldPlantHistory({
+                raisedBedId,
+                sourcePositionIndex: 0,
+                targetPositionIndex: 3,
+                sourcePlantPlaceEventId,
+            });
+            return { raisedBedId, positionIndex: 3 };
+        },
+    },
+    {
+        place: 'after its bed became a part of another bed',
+        moveSowing: async ({
+            accountId,
+            gardenId,
+            raisedBedId,
+        }: DiaryContext) => {
+            const targetId = await createTestRaisedBed(
+                gardenId,
+                accountId,
+                await createTestBlock(gardenId, 'merge-target'),
+            );
+            await mergeRaisedBeds(targetId, raisedBedId);
+            return { raisedBedId: targetId, positionIndex: 9 };
+        },
+    },
+]) {
+    test(`a sowing brought back from its history is not refunded again ${place}`, async () => {
+        createTestDb();
+        const context = await createDiaryRescheduleContext();
+        const { accountId, gardenId, raisedBedId } = context;
+        const plantSortId = await createPricedPlantSortEntity();
+        await createScheduledField({
+            plantSortId,
+            purchase: {
+                cartItemId: 10_003,
+                currency: 'sunflower',
+                sunflowerAmount: 1500,
+            },
+            raisedBedId,
+            positionIndex: 0,
+            scheduledDate: '2026-06-04T00:00:00.000Z',
+        });
+        const balance = await getSunflowers(accountId);
+        const identity = await expectedPlantingIdentity(raisedBedId, 0);
+
+        const first = await cancelPlantingTaskWithRefund({
+            canceledBy: 'admin-1',
+            ...identity,
+            fallbackRefundAmount: 0,
+            notificationRequested: true,
+            positionIndex: 0,
+            raisedBedId,
+            reason: 'Test',
+            refundEnabled: true,
+        });
+        assert.equal(first.refundAmount, 1500);
+        assert.equal(await getSunflowers(accountId), balance + 1500);
+
+        // The admin can delete the cancellation in the history of the bed.
+        await deleteRaisedBedFieldEventById(first.cancellationEventId);
+        const moved = await moveSowing(
+            context,
+            identity.expectedPlantCycleEventId,
+        );
+        const second = await cancelGardenDiaryRaisedBedField({
+            accountId,
+            canceledBy: 'user-1',
+            ...(await expectedPlantingIdentity(
+                moved.raisedBedId,
+                moved.positionIndex,
+            )),
+            gardenId,
+            ...moved,
+            referenceDate: new Date('2026-06-03T12:00:00.000Z'),
+        });
+
+        assert.equal(second.refundAmount, 0);
+        assert.equal(await getSunflowers(accountId), balance + 1500);
+        const [message] = await getNotificationsByAccount(
+            accountId,
+            false,
+            0,
+            10,
+        );
+        assert.equal(message?.header, 'Sijanje je otkazano');
+        assert.doesNotMatch(message?.content ?? '', /🌻/);
+    });
+}
 
 test('cancelGardenDiaryRaisedBedField does not refund inventory plantings', async () => {
     createTestDb();

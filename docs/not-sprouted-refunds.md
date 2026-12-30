@@ -17,8 +17,19 @@ The shared event writer handles legacy field and selected planting lifecycle
 events from customer, admin and approved farmer requests. Status, settlement,
 account credit and refund notification share a transaction. One durable
 `planting.notSproutedRefund` event per planting prevents repeated credits and
-deductions after corrections. Early changes send a no-refund notification;
-there is no timer that refunds them later. Sandbox gardens have no economy.
+deductions after corrections. A sowing that was refunded when it was cancelled
+and is back in the bed gets no second credit; the farmer's deduction is still
+made. Early changes send a no-refund notification; there is no timer that
+refunds them later. Sandbox gardens have no economy.
+
+The admin controls that set this status directly (the status form of a field, the
+status form of a selected planting and the planting row in the schedule) show the
+refund, the farmer's deduction and the customer's message before saving. The text
+follows the chosen effective date and says why there is no refund. It comes from
+`notSproutedConsequences` in `@gredice/js/plants`, which uses the same eligibility
+rule as the settlement; change the two together. Without the planting's history
+the text is conditional, because an earlier sprout or settlement cannot be ruled
+out.
 
 The settlement snapshots 50% of the farm's configured direct or greenhouse
 sowing rate in cents. Farmer earnings show a separate negative correction at

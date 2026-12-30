@@ -37,6 +37,7 @@ import {
     type SelectAutomationRunStep,
 } from '../schema';
 import { storage } from '../storage';
+import { changesNothing, matchesVersion, nextVersion } from './recordVersion';
 
 type DatabaseClient = ReturnType<typeof storage>;
 type DomainEventRow = typeof events.$inferSelect;
@@ -69,6 +70,10 @@ export type AutomationDefinitionUpdate = Partial<
     >
 > & {
     key?: string;
+    /** The version the caller loaded. A newer definition is then left alone. */
+    expectedUpdatedAt?: Date;
+    /** The status next to a whole definition. Only compared, never written. */
+    expectedStatus?: AutomationDefinitionStatus;
 };
 
 export type CreateAutomationRunInput = {
@@ -196,7 +201,7 @@ function automationDefinitionUpdateValues(input: AutomationDefinitionUpdate) {
         ...(input.updatedByUserId !== undefined
             ? { updatedByUserId: input.updatedByUserId }
             : {}),
-        updatedAt: new Date(),
+        updatedAt: nextVersion(input.expectedUpdatedAt),
     };
 }
 
@@ -392,14 +397,46 @@ export async function syncManagedAutomationDefinitions(
     };
 }
 
+/**
+ * Returns the definition as it is stored after this update, or `null` when a
+ * newer version or a missing definition stopped it.
+ */
 export async function updateAutomationDefinition(
     id: number,
     input: AutomationDefinitionUpdate,
 ): Promise<SelectAutomationDefinition | null> {
+    const values = automationDefinitionUpdateValues(input);
+    const existing = await getAutomationDefinitionById(id);
+    if (
+        existing &&
+        changesNothing(
+            { ...values, updatedAt: undefined, updatedByUserId: undefined },
+            existing,
+        )
+    ) {
+        const { expectedStatus, expectedUpdatedAt, updatedByUserId } = input;
+        // An older version is fine only for a save that was stored before its
+        // answer got lost: same admin, same content and the status they see.
+        return !expectedUpdatedAt ||
+            expectedUpdatedAt.getTime() === existing.updatedAt.getTime() ||
+            (expectedStatus === existing.status &&
+                updatedByUserId === existing.updatedByUserId)
+            ? existing
+            : null;
+    }
+
     const [updated] = await storage()
         .update(automationDefinitions)
-        .set(automationDefinitionUpdateValues(input))
-        .where(eq(automationDefinitions.id, id))
+        .set(values)
+        .where(
+            and(
+                eq(automationDefinitions.id, id),
+                matchesVersion(
+                    automationDefinitions.updatedAt,
+                    input.expectedUpdatedAt,
+                ),
+            ),
+        )
         .returning();
 
     if (updated) await signalDueWork('automations');

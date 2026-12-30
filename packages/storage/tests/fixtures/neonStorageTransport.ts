@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import type { Duplex } from 'node:stream';
 import test from 'node:test';
 import { neonConfig, Pool } from '@neondatabase/serverless';
+import { sql } from 'drizzle-orm';
 import { neonPoolErrorDetails } from '../../src/neonPoolError';
 import { closeStorage, storage } from '../../src/storage';
 
@@ -26,6 +27,7 @@ test('real WebSocket transport distinguishes pool teardown from failures', async
     const peers = new Set<Duplex>();
     const server = createServer();
     let terminations = 0;
+    let lostAt = 'disconnect';
     server.on('upgrade', (request, socket) => {
         const key = request.headers['sec-websocket-key'];
         assert.equal(typeof key, 'string');
@@ -73,7 +75,7 @@ test('real WebSocket transport distinguishes pool teardown from failures', async
                         ]),
                     );
                 } else if (payload[0] === 0x51) {
-                    if (payload.toString().includes('disconnect')) {
+                    if (payload.toString().includes(lostAt)) {
                         socket.destroy();
                         return;
                     }
@@ -97,9 +99,11 @@ test('real WebSocket transport distinguishes pool teardown from failures', async
     neonConfig.pipelineConnect = false;
     neonConfig.coalesceWrites = false;
     t.after(async () => {
-        await closeStorage();
+        // A place that stays taken keeps closeStorage waiting. Without the server
+        // the process still ends then, and shows which case failed.
         for (const socket of peers) socket.destroy();
         await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closeStorage();
     });
     const nativeWebSocket = globalThis.WebSocket;
 
@@ -231,6 +235,30 @@ test('real WebSocket transport distinguishes pool teardown from failures', async
                 message: 'Connection terminated unexpectedly',
             });
             assert.equal(logs.mock.callCount(), 1);
+            await pool.query('select 1');
+        },
+    );
+
+    await t.test(
+        'transport loss inside a transaction reaches only its caller',
+        async () => {
+            // An error event without a listener would fail this test.
+            await assert.rejects(
+                db.transaction((tx) => tx.execute(sql`select disconnect`)),
+            );
+            assert.equal(pool.totalCount, 0);
+            await pool.query('select 1');
+        },
+    );
+
+    await t.test(
+        'transport loss at the start of a transaction leaves no place taken',
+        async () => {
+            lostAt = 'begin';
+            await assert.rejects(
+                db.transaction((tx) => tx.execute(sql`select 1`)),
+            );
+            assert.equal(pool.totalCount, 0);
             await pool.query('select 1');
         },
     );

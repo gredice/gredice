@@ -52,8 +52,8 @@ function CancelOperationBody({ onClose }: { onClose: () => void }) {
             <Stack spacing={1}>
                 <Typography level="h5">Otkaži radnju</Typography>
                 <Typography level="body2" secondary>
-                    Otkazat ćeš zalijevanje. Suncokreti će se vratiti na račun,
-                    a obavijest će ostati u porukama.
+                    Otkazat ćeš zalijevanje. Obavijest o otkazivanju i mogućem
+                    povratu suncokreta ostat će u porukama.
                 </Typography>
             </Stack>
             <GameNotice tone="sunflower">

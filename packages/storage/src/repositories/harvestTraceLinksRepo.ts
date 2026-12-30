@@ -1,5 +1,6 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
+import { timeZoneDayKey } from '@gredice/js/dates';
 import { plantFieldStatusLabel } from '@gredice/js/plants';
 import { getFieldPhysicalPositionIndex } from '@gredice/js/raisedBeds';
 import {
@@ -637,7 +638,7 @@ function compareTimelineItems(
 }
 
 function timelineDayKey(item: PublicHarvestTraceTimelineItem) {
-    return item.occurredAt.slice(0, 10);
+    return timeZoneDayKey(item.occurredAt, 'Europe/Zagreb');
 }
 
 function operationGroupKey(item: PublicHarvestTraceTimelineItem) {
