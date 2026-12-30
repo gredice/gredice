@@ -22,7 +22,7 @@
         "test:local": "pnpm run test:prepare && pnpm run test:run",
         "test:unit:admin-access": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--conditions=react-server\" node --experimental-test-module-mocks --import tsx --test lib/auth/adminAccessLog.unit.mjs",
         "test:unit:dashboard-actions": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--conditions=react-server\" node --experimental-test-module-mocks --import tsx --test components/admin/dashboard/actions.unit.ts",
-        "test:unit:rendering": "node --experimental-test-module-mocks --import tsx --test app/admin/gardenAndFarmPages.unit.tsx",
+        "test:unit:rendering": "node --experimental-test-module-mocks --import tsx --test app/admin/gardenAndFarmPages.unit.tsx components/providers/ClientAppProvider.unit.tsx",
         "test:unit:email": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--conditions=react-server\" node --experimental-test-module-mocks --import tsx --test app/admin/communication/inbox/actions.unit.ts app/admin/communication/emails/emailListQuery.unit.ts",
         "test:unit:social-publishing": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--conditions=react-server\" node --experimental-test-module-mocks --import tsx --test \"app/(actions)/socialPublishingDelivery.unit.ts\" app/api/social-publishing/confirmation.unit.ts",
         "test:unit:approval-actions": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--conditions=react-server\" node --experimental-test-module-mocks --import tsx --test \"app/(actions)/approvalActions.unit.ts\""
