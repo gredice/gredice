@@ -1,7 +1,6 @@
 'use client';
 
 import type { BlockData } from '@gredice/client';
-import { orderBy } from '@gredice/js/arrays';
 import { Gallery } from '@gredice/ui/Gallery';
 import { GameBlocksIcon, GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
@@ -65,9 +64,7 @@ export function BlockGallery({
     hasOtherResults: boolean;
     normalizedSearch: string;
 }) {
-    const filteredBlocks = orderBy(blocks ?? [], (a, b) =>
-        a.information.name.localeCompare(b.information.label),
-    )
+    const filteredBlocks = (blocks ?? [])
         .filter(
             (blocks) =>
                 !normalizedSearch ||

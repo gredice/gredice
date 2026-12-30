@@ -1,3 +1,4 @@
+import { orderBy } from '@gredice/js/arrays';
 import { PLANT_STAGES } from '@gredice/js/plants';
 import { GameToolsIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
@@ -21,6 +22,7 @@ import { merchantReturnPolicy } from '../../src/merchantReturnPolicy';
 import { OperationStagesNav } from './OperationStagesNav';
 import { OperationsList } from './OperationsList';
 import {
+    compareOperationsByStageAndLabel,
     getAvailableOperationStages,
     operationMatchesSearch,
 } from './operationFilters';
@@ -42,7 +44,10 @@ export default async function OperationsPage({
     const search = Array.isArray(params.pretraga)
         ? (params.pretraga[0] ?? '')
         : (params.pretraga ?? '');
-    const operationsData = await getOperationsData();
+    const operationsData = orderBy(
+        await getOperationsData(),
+        compareOperationsByStageAndLabel,
+    );
     const filteredOperations = operationsData.filter((operation) =>
         operationMatchesSearch(operation, search),
     );
@@ -67,15 +72,10 @@ export default async function OperationsPage({
             : [];
     });
     const orderedOperations = availableStages.flatMap((stage) =>
-        publicOperations
-            .filter(
-                (operation) =>
-                    operation.attributes.stage?.information?.name ===
-                    stage.name,
-            )
-            .sort((left, right) =>
-                left.information.label.localeCompare(right.information.label),
-            ),
+        publicOperations.filter(
+            (operation) =>
+                operation.attributes.stage?.information?.name === stage.name,
+        ),
     );
     const stageNavOperations = operationsData
         .filter((operation) => operation.attributes.internal !== true)

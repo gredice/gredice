@@ -1,3 +1,4 @@
+import { orderBy } from '@gredice/js/arrays';
 import { decodeRouteParam } from '@gredice/js/uri';
 import { ListHeader } from '@gredice/ui/List';
 import { Markdown } from '@gredice/ui/Markdown';
@@ -24,6 +25,7 @@ import {
     resolveBlockRoute,
 } from '../../../lib/blocks/blockRoute';
 import { getBlocksData } from '../../../lib/blocks/getBlocksData';
+import { compareCatalogueLabels } from '../../../lib/catalogueOrder';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { BlockAttributeCards } from './BlockAttributeCards';
@@ -95,7 +97,7 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                 >
                     <ListHeader header="Blokovi" className="hidden md:block" />
                     <BlocksList
-                        blockData={blockData}
+                        blockData={orderBy(blockData, compareCatalogueLabels)}
                         selectedLabel={entity.information.label}
                     />
                 </Stack>

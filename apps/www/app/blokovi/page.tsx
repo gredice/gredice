@@ -1,3 +1,4 @@
+import { orderBy } from '@gredice/js/arrays';
 import { Button } from '@gredice/ui/Button';
 import {
     GameBlocksIcon,
@@ -11,9 +12,11 @@ import { DirectoryHeader } from '../../components/shared/DirectoryHeader';
 import { PageFilterInputNoSSR } from '../../components/shared/PageFilterInputNoSSR';
 import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { getBlocksData } from '../../lib/blocks/getBlocksData';
+import { compareCatalogueLabels } from '../../lib/catalogueOrder';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { compareCataloguePlantNames } from '../biljke/plantCatalogue';
 import { BlockPlantGalleries } from './BlockPlantGalleries';
 
 const pageCategory = '3D vrt';
@@ -82,7 +85,10 @@ export default async function BlocksPage() {
                 </div>
             </DirectoryHeader>
             <Suspense>
-                <BlockPlantGalleries blocks={blocks} plants={plants} />
+                <BlockPlantGalleries
+                    blocks={orderBy(blocks, compareCatalogueLabels)}
+                    plants={orderBy(plants, compareCataloguePlantNames)}
+                />
             </Suspense>
         </Stack>
     );
