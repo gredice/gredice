@@ -3,7 +3,7 @@ import { CalloutBlock, type SectionData } from '@gredice/ui/cms';
 import { Typography } from '@gredice/ui/Typography';
 import { PublicGardenIllustration } from '../../../components/visuals/PublicGardenIllustration';
 
-export function CompanionNote(section: SectionData) {
+export function GuideNote(section: SectionData) {
     if (!section.header || section.ctas?.length) {
         return <CalloutBlock {...section} />;
     }

@@ -1,9 +1,9 @@
 import { sectionsComponentRegistry } from '../../../components/shared/sectionsComponentRegistry';
+import { GuideNextSteps } from '../guides/GuideNextSteps';
+import { GuideNote } from '../guides/GuideNote';
 import { CompanionBasics } from './CompanionBasics';
 import { CompanionExamples } from './CompanionExamples';
 import { CompanionHero } from './CompanionHero';
-import { CompanionNextSteps } from './CompanionNextSteps';
-import { CompanionNote } from './CompanionNote';
 import { CompanionRecommendations } from './CompanionRecommendations';
 
 export const companionPlantingSections = {
@@ -11,7 +11,7 @@ export const companionPlantingSections = {
     PageHeader: CompanionHero,
     TextBlock: CompanionBasics,
     Feature1: CompanionRecommendations,
-    CalloutBlock: CompanionNote,
+    CalloutBlock: GuideNote,
     MarkdownBlock: CompanionExamples,
-    CtaBand: CompanionNextSteps,
+    CtaBand: GuideNextSteps,
 };
