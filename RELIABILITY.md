@@ -43,15 +43,84 @@ entitlement is inferred from arbitrary existing operation dates.
 
 ## Account deletion and refund evidence
 
-Automatic account deletion stops before writing its deletion marker or removing
-any data when the account has sunflower history (including legacy events),
-invoices, payment transactions, operations, or submitted carts. A zero balance
-or a completed payment does not by itself settle later refund claims. These
-accounts require support review at `kontakt@gredice.com`; the API returns `409`
-and the Garden confirmation page displays that next step. Keep the records and
-account intact until a reviewed retention and settlement workflow exists. Do
-not bypass this safeguard by deleting commercial rows to make an account eligible.
-Accounts without that history continue through the existing retryable cleanup.
+Check eligibility before emailing a deletion link, when previewing it and again
+under lock during deletion. Accounts with only known free sunflower rewards
+(including daily rewards) may be deleted along with those events. Keep free
+reward reasons in sync with their writers. Unknown credits, purchases, spending,
+ledger entries, invoices, payment transactions, operations and submitted carts
+require support review at `kontakt@gredice.com`, even with a zero balance.
+Pending physical Advent gifts also require review. Active checkout attempts
+must be resolved first.
+
+Return `409` for blocked deletions and explain the next step. Keep all records
+intact for review and possible refunds. A failed deletion must roll back all
+writes, including the deletion marker, so the account stays usable.
+
+The last membership removal deletes the profile, login credentials, user
+submissions, signup and acquisition events, and account and notification mail
+logs identified by account, user or a verified sole recipient. Keep another
+member’s submission when only the reviewer leaves. Published directory content
+survives. Queue public garden preview files for the normal blob cleanup worker
+in the deletion transaction. Keep user-level data while another membership
+remains. Keep payment evidence and delivery outboxes separate from this
+cleanup. Do not log account email bodies or put new deletion credentials in
+request URLs. Confirmation links expire after 72 hours.
+
+Delete unassigned starter beds with no operational history. Keep physical
+beds and required records, removing account-specific labels. Attempt preview
+removal immediately after commit. The Blob outbox retries interrupted work.
+Use opaque preview paths and send authentication links in fragments.
+
+The transaction also adds the account ID and, only on the last membership,
+the user ID to the private `posthog_erasures` queue. Production API deployments
+need `POSTHOG_DELETION_PROJECT_ID` and a sensitive `POSTHOG_DELETION_KEY`
+with person read/write access restricted to that EU project. The first attempt
+runs after commit. The minute dispatcher uses a timestamp hint and hourly
+recovery. Recheck a missing profile after two minutes to allow ingestion.
+For a unique match, checkpoint the provider UUID, request deletion including
+events and recordings, then discard the local identifier. A submitted job
+needs a matching deletion status before removal. Every matching record must
+be completed with a valid `delete_verified_at` timestamp. Never delete a merged
+profile on a partial match or log identifiers, provider replies or tokens.
+
+Failed attempts warn immediately. Investigate repeated retries and jobs still
+awaiting submission after one day. Check deployment credentials and provider
+status first. The claim count includes successful status polls. Backoff caps
+at six hours.
+
+[PostHog Cloud batches person deletions on weekends](https://posthog.com/docs/privacy/data-storage#asynchronous-data-deletion)
+with a two-day cutoff. For alerting, allow a full UTC weekend. Starting
+Monday at 00:00 UTC, investigate any still-pending request submitted by the
+preceding Thursday at 00:00 UTC. Later submissions get the following weekend.
+This threshold affects warnings only. Keep polling until verification.
+Resolve ambiguous identities with the provider before retrying.
+Do not clear the queue to silence an alert.
+
+Previously sent signup alerts containing personal data need targeted removal
+from Slack. New alerts carry no account details.
+Provider log retention, backups and mail delivered to recipients are separate
+from active storage and must be checked separately during privacy reviews.
+
+Before rollout, check for interrupted deletions from the old flow. This
+read-only count finds marked accounts without memberships. Also check for
+non-temporary users with neither a membership nor a login. The old deletion
+marker does not identify a user. Review those records against backups and
+support history before repairing anything. An email address alone does not
+establish which account belonged to a user.
+
+```sql
+SELECT count(*) AS marked_accounts_without_members
+FROM accounts a
+WHERE EXISTS (SELECT 1 FROM events e WHERE e.aggregate_id = a.id
+              AND e.type = 'account.deletion.started')
+  AND NOT EXISTS (SELECT 1 FROM account_users m WHERE m.account_id = a.id);
+
+SELECT count(*) AS unassigned_users_without_logins
+FROM users u
+WHERE NOT u.is_temporary
+  AND NOT EXISTS (SELECT 1 FROM account_users m WHERE m.user_id = u.id)
+  AND NOT EXISTS (SELECT 1 FROM user_logins l WHERE l.user_id = u.id);
+```
 
 ## Background and cron work
 
@@ -85,23 +154,35 @@ With local Redis binaries and a disposable PostgreSQL test database, run
 The CMS subtests count prepared queries and Redis keys across unique misses
 and check publication changes, witness loss and overflow.
 
-### Homepage featured-garden challenge recovery
+### Homepage public API challenge recovery
 
-The WWW homepage keeps its public API request and three-second total budget.
-Only an unredirected HTML `403`/`429` with `x-vercel-mitigated: challenge`, no
-Vercel error header and no API handler trace/timing may recover via
-the server-only `getFeaturedPublicGardenSummaries` storage read. Application
-denials, Deployment Protection errors and other failures retain the empty
-landing fallback. No security bypass credentials or firewall changes are needed.
+Featured gardens, plant statistics and Outlet offers each have three seconds
+for the public API read and any recovery combined. Only an unredirected HTML
+`403` or `429` with `x-vercel-mitigated: challenge` can trigger a server-only
+storage read. Any `x-vercel-error`, `WWW-Authenticate`, featured handler trace
+or `Server-Timing` header disqualifies the response. A bare status, explicit
+denial, Deployment Protection error or timeout keeps the section's empty
+state. Each response must qualify independently.
 
-Recovery rechecks current public/non-deleted visibility and selects only the
-carousel's public fields. It never caches or replays the finished response.
-WWW already has `POSTGRES_URL`; the shared reader also works without the
-optional Gredice Redis credentials. A cold read can exceed the remaining budget,
-in which case the landing fallback renders. The deadline stops waiting; it
-cannot cancel an already-started database read. Late failures stay handled.
-Recovered challenges log a warning with the API edge request ID. Failed local
-reads log only the error name, timing, phase and bounded API diagnostics.
+The API and WWW share the same public readers. Featured gardens recheck
+garden and owner visibility and select only carousel fields. Plant statistics
+use the published catalogue counts and planting events with the API's cache
+invalidation rules. Both the homepage and `/outlet` request offers with
+`no-store`. A challenge on any page discards all collected pages. Recovery
+reads the whole public list once, evaluates holds and availability, joins
+published plant sorts and checks expiry again after loading the catalogue.
+The finished list is never cached or replayed.
+
+WWW already has `POSTGRES_URL`. The readers also work without the optional
+Redis credentials. The deadline stops waiting for a slow database read.
+Already-started queries can still finish and late failures stay handled.
+Recovery logs a warning with the API edge request ID. Failed local reads log
+the error name, timing, phase and bounded response metadata.
+
+On 23 December 2026 at 08:29:32 UTC, one crawler request to `/` on
+`17ed3e001` returned HTTP 200 while both statistics and offers returned 403.
+Only featured gardens recorded a confirmed challenge. The other responses
+lacked diagnostic logs, and the available inventory at that time is unknown.
 
 On 1 November 2026 at 12:06:12Z and 12:12:03Z, the API edge IDs
 `fra1::1793534772-Rdrm9dPL373QPJtoGJcKyT84RcJIbL9O` and
@@ -119,8 +200,9 @@ read-only production-database smoke with a simulated challenge returned ten
 current summaries in 1.4 seconds without Redis credentials; this is one sample,
 not a Vercel runtime latency guarantee.
 
-Run the targeted recovery regression with
-`pnpm --filter www test:landing-featured-gardens`. The existing storage regression
+Run `pnpm --filter www test:static-data` for all three loaders and
+`pnpm --filter api unit 'lib/outlet/*.node.spec.ts'` for Outlet availability
+and pagination. The storage regression
 `pnpm --filter @gredice/storage test:node featuredPublicGardenSummaries.node.spec.ts`
 checks visibility changes even when ranking invalidation is lost.
 

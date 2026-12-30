@@ -28,7 +28,10 @@ test('the default news archive composes blog posts and weekly changes', () => {
 
     assert.match(source, /getBlogPosts\(\)/u);
     assert.match(source, /getChangelogEntries\(\)/u);
-    assert.match(source, /buildChangelogWeeks\(changelogEntries\)/u);
+    assert.match(
+        source,
+        /buildChangelogWeeks\(changelogEntries, \{ includeCurrentWeek: false/u,
+    );
     assert.match(source, /buildNewsTimeline\(visiblePosts, changelogWeeks\)/u);
     assert.match(source, /const eagerChangelogWeekKey = changelogWeeks\[0\]/u);
     assert.match(source, /eager=\{/u);
@@ -80,17 +83,17 @@ test('the changelog archive and weekly summaries use daily ISR', () => {
 
 test('the changelog archive eagerly loads only its first weekly cover', () => {
     const cardSource = readFileSync(
-        new URL('../components/WeeklyChangelogCard.tsx', import.meta.url),
+        new URL('../components/NewsCardCover.tsx', import.meta.url),
         'utf8',
     );
-    assert.match(cardSource, /eager\?: boolean/u);
+    assert.match(cardSource, /eager: boolean/u);
     assert.match(cardSource, /loading=\{eager \? 'eager' : 'lazy'\}/u);
 
     const timelineSource = readFileSync(
         new URL('../components/WeeklyChangelogTimeline.tsx', import.meta.url),
         'utf8',
     );
-    assert.match(timelineSource, /eager=\{currentWeekIndex === 0\}/u);
+    assert.match(timelineSource, /eager=\{month === latest && index === 0\}/u);
 });
 
 test('article Open Graph images are eligible for static generation', () => {

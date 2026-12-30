@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    AccountDeletionInProgressError,
+    AccountNotFoundError,
     claimSunflowerDrop,
     createAccount,
+    deleteAccountWithDependencies,
+    events,
+    fenceAccountShoppingCartsForDeletion,
     getOrCreateSunflowerDropSpawn,
     getSunflowerDropClaimCountForSpawn,
     getSunflowers,
+    storage,
 } from '@gredice/storage';
+import { eq } from 'drizzle-orm';
 import { createTestDb } from './testDb';
 
 const firstSunnyVisit = new Date('2026-06-02T10:00:00.000+02:00');
@@ -118,4 +125,37 @@ test('sunflower drops stop after the daily reward limit', async () => {
         reason: 'daily_limit',
         spawn: null,
     });
+});
+
+test('deletion fences both drop creation and collection, including after cleanup', async () => {
+    createTestDb();
+    const accountId = await createAccount();
+    const spawn = (gardenId: number) =>
+        getOrCreateSunflowerDropSpawn({
+            accountId,
+            allowCreate: true,
+            gardenId,
+            now: firstSunnyVisit,
+            sourceBlockId: 'sunflower-block-1',
+        });
+    const first = await spawn(101);
+    assert.ok(first.spawn);
+    const { spawnId } = first.spawn;
+    const claim = () =>
+        claimSunflowerDrop({ accountId, spawnId, now: firstSunnyVisit });
+    const history = () =>
+        storage().query.events.findMany({
+            where: eq(events.aggregateId, accountId),
+        });
+
+    await fenceAccountShoppingCartsForDeletion(accountId);
+    const before = await history();
+    await assert.rejects(() => spawn(102), AccountDeletionInProgressError);
+    await assert.rejects(claim, AccountDeletionInProgressError);
+    assert.deepEqual(await history(), before);
+
+    await deleteAccountWithDependencies(accountId, 'missing-test-user');
+    await assert.rejects(() => spawn(102), AccountNotFoundError);
+    await assert.rejects(claim, AccountNotFoundError);
+    assert.deepEqual(await history(), []);
 });

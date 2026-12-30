@@ -35,24 +35,22 @@ export const PLANT_LEAF_ROUGHNESS = 0.5;
 export const PLANT_LEAF_SPECULAR_INTENSITY = 0.25;
 
 /**
- * How far crop foliage bends its shading normal toward world up, as the
- * length of the up vector added to the unit normal.
+ * How far the far and mid crop cards bend the shading normal of their clump
+ * toward world up, as the length of the up vector added to the unit normal.
  *
  * The crop leaf colours are chosen for a sunlit top face (GAME_ART.md,
- * Colour). A small leaf turned straight at the key light gets more light
- * than that, and the tone mapping bleaches it toward white; a leaf seen from
- * behind faces the warm ground bounce and turns olive. Bending the normal up
- * lights every leaf close to a top face, so the plant stays saturated green
- * from every side, while the domed leaf normals still give each leaf a soft
- * gradient. The far and mid crop cards bend their clump normal the same way,
- * so the colour does not jump between levels of detail.
+ * Colour). A surface turned straight at the key light gets more light than
+ * that, and the tone mapping bleaches it toward white; one seen from behind
+ * faces the warm ground bounce and turns olive. Bending the normal up lights
+ * the clump close to a top face, so the plant stays saturated green from
+ * every side.
  */
 export const PLANT_FOLIAGE_UP_BEND = 1.1;
 /**
- * The same bend for chunky leaves (prototype). They are closed, cupped
- * lenses whose top faces already look up, so a strong bend would flatten the
- * soft gradient over each leaf that makes them read as rounded.
+ * The same bend for the leaves of a plant drawn in full. They are closed,
+ * cupped lenses whose top faces already look up, so a strong bend would
+ * flatten the soft gradient over each leaf that makes them read as rounded.
  */
-export const PLANT_CHUNKY_FOLIAGE_UP_BEND = 0.45;
+export const PLANT_LEAF_UP_BEND = 0.45;
 export const PLANT_STEM_ROUGHNESS = 0.55;
 export const PLANT_PETAL_ROUGHNESS = 0.45;

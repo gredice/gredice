@@ -15,6 +15,12 @@ import { createEvent } from './events/queries';
 type Touch = NonNullable<ReturnType<typeof parseAcquisition>>;
 const acquisition = knownEventTypes.acquisition;
 
+export function acquisitionAggregateId(userId: string) {
+    return createHash('sha256')
+        .update(`gredice:acquisition:${userId}`)
+        .digest('hex');
+}
+
 // Serialize retries on the user row. Only a recent signup or guest can acquire
 // a source. The first valid entry survives guest promotion and OAuth redirects.
 export async function recordAcquisitionOnce(
@@ -25,9 +31,7 @@ export async function recordAcquisitionOnce(
     const source =
         touch && parseAcquisition(`${touch.content_id}.${touch.channel}`);
     if (stage === 'entry' && !source) return;
-    const aggregateId = createHash('sha256')
-        .update(`gredice:acquisition:${userId}`)
-        .digest('hex');
+    const aggregateId = acquisitionAggregateId(userId);
     await storage().transaction(async (db) => {
         const [user] = await db
             .select({

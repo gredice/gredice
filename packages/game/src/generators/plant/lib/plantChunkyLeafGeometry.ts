@@ -479,6 +479,17 @@ const chunkyLeafParts: Record<
     feathery: (detail) => frond('feathery', detail),
 };
 
+/**
+ * Lenses in one chunky leaf: one for a plain blade, else one per leaflet.
+ * All lenses of a leaf have the same number of vertices.
+ */
+export function getChunkyPlantLeafLensCount(
+    type: PlantLeafType,
+    detail: PlantGeometryDetail,
+) {
+    return chunkyLeafParts[type](chunkyLeafDetails[detail]).length;
+}
+
 const chunkyLeafGeometryCache = new Map<string, THREE.BufferGeometry>();
 
 /**

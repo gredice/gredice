@@ -9,8 +9,6 @@ export function NativePlantPartMaterial({
     roughness,
     stem,
     foliage,
-    vertexColors,
-    foliageUpBend,
     uniforms,
 }: NativePlantPartOptions) {
     const material = useMemo(
@@ -22,21 +20,9 @@ export function NativePlantPartMaterial({
                 roughness,
                 stem,
                 foliage,
-                vertexColors,
-                foliageUpBend,
                 uniforms,
             }),
-        [
-            color,
-            side,
-            produce,
-            roughness,
-            stem,
-            foliage,
-            vertexColors,
-            foliageUpBend,
-            uniforms,
-        ],
+        [color, side, produce, roughness, stem, foliage, uniforms],
     );
     useLayoutEffect(() => () => material.dispose(), [material]);
     return <primitive attach="material" object={material} />;

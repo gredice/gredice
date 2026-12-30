@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Vector3, type WebGLRendererParameters } from 'three';
 import { groundGameAssetNames } from '../data/models';
 import { BlockGround } from '../entities/BlockGround';
+import { getChunkyPlantDefinition } from '../generators/plant/lib/chunkyPlantDefinition';
 import { plantTypes } from '../generators/plant/lib/plant-presets';
 import { PlantGenerator } from '../generators/plant/PlantGenerator';
 import { Environment } from '../scene/Environment';
@@ -94,7 +95,8 @@ export function PlantViewer({
     cameraPosition = defaultCameraPosition,
     orbitTarget = defaultOrbitTarget,
 }: PlantViewerProps) {
-    const definition = plantTypes[plantType];
+    // The plant as the garden draws it.
+    const definition = getChunkyPlantDefinition(plantTypes[plantType]);
     const lighting = lightingPresets[lightingPreset];
     const snapshotLighting = lightingPresets.snapshot;
 

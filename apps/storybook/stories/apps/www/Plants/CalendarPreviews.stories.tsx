@@ -1,8 +1,10 @@
+import { PlantYearCalendar } from '@apps/www/app/biljke/[alias]/PlantYearCalendar';
 import {
     GrowthCalendarPreview,
     SowingCalendarPreview,
 } from '@apps/www/app/sjetva/SowingCalendarPreview';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { plantArchiveStoryPlants } from './plantArchiveStoryData';
 
 const meta = {
     title: 'apps/www/Plants/CalendarPreviews',
@@ -45,4 +47,25 @@ export const Both: Story = {
             <GrowthCalendarPreview />
         </div>
     ),
+};
+
+export const GarlicMobile: Story = {
+    render: () => {
+        const garlic = plantArchiveStoryPlants.find(
+            (plant) => plant.information.name === 'Češnjak',
+        );
+        if (!garlic) throw new Error('Missing garlic fixture');
+        return (
+            <div className="w-full max-w-[360px] p-3">
+                <PlantYearCalendar
+                    plantName={garlic.information.name}
+                    activities={garlic.calendar}
+                />
+            </div>
+        );
+    },
+};
+
+export const NoPeriods: Story = {
+    render: () => <PlantYearCalendar activities={{}} />,
 };

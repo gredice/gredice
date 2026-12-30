@@ -9,7 +9,7 @@
 | `/dostava`, `/dostava-povrca-zagreb` | No JSON-LD | Delivery Service and breadcrumbs. The Zagreb page requires an indexable self-canonical published route |
 | `/biljke` | ItemList | Preserves the list and adds a visible trail |
 | `/biljke/rajcica` and variety pages | Existing Product and BreadcrumbList | Retains the shared planting price, stock and refund rules |
-| `/kalendar-sjetve` | Existing trail | Calendar remains a reference page |
+| `/kalendar-sjetve` | Existing trail | Redirects to the [Plants calendar](regional-sowing-calendar.md), which uses the archive trail and canonical |
 | `/savjeti` | Advice hub | BreadcrumbList matching the visible trail |
 
 The five priority pages (home, plant archive, tomato, prices and Zagreb delivery) returned their main heading and canonical in HTML. After release check each in Search Console for the most recent crawl, indexed status, Google-selected canonical and field experience.

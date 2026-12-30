@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { selectedGardenRequest } from '@gredice/js/gardenSelection';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
@@ -16,12 +17,7 @@ async function getRaisedBedGardenNotifications(
 ) {
     const response = await clientAuthenticated().api.gardens[':gardenId'][
         'raised-bed-notifications'
-    ].$get(
-        {
-            param: { gardenId: gardenId.toString() },
-        },
-        { init: { signal } },
-    );
+    ].$get(selectedGardenRequest(gardenId), { init: { signal } });
 
     if (!response.ok) {
         throw new Error('Failed to load raised bed garden notifications');

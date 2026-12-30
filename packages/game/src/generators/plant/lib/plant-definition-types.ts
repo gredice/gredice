@@ -111,6 +111,11 @@ export interface PlantDevelopmentReproduction {
     form: PlantFlowerForm;
     fruitStart?: number;
     produceCount: number;
+    /**
+     * Which way the tip of the produce points. Fruit hangs tip down unless
+     * this says `up`, for a bud that stands on its stalk like an artichoke.
+     */
+    produceFacing?: 'down' | 'up';
     site: PlantReproductiveSite;
     siteCount: number;
 }
@@ -156,12 +161,12 @@ export type PlantLeafType =
     | 'palmate';
 
 /**
- * How a plant's parts are drawn: `default` flat leaf cards and thin
- * cylinders, or `chunky` (prototype) inflated leaves and round-capped stems
- * in the party game style. The style is part of the definition, so chunky
- * plants get their own cached templates, LOD summaries and sprite cards.
+ * Whether a plant is alive. A `dead` plant keeps the species and skeleton of
+ * the living one but is drawn collapsed and dried out. The condition is part
+ * of the definition, so dead plants get their own cached templates, LOD
+ * summaries and sprite cards.
  */
-export type PlantStyle = 'chunky' | 'default';
+export type PlantCondition = 'dead' | 'healthy';
 
 export interface ThornDefinition {
     enabled: boolean;
@@ -208,7 +213,7 @@ export interface PlantDefinition {
         baseSize: number;
     };
     thorn?: ThornDefinition;
-    style?: PlantStyle;
+    condition?: PlantCondition;
 }
 
 export const MAX_PLANT_GENERATION = 12;

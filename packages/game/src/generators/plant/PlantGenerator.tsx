@@ -43,6 +43,8 @@ export function PlantGenerator({
     showProduce = true,
 }: PlantGeneratorProps) {
     const groupRef = useRef<THREE.Group | null>(null);
+    // Living plants breathe and sway; a dead one lies still.
+    const moving = animate && plantDefinition.condition !== 'dead';
     const lodLevel = usePlantLod(
         groupRef,
         getApproximatePlantHeight(plantDefinition),
@@ -86,8 +88,7 @@ export function PlantGenerator({
                         seed={seed}
                         segments={renderData.stemSegments}
                         stem={plantDefinition.stem}
-                        style={plantDefinition.style}
-                        animate={animate}
+                        animate={moving}
                         debugName={`PlantStems:${plantDefinition.name}:${seed}:segments:${renderData.stemSegments.length}`}
                     />
                     {showLeaves && (
@@ -96,8 +97,8 @@ export function PlantGenerator({
                             matrices={renderData.leaves}
                             colors={renderData.leafColors}
                             type={plantDefinition.leaf.type}
-                            style={plantDefinition.style}
-                            animate={animate}
+                            condition={plantDefinition.condition}
+                            animate={moving}
                             debugName={`PlantLeaves:${plantDefinition.name}:${seed}:count:${renderData.leaves.length}`}
                         />
                     )}
@@ -107,14 +108,14 @@ export function PlantGenerator({
                             matrices={renderData.flowers}
                             color={plantDefinition.flower.color}
                             form={plantDefinition.development.reproduction.form}
-                            animate={animate}
+                            animate={moving}
                         />
                     )}
                     {showProduce && plantDefinition.vegetable.enabled && (
                         <Vegetables
                             seed={seed}
                             vegetables={renderData.vegetables}
-                            animate={animate}
+                            animate={moving}
                         />
                     )}
                     {plantDefinition.thorn?.enabled && (
@@ -122,13 +123,13 @@ export function PlantGenerator({
                             seed={seed}
                             matrices={renderData.thorns}
                             color={plantDefinition.thorn.color}
-                            animate={animate}
+                            animate={moving}
                         />
                     )}
                 </group>
             ) : (
                 <PlantBillboard
-                    animate={animate}
+                    animate={moving}
                     level={lodLevel}
                     seed={seed}
                     summary={renderData.lodSummary}

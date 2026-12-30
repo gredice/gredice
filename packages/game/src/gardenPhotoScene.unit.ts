@@ -124,7 +124,16 @@ test('crop visual projection removes bed names, private notes/photos and authore
                                 plantDeadDate: undefined,
                                 plantHarvestedDate: undefined,
                                 plantRemovedDate: undefined,
-                                statusChanges: [],
+                                statusChanges: [
+                                    {
+                                        status: 'sowed',
+                                        occurredAt: '2026-10-01T08:00:00Z',
+                                    },
+                                    {
+                                        status: 'sprouted',
+                                        occurredAt: '2026-10-05T08:00:00Z',
+                                    },
+                                ],
                                 stoppedDate: undefined,
                                 cancellationReason: 'PRIVATE REASON',
                                 toBeRemoved: false,
@@ -196,6 +205,14 @@ test('crop visual projection removes bed names, private notes/photos and authore
         '2026-10-05T08:00:00Z',
     );
     assert.equal(result.garden.raisedBeds[0]?.fields[0]?.plantSortId, 337);
+    // A dead plant is drawn at the last stage this history gives it.
+    assert.deepEqual(
+        result.garden.raisedBeds[0]?.fields[0]?.plantCycles[0]?.statusChanges,
+        [
+            { status: 'sowed', occurredAt: '2026-10-01T08:00:00Z' },
+            { status: 'sprouted', occurredAt: '2026-10-05T08:00:00Z' },
+        ],
+    );
     assert.equal(
         result.garden.raisedBeds[0]?.appliedOperations[0]?.entityId,
         701,
@@ -237,8 +254,10 @@ test('a farm photo keeps the crops attached without exposing farm or bed identif
                                 active: true,
                                 positionIndex: 5,
                                 plantSortId: 8,
-                                plantStatus: 'ready',
-                                plantSowDate: undefined,
+                                plantStatus: 'died',
+                                plantSowDate: '2026-06-02T10:00:00Z',
+                                plantReadyDate: '2026-08-20T10:00:00Z',
+                                plantDeadDate: '2026-09-01T10:00:00Z',
                             },
                         ],
                     },
@@ -253,5 +272,8 @@ test('a farm photo keeps the crops attached without exposing farm or bed identif
     assert.equal(bed?.blockId, capture.garden.stacks[0][0][0].id);
     assert.equal(bed?.fields[0].plantSortId, 8);
     assert.equal(bed?.fields[0].id, 1);
+    // A crop that failed is drawn as it was the day it died.
+    assert.equal(bed?.fields[0].plantReadyDate, '2026-08-20T10:00:00Z');
+    assert.equal(bed?.fields[0].plantDeadDate, '2026-09-01T10:00:00Z');
     assert.ok(!JSON.stringify(capture).includes('bed-278'));
 });

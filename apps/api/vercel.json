@@ -4,7 +4,7 @@
     "installCommand": "pnpm install --frozen-lockfile",
     "routes": [
         {
-            "src": "^/api/.*(%5[cC]|\\\\).*$",
+            "src": "^/[^?]*(%5[cC]|\\\\).*$",
             "dest": "/api/bad-request"
         }
     ],

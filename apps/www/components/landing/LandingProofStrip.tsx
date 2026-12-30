@@ -1,27 +1,6 @@
-import { clientPublic } from '@gredice/client';
 import { CountingNumber } from '@gredice/ui/CountingNumber';
-import { cache } from 'react';
+import { getPlantStatistics } from '../../app/getPlantStatistics';
 import { FactStrip } from '../shared/FactStrip';
-
-const readPlantStatistics = cache(async () => {
-    const response = await clientPublic().api.data.statistics.plants.$get();
-    if (response.status !== 200) {
-        throw new Error(
-            `Plant statistics request failed with ${response.status}`,
-        );
-    }
-
-    return response.json();
-});
-
-async function getPlantStatistics() {
-    try {
-        return await readPlantStatistics();
-    } catch (error) {
-        console.error('Failed to fetch plants statistics', error);
-        return null;
-    }
-}
 
 export async function LandingProofStrip() {
     const statistics = await getPlantStatistics();

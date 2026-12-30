@@ -20,6 +20,17 @@
         "storybook",
         "www"
     ],
-    "allowHeaders": ["Origin", "Content-Type", "Authorization"],
+    "allowHeaders": [
+        "Origin",
+        "Content-Type",
+        "Authorization",
+        "X-Gredice-Expected-User-Id",
+        "X-Gredice-Expected-Account-Id",
+        "X-Gredice-Garden-Id",
+        "X-Gredice-Raised-Bed-Id",
+        "X-Garden-Preview-Phase",
+        "X-Garden-Preview-Source-Revision",
+        "X-Garden-Preview-Renderer-Version"
+    ],
     "allowMethods": ["OPTIONS", "GET", "POST", "PUT", "DELETE", "PATCH"]
 }

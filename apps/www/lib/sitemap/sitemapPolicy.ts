@@ -66,7 +66,8 @@ export const excludedSitemapRoutes = [
     '/pretraga',
     '/pretraga/*',
     '/blokovi/biljke/generator',
-    // Redirect-only greeting routes have no canonical content of their own.
+    // Redirects have no canonical content of their own.
+    '/kalendar-sjetve/**',
     '/pozdrav',
     '/pozdrav/*',
     // English aliases declare the Croatian business pages as canonical.

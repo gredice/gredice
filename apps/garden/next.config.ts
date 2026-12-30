@@ -74,6 +74,10 @@ const nextConfig: NextConfig = {
     async headers() {
         return [
             {
+                source: '/prijava/:path*',
+                headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+            },
+            {
                 source: '/assets/models/:path*',
                 headers: assetCacheHeaders,
             },

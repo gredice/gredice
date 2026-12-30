@@ -1,25 +1,30 @@
-import type { PlantData } from '@gredice/client';
 import {
-    calendarActivities,
-    calendarActivityKeys,
-} from '../../../lib/plants/calendarActivities';
+    calendarRows,
+    noCalendarPeriods,
+    type PlantCalendar,
+} from '../../../lib/plants/regionalCalendar';
 import { PlantMonthCalendar } from '../PlantMonthCalendar';
 
 export type PlantYearCalendarProps = {
-    activities: PlantData['calendar'];
+    activities: PlantCalendar;
+    plantName?: string;
     now?: Date;
 };
 
-export function PlantYearCalendar({ activities, now }: PlantYearCalendarProps) {
-    const rows = calendarActivityKeys
-        .filter((activity) => activities[activity] !== undefined)
-        .map((activity) => ({
-            color: calendarActivities[activity].color,
-            key: activity,
-            label: calendarActivities[activity].shortName,
-            title: calendarActivities[activity].name,
-            ranges: activities[activity],
+export function PlantYearCalendar({
+    activities,
+    now,
+    plantName = '',
+}: PlantYearCalendarProps) {
+    const rows = calendarRows(plantName, activities)
+        .filter(({ period }) => period)
+        .map(({ color, key, shortName, description, ranges }) => ({
+            color,
+            key,
+            label: shortName,
+            title: description,
+            ranges,
         }));
-
+    if (!rows.length) return <p className="p-3 text-sm">{noCalendarPeriods}</p>;
     return <PlantMonthCalendar rows={rows} now={now} />;
 }

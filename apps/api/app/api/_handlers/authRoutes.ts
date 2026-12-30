@@ -24,7 +24,7 @@ import {
     loginSuccessful,
     promoteTemporaryUser,
     retireTemporaryUserForCleanup,
-    updateLoginData,
+    verifyPasswordLoginOnce,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { recordAcquisition } from '../../../lib/auth/acquisition';
@@ -33,9 +33,13 @@ import {
     createJwt,
     setCookie,
     verifyAccessJwt,
-    verifyJwt,
+    verifyAccountEmailJwt,
     verifyOAuthStateJwt,
 } from '../../../lib/auth/auth';
+import {
+    type AuthProvider,
+    trackAuthEvent,
+} from '../../../lib/auth/authAnalytics';
 import {
     sendChangePassword,
     sendEmailVerification,
@@ -95,7 +99,6 @@ import {
     type ApiContext as Context,
     defineApiRoute,
 } from '../../../lib/http/apiRoute';
-import { getPostHogClient } from '../../../lib/posthog-server';
 
 const route = defineApiRoute({
     // Auth errors can contain JWT claims, query parameters, or email recipients.
@@ -309,18 +312,6 @@ function prepareOAuthCallback(
     return { decision, timeZone };
 }
 
-type AuthProvider = 'password' | 'google' | 'facebook';
-
-type TrackAuthEventInput = {
-    distinctId: string;
-    event: string;
-    email?: string;
-    provider?: AuthProvider;
-    properties?: Record<string, unknown>;
-    setProperties?: Record<string, unknown>;
-    setOnceProperties?: Record<string, unknown>;
-};
-
 function normalizeEmail(email?: string) {
     return email?.trim().toLowerCase();
 }
@@ -388,69 +379,6 @@ async function retireTemporaryUserBestEffort(
         );
         return false;
     }
-}
-
-function getEmailDomain(email?: string) {
-    const normalizedEmail = normalizeEmail(email);
-    if (!normalizedEmail) {
-        return undefined;
-    }
-
-    const atIndex = normalizedEmail.lastIndexOf('@');
-    if (atIndex === -1 || atIndex === normalizedEmail.length - 1) {
-        return undefined;
-    }
-
-    return normalizedEmail.slice(atIndex + 1);
-}
-
-function compactProperties(properties: Record<string, unknown>) {
-    const compacted: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(properties)) {
-        if (value !== undefined) {
-            compacted[key] = value;
-        }
-    }
-    return compacted;
-}
-
-async function trackAuthEvent({
-    distinctId,
-    event,
-    email,
-    provider,
-    properties,
-    setProperties,
-    setOnceProperties,
-}: TrackAuthEventInput) {
-    const normalizedEmail = normalizeEmail(email);
-    const eventProperties = compactProperties({
-        email_domain: getEmailDomain(normalizedEmail),
-        provider,
-        ...properties,
-    });
-    const personProperties = compactProperties({
-        auth_provider: provider,
-        email: normalizedEmail,
-        ...setProperties,
-    });
-    const personPropertiesOnce = compactProperties({
-        ...setOnceProperties,
-    });
-
-    await (await getPostHogClient()).capture({
-        distinctId,
-        event,
-        properties: compactProperties({
-            ...eventProperties,
-            ...(Object.keys(personProperties).length > 0
-                ? { $set: personProperties }
-                : {}),
-            ...(Object.keys(personPropertiesOnce).length > 0
-                ? { $set_once: personPropertiesOnce }
-                : {}),
-        }),
-    });
 }
 
 const app = {
@@ -620,7 +548,7 @@ const app = {
             // Extract salt and password hash from login
             const { salt, password: storedHash } = JSON.parse(login.loginData);
             if (!salt || !storedHash) {
-                console.debug('User password login data corrupted', login.id);
+                console.debug('User password login data corrupted');
                 return context.json(
                     {
                         error: 'User not found',
@@ -678,11 +606,7 @@ const app = {
             // Check email verified
             const { isVerified } = JSON.parse(login.loginData);
             if (isVerified !== true) {
-                console.warn('User email not verified', {
-                    loginId: login.id,
-                    provider: 'email',
-                    userId: user.id,
-                });
+                console.warn('User email not verified');
                 return context.json(
                     {
                         error: 'User email not verified',
@@ -717,8 +641,6 @@ const app = {
             );
 
             await trackAuthEvent({
-                distinctId: user.id,
-                email: normalizedEmail,
                 event: 'user_logged_in',
                 provider: 'password',
                 properties: {
@@ -810,6 +732,7 @@ const app = {
                 const oauthResult = await createOrUpdateUserWithOauth(
                     {
                         email: userInfo.email,
+                        emailVerified: userInfo.emailVerified,
                         providerUserId: userInfo.id,
                         provider: 'google',
                     },
@@ -822,7 +745,7 @@ const app = {
                 if (isNewUser) {
                     if (acceptsTracking(context.req.raw.headers))
                         recordAcquisition(userId, 'registered');
-                    await notifyNewUserRegistered(userId);
+                    await notifyNewUserRegistered();
                 }
 
                 const { accessToken, refreshToken } =
@@ -846,22 +769,11 @@ const app = {
                 );
 
                 await trackAuthEvent({
-                    distinctId: userId,
-                    email: userInfo.email,
                     event: isNewUser ? 'user_signed_up' : 'user_logged_in',
                     provider: 'google',
                     properties: {
                         retired_temporary_account: retiredTemporaryUser,
                     },
-                    setProperties: {
-                        name: userInfo.name,
-                    },
-                    setOnceProperties: isNewUser
-                        ? {
-                              signed_up_at: new Date().toISOString(),
-                              signup_provider: 'google',
-                          }
-                        : undefined,
                 });
 
                 if (isNewUser && currentUserId === userId) {
@@ -874,15 +786,10 @@ const app = {
 
                 if (currentUserId && !isNewUser) {
                     await trackAuthEvent({
-                        distinctId: userId,
-                        email: userInfo.email,
                         event: 'user_auth_method_added',
                         provider: 'google',
                         properties: {
                             auth_method: 'google',
-                        },
-                        setProperties: {
-                            name: userInfo.name,
                         },
                     });
                 }
@@ -985,6 +892,7 @@ const app = {
                 const oauthResult = await createOrUpdateUserWithOauth(
                     {
                         email: userInfo.email,
+                        emailVerified: userInfo.emailVerified,
                         providerUserId: userInfo.id,
                         provider: 'facebook',
                     },
@@ -997,7 +905,7 @@ const app = {
                 if (isNewUser) {
                     if (acceptsTracking(context.req.raw.headers))
                         recordAcquisition(userId, 'registered');
-                    await notifyNewUserRegistered(userId);
+                    await notifyNewUserRegistered();
                 }
 
                 const { accessToken, refreshToken } =
@@ -1021,22 +929,11 @@ const app = {
                 );
 
                 await trackAuthEvent({
-                    distinctId: userId,
-                    email: userInfo.email,
                     event: isNewUser ? 'user_signed_up' : 'user_logged_in',
                     provider: 'facebook',
                     properties: {
                         retired_temporary_account: retiredTemporaryUser,
                     },
-                    setProperties: {
-                        name: userInfo.name,
-                    },
-                    setOnceProperties: isNewUser
-                        ? {
-                              signed_up_at: new Date().toISOString(),
-                              signup_provider: 'facebook',
-                          }
-                        : undefined,
                 });
 
                 if (isNewUser && currentUserId === userId) {
@@ -1049,15 +946,10 @@ const app = {
 
                 if (currentUserId && !isNewUser) {
                     await trackAuthEvent({
-                        distinctId: userId,
-                        email: userInfo.email,
                         event: 'user_auth_method_added',
                         provider: 'facebook',
                         properties: {
                             auth_method: 'facebook',
-                        },
-                        setProperties: {
-                            name: userInfo.name,
                         },
                     });
                 }
@@ -1152,43 +1044,24 @@ const app = {
         async (context) => {
             const { password, token } = context.req.valid('json');
 
-            // Read email from JWT token and verify it
-            const { result } = await verifyJwt(token, {
-                expiry: '1h',
-            });
-            const emailOrUserId = result?.payload.sub;
-            if (!emailOrUserId) {
+            const link = await verifyAccountEmailJwt(token, 'password_reset');
+            if (!link) {
                 console.warn('Token is invalid');
-                return context.json(
-                    {
-                        error: 'Token is invalid',
-                    },
-                    { status: 400 },
-                );
+                return context.json({ error: 'Token is invalid' }, 400);
             }
 
-            // Get user with logins (via email)
-            let userWithLogins = await getUserWithLogins(emailOrUserId);
+            const userWithLogins = await findPasswordUser(link.email);
             if (!userWithLogins) {
-                const user = await getUser(emailOrUserId);
-                if (user) {
-                    userWithLogins = await getUserWithLogins(user.userName);
-                }
-                if (!userWithLogins) {
-                    console.debug('User does not exist');
-                    return context.json(
-                        {
-                            error: 'User not found',
-                        },
-                        { status: 404 },
-                    );
-                }
+                console.debug('User does not exist');
+                return context.json({ error: 'User not found' }, 404);
+            }
+            if (userWithLogins.id !== link.userId) {
+                return context.json({ error: 'Token is invalid' }, 400);
             }
 
-            // Set email as verified
             const userLogin = userWithLogins.usersLogins.find(
                 (login) =>
-                    login.loginId === emailOrUserId &&
+                    login.loginId === link.email &&
                     login.loginType === 'password',
             );
             const isAddingPasswordLogin = !userLogin;
@@ -1199,7 +1072,7 @@ const app = {
                 );
                 await createUserPasswordLogin(
                     userWithLogins.id,
-                    emailOrUserId,
+                    link.email,
                     password,
                 );
             } else {
@@ -1212,8 +1085,6 @@ const app = {
 
             if (isAddingPasswordLogin) {
                 await trackAuthEvent({
-                    distinctId: userWithLogins.id,
-                    email: userWithLogins.userName,
                     event: 'user_auth_method_added',
                     provider: 'password',
                     properties: {
@@ -1224,8 +1095,6 @@ const app = {
             }
 
             await trackAuthEvent({
-                distinctId: userWithLogins.id,
-                email: userWithLogins.userName,
                 event: 'password_changed',
                 provider: 'password',
             });
@@ -1259,7 +1128,6 @@ const app = {
             await clearRefreshCookie(context);
             if (userId) {
                 await trackAuthEvent({
-                    distinctId: userId,
                     event: 'user_logged_out',
                 });
             }
@@ -1298,8 +1166,6 @@ const app = {
             if (user && (!temporaryClaims || user.id !== temporaryClaims.id)) {
                 console.debug('User already exists');
                 await trackAuthEvent({
-                    distinctId: user.id,
-                    email: user.userName,
                     event: 'user_signup_failed',
                     provider: 'password',
                     properties: {
@@ -1330,26 +1196,18 @@ const app = {
             if (touch && acceptsTracking(context.req.raw.headers))
                 recordAcquisition(userId, 'entry', touch);
             await trackAuthEvent({
-                distinctId: userId,
-                email: normalizedEmail,
                 event: 'user_signed_up',
                 provider: 'password',
                 properties: {
                     signup_from_temporary_account: Boolean(temporaryClaims),
                 },
-                setOnceProperties: {
-                    signed_up_at: new Date().toISOString(),
-                    signup_provider: 'password',
-                },
             });
 
-            await notifyNewUserRegistered(userId);
+            await notifyNewUserRegistered();
 
-            await sendEmailVerification(normalizedEmail);
+            await sendEmailVerification(normalizedEmail, userId);
 
             await trackAuthEvent({
-                distinctId: userId,
-                email: normalizedEmail,
                 event: 'user_verification_email_sent',
                 provider: 'password',
                 properties: {
@@ -1400,11 +1258,9 @@ const app = {
             }
 
             // Send email
-            await sendChangePassword(normalizedEmail);
+            await sendChangePassword(normalizedEmail, user.id);
 
             await trackAuthEvent({
-                distinctId: user.id,
-                email: user.userName,
                 event: 'password_reset_requested',
                 provider: 'password',
             });
@@ -1449,11 +1305,9 @@ const app = {
             }
 
             // Send email
-            await sendEmailVerification(normalizedEmail);
+            await sendEmailVerification(normalizedEmail, user.id);
 
             await trackAuthEvent({
-                distinctId: user.id,
-                email: normalizedEmail,
                 event: 'user_verification_email_sent',
                 provider: 'password',
                 properties: {
@@ -1480,31 +1334,17 @@ const app = {
         async (context) => {
             const { token } = context.req.valid('json');
 
-            // Read email from JWT token and verify it
-            const { result } = await verifyJwt(token, {
-                expiry: '1h',
-            });
-            const email = result?.payload.sub;
-            if (!email) {
+            const link = await verifyAccountEmailJwt(token, 'email_verify');
+            if (!link) {
                 console.warn('Token is invalid');
-                return context.json(
-                    {
-                        error: 'Token is invalid',
-                    },
-                    { status: 400 },
-                );
+                return context.json({ error: 'Token is invalid' }, 400);
             }
 
-            // Get user with logins
+            const { email, userId } = link;
             const user = await findPasswordUser(email);
-            if (!user) {
+            if (!user || user.id !== userId) {
                 console.debug('User does not exist');
-                return context.json(
-                    {
-                        error: 'Token is invalid',
-                    },
-                    { status: 400 },
-                );
+                return context.json({ error: 'Token is invalid' }, 400);
             }
 
             // Set email as verified (idempotent)
@@ -1545,13 +1385,13 @@ const app = {
                 });
             }
 
-            const alreadyVerified = loginData.isVerified === true;
-            if (!alreadyVerified) {
-                await updateLoginData(userLogin.id, {
-                    ...loginData,
-                    isVerified: true,
-                });
-            }
+            const verification =
+                loginData.isVerified === true
+                    ? 'verified'
+                    : await verifyPasswordLoginOnce(userLogin.id, email);
+            if (verification === 'missing')
+                return context.json({ error: 'Token is invalid' }, 400);
+            const alreadyVerified = verification === 'verified';
             const promotingGuest = user.isTemporary;
             if (promotingGuest) {
                 await promoteTemporaryUser({
@@ -1574,8 +1414,6 @@ const app = {
                 return loginAndRespond(true);
             }
             await trackAuthEvent({
-                distinctId: user.id,
-                email,
                 event: 'user_email_verified',
                 provider: 'password',
                 properties: {
@@ -1584,10 +1422,14 @@ const app = {
             });
 
             // Send welcome message
-            await sendWelcome(email, {
+            await sendWelcome(
                 email,
-                ctaUrl: 'https://vrt.gredice.com',
-            });
+                {
+                    email,
+                    ctaUrl: 'https://vrt.gredice.com',
+                },
+                user.id,
+            );
 
             return loginAndRespond(false);
         },

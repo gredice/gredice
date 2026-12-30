@@ -8,12 +8,13 @@ import { PublicFooter, PublicHeader } from '@gredice/ui/PublicChrome';
 import { mainContentId, SkipLink } from '@gredice/ui/SkipLink';
 import { Stack } from '@gredice/ui/Stack';
 import { UierReview } from '@gredice/ui/UierReview';
-import { PostHogPageView, PostHogProvider } from '@posthog/next';
+import { PostHogPageView } from '@posthog/next';
 import { Montserrat } from 'next/font/google';
 import Head from 'next/head';
 import type { ReactNode } from 'react';
 import { AcquisitionTracker } from '../components/analytics/AcquisitionTracker';
 import { PageViewTracker } from '../components/analytics/PageViewTracker';
+import { PublicPostHogProvider } from '../components/analytics/PublicPostHogProvider';
 import { ClientAppProvider } from '../components/providers/ClientAppProvider';
 import { createPublicMetadata } from '../lib/seo/publicMetadata';
 import { LayoutContainer } from './LayoutContainer';
@@ -116,7 +117,6 @@ export default async function RootLayout({
             ? undefined
             : (process.env.NEXT_PUBLIC_POSTHOG_KEY ??
               process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN);
-    const postHogApiHost = '/ingest';
     const postHogUiHost =
         process.env.NEXT_PUBLIC_POSTHOG_UI_HOST ??
         process.env.NEXT_PUBLIC_POSTHOG_HOST;
@@ -164,26 +164,14 @@ export default async function RootLayout({
             >
                 <UiApplicationRoot>
                     {postHogApiKey ? (
-                        <PostHogProvider
+                        <PublicPostHogProvider
                             apiKey={postHogApiKey}
-                            clientOptions={{
-                                api_host: postHogApiHost,
-                                capture_exceptions: true,
-                                debug: process.env.NODE_ENV === 'development',
-                                defaults: '2026-01-30',
-                                // Replays leave the 3D gardens out, as in the
-                                // garden app. Without `false`, the setting of
-                                // the PostHog project applies.
-                                session_recording: {
-                                    captureCanvas: { recordCanvas: false },
-                                },
-                                ui_host: postHogUiHost ?? null,
-                            }}
+                            uiHost={postHogUiHost}
                         >
                             <PostHogPageView />
                             <AcquisitionTracker />
                             {content}
-                        </PostHogProvider>
+                        </PublicPostHogProvider>
                     ) : (
                         content
                     )}

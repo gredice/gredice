@@ -37,8 +37,6 @@ function partSnow(
     if (name === 'WinterSnowHare' || name.startsWith('WinterSnowBorder'))
         return bare;
     if (name === 'WinterAdventWreath' && suffix === 'Model') return wreathSnow;
-    // A tread and its ice nosing lie under one sheet of snow.
-    if (name === 'WinterSnowSteps') return snowPresets.giftBox;
     if (name.startsWith('WinterSledTrack')) return snowPresets.winterTrack;
     return snow;
 }

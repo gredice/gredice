@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { getDeadPlantDefinition } from '../../generators/plant/lib/deadPlantDefinition';
 import {
     MAX_PLANT_GENERATION,
     plantTypes,
@@ -94,6 +95,24 @@ describe('Advanced Sowing generated-plant layout', () => {
             MAX_PLANT_GENERATION,
         );
         assert.equal(getSelectedPlantingVisualGeneration('removed'), null);
+        assert.equal(getSelectedPlantingVisualGeneration('notSprouted'), null);
+    });
+
+    it('keeps a planting that died in the bed as dead plants without produce', () => {
+        const stage = resolveAdvancedSowingPlantVisualStage({
+            lifecycleStatus: 'died',
+            plantDefinition: getDeadPlantDefinition(plantTypes.tomato),
+        });
+
+        assert.ok(stage);
+        assert.equal(stage.key, 'dead');
+        assert.equal(stage.showFlowers, false);
+        assert.equal(stage.showProduce, false);
+        assert.ok(stage.generation >= MAX_PLANT_GENERATION * 0.35);
+        assert.ok(
+            stage.generation <
+                plantTypes.tomato.development.reproduction.flowerStart,
+        );
     });
 
     it('applies lifecycle status to selected root-crop visuals', () => {

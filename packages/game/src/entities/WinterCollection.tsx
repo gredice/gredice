@@ -20,7 +20,7 @@ import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
-import { WinterTerrain, WinterTrack } from './WinterTerrain';
+import { WinterSteps, WinterTerrain, WinterTrack } from './WinterTerrain';
 import { getWinterPropParts } from './winterPropParts';
 import {
     getWinterSnowBorderVariant,
@@ -136,7 +136,6 @@ function WinterSnowBorder({
 
 export function WinterCollection(props: EntityInstanceProps) {
     const { name } = props.block;
-    const groundSnowMinCoverage = useContext(GroundSnowMinCoverageContext);
     if (name === 'WinterCliff' || name === 'WinterLakeIce')
         return <WinterTerrain {...props} name={name} />;
     if (
@@ -145,6 +144,7 @@ export function WinterCollection(props: EntityInstanceProps) {
         name === 'WinterSledTrack_Angle'
     )
         return <WinterTrack {...props} name={name} />;
+    if (name === 'WinterSnowSteps') return <WinterSteps {...props} />;
     if (name === 'WinterColdFrame') return <WinterColdFrame {...props} />;
     if (isWinterSnowBorder(name))
         return <WinterSnowBorder {...props} name={name} />;
@@ -152,17 +152,7 @@ export function WinterCollection(props: EntityInstanceProps) {
     if (species) return <WinterAnimal {...props} species={species} />;
     const model = models.find((entry) => entry.name === name);
     if (!model) return null;
-    const entity = (
-        <StaticProp
-            {...props}
-            model={model}
-            // The treads are ground: their snow comes and goes with the snow
-            // tiles around them.
-            snowMinCoverage={
-                name === 'WinterSnowSteps' ? groundSnowMinCoverage : undefined
-            }
-        />
-    );
+    const entity = <StaticProp {...props} model={model} />;
     if (name !== 'WinterWheelbarrow') return entity;
     const span = getGardenBlockSpan(getWinterItem(name), props.rotation);
     return (

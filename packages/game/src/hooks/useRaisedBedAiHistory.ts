@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { selectedRaisedBedRequest } from '@gredice/js/gardenSelection';
 import { collectCursorPages } from '@gredice/js/paginationClient';
 import { skipToken, useQuery } from '@tanstack/react-query';
 
@@ -25,10 +26,7 @@ export function useRaisedBedAiHistory(
                           ':gardenId'
                       ]['raised-beds'][':raisedBedId']['ai-history'].$get({
                           query: { cursor },
-                          param: {
-                              gardenId: gardenId.toString(),
-                              raisedBedId: raisedBedId.toString(),
-                          },
+                          ...selectedRaisedBedRequest(gardenId, raisedBedId),
                       });
                       if (
                           !cursor &&

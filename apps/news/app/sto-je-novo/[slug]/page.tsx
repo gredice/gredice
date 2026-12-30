@@ -1,6 +1,9 @@
+import { parseSectionData } from '@gredice/ui/cms';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { ChangelogDetail } from '../../../components/ChangelogDetail';
 import { NewsDetail } from '../../../components/NewsDetail';
+import { changelogArticle } from '../../../lib/changelogArticle';
 import { getChangelogEntries, getChangelogEntry } from '../../../lib/news';
 import { createNewsArticleMetadata } from '../../../lib/newsArticleMetadata';
 import { getNewsArticleViewTransitionName } from '../../../lib/viewTransitions';
@@ -23,15 +26,23 @@ export default async function ChangelogEntryPage({
         notFound();
     }
 
-    return (
-        <NewsDetail
-            entry={entry}
-            viewTransitionName={getNewsArticleViewTransitionName(
-                'changelog',
-                slug,
-            )}
-        />
+    const viewTransitionName = getNewsArticleViewTransitionName(
+        'changelog',
+        slug,
     );
+    const article =
+        entry.renderMode === 'container' &&
+        changelogArticle(entry, parseSectionData(entry.content));
+    if (article) {
+        return (
+            <ChangelogDetail
+                entry={entry}
+                article={article}
+                viewTransitionName={viewTransitionName}
+            />
+        );
+    }
+    return <NewsDetail entry={entry} viewTransitionName={viewTransitionName} />;
 }
 
 export async function generateMetadata({

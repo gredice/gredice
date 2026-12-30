@@ -1,47 +1,20 @@
 'use server';
 
 import { sendEmail } from '@gredice/email/acs';
-import { getAccountUsers } from '@gredice/storage';
-import AccountDeleteConfirmationTemplate from '@gredice/transactional/emails/Account/delete-confirmation';
+import { getAccountDeletionDetails } from '@gredice/storage';
+import { accountDeletionMessage } from '@gredice/transactional/emails/Account/deletionMessage';
 import { auth, createJwt } from '../../lib/auth/auth';
 
 export async function sendDeleteAccountEmail(accountId: string) {
     await auth(['admin']);
+    const details = await getAccountDeletionDetails(accountId);
+    if (!details)
+        return {
+            error: 'Račun nema korisnika kojem možemo poslati poveznicu.',
+        };
+    if ('error' in details) return { error: details.error };
 
-    // Only allow if account has one user
-    const users = await getAccountUsers(accountId);
-    if (users?.length !== 1) {
-        throw new Error('Account must have exactly one user.');
-    }
-
-    // Get user email
-    const user = users[0].user;
-    const email = user.userName;
-    if (!email) {
-        throw new Error('User email not found.');
-    }
-    // TODO: Validate username is valid email
-
-    const token = await createJwt(
-        {
-            sub: user.id,
-            accountId,
-        },
-        '72h',
-    );
-    const confirmLink = `https://vrt.gredice.com/racun/brisanje?token=${token}`;
-    await sendEmail({
-        from: 'suncokret@obavijesti.gredice.com',
-        to: email,
-        subject: 'Gredice - potvrda brisanja računa',
-        template: AccountDeleteConfirmationTemplate({
-            confirmLink,
-            email,
-        }),
-        templateName: 'account-delete-confirmation',
-        messageType: 'account',
-        metadata: {
-            accountId,
-        },
-    });
+    const token = await createJwt({ sub: details.userId, accountId }, '72h');
+    await sendEmail(accountDeletionMessage(details, token));
+    return { error: null };
 }

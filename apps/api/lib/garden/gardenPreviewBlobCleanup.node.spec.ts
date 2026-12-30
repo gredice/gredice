@@ -31,6 +31,11 @@ test('selectOrphanedGardenPreviewBlobUrls keeps referenced and recent blobs', ()
         selectOrphanedGardenPreviewBlobUrls({
             blobs: [
                 {
+                    pathname: 'garden-previews-other/1/old.webp',
+                    uploadedAt: new Date(now - 48 * 60 * 60 * 1000),
+                    url: 'https://blob.test/outside.webp',
+                },
+                {
                     pathname: referencedPathname,
                     uploadedAt: new Date(now - 48 * 60 * 60 * 1000),
                     url: 'https://blob.test/referenced.webp',

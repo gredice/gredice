@@ -25,26 +25,24 @@ function parseMonthBoundary(value: number | string | null | undefined) {
         return null;
     }
 
-    const parsed =
-        typeof value === 'number' ? value : Number.parseFloat(value.trim());
-
-    if (!Number.isFinite(parsed)) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed >= 13) {
         return null;
     }
 
     const flooredMonth = Math.floor(parsed);
 
     return {
-        month: Math.min(12, Math.max(1, flooredMonth)),
+        month: flooredMonth,
         fraction: Math.min(0.99, Math.max(0, parsed - flooredMonth)),
     };
 }
 
-function normalizeRange(
+export function normalizeRange(
     range: CalendarRangeInput,
 ): NormalizedCalendarRange | null {
     const start = parseMonthBoundary(range.start);
-    const end = parseMonthBoundary(range.end ?? range.start);
+    const end = parseMonthBoundary(range.end);
 
     if (!start || !end) {
         return null;

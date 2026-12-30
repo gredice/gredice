@@ -1,5 +1,11 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
+    "routes": [
+        {
+            "src": "^/[^?]*(%5[cC]|\\\\).*$",
+            "dest": "/api/bad-request"
+        }
+    ],
     "buildCommand": "pnpm build",
     "devCommand": "pnpm dev",
     "framework": null,

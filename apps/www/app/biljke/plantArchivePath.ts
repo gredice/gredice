@@ -22,7 +22,7 @@ export function plantArchivePath({
     if (month) {
         params.set('mjesec', month.toString());
     }
-    if (activity === 'berba') {
+    if (activity !== 'sijanje') {
         params.set('aktivnost', activity);
     }
 

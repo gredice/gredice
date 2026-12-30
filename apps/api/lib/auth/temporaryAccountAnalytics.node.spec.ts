@@ -57,6 +57,8 @@ test('guest creation and verified promotion use one private analytics identity',
     t.mock.module(new URL('./auth.ts', import.meta.url), {
         exports: {
             ...auth,
+            verifyAccountEmailJwt: async (token: string) =>
+                token === 'verification' ? { userId, email } : null,
             verifyAccessJwt: async () => ({
                 result: {
                     payload: {
@@ -69,7 +71,6 @@ test('guest creation and verified promotion use one private analytics identity',
                     },
                 },
             }),
-            verifyJwt: async () => ({ result: { payload: { sub: email } } }),
         },
     });
     t.mock.module(new URL('./sessionTokens.ts', import.meta.url), {

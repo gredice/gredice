@@ -5,14 +5,16 @@ import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useActionState, useState } from 'react';
+import { useAccountLink } from '../../../lib/auth/accountLink';
 import { errorMessages } from '../../../misc/errorMessages';
 
 export function ForgotPasswordForm() {
     const router = useRouter();
-    const searchParams = useSearchParams();
-    const [email, setEmail] = useState(searchParams.get('email') || '');
+    const initialEmail = useAccountLink('email');
+    const [draftEmail, setEmail] = useState<string>();
+    const email = draftEmail ?? initialEmail ?? '';
     const [error, sendEmail, pending] = useActionState(async () => {
         try {
             const response = await clientPublic().api.auth[

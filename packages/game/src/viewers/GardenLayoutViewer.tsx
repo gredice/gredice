@@ -51,7 +51,6 @@ const gardenKey = currentGardenKeys(
 );
 const flags = {
     enableGardenAvatarFlag: true,
-    enableGardenChunkyPlantsFlag: true,
     enableGardenMeadowFlag: true,
     enableGardenPlantDetailsFlag: true,
     enableGardenSandDetailsFlag: true,

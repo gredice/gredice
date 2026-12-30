@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { selectedRaisedBedRequest } from '@gredice/js/gardenSelection';
 import { collectCursorPages } from '@gredice/js/paginationClient';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { localSandboxGardenId } from '../localSandboxGarden';
@@ -17,10 +18,7 @@ export function useRaisedBedSensors(gardenId: number, raisedBedId: number) {
                           ':gardenId'
                       ]['raised-beds'][':raisedBedId'].sensors.$get({
                           query: { cursor },
-                          param: {
-                              gardenId: gardenId.toString(),
-                              raisedBedId: raisedBedId.toString(),
-                          },
+                          ...selectedRaisedBedRequest(gardenId, raisedBedId),
                       });
                       if (
                           !cursor &&

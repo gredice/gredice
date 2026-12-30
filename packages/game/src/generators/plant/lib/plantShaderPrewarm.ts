@@ -369,7 +369,7 @@ export function createGeneratedPlantShaderPrewarmResources({
         fragmentShader: leafColorFragmentShader,
         uniforms: createSwayUniforms(),
         color: '#ffffff',
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         roughness: PLANT_LEAF_ROUGHNESS,
         metalness: 0,
         specularIntensity: PLANT_LEAF_SPECULAR_INTENSITY,

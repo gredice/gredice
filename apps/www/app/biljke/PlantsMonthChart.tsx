@@ -1,13 +1,16 @@
 'use client';
 
+import { Down } from '@gredice/ui/icons';
 import { Tabs, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
-import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useMemo } from 'react';
 import { Card } from '../../components/shared/Card';
 import {
+    calendarActivities,
     calendarMonthNames,
     calendarMonthShortNames,
+    seasonActivities,
+    seasonActivity,
 } from '../../lib/plants/calendarActivities';
 import { filterPlantArchive } from './plantArchiveFilter';
 import type { PlantCatalogueItem } from './plantCatalogue';
@@ -26,10 +29,12 @@ export function PlantsMonthChart({
     className,
     filters,
     plants,
+    view,
 }: {
     className?: string;
     filters: PlantArchiveFilterDefaults;
     plants: PlantCatalogueItem[];
+    view: 'kalendar' | 'popis';
 }) {
     const { activity, month, search, setActivity, setMonthFilter } =
         usePlantArchiveFilters(filters);
@@ -43,30 +48,108 @@ export function PlantsMonthChart({
         [activity, plants, search],
     );
     const maxCount = Math.max(1, ...counts);
-    const title = `${activity === 'berba' ? 'Berba' : 'Sijanje'} po mjesecima`;
+    const selected = seasonActivity(activity);
+    const extra = activity !== 'sijanje' && activity !== 'berba';
+    const activeLabel = selected.singleActivity
+        ? calendarActivities[selected.singleActivity].shortName
+        : selected.name;
 
     return (
         <Card className={cx('flex flex-col gap-4 p-4 md:p-5', className)}>
-            <h2 className="sr-only">{title}</h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <form
+                method="get"
+                action={
+                    view === 'kalendar'
+                        ? '/biljke#tablica'
+                        : '/biljke#popis-biljaka'
+                }
+                className="flex flex-wrap items-center gap-2"
+            >
+                <h2 className="sr-only">{selected.name} po mjesecima</h2>
                 <Tabs
+                    className="[@media(scripting:none)]:hidden"
                     value={activity}
                     onValueChange={(value) =>
                         setActivity(parsePlantSeasonActivity(value))
                     }
                 >
-                    <TabsList className="border">
-                        <TabsTrigger value="sijanje">Sijanje</TabsTrigger>
-                        <TabsTrigger value="berba">Berba</TabsTrigger>
+                    <TabsList aria-label="Radnja po mjesecima">
+                        <TabsTrigger className="max-sm:px-2" value="sijanje">
+                            Sijanje
+                        </TabsTrigger>
+                        <TabsTrigger className="max-sm:px-2" value="berba">
+                            Berba
+                        </TabsTrigger>
+                        {extra && (
+                            <TabsTrigger
+                                className="max-sm:px-2"
+                                value={activity}
+                            >
+                                {activeLabel}
+                            </TabsTrigger>
+                        )}
                     </TabsList>
                 </Tabs>
-                <span aria-hidden className="font-semibold">
+                <span
+                    aria-hidden
+                    className="hidden font-semibold sm:inline [@media(scripting:none)]:hidden"
+                >
                     po mjesecima
                 </span>
-                <Typography level="body3" className="ml-auto">
-                    Broj biljaka
-                </Typography>
-            </div>
+                {view === 'kalendar' && (
+                    <input type="hidden" name="pregled" value={view} />
+                )}
+                {search && (
+                    <input type="hidden" name="pretraga" value={search} />
+                )}
+                <div className="relative ml-auto rounded-lg focus-within:ring-2 focus-within:ring-ring [@media(scripting:none)]:ml-0">
+                    <span
+                        aria-hidden
+                        className="inline-flex min-h-9 items-center gap-1 px-2 text-sm font-medium [@media(scripting:none)]:hidden"
+                    >
+                        Više <Down className="size-4" />
+                    </span>
+                    <select
+                        className="absolute inset-0 size-full cursor-pointer opacity-0 [@media(scripting:none)]:static [@media(scripting:none)]:h-10 [@media(scripting:none)]:rounded-md [@media(scripting:none)]:border [@media(scripting:none)]:bg-card [@media(scripting:none)]:px-2 [@media(scripting:none)]:opacity-100"
+                        aria-label="Više radnji"
+                        name="aktivnost"
+                        title="Više radnji"
+                        value={activity}
+                        onChange={(event) =>
+                            setActivity(
+                                parsePlantSeasonActivity(event.target.value),
+                            )
+                        }
+                    >
+                        {seasonActivities.map(({ filter, name }) => (
+                            <option key={filter} value={filter}>
+                                {name}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <noscript>
+                    <select
+                        aria-label="Mjesec"
+                        name="mjesec"
+                        defaultValue={month ?? ''}
+                        className="h-10 rounded-md border bg-card px-2"
+                    >
+                        <option value="">Svi mjeseci</option>
+                        {calendarMonthNames.map((name, index) => (
+                            <option key={name} value={index + 1}>
+                                {name}
+                            </option>
+                        ))}
+                    </select>
+                    <button
+                        className="ml-2 rounded-md border px-3 py-2"
+                        type="submit"
+                    >
+                        Prikaži
+                    </button>
+                </noscript>
+            </form>
             <div className="grid min-h-36 flex-1 grid-cols-12 grid-rows-[minmax(0,1fr)] gap-0.5 sm:gap-1">
                 {plantArchiveMonths.map((chartMonth, index) => {
                     const count = counts[index] ?? 0;
@@ -103,9 +186,7 @@ export function PlantsMonthChart({
                                     <span
                                         className={cx(
                                             'w-3/4 max-w-10 rounded-t-md rounded-b-sm',
-                                            activity === 'berba'
-                                                ? 'bg-lime-400'
-                                                : 'bg-yellow-400',
+                                            selected.color,
                                             month !== null &&
                                                 !isSelected &&
                                                 'opacity-40',
@@ -139,7 +220,7 @@ export function PlantsMonthChart({
                                 {isCurrent ? 'sada' : ''}
                             </span>
                             <span className="sr-only">
-                                {`– ${formatPlantCount(count)} ${activity === 'berba' ? 'u berbi' : 'za sijanje'}`}
+                                {`– ${formatPlantCount(count)} (${selected.name})`}
                             </span>
                         </button>
                     );

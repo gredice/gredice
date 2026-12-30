@@ -222,6 +222,45 @@ test('stores the live sky for the next full page load', async ({
     expect(await storedPaint()).toContain(JSON.stringify(rootSky));
 });
 
+test('backs off expired sky responses and stores the next fresh one', async ({
+    mount,
+    page,
+}) => {
+    await mockPublicEnvironmentRequests(page, false);
+    await page.clock.install();
+    let requests = 0;
+    await page.route('**/api/data/weather/sky', async (route) => {
+        requests++;
+        await route.fulfill({
+            json: {
+                cloudy: 0.1,
+                foggy: 0,
+                rainy: 0,
+                snowy: 0,
+                thundery: 0,
+                validUntil: new Date(
+                    Date.now() + (requests === 1 ? -60_000 : 600_000),
+                ).toISOString(),
+            },
+        });
+    });
+
+    const response = page.waitForResponse('**/api/data/weather/sky');
+    await mount(<PublicEnvironmentHarness />);
+    await (await response).finished();
+    const storedPaint = () =>
+        page.evaluate(() =>
+            localStorage.getItem('gredice-public-environment-paint'),
+        );
+    await page.clock.fastForward(10_000);
+    expect(await storedPaint()).toBeNull();
+    expect(requests).toBe(1);
+
+    await page.clock.fastForward(5 * 60_000);
+    await expect.poll(storedPaint).toContain('"cloudy":0.1');
+    expect(requests).toBe(2);
+});
+
 test('does not refresh the stored sky when weather fails', async ({
     mount,
     page,

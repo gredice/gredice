@@ -74,6 +74,104 @@ async function expectMinimumHeight(locator: Locator, minimum: number) {
 }
 
 test.describe('Garden account recovery', () => {
+    for (const [label, separator] of [
+        ['fragment', '#'],
+        ['legacy query', '?'],
+    ]) {
+        test(`consumes a verification ${label} once and clears credentials after interruption`, async ({
+            page,
+        }) => {
+            const requests = await mockRecoveryApi(page, {
+                abort: true,
+                endpoint: '/api/auth/verify-email',
+                status: 0,
+            });
+            const request = page.waitForRequest((req) =>
+                req.url().endsWith('/api/auth/verify-email'),
+            );
+            const path = '/prijava/potvrda-emaila';
+            await page.goto(`${path}${separator}token=test-verification`);
+            expect(await (await request).headerValue('referer')).toBeNull();
+            await expect(page).toHaveURL(path);
+            await expect(
+                page.getByText(
+                    'Neuspješna potvrda email adrese. Pokušaj ponovno.',
+                ),
+            ).toBeVisible();
+            expect(requests).toEqual([{ token: 'test-verification' }]);
+        });
+    }
+
+    test('returns to the garden without passing the verification token in request URLs', async ({
+        page,
+    }) => {
+        const requests = await mockRecoveryApi(page, {
+            endpoint: '/api/auth/verify-email',
+            status: 200,
+        });
+        const token = 'private-verification-token';
+        const leaked: string[] = [];
+        page.on('request', (request) => {
+            if (
+                request.url().includes(token) ||
+                request.headers().referer?.includes(token)
+            ) {
+                leaked.push(request.method());
+            }
+        });
+        await page.goto(`/prijava/potvrda-emaila#token=${token}`);
+        await expect(page).toHaveURL('/');
+        expect(requests).toEqual([{ token }]);
+        expect(leaked).toEqual([]);
+    });
+
+    test('explains how to replace a verification link issued before account binding', async ({
+        page,
+    }) => {
+        await mockRecoveryApi(page, {
+            endpoint: '/api/auth/verify-email',
+            status: 400,
+        });
+        await page.goto('/prijava/potvrda-emaila#token=old');
+        await expect(
+            page.getByText(/Prijavi se emailom i zaporkom/),
+        ).toBeVisible();
+        await expect(page).toHaveURL('/prijava/potvrda-emaila');
+    });
+
+    test('offers a new link when an old password reset expires', async ({
+        page,
+    }) => {
+        await mockRecoveryApi(page, {
+            endpoint: '/api/auth/change-password',
+            status: 400,
+        });
+        await page.goto('/prijava/promjena-zaporke#token=old');
+        await page.locator('#password').fill('example one');
+        await page.locator('#confirmPassword').fill('example one');
+        await page.getByRole('button', { name: 'Spremi' }).click();
+        await expect(
+            page.getByRole('link', { name: 'Zatraži novu poveznicu' }),
+        ).toHaveAttribute('href', '/prijava/zaboravljena-zaporka');
+        await expect(page).toHaveURL('/prijava/promjena-zaporke');
+    });
+
+    test('clears ambiguous links without verifying either credential', async ({
+        page,
+    }) => {
+        const requests = await mockRecoveryApi(page, {
+            endpoint: '/api/auth/verify-email',
+            status: 200,
+        });
+        const path = '/prijava/potvrda-emaila';
+        await page.goto(`${path}?token=first#token=second`);
+        await expect(
+            page.getByText('Nedostaje poveznica za potvrdu email adrese.'),
+        ).toBeVisible();
+        await expect(page).toHaveURL(path);
+        expect(requests).toEqual([]);
+    });
+
     test.beforeEach(async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
     });
@@ -87,12 +185,13 @@ test.describe('Garden account recovery', () => {
         });
 
         await page.goto(
-            '/prijava/potvrda-emaila/posalji?email=farmer%40example.com',
+            '/prijava/potvrda-emaila/posalji#email=farmer%2Btest%40example.com',
         );
 
         const resendButton = page.getByRole('button', {
             name: 'Pošalji ponovno',
         });
+        await expect(page).toHaveURL('/prijava/potvrda-emaila/posalji');
         await expectMinimumHeight(resendButton, 44);
         await expectNoHorizontalOverflow(page);
         await resendButton.click();
@@ -107,7 +206,7 @@ test.describe('Garden account recovery', () => {
             44,
         );
         await expectNoHorizontalOverflow(page);
-        expect(requests).toEqual([{ email: 'farmer@example.com' }]);
+        expect(requests).toEqual([{ email: 'farmer+test@example.com' }]);
     });
 
     test('keeps verification failures bounded and retryable', async ({
@@ -253,7 +352,8 @@ test.describe('Garden account recovery', () => {
             status: 200,
         };
         const requests = await mockRecoveryApi(page, behavior);
-        await page.goto('/prijava/promjena-zaporke?token=fixture');
+        await page.goto('/prijava/promjena-zaporke#token=fixture');
+        await expect(page).toHaveURL('/prijava/promjena-zaporke');
         const password = page.getByLabel('Nova zaporka');
         const confirmation = page.getByLabel('Potvrda nove zaporke');
         const save = page.getByRole('button', { name: 'Spremi' });

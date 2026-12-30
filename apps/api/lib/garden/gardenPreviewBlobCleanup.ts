@@ -1,3 +1,5 @@
+export const gardenPreviewBlobPrefix = 'garden-previews/';
+
 export type GardenPreviewBlobCandidate = {
     pathname: string;
     uploadedAt: Date;
@@ -28,6 +30,7 @@ export function selectOrphanedGardenPreviewBlobUrls({
     return blobs
         .filter(
             (blob) =>
+                blob.pathname.startsWith(gardenPreviewBlobPrefix) &&
                 blob.uploadedAt.getTime() <= orphanCutoff &&
                 !queuedPathnames.has(blob.pathname) &&
                 !referencedPathnames.has(blob.pathname),

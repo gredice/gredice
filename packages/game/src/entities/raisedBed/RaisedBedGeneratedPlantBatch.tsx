@@ -123,6 +123,8 @@ function RaisedBedDetailedPlantBatch({
 }) {
     const gl = useThree((state) => state.gl);
     const swaySeed = `raised-bed:${definition.name}:near`;
+    // Living plants breathe and sway; a dead one lies still.
+    const animate = definition.condition !== 'dead';
 
     useEffect(() => {
         const sessionId = getGeneratedPlantProfileSessionId();
@@ -162,21 +164,22 @@ function RaisedBedDetailedPlantBatch({
     return (
         <group name={`RaisedBedPlantBatch:${definition.name}:near`}>
             <Stems
+                animate={animate}
                 bounds={batchedData.bounds}
                 seed={swaySeed}
                 packed={batchedData.stems}
                 stem={definition.stem}
-                style={definition.style}
                 geometryDetail={stemGeometryDetail}
                 castShadow={false}
                 debugName={`RaisedBedPlantStems:${definition.name}:segments:${batchedData.stems.count}`}
             />
             <Leaves
+                animate={animate}
                 bounds={batchedData.bounds}
                 seed={swaySeed}
                 packed={batchedData.leaves}
                 type={definition.leaf.type}
-                style={definition.style}
+                condition={definition.condition}
                 castShadow={false}
                 geometryDetail={geometryDetail}
                 debugName={`RaisedBedPlantLeaves:${definition.name}:${geometryDetail}:count:${batchedData.leaves.count}`}
@@ -193,6 +196,7 @@ function RaisedBedDetailedPlantBatch({
             )}
             {definition.vegetable.enabled && (
                 <Vegetables
+                    animate={animate}
                     bounds={batchedData.bounds}
                     seed={swaySeed}
                     geometryDetail={geometryDetail}
@@ -202,6 +206,7 @@ function RaisedBedDetailedPlantBatch({
             )}
             {definition.thorn?.enabled && (
                 <Thorns
+                    animate={animate}
                     bounds={batchedData.bounds}
                     seed={swaySeed}
                     packed={batchedData.thorns}
@@ -546,7 +551,7 @@ export function RaisedBedGeneratedPlantBatch({
                 getPlantLeafGeometryTriangleCount(
                     definition.leaf.type,
                     geometryDetail,
-                    definition.style,
+                    definition.condition,
                 );
             const flowerCount =
                 packedChunk.flowers.count / instanceIndexes.length;
@@ -616,8 +621,8 @@ export function RaisedBedGeneratedPlantBatch({
             resolvedInstanceCount: detailedInstanceCount,
         };
     }, [
+        definition.condition,
         definition.leaf.type,
-        definition.style,
         instances,
         geometryDetail,
         packedChunks,

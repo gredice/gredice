@@ -62,7 +62,12 @@ verify_staged_deployment() {
 test -s "$static/index.html"
 test -s "$static/iframe.html"
 jq -e '.entries | type == "object" and length > 0' "$static/index.json" >/dev/null
-printf '{"version":3}\n' > "$output/config.json"
+# Prebuilt deployments skip vercel.json and function discovery.
+jq '{version: 3, routes}' apps/storybook/vercel.json > "$output/config.json"
+handler="$output/functions/api/bad-request.func"
+mkdir -p "$handler"
+cp apps/storybook/api/bad-request.mjs "$handler/index.mjs"
+printf '{"runtime":"nodejs26.x","handler":"index.mjs","launcherType":"Nodejs"}\n' > "$handler/.vc-config.json"
 # The CLI checks the project's configured Root Directory even for prebuilt output.
 mkdir -p "$deploy_root/apps/storybook"
 
@@ -128,6 +133,15 @@ for path in index.html iframe.html index.json; do
     fi
     cmp "$static/$path" "$staged_response"
 done
+if ! http_status=$(
+    printf 'x-vercel-trusted-oidc-idp-token: %s\n' "$verification_token" |
+        curl --disable --proto '=https' --silent --show-error --max-time 30 --path-as-is \
+            --max-redirs 0 --header @- --output "$staged_response" \
+            --write-out '%{http_code}' --url "$deployment_url/index.html%5C"
+) || [[ "$http_status" != 400 ]] || ! printf 'Bad Request' | cmp -s - "$staged_response"; then
+    echo 'Staged Storybook did not reject a malformed pathname.' >&2
+    exit 1
+fi
 unset verification_token
 if [[ "$STORYBOOK_VERCEL_DEPLOY_MODE" == promote ]]; then
     verify_main

@@ -9,9 +9,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+    gardenPreviewUploadUrl,
     getGardenPreviewCaptureDelayMs,
     getGardenPreviewUploadHeaders,
-    getGardenPreviewUploadUrl,
     shouldCaptureGardenPreview,
 } from './gardenPreview';
 import type { CurrentGarden } from './hooks/useCurrentGarden';
@@ -102,11 +102,11 @@ async function uploadGardenPreview({
     phase: GardenPreviewPhase;
     sourceRevision: string;
 }) {
-    const response = await fetch(getGardenPreviewUploadUrl(gardenId), {
+    const response = await fetch(gardenPreviewUploadUrl, {
         method: 'PUT',
         body: blob,
         credentials: 'include',
-        headers: getGardenPreviewUploadHeaders(sourceRevision, phase),
+        headers: getGardenPreviewUploadHeaders(gardenId, sourceRevision, phase),
     });
 
     if (!response.ok) {

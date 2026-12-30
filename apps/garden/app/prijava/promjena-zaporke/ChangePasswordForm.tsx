@@ -6,15 +6,14 @@ import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useActionState, useState } from 'react';
+import { useAccountLink } from '../../../lib/auth/accountLink';
 import { errorMessages } from '../../../misc/errorMessages';
 
 export function ChangePasswordForm() {
     const router = useRouter();
-    const searchParams = useSearchParams();
-    const token = searchParams.get('token');
+    const token = useAccountLink('token');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, changePassword, pending] = useActionState(async () => {
@@ -26,6 +25,9 @@ export function ChangePasswordForm() {
             const response = await clientPublic().api.auth[
                 'change-password'
             ].$post({ json: { password, token } });
+            if (response.status === 400 || response.status === 404) {
+                return errorMessages.tokenInvalid;
+            }
             if (!response.ok) return errorMessages.changePassword;
         } catch {
             return errorMessages.changePassword;
@@ -38,19 +40,23 @@ export function ChangePasswordForm() {
     const showError =
         !pending && error && (!mismatch || password !== confirmPassword);
 
+    if (token === undefined) return null;
+
     return (
         <form action={changePassword}>
             <Stack spacing={6}>
-                {!token ? (
+                {!token || error === errorMessages.tokenInvalid ? (
                     <>
                         <Alert color="danger">
-                            Link za promjenu zaporke nije ispravan
+                            Poveznica za promjenu zaporke više ne vrijedi.
                         </Alert>
-                        <Link href="/prijava/zaboravljena-zaporka">
-                            <Button fullWidth variant="soft">
-                                Povratak
-                            </Button>
-                        </Link>
+                        <Button
+                            href="/prijava/zaboravljena-zaporka"
+                            fullWidth
+                            variant="soft"
+                        >
+                            Zatraži novu poveznicu
+                        </Button>
                     </>
                 ) : (
                     <>

@@ -10,6 +10,8 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import type { PlantSortDataWithRelationships } from '../../../lib/plants/getPlantSortsData';
+import { currentCalendarReview } from '../../../lib/plants/plantEvidence';
+import { plantCalendarMonth } from '../plantSeason';
 import { getPlantImageViewTransitionName } from '../plantViewTransition';
 import { getPlantInforationSections } from './getPlantInforationSections';
 import { PlantCalendarPicker } from './PlantCalendarPicker';
@@ -193,10 +195,15 @@ export function PlantPageHeader({
                         {plant.information.verified && (
                             <VerifiedInformationBadge />
                         )}
-                        <PlantSowingTimeBadge
-                            calendar={plant.calendar}
-                            initiallyRecommended={Boolean(plant.isRecommended)}
-                        />
+                        {plant.calendar && (
+                            <PlantSowingTimeBadge
+                                plantName={plant.information.name}
+                                season={{
+                                    calendar: plant.calendar,
+                                    month: plantCalendarMonth(new Date()),
+                                }}
+                            />
+                        )}
                     </Row>
                     {contentLinks.length > 0 && (
                         <Stack spacing={2}>
@@ -219,6 +226,7 @@ export function PlantPageHeader({
         >
             <Stack>
                 <PlantCalendarPicker
+                    review={sort ? undefined : currentCalendarReview(plant)}
                     initialDay={timeZoneDayKey(new Date(), 'Europe/Zagreb')}
                     calendar={plant.calendar}
                     windows={plant.attributes}

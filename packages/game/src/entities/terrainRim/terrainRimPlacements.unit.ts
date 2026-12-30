@@ -272,6 +272,77 @@ describe('terrain rim placements', () => {
         ]);
     });
 
+    /** The rim pieces of the top block at (0, 0) on which snow is upright. */
+    function uprightPieces(stacks: GardenStack[], rotation = 0) {
+        return resolveTerrainRimPlacements(blocks, stacks)
+            .filter(
+                ({ stack: { position }, hasLip }) =>
+                    hasLip && position.x === 0 && position.z === 0,
+            )
+            .flatMap(({ kind, shape, turn }) => {
+                const local = (turn - rotation + 4) % 4;
+                if (!shape?.upright) return [];
+                return shape.kind === 'corner'
+                    ? [`${kind}${local}:${shape.upright}`]
+                    : [`${kind}${local}:${shape.nodes[0].t}`];
+            })
+            .sort();
+    }
+
+    it('stands snow upright round the lower snow step in every rotation', () => {
+        const field = [
+            stack(1, 0, 'Block_Snow'),
+            stack(-1, 0, 'Block_Snow'),
+            stack(0, 1, 'Block_Snow'),
+            stack(0, -1, 'Block_Snow'),
+        ];
+        for (const rotation of [0, 1, 2, 3]) {
+            // The upper step is a whole block up: its snow folds over its lip.
+            assert.deepEqual(
+                uprightPieces(
+                    [
+                        ...field,
+                        turned(0, 0, rotation, 'Block_Snow', 'WinterSnowSteps'),
+                    ],
+                    rotation,
+                ),
+                [
+                    'shaped-corner2:1,1',
+                    'shaped-corner3:1,1',
+                    'strip1:0',
+                    'strip2:0',
+                    'strip3:0.5',
+                ],
+                `rotation ${rotation}`,
+            );
+        }
+    });
+
+    it('stands snow upright on a snow tile beside the lower snow step only', () => {
+        const steps = (name: string) => turned(0, 1, 0, name);
+        assert.deepEqual(
+            uprightPieces([
+                stack(0, 0, 'Block_Snow'),
+                steps('WinterSnowSteps'),
+            ]),
+            // The +z side runs from +x to -x, where the lower step lies. On
+            // the corner there the snow goes over to the fold of the -x side.
+            ['shaped-corner3:1,0', 'strip3:0.5'],
+        );
+        // Only snow has a cover that folds; other ground keeps its lip.
+        assert.deepEqual(
+            uprightPieces([
+                stack(0, 0, 'Block_Stone'),
+                steps('Block_Stone_Stairs'),
+            ]),
+            [],
+        );
+        assert.deepEqual(
+            uprightPieces([stack(0, 0, 'Block_Stone_Stairs')]),
+            [],
+        );
+    });
+
     it('follows a lone ramp down its sides in every rotation', () => {
         for (const rotation of [0, 1, 2, 3]) {
             const placements = resolveTerrainRimPlacements(blocks, [

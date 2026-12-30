@@ -18,7 +18,7 @@ function mockModule(
     Reflect.apply(t.mock.module, t.mock, [specifier, { exports }]);
 }
 
-test('existing email logs preserve durable outbox ownership at the provider boundary', async (t) => {
+test('email logs preserve durable outbox ownership and protect account links', async (t) => {
     const events: string[] = [];
     const updates: Array<{
         id: number;
@@ -27,6 +27,9 @@ test('existing email logs preserve durable outbox ownership at the provider boun
     let createCalls = 0;
     let providerMode: ProviderMode = 'succeeded';
     let providerOptions: unknown;
+    let delivery: { html: string; plainText: string } | undefined;
+    let logged: Record<string, unknown> | undefined;
+    let actionLink = '';
 
     mockModule(t, 'react-email', {
         render: async (
@@ -35,18 +38,19 @@ test('existing email logs preserve durable outbox ownership at the provider boun
         ) => {
             if (options?.plainText) {
                 events.push('render-text');
-                return 'Rendered plain text';
+                return actionLink || 'Rendered plain text';
             }
             events.push('render-html');
-            return '<p>Rendered HTML</p>';
+            return actionLink
+                ? `<a href="${actionLink}">Open</a>`
+                : '<p>Rendered HTML</p>';
         },
     });
     mockModule(t, '@gredice/storage', {
-        createEmailMessageLog: async () => {
+        createEmailMessageLog: async (values: Record<string, unknown>) => {
             createCalls += 1;
-            throw new Error(
-                'The existing-log path must not create another email log.',
-            );
+            logged = values;
+            return { id: 43 };
         },
         getEmailMessage: async (id: number) => {
             events.push('get-log');
@@ -72,8 +76,12 @@ test('existing email logs preserve durable outbox ownership at the provider boun
                 events.push('client-created');
             }
 
-            async beginSend(_message: unknown, options: unknown) {
+            async beginSend(
+                message: { content: { html: string; plainText: string } },
+                options: unknown,
+            ) {
                 events.push('begin-send');
+                delivery = message.content;
                 providerOptions = options;
                 return {
                     getOperationState: () => {
@@ -93,7 +101,7 @@ test('existing email logs preserve durable outbox ownership at the provider boun
                             : {
                                   error: {
                                       code: 'ProviderFailure',
-                                      message: 'Provider failed',
+                                      message: `Provider failed ${actionLink}`,
                                   },
                                   id: operationId,
                                   status: 'Failed',
@@ -133,6 +141,9 @@ test('existing email logs preserve durable outbox ownership at the provider boun
         createCalls = 0;
         providerMode = mode;
         providerOptions = undefined;
+        delivery = undefined;
+        logged = undefined;
+        actionLink = '';
     }
 
     function sendExisting(options: {
@@ -157,6 +168,8 @@ test('existing email logs preserve durable outbox ownership at the provider boun
         assert.equal(createCalls, 0);
         assert.equal(updates.length, 1);
         assert.equal(updates[0]?.id, existingEmailLogId);
+        assert.equal(updates[0]?.values.htmlBody, '<p>Rendered HTML</p>');
+        assert.equal(updates[0]?.values.textBody, 'Rendered plain text');
         assert.deepEqual(Object.keys(updates[0]?.values ?? {}).sort(), [
             'attachments',
             'htmlBody',
@@ -166,6 +179,71 @@ test('existing email logs preserve durable outbox ownership at the provider boun
             'textBody',
         ]);
     }
+
+    for (const [templateName, path] of [
+        ['account-email-verify', 'prijava/potvrda-emaila?token=test'],
+        ['account-reset-password', 'prijava/promjena-zaporke?token=test'],
+        ['account-delete-confirmation', 'racun/brisanje#token=test'],
+        ['account-delete-confirmation', 'racun/brisanje?token=test'],
+        ['account-invitation', 'pozivnica?token=test'],
+    ]) {
+        await t.test(
+            `${path} is delivered but omitted from new and updated logs`,
+            async () => {
+                for (const existing of [false, true]) {
+                    reset();
+                    actionLink = `https://example.test/${path}`;
+                    await sendEmail({
+                        from: 'sender@example.test',
+                        to: 'recipient@example.test',
+                        subject: 'Account action',
+                        messageType: 'account',
+                        templateName,
+                        template: createElement(
+                            'a',
+                            { href: actionLink },
+                            'Open',
+                        ),
+                        existingEmailLogId: existing
+                            ? existingEmailLogId
+                            : undefined,
+                    });
+                    assert.equal(delivery?.plainText, actionLink);
+                    assert.ok(delivery?.html.includes(actionLink));
+                    const content = existing ? updates[0]?.values : logged;
+                    assert.equal(content?.htmlBody, null);
+                    assert.equal(content?.textBody, null);
+                    assert.ok(
+                        !JSON.stringify({ logged, updates }).includes(
+                            actionLink,
+                        ),
+                    );
+                }
+            },
+        );
+    }
+
+    await t.test(
+        'account template alone protects the action link in provider errors',
+        async () => {
+            reset('failed');
+            actionLink = 'https://example.test/racun/brisanje#token=private';
+            await assert.rejects(
+                sendEmail({
+                    from: 'sender@example.test',
+                    to: 'recipient@example.test',
+                    subject: 'Confirm deletion',
+                    templateName: 'account-delete-confirmation',
+                    template: createElement('a', { href: actionLink }, 'Open'),
+                }),
+                isEmailProviderTerminalFailureError,
+            );
+            assert.equal(updates.at(-1)?.values.status, 'failed');
+            assert.ok(
+                !JSON.stringify({ logged, updates }).includes(actionLink),
+            );
+        },
+    );
 
     await t.test(
         'renders and updates the existing log before fencing immediately before provider submission',

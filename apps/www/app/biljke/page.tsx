@@ -1,5 +1,6 @@
 import { adviceLabel } from '@gredice/js/advice';
 import { orderBy } from '@gredice/js/arrays';
+import { timeZoneDayKey } from '@gredice/js/dates';
 import { Card } from '@gredice/ui/Card';
 import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
@@ -11,11 +12,14 @@ import { PageFilterInputNoSSR } from '../../components/shared/PageFilterInputNoS
 import { SeasonHighlightChip } from '../../components/shared/SeasonHighlightChip';
 import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
+import { seasonActivity } from '../../lib/plants/calendarActivities';
 import { getPlantSortsData } from '../../lib/plants/getPlantSortsData';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
+import { currentCalendarReview } from '../../lib/plants/plantEvidence';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 import { publicHtmlGrowthFixture } from '../../tests/publicHtmlGrowthFixture';
+import { PlantGuideLinks } from './PlantGuideLinks';
 import { PlantsActiveFilters } from './PlantsActiveFilters';
 import { PlantsArchiveLinks } from './PlantsArchiveLinks';
 import { PlantsCatalogue } from './PlantsCatalogue';
@@ -24,14 +28,18 @@ import { PlantsSeasonPanel } from './PlantsSeasonPanel';
 import { PlantsViewTabs } from './PlantsViewTabs';
 import { plantArchivePath } from './plantArchivePath';
 import { compareCataloguePlantNames, toPlantCatalogue } from './plantCatalogue';
-import { parsePlantArchiveMonth, plantArchiveResultsId } from './plantSeason';
+import {
+    parsePlantArchiveMonth,
+    plantArchiveResultsId,
+    plantCalendarMonth,
+} from './plantSeason';
 
 const pageCategory = 'Katalog biljaka';
 
 export const metadata: Metadata = createPublicMetadata({
     title: 'Biljke',
     description:
-        'Za tebe smo pripremili opširnu listu biljaka koje možeš pronaći u našem asortimanu.',
+        'Istraži biljke i sorte, usporedi cijene sadnje i pogledaj kalendar sjetve i berbe za kontinentalnu Hrvatsku.',
     path: KnownPages.Plants,
     category: pageCategory,
 });
@@ -44,13 +52,13 @@ export default async function PlantsPage({
     searchParams,
 }: PageProps<'/biljke'>) {
     const params = await searchParams;
-    const viewParam = params.pregled;
-    const view = Array.isArray(viewParam) ? viewParam[0] : viewParam;
+    const view =
+        firstParam(params.pregled) === 'kalendar' ? 'kalendar' : 'popis';
     const search = firstParam(params.pretraga);
     const seedTimeFilterValue = firstParam(params.vrijemeZaSijanje);
     const monthValue = firstParam(params.mjesec);
     const filters = {
-        currentMonth: new Date().getMonth() + 1,
+        currentMonth: plantCalendarMonth(new Date()),
         initialActivity: firstParam(params.aktivnost),
         initialMonth: monthValue,
         initialSearch: search,
@@ -62,9 +70,14 @@ export default async function PlantsPage({
     ]);
     const isCanonicalView =
         !search &&
+        !seasonActivity(filters.initialActivity).singleActivity &&
         seedTimeFilterValue !== '1' &&
         parsePlantArchiveMonth(monthValue) === null;
-    const catalogue = toPlantCatalogue(entities, sorts);
+    const today = timeZoneDayKey(new Date(), 'Europe/Zagreb');
+    const catalogue = toPlantCatalogue(entities, sorts).map((plant) => {
+        const calendarReview = currentCalendarReview(plant, today);
+        return calendarReview ? { ...plant, calendarReview } : plant;
+    });
     const plants =
         process.env.GREDICE_PLAYWRIGHT_CATALOGUE_GROWTH_FIXTURE === 'true'
             ? publicHtmlGrowthFixture(catalogue)
@@ -119,6 +132,7 @@ export default async function PlantsPage({
             </div>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
                 <PlantsMonthChart
+                    view={view}
                     className="lg:flex-[2] lg:min-w-0"
                     filters={filters}
                     plants={plants}
@@ -155,13 +169,14 @@ export default async function PlantsPage({
                 <PlantsCatalogue filters={filters} plants={plants} />
             </Tabs>
             <PlantsArchiveLinks />
+            {view === 'kalendar' && <PlantGuideLinks />}
             <CtaBand
                 id="plants-cta-title"
                 title="Od kataloga do gredice u par klikova."
                 description="Odaberi biljke i naruči sadnju u aplikaciji."
                 secondaryAction={{
-                    href: KnownPages.SowingCalendar,
-                    label: 'Kalendar sjetve',
+                    href: KnownPages.FirstRaisedBedGuide,
+                    label: 'Vodič za prvu gredicu',
                 }}
                 className="mt-8"
             />

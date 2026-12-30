@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
     entities,
     events,
+    getPublicPlantStatistics,
     getPublicPlantStatisticsCounts,
     knownEventTypes,
     publicReadCached,
@@ -54,7 +55,14 @@ test('hourly maintenance fills only confirmed plant statistics misses', async (t
     await warm();
     const key = main.fills.get(JSON.stringify(tables));
     assert.ok(key);
-    assert.deepEqual(await read(), [plants, sorts, placements]);
+    assert.deepEqual(await getPublicPlantStatistics(), {
+        hit: true,
+        statistics: {
+            totalPlants: plants,
+            totalPlantSorts: sorts,
+            totalPlantedPlants: placements,
+        },
+    });
     assert.equal(
         queries.mock.callCount(),
         1,

@@ -17,6 +17,7 @@ import {
 } from '../../../useGameState';
 import { preloadGameAssetModels } from '../../../utils/useGameGLTF';
 import { buildDevelopmentalPlantGraph } from '../developmental/developmentalPlantGraph';
+import { getChunkyPlantDefinition } from '../lib/chunkyPlantDefinition';
 import { MAX_PLANT_GENERATION } from '../lib/plant-definitions';
 import { PlantGenerator } from '../PlantGenerator';
 import { DesktopControls } from './components/DesktopControls';
@@ -142,14 +143,20 @@ export function PlantEditor({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [redo, stepGeneration, undo]);
 
+    // The controls edit the preset; the preview shows it as the garden
+    // draws it.
+    const drawnDefinition = useMemo(
+        () => getChunkyPlantDefinition(state.definition),
+        [state.definition],
+    );
     const developmentalGraph = useMemo(
         () =>
             buildDevelopmentalPlantGraph({
                 generation: state.generation,
-                plantDefinition: state.definition,
+                plantDefinition: drawnDefinition,
                 seed: state.seed,
             }),
-        [state.definition, state.generation, state.seed],
+        [drawnDefinition, state.generation, state.seed],
     );
     const organCount = developmentalGraph.organs.length;
     /**
@@ -237,7 +244,7 @@ export function PlantEditor({
                             <group position={editorPlantPosition}>
                                 <PlantGenerator
                                     key={`${state.plantType}-${state.seed}`}
-                                    plantDefinition={state.definition}
+                                    plantDefinition={drawnDefinition}
                                     generation={state.generation}
                                     seed={state.seed}
                                     graph={developmentalGraph}

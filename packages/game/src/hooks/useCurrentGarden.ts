@@ -1,5 +1,6 @@
 import { clientAuthenticated } from '@gredice/client';
 import { defaultGameBackgroundPaletteKey } from '@gredice/js/gameBackground';
+import { selectedGardenRequest } from '@gredice/js/gardenSelection';
 import {
     type UseQueryResult,
     useQuery,
@@ -1518,11 +1519,9 @@ export function useCurrentGardenQuery() {
             }
 
             const currentGardenResponse =
-                await clientAuthenticated().api.gardens[':gardenId'].$get({
-                    param: {
-                        gardenId: currentGardenId.toString(),
-                    },
-                });
+                await clientAuthenticated().api.gardens[':gardenId'].$get(
+                    selectedGardenRequest(currentGardenId),
+                );
             if (currentGardenResponse.status === 401) {
                 return null;
             }

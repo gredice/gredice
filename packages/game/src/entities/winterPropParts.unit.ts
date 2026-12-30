@@ -33,15 +33,6 @@ test('a snowbank keeps its joined crest without a second weather cap', () => {
     assert.equal(bend[0]?.snow.coverageMultiplier, 0);
 });
 
-test('snow lies in one sheet over a tread and its ice nosing', () => {
-    const [tread, nosing] = getWinterPropParts('WinterSnowSteps', {
-        WinterSnowSteps_Matte: {},
-        WinterSnowSteps_Wet: {},
-    });
-    assert.ok(tread);
-    assert.equal(tread.snow, nosing?.snow);
-});
-
 test('other winter props keep the snow of their finish', () => {
     const [part] = getWinterPropParts('WinterPostbox', {
         WinterPostbox_Gloss: {},

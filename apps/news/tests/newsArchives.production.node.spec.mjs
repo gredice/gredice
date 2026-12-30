@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { chromium, expect, webkit } from '@playwright/test';
 
 const appDirectory = fileURLToPath(new URL('..', import.meta.url));
 const nextCli = join(
@@ -206,6 +207,23 @@ function pngDimensions(bytes) {
 }
 
 describe('production news archive metadata', () => {
+    it('rejects malformed News paths and keeps revalidation protected', async (t) => {
+        const port = await reservePort();
+        const server = startNextServer(port);
+        t.after(() => stopChild(server.child));
+        const base = `http://127.0.0.1:${port}/novosti`;
+        await waitForPage(base, server);
+        for (const path of ['/sto-je-novo%5C', '/a%5cb', '/api/bad-request']) {
+            const response = await fetch(base + path, { redirect: 'manual' });
+            assert.equal(response.status, 400, path);
+            assert.equal(await response.text(), 'Bad Request');
+        }
+        const auth = await fetch(`${base}/api/revalidate?search=%5C`, {
+            redirect: 'manual',
+        });
+        assert.equal(auth.status, 401);
+    });
+
     it('renders distinct public metadata and 1200x630 PNG previews', {
         timeout: 60_000,
     }, async (testContext) => {
@@ -411,4 +429,205 @@ describe('production news archive metadata', () => {
             'HIT',
         );
     });
+});
+
+it('keeps archive, category and weekly navigation in the News document', {
+    timeout: 45_000,
+}, async (t) => {
+    const engine =
+        process.env.NEWS_TEST_BROWSER === 'webkit' ? webkit : chromium;
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const port = await reservePort();
+    const server = startNextServer(port);
+    t.after(() => stopChild(server.child));
+    const origin = `http://127.0.0.1:${port}`;
+    await waitForPage(`${origin}/novosti`, server);
+
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const unexpected = [];
+    const documents = [];
+
+    // Keep absolute header links on the same origin as the app, as on WWW.
+    // Only the local production server receives requests.
+    await page.route('**/*', async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const headers = request.headers();
+        if (request.isNavigationRequest()) {
+            documents.push(url.pathname);
+            if (url.pathname === '/savjeti') {
+                // Match the shared transition policy on the WWW document.
+                return route.fulfill({
+                    contentType: 'text/html',
+                    body: '<!doctype html><style>@view-transition { navigation: auto; }</style><h1>Savjeti</h1>',
+                });
+            }
+        }
+        const newsPath =
+            url.pathname === '/novosti' || url.pathname.startsWith('/novosti/');
+        // Both filters reuse the archive, including on Back and Forward.
+        if (
+            headers.rsc &&
+            (!newsPath ||
+                url.searchParams.has('category') ||
+                url.searchParams.has('tag'))
+        ) {
+            unexpected.push(request.url());
+        }
+        if (
+            url.origin !== 'https://www.gredice.com' ||
+            !newsPath ||
+            url.pathname.startsWith('/novosti/api/') ||
+            request.resourceType() === 'image'
+        ) {
+            return route.fulfill({ json: null });
+        }
+        const response = await route.fetch({
+            url: origin + url.pathname + url.search,
+        });
+        const contentType = response.headers()['content-type'];
+        if (
+            headers.rsc &&
+            (!response.ok() || !contentType?.includes('text/x-component'))
+        ) {
+            unexpected.push(request.url());
+        }
+        await route.fulfill({ response });
+    });
+
+    await page.goto(archives[0].publicUrl);
+    await page.waitForSelector('html[data-public-environment=on]');
+    const overview = page.getByRole('link', { name: 'Sve objave' });
+    const weekly = page.getByRole('link', {
+        name: 'Tjedni pregledi',
+        exact: true,
+    });
+    const category = page.locator('main a[href*="?category="]').first();
+    if (await category.count()) {
+        const cards = page.locator('main article');
+        const total = await cards.count();
+        const count = Number(
+            (await category.textContent())?.match(/\d+\s*$/u)?.[0],
+        );
+        assert.ok(count > 0);
+        const checkFiltered = async () => {
+            await expect(category).toHaveAttribute('aria-current', 'page');
+            await expect(cards).toHaveCount(count);
+            await expect(page.locator('main a[href*="/tjedan/"]')).toHaveCount(
+                0,
+            );
+        };
+        const checkOverview = async () => {
+            await page.waitForURL(archives[0].publicUrl);
+            await expect(overview).toHaveAttribute('aria-current', 'page');
+            await expect(cards).toHaveCount(total);
+        };
+        await category.press('Enter');
+        await page.waitForURL(/\?category=/u);
+        await checkFiltered();
+        // Reselecting the same category must not add another history entry.
+        await category.click();
+        await overview.click();
+        await checkOverview();
+        await page.goBack();
+        await checkFiltered();
+        await page.goBack();
+        await checkOverview();
+        await page.goForward();
+        await checkFiltered();
+        await page.goForward();
+        await checkOverview();
+    }
+    await weekly.click();
+    await page.waitForURL('**/novosti/sto-je-novo');
+    await expect(page.locator('main h1')).toHaveText('Što je novo?');
+    await expect(page.locator('main header img')).toHaveCount(1);
+    const weeks = page.locator('main article a[href*="/tjedan/"]');
+    await expect(weeks.first()).toBeVisible();
+    const totalWeeks = await weeks.count();
+    await expect(page.locator('main img[src*="opengraph-image"]')).toHaveCount(
+        0,
+    );
+    const topic = page.locator('main a[href*="?tag="]').first();
+    if (await topic.count()) {
+        await topic.press('Enter');
+        await page.waitForURL(/\?tag=/u);
+        await expect(topic).toHaveAttribute('aria-current', 'page');
+        await expect(weeks.first()).toBeVisible();
+        await page.goBack();
+        await page.waitForURL(archives[1].publicUrl);
+        await expect(weeks).toHaveCount(totalWeeks);
+        const more = page.getByRole('combobox', { name: 'Ostale teme' });
+        if (await more.count()) {
+            const [selected] = await more.selectOption({ index: 1 });
+            await expect(more).toHaveValue(selected);
+            await page.waitForURL(
+                (url) => url.searchParams.get('tag') === selected,
+            );
+            await expect(weeks.first()).toBeVisible();
+            await page.getByRole('link', { name: 'Sve', exact: true }).click();
+            await page.waitForURL(archives[1].publicUrl);
+            await expect(weeks).toHaveCount(totalWeeks);
+        }
+    }
+    const nextReview =
+        totalWeeks > 1 ? await weeks.nth(1).getAttribute('href') : null;
+    const week = weeks.first();
+    await week.hover();
+    await week.click();
+    await page.waitForURL('**/novosti/sto-je-novo/tjedan/*');
+    await expect(page.locator('main article header img')).toHaveAttribute(
+        'src',
+        /WeeklyJournal/u,
+    );
+    await expect(page.locator('main img[src*="opengraph-image"]')).toHaveCount(
+        0,
+    );
+    if (nextReview) {
+        // Either the featured review of an empty week or the older review link.
+        await page.locator(`main a[href="${nextReview}"]`).press('Enter');
+        await page.waitForURL(new URL(nextReview, archives[1].publicUrl).href);
+        await expect(page.locator('main h2 time').first()).toBeVisible();
+        const update = page.locator('main ol a').first();
+        const title = await update.locator('h3').textContent();
+        await update.press('Enter');
+        await page.waitForURL('**/novosti/sto-je-novo/*');
+        await expect(page.locator('main h1')).toHaveText(title);
+        await expect(page.locator('main article time')).toBeVisible();
+        const review = page.locator('main article a[href*="/tjedan/"]');
+        await expect(review).toHaveAttribute('href', nextReview);
+        await review.press('Enter');
+        await page.waitForURL(new URL(nextReview, archives[1].publicUrl).href);
+    }
+    await page.getByRole('link', { name: 'Svi tjedni pregledi' }).click();
+    await page.waitForURL('**/novosti/sto-je-novo');
+    for (const link of [
+        overview,
+        page
+            .locator('header')
+            .getByRole('link', { name: 'Novosti', exact: true }),
+        page
+            .locator('footer')
+            .getByRole('link', { name: 'Novosti', exact: true }),
+    ]) {
+        await link.click();
+        await page.waitForURL(archives[0].publicUrl);
+        await weekly.click();
+        await page.waitForURL(archives[1].publicUrl);
+    }
+    assert.deepEqual(documents, ['/novosti']);
+
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page
+        .locator('header')
+        .getByRole('link', { name: /Savjeti/u })
+        .click();
+    await page.waitForURL('https://www.gredice.com/savjeti');
+    await expect(page.locator('h1')).toHaveText('Savjeti');
+    await page.unrouteAll({ behavior: 'wait' });
+    assert.deepEqual(unexpected, []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(documents, ['/novosti', '/savjeti']);
 });
