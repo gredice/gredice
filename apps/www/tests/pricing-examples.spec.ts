@@ -22,6 +22,7 @@ for (const width of [360, 1280]) {
             const examples = page.locator('#primjeri');
             const disclosures = examples.locator('details');
             await expect(disclosures).toHaveCount(2);
+            await expect(examples.locator('summary').first()).toBeInViewport();
             await expect(examples.locator('summary')).toHaveText([
                 /Početna sadnja/,
                 /Briga tijekom odabranog mjeseca/,
