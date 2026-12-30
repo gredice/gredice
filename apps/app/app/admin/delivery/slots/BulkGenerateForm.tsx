@@ -1,11 +1,10 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { useActionState, useEffect, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { bulkGenerateSlotsAction } from './actions';
 
 type Location = {
@@ -16,16 +15,6 @@ type Location = {
 type BulkGenerateFormProps = {
     locations: Location[];
 };
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-
-    return (
-        <Button type="submit" disabled={pending}>
-            {pending ? 'Generirajanje...' : 'Generiraj slotove'}
-        </Button>
-    );
-}
 
 function formatDateInputValue(date: Date) {
     const year = date.getFullYear();
@@ -207,7 +196,9 @@ export function BulkGenerateForm({ locations }: BulkGenerateFormProps) {
                     </div>
                 </div>
 
-                <SubmitButton />
+                <SubmitButton pendingLabel="Generiranje…">
+                    Generiraj slotove
+                </SubmitButton>
 
                 {state?.message && (
                     <div

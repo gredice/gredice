@@ -6,7 +6,10 @@ import { Stack } from '@gredice/ui/Stack';
 import { useState } from 'react';
 import { DeliveryRequestStatusChip } from '../components/DeliveryRequestStatusChip';
 import { progressDeliveryRequestGroupStatusAction } from './actions';
-import { getNextDeliveryRequestStatus } from './DeliveryRequestStatusFlow';
+import {
+    getNextDeliveryRequestStatus,
+    nextStatusNotifiesCustomer,
+} from './DeliveryRequestStatusFlow';
 import type { DeliveryRequestActionData } from './DeliveryRequestTypes';
 import type { GroupOutcome } from './progressDeliveryRequestGroup';
 
@@ -55,6 +58,9 @@ export function DeliveryGroupReviewModal({
         ['applied', 'reconciled'].includes(results?.get(row.id)?.result ?? ''),
     );
     const targets = !results ? rows : unknown.length ? unknown : failed;
+    // "Provjeri status" only reads, so it messages nobody.
+    const notifiesCustomer =
+        !unknown.length && targets.some(nextStatusNotifiesCustomer);
 
     async function submit() {
         if (pending) return;
@@ -161,6 +167,9 @@ export function DeliveryGroupReviewModal({
                         Obavijest za tim nije poslana. Statusi zahtjeva ostaju
                         spremljeni.
                     </p>
+                )}
+                {notifiesCustomer && (
+                    <p className="text-sm">Kupac će dobiti obavijest.</p>
                 )}
                 <div className="flex flex-wrap justify-end gap-2">
                     <Button
