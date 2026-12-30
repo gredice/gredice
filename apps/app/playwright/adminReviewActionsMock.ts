@@ -79,12 +79,6 @@ export async function previewEmail(message: string) {
     return paragraph.outerHTML;
 }
 
-export async function createSurveyDefinitionAction() {
-    return { success: false, message: 'Nacrt nije spremljen.' };
-}
-export const createSurveyDraftVersionAction = createSurveyDefinitionAction;
-export const updateSurveyDraftVersionAction = createSurveyDefinitionAction;
-
 export async function searchSurveyAudienceAction() {
     return [
         {
