@@ -1,22 +1,29 @@
-import { GamePlantDiseaseIcon, GamePlantPestIcon } from '@gredice/ui/GameIcons';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
+import { croatianPlural } from '@gredice/js/i18n';
+import {
+    GamePlantDiseaseIcon,
+    GamePlantPestIcon,
+    GameToolsIcon,
+} from '@gredice/ui/GameIcons';
+import { ArrowRight } from '@gredice/ui/icons';
+import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Typography } from '@gredice/ui/Typography';
 import type { Route } from 'next';
-import { Card, CardContent } from '../shared/Card';
+import Link from 'next/link';
+import { Card } from '../shared/Card';
 import {
+    type PlantHealthIssueData,
     type PlantHealthIssueKind,
     plantHealthIssueKindLabel,
 } from './plantHealthIssueContent';
 
 export type PlantHealthIssueCardData = {
     id: number;
-    href: Route | string;
+    href: Route;
     title: string;
     kind: PlantHealthIssueKind;
     shortDescription?: string | null;
     symptoms?: string | null;
-    affectedPlantNames?: string[];
+    affectedPlants?: PlantHealthIssueData['relationships']['affectedPlants'];
     operationCount?: number;
 };
 
@@ -27,60 +34,88 @@ export function PlantHealthIssueCard({
 }) {
     const Icon =
         issue.kind === 'disease' ? GamePlantDiseaseIcon : GamePlantPestIcon;
-    const borderClassName =
-        issue.kind === 'disease' ? 'border-emerald-500' : 'border-amber-500';
-    const visibleAffectedPlantNames =
-        issue.affectedPlantNames?.slice(0, 3) ?? [];
-    const hiddenAffectedPlantCount = Math.max(
-        (issue.affectedPlantNames?.length ?? 0) -
-            visibleAffectedPlantNames.length,
-        0,
-    );
-    const hasMeta =
-        visibleAffectedPlantNames.length > 0 || (issue.operationCount ?? 0) > 0;
+    const plants = issue.affectedPlants ?? [];
+    const operationCount = issue.operationCount ?? 0;
 
     return (
-        <Card
-            href={issue.href as Route}
-            className={`border-b-4 ${borderClassName}`}
+        <Link
+            href={issue.href}
+            prefetch={false}
+            className="group min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-            <CardContent noHeader>
-                <Stack spacing={3}>
-                    <Row spacing={3} alignItems="start">
-                        <Icon aria-hidden className="mt-0.5 size-10 shrink-0" />
-                        <Stack spacing={1} className="min-w-0">
-                            <Typography level="body3" secondary>
+            <Card className="flex h-full flex-col gap-3 rounded-xl p-4 transition-colors group-hover:border-brand/50 group-hover:bg-accent">
+                <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                        {!issue.affectedPlants && (
+                            <span className="mb-1 flex items-center gap-1.5 text-sm text-secondary-foreground">
+                                <Icon aria-hidden className="size-6" />
                                 {plantHealthIssueKindLabel(issue.kind)}
-                            </Typography>
-                            <Typography level="h5" component="h2">
-                                {issue.title}
-                            </Typography>
-                            {issue.shortDescription && (
-                                <Typography
-                                    level="body2"
-                                    className="text-pretty"
-                                >
-                                    {issue.shortDescription}
-                                </Typography>
-                            )}
-                        </Stack>
-                    </Row>
-                    {hasMeta && (
-                        <Typography level="body3" secondary>
-                            {visibleAffectedPlantNames.length > 0
-                                ? `${visibleAffectedPlantNames.join(', ')}${hiddenAffectedPlantCount > 0 ? ` +${hiddenAffectedPlantCount}` : ''}`
-                                : null}
-                            {visibleAffectedPlantNames.length > 0 &&
-                            (issue.operationCount ?? 0) > 0
-                                ? ' · '
-                                : null}
-                            {(issue.operationCount ?? 0) > 0
-                                ? `${issue.operationCount} preporučenih radnji`
-                                : null}
+                            </span>
+                        )}
+                        <Typography
+                            level="h2"
+                            className="text-xl wrap-anywhere"
+                        >
+                            {issue.title}
                         </Typography>
-                    )}
-                </Stack>
-            </CardContent>
-        </Card>
+                    </div>
+                    <ArrowRight
+                        aria-hidden
+                        className="mt-1 size-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                    />
+                </div>
+                {issue.shortDescription && (
+                    <Typography
+                        level="body2"
+                        className="text-pretty wrap-anywhere"
+                    >
+                        {issue.shortDescription}
+                    </Typography>
+                )}
+                {(plants.length > 0 || operationCount > 0) && (
+                    <div className="mt-auto flex flex-col gap-2 border-t pt-3 text-sm text-secondary-foreground">
+                        {plants.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="sr-only">Pogođene biljke</span>
+                                {plants.slice(0, 3).map((plant) => (
+                                    <span
+                                        key={plant.id}
+                                        className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere"
+                                    >
+                                        {plant.image?.cover?.url && (
+                                            <PlantOrSortImage
+                                                plant={plant}
+                                                alt=""
+                                                width={28}
+                                                height={28}
+                                                className="size-7 shrink-0 object-contain"
+                                            />
+                                        )}
+                                        {plant.name}
+                                    </span>
+                                ))}
+                                {plants.length > 3 && (
+                                    <span>+{plants.length - 3}</span>
+                                )}
+                            </div>
+                        )}
+                        {operationCount > 0 && (
+                            <span className="inline-flex items-center gap-1.5">
+                                <GameToolsIcon
+                                    aria-hidden
+                                    className="size-5 shrink-0"
+                                />
+                                {operationCount}{' '}
+                                {croatianPlural(operationCount, {
+                                    one: 'preporučena radnja',
+                                    few: 'preporučene radnje',
+                                    many: 'preporučenih radnji',
+                                })}
+                            </span>
+                        )}
+                    </div>
+                )}
+            </Card>
+        </Link>
     );
 }

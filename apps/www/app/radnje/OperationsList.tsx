@@ -104,18 +104,18 @@ export function OperationsList({
                         id={slug(stage.label)}
                         className="scroll-mt-24"
                     >
-                        <Row spacing={4}>
+                        <Row spacing={2}>
                             <OperationCategoryIcon
                                 aria-hidden
                                 variant="game"
                                 categoryName={stage.name}
-                                className="size-6 shrink-0"
+                                className="size-9 shrink-0"
                             />
-                            <Typography level="h5" component="h2">
+                            <Typography level="h4" component="h2">
                                 {stage.label}
                             </Typography>
                         </Row>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                             {operationsForStage.map((operation) => (
                                 <OperationCard
                                     key={operation.id}
@@ -141,14 +141,14 @@ export function OperationsList({
                     <Row spacing={4} className="px-3">
                         <GameMarketStallIcon
                             aria-hidden
-                            className="size-6 shrink-0"
+                            className="size-9 shrink-0"
                         />
-                        <Typography level="h5" component="h2">
+                        <Typography level="h4" component="h2">
                             Za OPG partnere
                         </Typography>
                     </Row>
                     <div className="px-3 pb-3">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-start gap-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                             {internalOperations.map((operation) => (
                                 <OperationCard
                                     key={operation.id}

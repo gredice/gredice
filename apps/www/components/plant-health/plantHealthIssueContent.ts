@@ -2,6 +2,7 @@ import type {
     PlantDiseaseData,
     PlantPestData,
 } from '../../lib/plants/getPlantHealthIssuesData';
+import { KnownPages } from '../../src/KnownPages';
 
 export type PlantHealthIssueKind = 'disease' | 'pest';
 export type PlantHealthIssueData = PlantDiseaseData | PlantPestData;
@@ -26,11 +27,15 @@ export function plantHealthIssueDetailPath(
     kind: PlantHealthIssueKind,
     alias: string,
 ) {
-    return kind === 'disease' ? `/bolesti/${alias}` : `/stetnici/${alias}`;
+    return kind === 'disease'
+        ? KnownPages.PlantDisease(alias)
+        : KnownPages.PlantPest(alias);
 }
 
 export function plantHealthIssueIndexPath(kind: PlantHealthIssueKind) {
-    return kind === 'disease' ? '/bolesti' : '/stetnici';
+    return kind === 'disease'
+        ? KnownPages.PlantDiseases
+        : KnownPages.PlantPests;
 }
 
 export function operationIntentLabel(intent: string) {

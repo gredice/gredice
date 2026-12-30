@@ -1,5 +1,6 @@
 import { adviceLabel } from '@gredice/js/advice';
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { GamePlantDiseaseIcon, GamePlantPestIcon } from '@gredice/ui/GameIcons';
+import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -11,6 +12,7 @@ import {
     plantHealthIssueShortDescription,
     plantHealthIssueTitle,
 } from '../../components/plant-health/plantHealthIssueContent';
+import { DirectoryHeader } from '../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { PageFilterInput } from '../../components/shared/PageFilterInput';
 import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
@@ -86,22 +88,34 @@ export default async function PlantDiseasesPage({
                     { label: 'Bolesti biljaka' },
                 ]}
             />
-            <PageHeader
+            <DirectoryHeader
                 tagline={pageCategory}
                 header="Bolesti biljaka"
-                subHeader={pageDescription}
-                padded
+                visual={
+                    <GamePlantDiseaseIcon aria-hidden className="size-full" />
+                }
+                subHeader="Pronađi bolest prema nazivu, simptomima ili biljci i provjeri preporučene radnje."
             >
-                <Suspense>
-                    <PageFilterInput
-                        searchParamName="pretraga"
-                        fieldName="plant-disease-search"
-                        initialValue={search}
-                        navigateOnChange
-                        className="lg:flex items-start justify-end w-full"
-                    />
-                </Suspense>
-            </PageHeader>
+                <div className="flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-end">
+                    <Suspense>
+                        <PageFilterInput
+                            searchParamName="pretraga"
+                            fieldName="plant-disease-search"
+                            initialValue={search}
+                            navigateOnChange
+                            placeholder="Naziv, simptom ili biljka"
+                            className="w-full [&>div]:bg-card"
+                        />
+                    </Suspense>
+                    <NavigatingButton
+                        href={KnownPages.PlantPests}
+                        variant="outlined"
+                        startDecorator={<GamePlantPestIcon aria-hidden />}
+                    >
+                        Štetnici biljaka
+                    </NavigatingButton>
+                </div>
+            </DirectoryHeader>
             <PlantHealthIssueDirectory
                 issues={orderedIssues}
                 kind="disease"

@@ -1,5 +1,7 @@
+import { GardenPetsHighlight } from '@apps/www/app/blokovi/GardenPetsHighlight';
 import { GardenPetCard } from '@apps/www/app/blokovi/ljubimci/GardenPetCard';
 import { GardenPetsIntro } from '@apps/www/app/blokovi/ljubimci/GardenPetsIntro';
+import { OperationCard } from '@apps/www/app/radnje/OperationCard';
 import { BrandLogo } from '@apps/www/app/sjeme/BrandLogo';
 import logoExample from '@apps/www/assets/SeedsAndTransplants.webp';
 import { PublicEmptyState } from '@apps/www/components/shared/placeholders/PublicEmptyState';
@@ -12,6 +14,29 @@ import {
     GameTrophyIcon,
 } from '@gredice/ui/GameIcons';
 import { DirectorySearchResultVisual } from '@gredice/ui/PublicChrome';
+import type { ComponentProps } from 'react';
+
+const operation = {
+    id: 1,
+    attributes: {
+        application: 'plant',
+        deliverable: false,
+        duration: 15,
+        stage: {
+            id: 1,
+            information: { name: 'watering', label: 'Zalijevanje' },
+        },
+    },
+    image: { cover: { url: '' } },
+    information: {
+        description: '',
+        instructions: '',
+        label: 'Zalijevanje biljke',
+        name: 'watering',
+        shortDescription: 'Zalijevanje odabrane biljke u gredici.',
+    },
+    prices: { perOperation: 1 },
+} satisfies ComponentProps<typeof OperationCard>['operation'];
 
 const pet = gardenPets.find((candidate) => candidate.slug === 'pas');
 const searchExamples = [
@@ -97,10 +122,37 @@ export function PublicCatalogVisualExamples() {
                     </div>
                 </div>
             </section>
+            <section aria-label="Operation cards" className="space-y-3">
+                <h2 className="text-xl font-semibold">
+                    Radnje · cijena i dostupnost
+                </h2>
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    <OperationCard operation={operation} />
+                    <OperationCard
+                        operation={{
+                            ...operation,
+                            id: 2,
+                            prices: { perOperation: 0 },
+                        }}
+                    />
+                    <OperationCard
+                        variant="compact"
+                        operation={{
+                            ...operation,
+                            id: 3,
+                            attributes: {
+                                ...operation.attributes,
+                                internal: true,
+                            },
+                        }}
+                    />
+                </div>
+            </section>
             <section aria-label="Pet care artwork" className="space-y-3">
                 <h2 className="text-xl font-semibold">
                     Ljubimci · dom, navike i vrijeme
                 </h2>
+                <GardenPetsHighlight pets={gardenPets} />
                 <GardenPetsIntro />
                 {pet && (
                     <GardenPetCard

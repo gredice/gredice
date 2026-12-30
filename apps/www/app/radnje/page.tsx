@@ -1,14 +1,16 @@
 import { PLANT_STAGES } from '@gredice/js/plants';
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { GameToolsIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { RelatedFaq } from '../../components/faq/RelatedFaq';
+import { DirectoryHeader } from '../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { PageFilterInput } from '../../components/shared/PageFilterInput';
 import { StartingPriceHighlightChip } from '../../components/shared/StartingPriceHighlightChip';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { serviceProvider } from '../../components/shared/seo/publicServices';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
 import { getOperationPriceAvailability } from '../../lib/operationPricing';
@@ -89,7 +91,7 @@ export default async function OperationsPage({
         }));
 
     return (
-        <Stack spacing={8}>
+        <Stack spacing={6} className="pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -125,12 +127,14 @@ export default async function OperationsPage({
                     ),
                 }}
             />
-            <OperationStagesNav
-                operations={stageNavOperations}
-                initialSearch={search}
-                className="mt-8 md:mt-12"
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: 'Radnje' },
+                ]}
             />
-            <PageHeader
+            <DirectoryHeader
+                visual={<GameToolsIcon aria-hidden className="size-full" />}
                 highlight={
                     <Suspense fallback={null}>
                         <StartingPriceHighlightChip
@@ -146,12 +150,17 @@ export default async function OperationsPage({
                 <Suspense>
                     <PageFilterInput
                         searchParamName="pretraga"
+                        placeholder="Pretraži radnje..."
                         fieldName="operation-search"
                         initialValue={search}
-                        className="lg:flex items-start justify-end w-full"
+                        className="w-full [&>div]:bg-card"
                     />
                 </Suspense>
-            </PageHeader>
+            </DirectoryHeader>
+            <OperationStagesNav
+                operations={stageNavOperations}
+                initialSearch={search}
+            />
             <OperationsList
                 operationsData={operationsData}
                 initialSearch={search}

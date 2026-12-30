@@ -105,7 +105,7 @@ export default async function BlockPlantDetailPage(
         .sort((a, b) => a.information.name.localeCompare(b.information.name));
 
     return (
-        <div className="py-6 sm:py-8">
+        <div className="pb-12">
             <Stack spacing={6}>
                 <PublicBreadcrumbs
                     items={[

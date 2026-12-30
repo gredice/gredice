@@ -11,7 +11,7 @@ export function BlockAttributeCards({
     attributes,
 }: Pick<BlockData, 'prices' | 'attributes'>) {
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))] gap-2">
             <AttributeCard
                 icon={<GameRulerIcon aria-hidden />}
                 header="Visina"
