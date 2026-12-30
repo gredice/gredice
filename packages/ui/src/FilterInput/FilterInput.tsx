@@ -1,6 +1,12 @@
 'use client';
 
-import type { HTMLAttributes } from 'react';
+import {
+    type HTMLAttributes,
+    type MouseEvent,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 import { useSearchParam } from '../hooks';
 import { IconButton } from '../IconButton';
 import { Input } from '../Input';
@@ -27,6 +33,29 @@ export function FilterInput({
     ...rest
 }: FilterInputProps) {
     const [search, setSearch] = useSearchParam(searchParamName);
+    const address = search ?? '';
+    // The address waits for the page, so an instant field keeps its own text
+    // and remembers which searches it asked for.
+    const [typed, setTyped] = useState(address);
+    const seenAddress = useRef(address);
+    const asked = useRef(new Set<string>());
+    const text = instant ? typed : search;
+
+    useEffect(() => {
+        if (!instant) return;
+
+        const moved = address !== seenAddress.current;
+        seenAddress.current = address;
+        if (moved && (typed === address || !asked.current.has(address))) {
+            // The last search arrived, or the address changed from outside.
+            asked.current.clear();
+            setTyped(address);
+        } else if (typed !== address) {
+            asked.current.add(typed);
+            setSearch(typed);
+        }
+    }, [address, instant, setSearch, typed]);
+
     const handleSubmit = (data: FormData) => {
         const searchInput = data.get(fieldName);
         if (typeof searchInput === 'string') {
@@ -36,15 +65,28 @@ export function FilterInput({
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (instant) {
-            setSearch(e.target.value);
+            setTyped(e.target.value);
         }
+    };
+
+    const handleClear = (event: MouseEvent<HTMLButtonElement>) => {
+        if (instant) {
+            setTyped('');
+            return;
+        }
+
+        const input = event.currentTarget.form?.elements.namedItem(fieldName);
+        if (input instanceof HTMLInputElement) {
+            input.value = '';
+        }
+        setSearch('');
     };
 
     return (
         <form action={handleSubmit} {...rest}>
             <Input
                 name={fieldName}
-                value={instant ? search : undefined}
+                value={instant ? typed : undefined}
                 defaultValue={instant ? undefined : search}
                 onChange={handleChange}
                 placeholder="Pretraži..."
@@ -68,10 +110,10 @@ export function FilterInput({
                     <IconButton
                         className={cx(
                             'hover:bg-neutral-300 mr-1 rounded-full aspect-square',
-                            search ? 'visible' : 'invisible',
+                            text ? 'visible' : 'invisible',
                         )}
                         title="Očisti pretragu"
-                        onClick={() => setSearch('')}
+                        onClick={handleClear}
                         size="sm"
                         variant="plain"
                     >

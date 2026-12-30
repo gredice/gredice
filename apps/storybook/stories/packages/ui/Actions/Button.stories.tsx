@@ -12,7 +12,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'Button is the shared action primitive for form submits, links, compact admin actions, and public calls to action.',
+                    'Button is the shared action primitive for form submits, links, compact admin actions, and public calls to action. It is `type="button"` by default, so only a button with `type="submit"` sends its form.',
             },
         },
     },

@@ -1,7 +1,13 @@
-import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
+import {
+    type InputHTMLAttributes,
+    type ReactNode,
+    type Ref,
+    useId,
+} from 'react';
 import { cx } from '../utils';
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+    ref?: Ref<HTMLInputElement>;
     startDecorator?: ReactNode;
     endDecorator?: ReactNode;
     label?: string;
