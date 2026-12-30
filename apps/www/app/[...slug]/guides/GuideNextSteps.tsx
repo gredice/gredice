@@ -2,7 +2,7 @@ import { slugify } from '@gredice/js/slug';
 import { CtaBand as CmsCtaBand, type SectionData } from '@gredice/ui/cms';
 import { CtaBand } from '../../../components/shared/CtaBand';
 
-export function CompanionNextSteps(section: SectionData) {
+export function GuideNextSteps(section: SectionData) {
     const { header, description, ctas } = section;
     const [primary, secondary] = ctas ?? [];
     if (

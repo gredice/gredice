@@ -23,7 +23,7 @@ import {
     parseCmsPageRenderMode,
     parseCmsSectionData,
 } from './cmsPageRouteUtils';
-import { companionPlantingSections } from './companionPlanting/sections';
+import { guideSections } from './guides/sections';
 import { getSourceCmsPageBySlug } from './sourceCmsPages';
 
 export const dynamic = 'force-dynamic';
@@ -76,6 +76,8 @@ export default async function CmsPublishedPageRoute({
         isPublicCanonical &&
         (isCompanionPlanting || normalizedSlug === 'planovi-sadnje');
 
+    const registry =
+        guideSections.get(`/${normalizedSlug}`) ?? sectionsComponentRegistry;
     const sections = parseCmsSectionData(page.content);
     const resolvedSections = sections.some(
         (section) =>
@@ -100,11 +102,7 @@ export default async function CmsPublishedPageRoute({
             )}
             <SectionsView
                 sectionsData={resolvedSections}
-                componentsRegistry={
-                    isCompanionPlanting
-                        ? companionPlantingSections
-                        : sectionsComponentRegistry
-                }
+                componentsRegistry={registry}
                 renderMode={parseCmsPageRenderMode(page.renderMode)}
                 renderMaxWidth={parseCmsPageRenderMaxWidth(page.renderMaxWidth)}
             />
