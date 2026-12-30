@@ -1,7 +1,8 @@
 import 'server-only';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
-import { and, desc, eq, gte, isNull, like, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { getTimeZoneDateKey } from '../helpers/timezoneUtils';
 import {
     type InsertInvoice,
     type InsertInvoiceItem,
@@ -896,15 +897,23 @@ export async function getInvoiceItems(invoiceId: number) {
 }
 
 // Utility functions
+
+// Offers and receipts are numbered by the calendar year in Croatia. The servers
+// run on UTC, where the new year starts an hour later.
+function getNumberingYear() {
+    return getTimeZoneDateKey(new Date(), 'Europe/Zagreb').slice(0, 4);
+}
+
 async function generateInvoiceNumber(): Promise<string> {
-    const year = new Date().getFullYear();
-    const prefix = `PON-${year}-`;
+    const prefix = `PON-${getNumberingYear()}-`;
 
     // Get the latest invoice number for this year
     // Pull the deleted invoices too so we don't run into unique constraint issues
+    // Skip numbers in another form, such as a timestamp
     const latestInvoice = await storage().query.invoices.findFirst({
-        where: and(like(invoices.invoiceNumber, `${prefix}%`)),
-        orderBy: sql`CAST(SUBSTRING(${invoices.invoiceNumber} FROM ${prefix.length + 1}) AS INTEGER) DESC`,
+        where: sql`${invoices.invoiceNumber} ~ ${`^${prefix}[0-9]{1,9}$`}`,
+        // Without `::int` Postgres reads the position as a search pattern
+        orderBy: sql`CAST(SUBSTRING(${invoices.invoiceNumber} FROM ${prefix.length + 1}::int) AS INTEGER) DESC`,
     });
 
     const nextNumber =
@@ -972,8 +981,9 @@ export async function createReceipt(
 
     while (attempt < maxRetries) {
         try {
-            const receiptNumber = await generateReceiptNumber();
-            const yearReceiptNumber = `${new Date().getFullYear()}-${receiptNumber}`;
+            const year = getNumberingYear();
+            const receiptNumber = await generateReceiptNumber(year);
+            const yearReceiptNumber = `${year}-${receiptNumber}`;
 
             const receiptId = (
                 await storage()
@@ -1122,30 +1132,27 @@ export async function getReceiptsByStatus(cisStatus: string) {
     });
 }
 
-async function generateReceiptNumber(): Promise<string> {
-    const firstDateOfYear = new Date(new Date().getFullYear(), 0, 1);
-
-    // Get the latest receipt number for this year
-    // Order by id desc to get the most recently created receipt, which should have the highest number
-    // Pull the deleted invoices too so we don't run into unique constraint issues
+async function generateReceiptNumber(year: string): Promise<string> {
+    // Get the latest receipt number for this year. The year is the one in the
+    // number, not in `issuedAt`: a December payment can get its receipt in January.
+    // Pull the deleted receipts too, stored as `<year>-<number>-deleted-<time>`,
+    // so their numbers are never used again
     const latestReceipt = await storage().query.receipts.findFirst({
-        where: and(gte(receipts.issuedAt, firstDateOfYear)),
-        orderBy: sql`CAST(${receipts.receiptNumber} AS INTEGER) DESC`,
+        where: sql`${receipts.yearReceiptNumber} ~ ${`^${year}-[0-9]{1,9}(-deleted-|$)`}`,
+        orderBy: sql`SPLIT_PART(${receipts.yearReceiptNumber}, '-', 2)::int DESC`,
     });
 
-    const nextNumber = parseInt(latestReceipt?.receiptNumber ?? '0', 10) + 1;
+    const nextNumber =
+        parseInt(latestReceipt?.yearReceiptNumber.split('-')[1] ?? '0', 10) + 1;
 
     // Check if the incremented number already exists, retry up to 100 times to find next available
     const maxAttempts = 100;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const candidateNumber = `${nextNumber + attempt}`;
 
-        // Check if this number already exists
+        // Check if this number already exists, also on a deleted receipt
         const existingReceipt = await storage().query.receipts.findFirst({
-            where: and(
-                eq(receipts.receiptNumber, candidateNumber),
-                gte(receipts.issuedAt, firstDateOfYear),
-            ),
+            where: sql`${receipts.yearReceiptNumber} ~ ${`^${year}-${candidateNumber}(-deleted-|$)`}`,
         });
 
         if (!existingReceipt) {

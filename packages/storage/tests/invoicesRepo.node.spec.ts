@@ -36,10 +36,13 @@ import {
     isValidStatusTransition,
     markInvoiceAsPaid,
     type ReceiptCreationData,
+    receipts,
     softDeleteInvoice,
+    softDeleteReceipt,
     updateInvoice,
     updateReceiptFiscalization,
 } from '@gredice/storage';
+import { eq } from 'drizzle-orm';
 import { createTestAccount } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
 
@@ -918,4 +921,171 @@ test('softDeleteInvoice prevents deleting sent/paid invoices', async () => {
         () => softDeleteInvoice(invoiceId),
         /Cannot delete invoice with status sent/,
     );
+});
+
+// Each numbering test has a year of its own, so its numbers start from one.
+async function createPaidInvoiceWithReceipt(paidDate: Date) {
+    const invoiceId = await createInvoice({
+        ...(await baseInvoice()),
+        status: 'paid',
+        paidDate,
+    });
+    const receipt = await ensureReceiptForInvoice(invoiceId, {
+        paymentMethod: 'card',
+    });
+    assert.ok('receiptId' in receipt);
+    return receipt;
+}
+
+test('offer numbers continue after the first hundred of a year', async (t) => {
+    createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2041-06-01T10:00:00Z'),
+    });
+    const invoiceData = await baseInvoice();
+    for (let count = 0; count < 101; count++) {
+        await createInvoice(invoiceData);
+    }
+
+    const offer = await ensureInvoiceForTransaction({
+        transactionId: await createTransaction({
+            accountId: invoiceData.accountId,
+            amount: 2500,
+            currency: 'eur',
+            status: 'completed',
+            stripePaymentId: randomUUID(),
+        }),
+        billingSnapshot: { billToEmail: 'kupac@example.com' },
+        items: [
+            {
+                description: 'Narudžba',
+                unitPriceCents: 2500,
+                totalPriceCents: 2500,
+            },
+        ],
+    });
+    assert.ok('invoiceNumber' in offer);
+    assert.equal(offer.invoiceNumber, 'PON-2041-0102');
+
+    await createInvoice(invoiceData);
+    const offers = await getInvoices(invoiceData.accountId);
+    assert.deepEqual(
+        offers.map((invoice) => invoice.invoiceNumber).sort(),
+        Array.from(
+            { length: 103 },
+            (_, index) => `PON-2041-${`${index + 1}`.padStart(4, '0')}`,
+        ),
+    );
+});
+
+test('the next offer number counts deleted offers and skips unusual numbers', async (t) => {
+    createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2042-06-01T10:00:00Z'),
+    });
+    const invoiceData = await baseInvoice();
+    const deletedId = await createInvoice(invoiceData);
+    await updateInvoice({ id: deletedId, invoiceNumber: 'PON-2042-0500' });
+    await deleteInvoice(deletedId);
+    for (const invoiceNumber of [
+        'PON-2042-1754640000000',
+        'PON-2042-0007-A',
+        'PON-2042-',
+    ]) {
+        const id = await createInvoice(invoiceData);
+        await updateInvoice({ id, invoiceNumber });
+    }
+
+    const next = await getInvoice(await createInvoice(invoiceData));
+    assert.equal(next?.invoiceNumber, 'PON-2042-0501');
+});
+
+test('receipt numbers continue after a December payment gets its receipt in January', async (t) => {
+    createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2043-01-04T09:00:00Z'),
+    });
+    const decemberPayment = new Date('2042-12-30T18:00:00Z');
+
+    const first = await createPaidInvoiceWithReceipt(decemberPayment);
+    const second = await createPaidInvoiceWithReceipt(new Date());
+    const third = await createPaidInvoiceWithReceipt(decemberPayment);
+
+    assert.deepEqual(
+        [first, second, third].map((receipt) => receipt.yearReceiptNumber),
+        ['2043-1', '2043-2', '2043-3'],
+    );
+    assert.deepEqual(
+        (await getReceipt(first.receiptId))?.issuedAt,
+        decemberPayment,
+    );
+});
+
+test('the number of a deleted receipt is not used again', async (t) => {
+    createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2044-01-04T09:00:00Z'),
+    });
+
+    const deleted = await createPaidInvoiceWithReceipt(
+        new Date('2043-12-30T18:00:00Z'),
+    );
+    await softDeleteReceipt(deleted.receiptId);
+    t.mock.timers.tick(1000);
+    const second = await createPaidInvoiceWithReceipt(new Date());
+    await softDeleteReceipt(second.receiptId);
+    const third = await createPaidInvoiceWithReceipt(new Date());
+
+    assert.deepEqual(
+        [deleted, second, third].map((receipt) => receipt.yearReceiptNumber),
+        ['2044-1', '2044-2', '2044-3'],
+    );
+});
+
+test('offer and receipt numbers start again at midnight in Zagreb', async (t) => {
+    createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2045-12-31T22:59:59.999Z'),
+    });
+    await createPaidInvoiceWithReceipt(new Date());
+    const lastOfYear = await createPaidInvoiceWithReceipt(new Date());
+    t.mock.timers.setTime(Date.parse('2045-12-31T23:00:00.000Z'));
+    const firstOfYear = await createPaidInvoiceWithReceipt(new Date());
+
+    const numbers = await Promise.all(
+        [lastOfYear, firstOfYear].map(async ({ receiptId }) => {
+            const receipt = await getReceipt(receiptId);
+            return [
+                receipt?.invoice?.invoiceNumber,
+                receipt?.yearReceiptNumber,
+            ];
+        }),
+    );
+    assert.deepEqual(numbers, [
+        ['PON-2045-0002', '2045-2'],
+        ['PON-2046-0001', '2046-1'],
+    ]);
+});
+
+test('receipt numbers are compared as numbers, not as text', async (t) => {
+    const db = createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2047-06-01T10:00:00Z'),
+    });
+    for (const receiptNumber of ['1000', '9']) {
+        const { receiptId } = await createPaidInvoiceWithReceipt(new Date());
+        await db
+            .update(receipts)
+            .set({ receiptNumber, yearReceiptNumber: `2047-${receiptNumber}` })
+            .where(eq(receipts.id, receiptId));
+    }
+
+    const next = await createPaidInvoiceWithReceipt(new Date());
+    assert.equal(next.yearReceiptNumber, '2047-1001');
 });
