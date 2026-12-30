@@ -9,6 +9,10 @@ import {
     gardenPreviewSourceRevisionHeader,
     gardenPreviewWidth,
 } from '@gredice/js/gardenPreviews';
+import {
+    gardenIdHeader,
+    selectedGardenParam,
+} from '@gredice/js/gardenSelection';
 
 export {
     gardenPreviewDefaultPhase,
@@ -86,16 +90,16 @@ export function getGardenPreviewCaptureDelayMs({
         : 0;
 }
 
-export function getGardenPreviewUploadUrl(gardenId: number) {
-    return `/api/gredice/api/gardens/${gardenId.toString()}/preview`;
-}
+export const gardenPreviewUploadUrl = `/api/gredice/api/gardens/${selectedGardenParam}/preview`;
 
 export function getGardenPreviewUploadHeaders(
+    gardenId: number,
     sourceRevision: string,
     phase: GardenPreviewPhase = gardenPreviewDefaultPhase,
 ) {
     return {
         'Content-Type': gardenPreviewContentType,
+        [gardenIdHeader]: String(gardenId),
         [gardenPreviewPhaseHeader]: phase,
         [gardenPreviewSourceRevisionHeader]: sourceRevision,
         [gardenPreviewRendererVersionHeader]: gardenPreviewRendererVersion,

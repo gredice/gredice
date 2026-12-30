@@ -20,7 +20,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'The /biljke archive leads with the season: a month chart that filters by sowing or harvest month, and a panel for the current month that ranks plants whose sowing window closes first. Cards show a sowing/harvest strip, fixed facts and a price row whose Posadi button opens the Garden with the plant ready to sow (Nedostupno, disabled, when the store has none); the calendar shows one row per plant.',
+                    'The Plants archive shares activity, month and search filters between cards and the calendar. The season panel ranks plants whose sowing window closes first.',
             },
         },
         layout: 'fullscreen',
@@ -28,6 +28,7 @@ const meta = {
     render: (args) => (
         <div className="mx-auto flex max-w-6xl flex-col gap-4 p-6 lg:flex-row">
             <PlantsMonthChart
+                view="popis"
                 className="lg:flex-[2]"
                 filters={args.filters}
                 plants={args.plants}
@@ -81,4 +82,9 @@ export const Calendar: Story = {
             </div>
         </div>
     ),
+};
+
+export const EmptyCalendar: Story = {
+    ...Calendar,
+    args: { plants: [] },
 };

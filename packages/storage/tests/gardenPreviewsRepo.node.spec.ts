@@ -27,6 +27,7 @@ import {
     updateGarden,
 } from '@gredice/storage';
 import { eq } from 'drizzle-orm';
+import { removeGardenPreviewAndQueueBlobDeletionUsing } from '../src/repositories/gardenPreviewsRepo';
 import { gardens } from '../src/schema';
 import { createTestGarden, ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
@@ -238,6 +239,84 @@ test('explicit preview removal is idempotent and durably queues its Blob', async
         ).length,
         2,
     );
+});
+
+test('post-commit deletion claims only this garden’s queued day and night previews', async () => {
+    const gardenId = await createPublicGarden();
+    const other = `garden-previews/day/${randomUUID()}.webp`;
+    await queueGardenPreviewBlobDeletion({
+        imageUrl: `https://example.test/${other}`,
+        pathname: other,
+        reason: 'garden_deleted',
+    });
+    const pathnames: string[] = [];
+    for (const phase of ['day', 'night'] as const) {
+        const pathname = `garden-previews/${phase}/${randomUUID()}.webp`;
+        pathnames.push(pathname);
+        await replaceGardenPreview(
+            previewInput({
+                gardenId,
+                phase,
+                pathname,
+                requestedAt: new Date(),
+            }),
+        );
+    }
+
+    const remove = () =>
+        storage().transaction((tx) =>
+            removeGardenPreviewAndQueueBlobDeletionUsing(
+                tx,
+                gardenId,
+                'garden_deleted',
+            ),
+        );
+    const removed = await remove();
+    assert.deepEqual(
+        new Set(removed.map((preview) => preview.pathname)),
+        new Set(pathnames),
+    );
+    assert.deepEqual(await remove(), []);
+
+    const claimId = randomUUID();
+    const claim = {
+        claimId,
+        now: new Date('2100-07-11T12:00:00.000Z'),
+        expiresAt: new Date('2100-07-11T12:01:00.000Z'),
+    };
+    assert.deepEqual(
+        await claimGardenPreviewBlobDeletions({ ...claim, pathnames: [] }),
+        [],
+    );
+    const claimed = await claimGardenPreviewBlobDeletions({
+        ...claim,
+        pathnames,
+    });
+    assert.deepEqual(
+        new Set(claimed.map((item) => item.pathname)),
+        new Set(pathnames),
+    );
+    assert.deepEqual(
+        await claimGardenPreviewBlobDeletions({
+            ...claim,
+            claimId: randomUUID(),
+            pathnames,
+        }),
+        [],
+    );
+    assert.equal(
+        await completeGardenPreviewBlobDeletions({
+            claimId,
+            ids: claimed.map((item) => item.id),
+        }),
+        2,
+    );
+    const queued = await listGardenPreviewBlobDeletions({
+        now: claim.now,
+        limit: 1000,
+    });
+    assert.ok(queued.some((item) => item.pathname === other));
+    assert.ok(!queued.some((item) => pathnames.includes(item.pathname)));
 });
 
 test('referenced Blob scan ignores previews left on private gardens after a crash', async () => {

@@ -130,7 +130,11 @@ function quickActionIcon(quickAction: { href: string; icon?: string | null }) {
 function link(
     page: { href: Route; label: string },
     icon: ReactElement,
-    options: { badge?: number; label?: string; strictMatch?: boolean } = {},
+    options: {
+        badge?: number | null;
+        label?: string;
+        strictMatch?: boolean;
+    } = {},
 ): AdminNavLink {
     return {
         kind: 'link',
@@ -186,13 +190,6 @@ export function buildAdminNavModules(
     const uncategorizedTypes = navContext?.uncategorizedTypes ?? [];
     const shadowTypes = navContext?.shadowTypes ?? [];
     const quickActions = navContext?.quickActions ?? [];
-    const quickActionBadgeCounts = {
-        pendingCmsPagesReviewCount: navContext?.pendingCmsPagesReviewCount ?? 0,
-        pendingAchievementsCount: navContext?.pendingAchievementsCount ?? 0,
-        pendingApprovalTasksCount: navContext?.pendingApprovalTasksCount ?? 0,
-        unconfirmedScheduleTasksCount:
-            navContext?.unconfirmedScheduleTasksCount ?? 0,
-    };
 
     const homeEntries: AdminNavModule['entries'] = [
         link(adminPages.Dashboard, <Home className="size-5" />, {
@@ -209,10 +206,9 @@ export function buildAdminNavModules(
                     href: quickAction.href,
                     label: quickAction.label,
                     icon: quickActionIcon(quickAction),
-                    badge: getDashboardQuickActionBadge(
-                        quickAction,
-                        quickActionBadgeCounts,
-                    ),
+                    badge:
+                        navContext &&
+                        getDashboardQuickActionBadge(quickAction, navContext),
                 })),
                 { shortcut: true },
             ),
@@ -221,11 +217,11 @@ export function buildAdminNavModules(
 
     const recordEntries: AdminNavModule['entries'] = [
         link(adminPages.CmsPages, <File className="size-5" />, {
-            badge: quickActionBadgeCounts.pendingCmsPagesReviewCount,
+            badge: navContext?.pendingCmsPagesReviewCount,
         }),
         link(adminPages.DirectoriesActivity, <File className="size-5" />),
         link(adminPages.CommunityEdits, <Edit className="size-5" />, {
-            badge: navContext?.pendingCommunityEditRequestsCount ?? 0,
+            badge: navContext?.pendingCommunityEditRequestsCount,
         }),
         ...categorizedTypes.map((category) =>
             entityTypeGroup(
@@ -275,7 +271,7 @@ export function buildAdminNavModules(
                         adminPages.Achievements,
                         <Success className="size-5" />,
                         {
-                            badge: quickActionBadgeCounts.pendingAchievementsCount,
+                            badge: navContext?.pendingAchievementsCount,
                         },
                     ),
                 ]),
@@ -340,10 +336,10 @@ export function buildAdminNavModules(
             entries: [
                 link(adminPages.Projects, <ListTodo className="size-5" />),
                 link(adminPages.Schedule, <Calendar className="size-5" />, {
-                    badge: quickActionBadgeCounts.unconfirmedScheduleTasksCount,
+                    badge: navContext?.unconfirmedScheduleTasksCount,
                 }),
                 link(adminPages.Approvals, <Inbox className="size-5" />, {
-                    badge: quickActionBadgeCounts.pendingApprovalTasksCount,
+                    badge: navContext?.pendingApprovalTasksCount,
                 }),
                 group('management.inventory', 'Inventar', [
                     link(adminPages.Inventory, <Tally3 className="size-5" />),

@@ -1,4 +1,8 @@
 import { clientAuthenticated } from '@gredice/client';
+import {
+    selectedGardenParam,
+    selectedGardenRequest,
+} from '@gredice/js/gardenSelection';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { isDeterministicEmptyMockGardenProfile } from '../mockGardenProfilePolicy';
 import {
@@ -148,9 +152,7 @@ async function getGardenOperationsPage(
     const response = await clientAuthenticated().api.gardens[
         ':gardenId'
     ].operations.$get({
-        param: {
-            gardenId: input.gardenId.toString(),
-        },
+        ...selectedGardenRequest(input.gardenId, input.raisedBedId),
         query: {
             upcomingFrom: input.upcomingFrom,
             ...(input.plantingId !== undefined
@@ -160,7 +162,7 @@ async function getGardenOperationsPage(
             limit: input.pageSize.toString(),
             includeCompleted: input.includeCompleted ? 'true' : 'false',
             ...(input.raisedBedId !== undefined
-                ? { raisedBedId: input.raisedBedId.toString() }
+                ? { raisedBedId: selectedGardenParam }
                 : {}),
             ...(input.raisedBedFieldId !== undefined
                 ? { raisedBedFieldId: input.raisedBedFieldId.toString() }

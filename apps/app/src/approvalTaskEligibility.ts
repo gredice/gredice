@@ -1,6 +1,9 @@
 import type { getAllRaisedBeds } from '@gredice/storage';
 
-type Bed = Awaited<ReturnType<typeof getAllRaisedBeds>>[number];
+type Bed = Pick<
+    Awaited<ReturnType<typeof getAllRaisedBeds>>[number],
+    'status' | 'fields' | 'plantings'
+>;
 type Field = Bed['fields'][number];
 type Planting = Bed['plantings'][number];
 

@@ -18,7 +18,10 @@ export function PublicBreadcrumbs({
             <StructuredDataScript
                 data={createPublicBreadcrumbStructuredData(items)}
             />
-            <Breadcrumbs items={[...items]} {...breadcrumbsProps} />
+            <Breadcrumbs
+                items={items.map((item) => ({ ...item, prefetch: false }))}
+                {...breadcrumbsProps}
+            />
         </>
     );
 }

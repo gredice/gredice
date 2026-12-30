@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { MagicSnowCoverFixture } from '../../../packages/game/tests/MagicSnowCoverFixture';
 import { SnowSlopeFixture } from '../../../packages/game/tests/SnowSlopeFixture';
+import { SnowStepsFixture } from '../../../packages/game/tests/SnowStepsFixture';
 import { settleWebglScene } from './webglCapture';
 import { expect as baseExpect, test } from './webglComponentTest';
 
@@ -134,3 +135,29 @@ test('lying snow joins flat blocks, ramps and both corners without gaps', async 
         expect(channel.max - channel.min).toBeLessThan(9);
     }
 });
+
+for (const tier of ['high', 'low'] as const) {
+    test(`lying snow runs on over snow steps and the tiles beside them on ${tier}`, async ({
+        mount,
+        page,
+    }) => {
+        const fixture = await mount(<SnowStepsFixture tier={tier} />);
+        await expect(fixture).toHaveAttribute('data-ready', 'true');
+        await settleWebglScene(page);
+        const png = await fixture
+            .locator('canvas')
+            .screenshot({ scale: 'css' });
+        // Two flights side by side, their treads, risers and lips, and the
+        // snow tiles past them. Bare ice, a floating lip or a layer of
+        // another depth shows as a line of another colour.
+        const steps = await sharp(png)
+            .extract({ left: 410, top: 190, width: 155, height: 240 })
+            .removeAlpha()
+            .toBuffer();
+        const { channels } = await sharp(steps).stats();
+        for (const channel of channels) {
+            expect(channel.mean).toBeGreaterThan(165);
+            expect(channel.max - channel.min).toBeLessThan(9);
+        }
+    });
+}

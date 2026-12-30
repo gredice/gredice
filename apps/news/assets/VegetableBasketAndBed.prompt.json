@@ -1,0 +1,12 @@
+{
+    "file": "VegetableBasketAndBed.webp",
+    "generatedWith": "built-in image_gen",
+    "inputRevision": "b6d7e3ddad7e44f9ebb232cb0f2a37fd166f73aa",
+    "references": [
+        "apps/www/assets/CompanionPlanting.webp",
+        "packages/ui/src/GameIcons/assets/basket.webp",
+        "apps/www/public/assets/operation-icons/illustrated/harvestRaisedBedMature.webp"
+    ],
+    "prompt": "Create a single wide, landscape, transparent cutout editorial illustration for the Gredice comparison guide. Match the exact warm tactile matte 3D toy style, gentle rounded forms, soft top-left highlights, rich colours and subtle peach-violet shaded edges in the supplied Gredice illustrations. Compose two complete equally important subjects, on the same baseline in a consistent slightly elevated three-quarter view. LEFT a low honey wicker market basket with simple chunky woven bands, one curved handle, overflowing with a fresh harvest of two red tomatoes with green caps, two bright orange carrots with leaves, a cucumber and leafy lettuce. RIGHT a planted timber raised garden bed with the same chunky rounded double honey wooden rails and corner posts as the first reference, dark potting soil, a living staked tomato plant with ripe red tomatoes and yellow flowers and a small leafy basil plant. One small friendly golden bee hovering above the flowers. Visually distinguish the round woven basket from the square planter. A narrow, clear transparent gap between the two silhouettes. Arrange them as one cohesive balanced pair with the right planter a little taller. Fill canvas, leave a small safe transparent margin on every side, nothing clipped. Richly modelled dimensional shading on the objects. No words, lettering, badges, arrows, icons between them, faces, people, floor, cast shadows outside the objects, background or scenery.",
+    "processing": "Transparent PNG converted with cwebp -q 90 -alpha_q 100 -resize 1080 0"
+}

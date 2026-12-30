@@ -204,7 +204,7 @@ async function mockNotificationSettingsApi(
             return;
         }
 
-        if (pathname.includes('/api/users/current')) {
+        if (pathname.endsWith('/api/users/current') && method === 'GET') {
             await fulfillJson(route, {
                 avatarUrl: null,
                 birthday: null,
@@ -221,7 +221,7 @@ async function mockNotificationSettingsApi(
             return;
         }
 
-        if (pathname.includes('/api/users/test-user') && method === 'PATCH') {
+        if (pathname.endsWith('/api/users/current') && method === 'PATCH') {
             recorded.userPatches.push(request.postDataJSON());
             await fulfillJson(route, {
                 avatarUrl: null,

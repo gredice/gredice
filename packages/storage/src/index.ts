@@ -47,6 +47,8 @@ export * from './helpers/selectedRaisedBedPlantingLifecycle';
 export * from './helpers/timeSlotAutomation';
 export * from './helpers/timezoneUtils';
 export { neonPoolErrorDetails } from './neonPoolError';
+export * from './repositories/accountDeletionDetails';
+export * from './repositories/accountDeletionEligibility';
 export * from './repositories/accountDeletionFenceRepo';
 export * from './repositories/accountDeletionRepo';
 export * from './repositories/accountInvitationsRepo';
@@ -134,6 +136,13 @@ export * from './repositories/outletOffersRepo';
 export * from './repositories/payoutsRepo';
 export * from './repositories/pickupLocationsRepo';
 export * from './repositories/plantRelationshipsRepo';
+export {
+    claimPostHogErasures,
+    type ErasureJob,
+    finishPostHogErasure,
+    resolvePostHogPerson,
+} from './repositories/postHogErasuresRepo';
+export * from './repositories/publicOutletOffersRepo';
 export * from './repositories/publicPriceCatalogRepo';
 export * from './repositories/publicProfileRepo';
 export * from './repositories/publishedPriceListsRepo';

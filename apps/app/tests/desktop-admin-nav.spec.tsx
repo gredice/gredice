@@ -67,6 +67,30 @@ test('desktop sidebar is full-height, evenly inset, and aligned', async ({
     await expect.poll(async () => (await nav.boundingBox())?.width).toBe(312);
 });
 
+test('a count that failed to load is marked instead of looking like zero', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mount(<DesktopAdminNavHarness pendingApprovalTasksCount={null} />);
+
+    const nav = page.getByRole('navigation', {
+        name: 'Administracijski izbornik',
+    });
+    const management = nav.getByRole('button', {
+        name: 'Upravljanje, broj stavki na čekanju trenutačno nije dostupan',
+    });
+    await expect(management.getByText('?')).toBeVisible();
+    await management.click();
+    const approvals = nav.getByRole('link', {
+        name: 'Odobrenja Broj trenutačno nije dostupan',
+    });
+    await expect(approvals.getByText('?')).toBeVisible();
+    await expect(
+        nav.getByRole('link', { name: 'Raspored', exact: true }).getByText('?'),
+    ).toHaveCount(0);
+});
+
 test('short desktop sidebar scrolls vertically in the rail and module panel', async ({
     mount,
     page,

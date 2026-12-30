@@ -64,6 +64,7 @@ appropriate; a deployment's READY state alone does not prove worker success.
 | Social confirmation | Minute dispatcher, Redis gate | Check only submitted receipts that are due. The hourly recovery preflight also discovers recent submissions with missing hints. |
 | Outlet lifecycle cleanup | Hourly, minute 0 | Read-time offer expiry and hold availability remain authoritative; active checkout reservations stay protected. |
 | Stripe checkout orphan recovery | Every five minutes, Redis gate | Created/bound attempt events publish hints. Outstanding attempts retain five-minute discovery/recovery; empty polling avoids PostgreSQL after hourly recovery. Maintenance always forces the existing aggregate drain preflight. |
+| Account erasure | Minute dispatcher, Redis gate | Check up to 12 due PostHog erasures. The hourly recovery scan catches missed signals and expired claims. Garden preview cleanup uses its separate outbox. |
 | Preview Blob deletion outbox | Daily at 03:00 UTC | Immediate unpublish/delete attempts remain in the garden mutation routes. Failed attempts remain durable for daily recovery. |
 | Garden preview orphan scan | Daily at 03:00 UTC | Shares the maintenance window. Only the scan lists `garden-previews/` and advances its saved cursor. |
 
@@ -104,8 +105,15 @@ the [scheduled time](https://vercel.com/docs/schedules/handling-runs#request-hea
 Calls without schedule metadata use the 40-second work window since the last
 cursor update. The scan keeps the 24-hour minimum age, 500-item pages, 5,000-blob
 limit and 100-URL delete batches. It saves progress after each page and clears
-the cursor at the end or on a failed listing with a cursor. The next daily run
-resumes from that state. Verify both active schedules and their execution
+the cursor at the end or on a listing error with a cursor. A budget stop keeps
+the last saved cursor for the next daily scan.
+
+The preview scan and hourly `wallpaper-blobs` cleanup each give Blob requests
+a shared 40-second deadline from the start of the run. At the deadline the
+handler aborts the active list or delete, stops waiting for the SDK and starts
+no more requests. It logs the operation and returns `stoppedForTimeBudget`
+with partial counts. Only confirmed deletions count toward `deleted`. A later
+scan can rediscover files left behind. Verify the schedules and execution
 history with the read-only commands above, without triggering a cleanup.
 
 ## Prompt work and idle recovery

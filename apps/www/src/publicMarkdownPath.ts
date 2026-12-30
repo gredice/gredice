@@ -33,9 +33,9 @@ export function isPublicMarkdownSourcePath(pathname: string) {
         return false;
     }
 
-    // The English business pages have their own content and a Croatian canonical.
+    // Keep the calendar redirect and English business pages reachable as Markdown.
     return (
-        ['/about', '/contact', '/privacy'].includes(path) ||
+        ['/about', '/contact', '/privacy', '/kalendar-sjetve'].includes(path) ||
         !isExcludedSitemapPath(path)
     );
 }

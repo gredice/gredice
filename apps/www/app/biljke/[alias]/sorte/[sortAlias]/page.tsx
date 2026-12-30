@@ -146,6 +146,8 @@ export default async function PlantSortPage(
                 return (
                     <HarvestAttributeCards
                         attributes={basePlantData.attributes}
+                        calendar={basePlantData.calendar}
+                        basePlantName={basePlantData.information.name}
                         plantName={sortData.information.name}
                     />
                 );

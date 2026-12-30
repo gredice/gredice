@@ -10,7 +10,9 @@ import {
     emailMessages,
     type InsertEmailMessage,
     type SelectEmailMessage,
+    users,
 } from '../schema';
+import { withAccountDeletionFenceTransaction } from './accountDeletionFenceRepo';
 
 function stripUndefined<T extends Record<string, unknown>>(values: T) {
     return Object.fromEntries(
@@ -35,28 +37,69 @@ export type CreateEmailMessageLog = {
     queuedAt?: Date;
 };
 
+// Serialize the log insert with deletion only. Rendering and provider requests
+// run outside the transaction. An address alone can belong to a new login.
+async function insertEmailMessageLog(
+    message: CreateEmailMessageLog,
+    insert: (db: ReturnType<typeof storage>) => Promise<SelectEmailMessage[]>,
+) {
+    if (
+        (message.provider ?? 'acs') === 'acs' &&
+        message.messageType === 'account' &&
+        message.metadata?.outboxKind == null
+    ) {
+        const { accountId, userId } = message.metadata ?? {};
+        if (
+            typeof accountId === 'string' &&
+            (message.templateName === 'account-delete-confirmation' ||
+                message.templateName === 'account-invitation')
+        ) {
+            return withAccountDeletionFenceTransaction(accountId, insert);
+        }
+        if (
+            typeof userId === 'string' &&
+            (message.templateName === 'account-email-verify' ||
+                message.templateName === 'account-reset-password' ||
+                message.templateName === 'account-welcome')
+        ) {
+            return storage().transaction(async (db) => {
+                const [owner] = await db
+                    .select({ id: users.id })
+                    .from(users)
+                    .where(eq(users.id, userId))
+                    .for('key share');
+                if (!owner) throw new Error('Email owner no longer exists.');
+                return insert(db);
+            });
+        }
+    }
+    return insert(storage());
+}
+
 export async function createEmailMessageLog(
     message: CreateEmailMessageLog,
 ): Promise<SelectEmailMessage> {
-    const [created] = await storage()
-        .insert(emailMessages)
-        .values({
-            provider: message.provider ?? 'acs',
-            providerMessageId: message.providerMessageId ?? null,
-            providerStatus: message.providerStatus ?? null,
-            fromAddress: message.fromAddress,
-            subject: message.subject,
-            templateName: message.templateName ?? null,
-            messageType: message.messageType ?? null,
-            recipients: message.recipients,
-            attachments: message.attachments ?? [],
-            metadata: message.metadata ?? {},
-            htmlBody: message.htmlBody ?? null,
-            textBody: message.textBody ?? null,
-            status: message.status ?? 'queued',
-            queuedAt: message.queuedAt ?? new Date(),
-        })
-        .returning();
+    const [created] = await insertEmailMessageLog(message, (db) =>
+        db
+            .insert(emailMessages)
+            .values({
+                provider: message.provider ?? 'acs',
+                providerMessageId: message.providerMessageId ?? null,
+                providerStatus: message.providerStatus ?? null,
+                fromAddress: message.fromAddress,
+                subject: message.subject,
+                templateName: message.templateName ?? null,
+                messageType: message.messageType ?? null,
+                recipients: message.recipients,
+                attachments: message.attachments ?? [],
+                metadata: message.metadata ?? {},
+                htmlBody: message.htmlBody ?? null,
+                textBody: message.textBody ?? null,
+                status: message.status ?? 'queued',
+                queuedAt: message.queuedAt ?? new Date(),
+            })
+            .returning(),
+    );
 
     if (!created) {
         throw new Error('Failed to create email log entry');

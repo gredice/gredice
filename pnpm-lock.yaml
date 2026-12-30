@@ -185,7 +185,7 @@ overrides:
   '@axe-core/playwright>playwright-core': 1.62.1
   '@electron/rebuild@4.2.1>node-gyp': 13.2.0
   app-builder-lib@26.18.0>tar: 8.1.12
-  plist@3: 5.1.2
+  plist@3: 6.0.0
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
   '@hono/node-server': 2.1.11
@@ -294,6 +294,9 @@ importers:
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      posthog-node:
+        specifier: 5.63.1
+        version: 5.63.1(@opentelemetry/api@1.10.0)
       prettier:
         specifier: 3.10.1
         version: 3.10.1
@@ -723,8 +726,8 @@ importers:
         specifier: 26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@10.2.2)
       plist:
-        specifier: 5.1.2
-        version: 5.1.2
+        specifier: 6.0.0
+        version: 6.0.0
       rimraf:
         specifier: 6.1.4
         version: 6.1.4
@@ -985,6 +988,9 @@ importers:
       '@gredice/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@playwright/test':
+        specifier: 1.62.1
+        version: 1.62.1
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -8689,6 +8695,10 @@ packages:
     resolution: {integrity: sha512-sAsRKAzFGIdewBCE1IptS7Ncvi0JTjTkFrhjwjT6dDS+R3PIrSLosErSJCfpfnpJ1v5lRh7ZLQnERZnEiUDj/A==}
     engines: {node: '>=18'}
 
+  plist@6.0.0:
+    resolution: {integrity: sha512-uqI3/FcO3whDB1wXM1/pLbjaqMAoDjZ201GtgBIVhnXMG7tDmJsTzcDMJlouK6WLtpqaWqaR6bosClchcJC3Aw==}
+    engines: {node: '>=18'}
+
   pluralize@8.0.0:
     resolution: {integrity: sha512-Nc3IT5yHzflTfbjgqWcCPpo7DaKy4FnpB0l/zCAW0Tc7jxAiuqSxHasntB3D7887LSrA93kDJ9IXovxJYxyLCA==}
     engines: {node: '>=4'}
@@ -11049,7 +11059,7 @@ snapshots:
       fs-extra: 10.1.0
       isbinaryfile: 4.0.10
       minimist: 1.2.8
-      plist: 5.1.2
+      plist: 6.0.0
     transitivePeerDependencies:
       - supports-color
 
@@ -11072,7 +11082,7 @@ snapshots:
       dir-compare: 4.2.0
       fs-extra: 11.4.0
       minimatch: 9.0.9
-      plist: 5.1.2
+      plist: 6.0.0
     transitivePeerDependencies:
       - supports-color
 
@@ -14730,7 +14740,7 @@ snapshots:
       lazy-val: 1.0.5
       minimatch: 10.2.6
       pkijs: 3.4.0
-      plist: 5.1.2
+      plist: 6.0.0
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
@@ -17556,6 +17566,11 @@ snapshots:
       playwright-core: 1.65.2
 
   plist@5.1.2:
+    dependencies:
+      '@xmldom/xmldom': 0.9.12
+      xmlbuilder: 15.1.1
+
+  plist@6.0.0:
     dependencies:
       '@xmldom/xmldom': 0.9.12
       xmlbuilder: 15.1.1

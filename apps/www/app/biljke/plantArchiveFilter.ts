@@ -1,4 +1,6 @@
+import { seasonActivity } from '../../lib/plants/calendarActivities';
 import { normalizeSearchText } from '../../lib/search/normalizeSearchText';
+import { normalizeRange } from './calendarRangePosition';
 import {
     cataloguePlantMatchesSearch,
     compareCataloguePlantNames,
@@ -26,9 +28,15 @@ export function filterPlantArchive(
     const searched = plants
         .filter((plant) => cataloguePlantMatchesSearch(plant, normalizedSearch))
         .sort(compareCataloguePlantNames);
-    const filtered = month
-        ? searched.filter((plant) => isPlantInSeason(plant, activity, month))
-        : searched;
+    const { singleActivity } = seasonActivity(activity);
+    const filtered = searched.filter((plant) => {
+        if (month) return isPlantInSeason(plant, activity, month);
+        // The default chart counts sowing, but an unfiltered year shows the full catalogue.
+        return (
+            !singleActivity ||
+            plant.calendar[singleActivity]?.some(normalizeRange)
+        );
+    });
 
     return { filtered, normalizedSearch, searched };
 }

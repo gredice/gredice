@@ -4,14 +4,14 @@ import { clientPublic } from '@gredice/client';
 import { Button } from '@gredice/ui/Button';
 import { showNotification } from '@gredice/ui/notifications';
 import { Typography } from '@gredice/ui/Typography';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useAccountLink } from '../../lib/auth/accountLink';
 import { errorMessages } from '../../misc/errorMessages';
 
 export function SendVerifyEmailButton() {
     const router = useRouter();
-    const searchParams = useSearchParams();
-    const email = searchParams.get('email');
+    const email = useAccountLink('email');
     const [isLoading, setIsLoading] = useState(false);
     const handleSend = async () => {
         if (!email) {
@@ -54,7 +54,7 @@ export function SendVerifyEmailButton() {
             >
                 Pošalji ponovno
             </Button>
-            {!email && (
+            {email === '' && (
                 <Typography level="body3" center>
                     Nismo pronašli email adresu za slanje. Pokušaj ponovno ili
                     kontaktiraj podršku.

@@ -1,5 +1,6 @@
 'use client';
 
+import type { PlantCatalogPerformanceViewerProps } from '@gredice/game';
 import dynamic from 'next/dynamic';
 
 const PlantCatalogPerformanceViewer = dynamic(
@@ -11,13 +12,13 @@ const PlantCatalogPerformanceViewer = dynamic(
 );
 
 export function PlantCatalogPerformanceViewerDynamic({
+    condition,
     showLabels = false,
-}: {
-    showLabels?: boolean;
-}) {
+}: Pick<PlantCatalogPerformanceViewerProps, 'condition' | 'showLabels'>) {
     return (
         <PlantCatalogPerformanceViewer
             className="h-full w-full"
+            condition={condition}
             debugHud
             showLabels={showLabels}
         />

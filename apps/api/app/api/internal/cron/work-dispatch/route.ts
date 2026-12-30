@@ -7,6 +7,7 @@ import {
 } from '../../../../../lib/cron/socialConfirmation';
 import { readDeliveryLifecycleEmailEnabled } from '../../../../../lib/notifications/deliveryLifecycleEmailWorker';
 import { deliveryLifecycleReconciliationEnabled } from '../../../../../lib/notifications/deliveryLifecycleReconciliationWorker';
+import { GET as accountErasure } from '../account-erasure/route';
 import { GET as automations } from '../automations/route';
 import { GET as checkoutNotifications } from '../checkout-notifications/route';
 import { GET as deliveryEmails } from '../delivery-lifecycle-emails/route';
@@ -26,6 +27,9 @@ export async function GET(request: NextRequest) {
     const domainKey = process.env.STATUS_DOMAIN_SECRET?.trim();
     const results = await Promise.all(
         [
+            runDueWork('account-erasure', () => accountErasure(request), {
+                recoveryPreflight: true,
+            }),
             runDueWork('automations', () => automations(request)),
             runDueWork('order-confirmation-emails', () =>
                 orderConfirmations(request),

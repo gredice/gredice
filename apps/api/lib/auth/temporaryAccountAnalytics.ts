@@ -16,7 +16,8 @@ export async function trackTemporaryAccount(
         const distinctId = createHash('sha256')
             .update(`gredice:guest:${temporaryUserId}`)
             .digest('hex');
-        await (await getPostHogClient()).capture({
+        const client = await getPostHogClient({ includeRequestContext: false });
+        await client.capture({
             distinctId,
             event,
             properties: {

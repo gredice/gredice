@@ -47,10 +47,7 @@ test('password login failure diagnostics omit the supplied email', async (t) => 
             name: 'incomplete password data',
             logins: [{ ...passwordLogin, loginData: '{}' }],
             response: notFound,
-            diagnostic: [
-                'User password login data corrupted',
-                passwordLogin.id,
-            ],
+            diagnostic: ['User password login data corrupted'],
         },
         {
             name: 'wrong password',

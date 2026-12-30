@@ -1,5 +1,30 @@
 import { createHash } from 'node:crypto';
-import { gardenPreviewMinimumUploadIntervalMs } from '@gredice/js/gardenPreviews';
+import {
+    type GardenPreviewPhase,
+    gardenPreviewContentType,
+    gardenPreviewMaxSizeBytes,
+    gardenPreviewMinimumUploadIntervalMs,
+} from '@gredice/js/gardenPreviews';
+import type { PutCommandOptions } from '@vercel/blob';
+import { gardenPreviewBlobPrefix } from './gardenPreviewBlobCleanup';
+
+export function gardenPreviewBlobUpload(
+    phase: GardenPreviewPhase,
+    captureRequestId: string,
+) {
+    return {
+        pathname: `${gardenPreviewBlobPrefix}${phase}/${captureRequestId}.webp`,
+        options: {
+            access: 'public',
+            addRandomSuffix: false,
+            allowOverwrite: false,
+            // A public garden can be unpublished or deleted at any time.
+            cacheControlMaxAge: 60,
+            contentType: gardenPreviewContentType,
+            maximumSizeInBytes: gardenPreviewMaxSizeBytes,
+        } satisfies PutCommandOptions,
+    };
+}
 
 export type GardenPreviewRevisionInput = {
     backgroundPalette: unknown;

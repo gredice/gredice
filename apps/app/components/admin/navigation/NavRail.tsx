@@ -28,7 +28,11 @@ function NavRailModuleButton({
 }) {
     const badge = getAdminNavModuleBadge(module);
     const accessibleLabel =
-        badge > 0 ? `${module.label}, ${badge} na čekanju` : module.label;
+        badge === null
+            ? `${module.label}, broj stavki na čekanju trenutačno nije dostupan`
+            : badge > 0
+              ? `${module.label}, ${badge} na čekanju`
+              : module.label;
 
     return (
         <Tooltip delayDuration={300}>
@@ -47,12 +51,16 @@ function NavRailModuleButton({
                     )}
                 >
                     {module.icon}
-                    {badge > 0 ? (
+                    {badge !== 0 ? (
                         <span
                             aria-hidden
-                            className="absolute -top-1 right-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-[10px] text-primary-foreground leading-none ring-2 ring-background"
+                            className={cx(
+                                'absolute -top-1 right-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-[10px] text-primary-foreground leading-none ring-2 ring-background',
+                                badge === null &&
+                                    'border bg-background text-muted-foreground',
+                            )}
                         >
-                            {badge > 99 ? '99+' : badge}
+                            {badge === null ? '?' : badge > 99 ? '99+' : badge}
                         </span>
                     ) : null}
                 </button>

@@ -61,15 +61,22 @@ function normalizeOptionalCursor(value: string | null) {
 async function ensureDiscoveryCheckpoint(
     database: StripePaymentReconciliationDatabaseClient,
 ) {
+    // Migration 0078 seeds the singleton. Avoid a conflicting write on every
+    // cron start, but still handle two callers bootstrapping a missing row.
+    const read = () =>
+        database
+            .select()
+            .from(stripePaymentDiscoveryCheckpoints)
+            .where(eq(stripePaymentDiscoveryCheckpoints.id, singletonId))
+            .limit(1);
+    const [existing] = await read();
+    if (existing) return existing;
+
     await database
         .insert(stripePaymentDiscoveryCheckpoints)
         .values({ id: singletonId })
         .onConflictDoNothing({ target: stripePaymentDiscoveryCheckpoints.id });
-    const [checkpoint] = await database
-        .select()
-        .from(stripePaymentDiscoveryCheckpoints)
-        .where(eq(stripePaymentDiscoveryCheckpoints.id, singletonId))
-        .limit(1);
+    const [checkpoint] = await read();
     if (!checkpoint) {
         throw new Error('Stripe payment discovery checkpoint is unavailable');
     }
@@ -79,15 +86,20 @@ async function ensureDiscoveryCheckpoint(
 async function ensureRecoveryCursor(
     database: StripePaymentReconciliationDatabaseClient,
 ) {
+    const read = () =>
+        database
+            .select()
+            .from(stripePaymentRecoveryCursors)
+            .where(eq(stripePaymentRecoveryCursors.id, singletonId))
+            .limit(1);
+    const [existing] = await read();
+    if (existing) return existing;
+
     await database
         .insert(stripePaymentRecoveryCursors)
         .values({ id: singletonId })
         .onConflictDoNothing({ target: stripePaymentRecoveryCursors.id });
-    const [cursor] = await database
-        .select()
-        .from(stripePaymentRecoveryCursors)
-        .where(eq(stripePaymentRecoveryCursors.id, singletonId))
-        .limit(1);
+    const [cursor] = await read();
     if (!cursor) {
         throw new Error('Stripe payment recovery cursor is unavailable');
     }

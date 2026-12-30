@@ -11,6 +11,7 @@ import {
     events,
     getAccountAchievementActivity,
     getAccountAchievements,
+    getPendingAchievementsCount,
     knownEvents,
     knownEventTypes,
     storage,
@@ -588,6 +589,16 @@ test('current progress is account-scoped, read-only, and deduplicates repeated l
         garden_diversity: 0,
         seed_to_table: 0,
     });
+});
+
+test('pending achievements are counted as a number', async () => {
+    const accountId = await createAccount();
+    const before = await getPendingAchievementsCount();
+    await storage()
+        .insert(accountAchievements)
+        .values({ accountId, achievementKey: 'planting_1' });
+
+    assert.strictEqual(await getPendingAchievementsCount(), before + 1);
 });
 
 test('operation progress counts a completed identity once and excludes uncompleted or deleted operations', async () => {

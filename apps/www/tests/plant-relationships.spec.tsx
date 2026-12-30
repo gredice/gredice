@@ -45,7 +45,7 @@ for (const entityTypeName of ['plant', 'plantSort'] as const) {
                 ),
             ).toBeVisible();
             await expect(
-                page.getByRole('link', { name: 'Saznaj kako ih čitati' }),
+                page.getByRole('link', { name: 'Biljni susjedi', exact: true }),
             ).toHaveAttribute('href', '/biljni-susjedi');
             for (const name of [
                 'Predloži dobrog susjeda',

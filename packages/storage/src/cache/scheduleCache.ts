@@ -10,6 +10,7 @@ type DateRangeCacheInput = {
     completedFrom?: Date;
     completedTo?: Date;
     status?: string | string[];
+    isAccepted?: boolean;
 };
 
 type DeliveryRequestsSummaryCacheInput = {
@@ -72,12 +73,17 @@ function rangePart(input?: DateRangeCacheInput) {
         `completedFrom:${dateTimePart(input?.completedFrom)}`,
         `completedTo:${dateTimePart(input?.completedTo)}`,
         `status:${statusPart(input?.status)}`,
+        ...(input?.isAccepted === undefined
+            ? []
+            : [`accepted:${input.isAccepted}`]),
     ].join(':');
 }
 
 export const scheduleCacheKeys = {
     adminRaisedBeds: () =>
         `schedule:admin:raisedBeds:${ADMIN_RAISED_BED_PAYLOAD_VERSION}`,
+    adminPlantingsToReview: () =>
+        `schedule:admin:plantingsToReview:${ADMIN_RAISED_BED_PAYLOAD_VERSION}`,
     adminOperations: (input?: DateRangeCacheInput) =>
         `schedule:admin:operations:${rangePart(input)}:${CACHE_VERSION}`,
     adminActiveOperations: (from: Date, completedFrom: Date) =>

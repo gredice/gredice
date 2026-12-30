@@ -1,3 +1,4 @@
+import { badRequest, hasPathBackslash } from '@gredice/js/http';
 import { shouldLogPostHogProxyRequest } from '@gredice/js/observability';
 import { decodeRouteParam } from '@gredice/js/uri';
 import { SeverityNumber } from '@opentelemetry/api';
@@ -156,6 +157,8 @@ const proxyHandler: NextProxy = async (
     event: NextFetchEvent,
 ) => {
     const { pathname, searchParams } = request.nextUrl;
+    if (hasPathBackslash(pathname)) return badRequest();
+
     if (
         pathname === homepageMarkdownPath ||
         pathname === negotiatedHomepageMarkdownPath ||
@@ -249,6 +252,7 @@ export default proxyHandler;
 
 export const config = {
     matcher: [
+        '/(.*%5[cC].*)',
         // Next strips Flight headers inside Proxy. Let the matcher distinguish
         // client navigations before that normalization takes place.
         { source: '/', missing: [{ type: 'header', key: 'rsc', value: '1' }] },

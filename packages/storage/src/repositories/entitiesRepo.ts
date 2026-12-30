@@ -533,6 +533,19 @@ export async function getPublicPlantStatisticsCounts() {
     return [counts.plants, counts.plantSorts, counts.plantedPlants];
 }
 
+export async function getPublicPlantStatistics() {
+    let hit = true;
+    const [totalPlants, totalPlantSorts, totalPlantedPlants] =
+        await publicReadCached('statistics:plants:v1', () => {
+            hit = false;
+            return getPublicPlantStatisticsCounts();
+        }, ['entities', 'entity_types', 'events:plant-placements']);
+    return {
+        hit,
+        statistics: { totalPlants, totalPlantSorts, totalPlantedPlants },
+    };
+}
+
 interface EntityWithAttributesAndType extends SelectEntity {
     attributes: EntityAttribute[];
     entityType: SelectEntityType;

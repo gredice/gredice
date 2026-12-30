@@ -7,10 +7,10 @@ import {
     gardenPreviewRendererVersion,
     gardenPreviewRendererVersionHeader,
     gardenPreviewSourceRevisionHeader,
+    gardenPreviewUploadUrl,
     gardenPreviewWidth,
     getGardenPreviewCaptureDelayMs,
     getGardenPreviewUploadHeaders,
-    getGardenPreviewUploadUrl,
     shouldCaptureGardenPreview,
     staleGardenPreviewQuietPeriodMs,
 } from './gardenPreview';
@@ -102,17 +102,18 @@ describe('garden preview API contract', () => {
     it('builds the proxied raw upload request metadata', () => {
         assert.equal(gardenPreviewRendererVersion, 'garden-preview-v3');
         assert.equal(
-            getGardenPreviewUploadUrl(42),
-            '/api/gredice/api/gardens/42/preview',
+            gardenPreviewUploadUrl,
+            '/api/gredice/api/gardens/selected/preview',
         );
-        assert.deepEqual(getGardenPreviewUploadHeaders('revision-1'), {
+        assert.deepEqual(getGardenPreviewUploadHeaders(42, 'revision-1'), {
             'Content-Type': 'image/webp',
+            'x-gredice-garden-id': '42',
             [gardenPreviewPhaseHeader]: 'day',
             [gardenPreviewSourceRevisionHeader]: 'revision-1',
             [gardenPreviewRendererVersionHeader]: gardenPreviewRendererVersion,
         });
         assert.equal(
-            getGardenPreviewUploadHeaders('revision-1', 'night')[
+            getGardenPreviewUploadHeaders(42, 'revision-1', 'night')[
                 gardenPreviewPhaseHeader
             ],
             'night',

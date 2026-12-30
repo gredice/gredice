@@ -1,8 +1,13 @@
 import { isPlantingPrice } from '@gredice/js/pricing';
+import {
+    type PlantSeasonActivity,
+    seasonActivity,
+} from '../../lib/plants/calendarActivities';
+import type { PlantCalendar } from '../../lib/plants/regionalCalendar';
 import { getCalendarRangePosition } from './calendarRangePosition';
 import type { PlantCatalogueItem } from './plantCatalogue';
 
-export type PlantSeasonActivity = 'sijanje' | 'berba';
+export type { PlantSeasonActivity };
 
 /** Anchor for the toolbar above the results, used when a season shortcut filters the list. */
 export const plantArchiveResultsId = 'popis-biljaka';
@@ -12,7 +17,16 @@ export const plantArchiveMonths = Array.from(
     (_, index) => index + 1,
 );
 
-type PlantSeasonSource = Pick<PlantCatalogueItem, 'calendar'>;
+type PlantSeasonSource = { calendar: PlantCalendar };
+
+export function plantCalendarMonth(date: Date) {
+    return Number(
+        new Intl.DateTimeFormat('en', {
+            timeZone: 'Europe/Zagreb',
+            month: 'numeric',
+        }).format(date),
+    );
+}
 
 /** "1 biljka", "3 biljke", "29 biljaka". */
 export function formatPlantCount(count: number) {
@@ -55,9 +69,9 @@ export function isPlantInSeason(
     activity: PlantSeasonActivity,
     month: number,
 ) {
-    return activity === 'berba'
-        ? isPlantHarvestedInMonth(plant, month)
-        : isPlantSowableInMonth(plant, month);
+    return seasonActivity(activity).keys.some(
+        (key) => getCalendarRangePosition(plant.calendar[key], month) !== null,
+    );
 }
 
 export function plantSeasonMonthCounts(
@@ -79,7 +93,7 @@ export function parsePlantArchiveMonth(value: string | undefined | null) {
 export function parsePlantSeasonActivity(
     value: string | undefined | null,
 ): PlantSeasonActivity {
-    return value === 'berba' ? 'berba' : 'sijanje';
+    return seasonActivity(value).filter;
 }
 
 function nextMonth(month: number) {

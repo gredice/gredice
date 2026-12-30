@@ -25,7 +25,7 @@
         "@biomejs/biome": "2.6.9",
         "electron": "45.6.0",
         "electron-builder": "26.18.0",
-        "plist": "5.1.2",
+        "plist": "6.0.0",
         "rimraf": "6.1.4"
     },
     "engines": {

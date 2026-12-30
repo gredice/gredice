@@ -42,7 +42,10 @@ export function EmailPasswordForm({
     return (
         <form
             action={submit}
-            className={cx(styles.form, 'flex w-full flex-col gap-5')}
+            className={cx(
+                styles.form,
+                'ph-no-capture ph-mask flex w-full flex-col gap-5',
+            )}
         >
             <Stack spacing={3}>
                 <Input
@@ -138,7 +141,11 @@ export function EmailPasswordForm({
                         type="button"
                         variant="link"
                         className={styles.textLink}
-                        href={`/prijava/zaboravljena-zaporka?email=${encodeURIComponent(email)}`}
+                        onClick={() =>
+                            window.location.assign(
+                                `/prijava/zaboravljena-zaporka#email=${encodeURIComponent(email)}`,
+                            )
+                        }
                     >
                         Zaboravljena zaporka?
                     </Button>

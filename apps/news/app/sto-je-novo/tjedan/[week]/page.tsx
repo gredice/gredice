@@ -1,27 +1,37 @@
 import { Container } from '@gredice/ui/Container';
-import type { Metadata, Route } from 'next';
-import Image from 'next/image';
-import Link from 'next/link';
+import { ArrowLeft, ArrowRight } from '@gredice/ui/icons';
+import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { formatNewsDate, getDailyChangelogEntries } from '../../../../lib/news';
+import { NewsLink } from '../../../../components/NewsLink';
+import { WeeklyChangelogCard } from '../../../../components/WeeklyChangelogCard';
+import { WeeklyReviewHeader } from '../../../../components/WeeklyReviewHeader';
+import { WeeklyUpdateCard } from '../../../../components/WeeklyUpdateCard';
+import { getDailyChangelogEntries } from '../../../../lib/news';
 import {
     buildChangelogWeeks,
     changelogWeekCanonicalUrl,
     changelogWeekImageUrl,
-    findChangelogWeek,
+    groupChangelogDays,
 } from '../../../../lib/weeklyChangelog';
 
 export const revalidate = 86_400;
 
 const getWeek = cache(async (weekKey: string) => {
-    const entries = await getDailyChangelogEntries();
-    return findChangelogWeek(entries, weekKey);
-});
+    const weeks = buildChangelogWeeks(await getDailyChangelogEntries());
+    const index = weeks.findIndex((week) => week.weekKey === weekKey);
+    if (index < 0) notFound();
 
-function changelogEntryPath(slug: string): Route {
-    return `/sto-je-novo/${slug}` as Route;
-}
+    // Follow published reviews across gaps in the calendar.
+    const newer = weeks[index - 1];
+    return {
+        week: weeks[index],
+        older: weeks[index + 1],
+        newer: newer?.entries.length ? newer : undefined,
+    };
+});
 
 export async function generateStaticParams() {
     const entries = await getDailyChangelogEntries();
@@ -36,10 +46,7 @@ export async function generateMetadata({
     params: Promise<{ week: string }>;
 }): Promise<Metadata> {
     const { week: weekKey } = await params;
-    const week = await getWeek(weekKey);
-    if (!week) {
-        notFound();
-    }
+    const { week } = await getWeek(weekKey);
 
     const canonicalUrl = changelogWeekCanonicalUrl(week);
     const imageUrl = changelogWeekImageUrl(week);
@@ -90,134 +97,111 @@ export default async function WeeklyChangelogPage({
     params: Promise<{ week: string }>;
 }) {
     const { week: weekKey } = await params;
-    const week = await getWeek(weekKey);
-    if (!week) {
-        notFound();
-    }
+    const { week, older, newer } = await getWeek(weekKey);
+    const days = groupChangelogDays(week.entries);
 
     return (
-        <Container className="grid gap-8 py-10">
-            <Link
-                className="w-fit text-sm font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        <Container className="grid grid-cols-1 gap-3 pt-3 pb-12 sm:gap-5 sm:pt-5">
+            <NewsLink
+                className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-medium hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 href="/sto-je-novo"
             >
-                ← Svi tjedni pregledi
-            </Link>
-            <article className="grid gap-8">
-                <header className="grid max-w-4xl gap-4">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-                        <span>Tjedni pregled</span>
-                        <span aria-hidden>·</span>
-                        <span>{week.rangeLabel}</span>
-                        {week.isCurrentWeek ? (
-                            <span className="rounded-sm bg-primary px-2 py-1 text-primary-foreground">
-                                Tjedan još traje
-                            </span>
-                        ) : null}
-                    </div>
-                    <h1 className="text-3xl font-bold leading-tight md:text-5xl">
-                        {week.title}
-                    </h1>
-                    <p className="max-w-3xl text-lg leading-8 text-muted-foreground">
-                        {week.description}
-                    </p>
-                    {week.tags.length > 0 ? (
-                        <div className="flex flex-wrap gap-2">
-                            {week.tags.map((tag) => (
-                                <span
-                                    className="rounded-sm bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground"
-                                    key={tag}
+                <ArrowLeft aria-hidden className="size-4" />
+                Svi tjedni pregledi
+            </NewsLink>
+            <article className="grid grid-cols-1 gap-6 sm:gap-9">
+                <WeeklyReviewHeader week={week} />
+                {days.map(({ day, label, entries }) => (
+                    <section key={day} className="grid min-w-0 gap-4 sm:gap-5">
+                        <Typography
+                            level="h2"
+                            className="text-xl first-letter:uppercase sm:text-2xl"
+                        >
+                            <time dateTime={day}>{label}</time>
+                        </Typography>
+                        <ol className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:gap-6">
+                            {entries.map((entry, index) => (
+                                <li
+                                    key={entry.id}
+                                    className={cx(
+                                        'min-w-0',
+                                        index % 2 === 0 &&
+                                            index === entries.length - 1 &&
+                                            'lg:col-span-2',
+                                    )}
                                 >
-                                    {tag}
-                                </span>
-                            ))}
-                        </div>
-                    ) : null}
-                </header>
-                <div className="overflow-hidden rounded-md border bg-muted/20">
-                    <Image
-                        alt={week.imageAlt}
-                        className="h-auto w-full"
-                        height={630}
-                        priority
-                        sizes="(max-width: 1024px) calc(100vw - 2rem), 1024px"
-                        src={week.imagePath}
-                        unoptimized
-                        width={1200}
-                    />
-                </div>
-                <section
-                    className="grid gap-5"
-                    aria-labelledby="weekly-changes"
-                >
-                    <div className="grid gap-2">
-                        <h2 className="text-2xl font-bold" id="weekly-changes">
-                            {week.entries.length > 0
-                                ? 'Promjene ovog tjedna'
-                                : 'Još novosti stiže'}
-                        </h2>
-                        <p className="max-w-3xl text-muted-foreground">
-                            {week.entries.length > 0
-                                ? 'Otvorite pojedinu promjenu za cijeli opis i sve pojedinosti.'
-                                : 'Tjedan je u tijeku. Ovdje će se automatski pojaviti svaka nova objavljena promjena.'}
-                        </p>
-                    </div>
-                    {week.entries.length > 0 ? (
-                        <ol className="grid gap-3">
-                            {week.entries.map((entry) => (
-                                <li key={entry.id}>
-                                    <Link
-                                        className="grid gap-2 rounded-md border bg-card p-5 shadow-xs transition-colors hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                        href={changelogEntryPath(entry.slug)}
-                                    >
-                                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-                                            {entry.publishedAt ? (
-                                                <span>
-                                                    {formatNewsDate(
-                                                        entry.publishedAt,
-                                                    )}
-                                                </span>
-                                            ) : null}
-                                            {entry.tags
-                                                .slice(0, 3)
-                                                .map((tag) => (
-                                                    <span
-                                                        className="rounded-sm bg-secondary px-2 py-1 text-secondary-foreground"
-                                                        key={tag}
-                                                    >
-                                                        {tag}
-                                                    </span>
-                                                ))}
-                                        </div>
-                                        <h3 className="text-xl font-bold leading-tight">
-                                            {entry.title}
-                                        </h3>
-                                        {entry.excerpt ? (
-                                            <p className="text-sm leading-6 text-muted-foreground">
-                                                {entry.excerpt}
-                                            </p>
-                                        ) : null}
-                                        <span className="text-sm font-semibold text-primary">
-                                            Pročitajte cijelu promjenu
-                                        </span>
-                                    </Link>
+                                    <WeeklyUpdateCard
+                                        entry={entry}
+                                        featured={week.entries.length === 1}
+                                        eager={entry === week.entries[0]}
+                                    />
                                 </li>
                             ))}
                         </ol>
-                    ) : null}
-                    {week.isCurrentWeek && week.entries.length > 0 ? (
-                        <div className="rounded-md border border-dashed bg-muted/20 p-5">
-                            <h2 className="text-lg font-bold">
-                                Još novosti stiže
-                            </h2>
-                            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                                Ovaj se pregled nadopunjuje tijekom tjedna čim
-                                objavimo novu promjenu.
-                            </p>
+                    </section>
+                ))}
+                {!days.length && older && (
+                    <section className="grid grid-cols-1 gap-4 sm:gap-5">
+                        <Typography level="h2" className="text-xl sm:text-2xl">
+                            Posljednji tjedni pregled
+                        </Typography>
+                        <div className="grid grid-cols-1 md:grid-cols-2">
+                            <WeeklyChangelogCard
+                                week={older}
+                                highlight={older.entries[0]}
+                                featured
+                                fullWidth
+                                eager
+                            />
                         </div>
-                    ) : null}
-                </section>
+                    </section>
+                )}
             </article>
+            {days.length > 0 && (older || newer) && (
+                <nav
+                    aria-label="Ostali tjedni pregledi"
+                    className="mt-4 flex flex-wrap justify-between gap-3 border-t pt-4 sm:mt-6"
+                >
+                    {older && (
+                        <NewsLink
+                            href={older.href}
+                            className="flex min-h-11 items-center gap-3 rounded-md py-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                            <ArrowLeft
+                                aria-hidden
+                                className="size-5 shrink-0"
+                            />
+                            <span className="grid gap-1">
+                                <span className="font-medium text-brand">
+                                    Stariji pregled
+                                </span>
+                                <span className="text-sm">
+                                    {older.rangeLabel}
+                                </span>
+                            </span>
+                        </NewsLink>
+                    )}
+                    {newer && (
+                        <NewsLink
+                            href={newer.href}
+                            className="ml-auto flex min-h-11 items-center gap-3 rounded-md py-2 text-right hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                            <span className="grid gap-1">
+                                <span className="font-medium text-brand">
+                                    Noviji pregled
+                                </span>
+                                <span className="text-sm">
+                                    {newer.rangeLabel}
+                                </span>
+                            </span>
+                            <ArrowRight
+                                aria-hidden
+                                className="size-5 shrink-0"
+                            />
+                        </NewsLink>
+                    )}
+                </nav>
+            )}
         </Container>
     );
 }

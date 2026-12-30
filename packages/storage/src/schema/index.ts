@@ -1,3 +1,4 @@
+export * from './accountErasureSchema';
 export * from './achievementsSchema';
 export * from './adminFilterViewsSchema';
 export * from './aiChatSchema';

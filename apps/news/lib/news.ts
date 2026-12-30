@@ -22,7 +22,7 @@ type NewsListQuery = {
     limit?: number;
 };
 
-const primaryTagLimit = 8;
+const primaryTagLimit = 5;
 const recentPrimaryTagLimit = 4;
 
 type NewsTagSource = {

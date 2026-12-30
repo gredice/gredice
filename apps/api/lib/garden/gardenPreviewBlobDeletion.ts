@@ -9,22 +9,8 @@ export type GardenPreviewBlobDeletionFailure = {
 };
 
 const defaultConcurrency = 8;
-const maximumErrorLength = 2_000;
 const retryBaseDelayMs = 60_000;
 const retryMaximumDelayMs = 6 * 60 * 60 * 1_000;
-const urlInErrorPattern = /https?:\/\/[^\s]+/giu;
-
-function formatDeletionError(error: unknown) {
-    const message =
-        error instanceof Error
-            ? `${error.name}: ${error.message}`
-            : String(error);
-    return message.slice(0, maximumErrorLength);
-}
-
-export function redactGardenPreviewBlobDeletionError(error: string) {
-    return error.replace(urlInErrorPattern, '[redacted-url]');
-}
 
 export function getGardenPreviewBlobDeletionRetryAt({
     attempts,
@@ -70,7 +56,12 @@ export async function processGardenPreviewBlobDeletions<
                 completedIds.push(deletion.id);
             } catch (error) {
                 failures.push({
-                    error: formatDeletionError(error),
+                    // The provider may include the full URL or garden ID in its error.
+                    error:
+                        error instanceof DOMException &&
+                        error.name === 'TimeoutError'
+                            ? 'Blob deletion timed out'
+                            : 'Blob deletion failed',
                     id: deletion.id,
                 });
             }

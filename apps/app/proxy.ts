@@ -1,3 +1,4 @@
+import { badRequest, hasPathBackslash } from '@gredice/js/http';
 import { shouldLogPostHogProxyRequest } from '@gredice/js/observability';
 import { SeverityNumber } from '@opentelemetry/api';
 import { postHogMiddleware } from '@posthog/next';
@@ -50,6 +51,8 @@ function getProxyAttributes(response: Response) {
 }
 
 const proxyHandler: NextProxy = async (request, event) => {
+    if (hasPathBackslash(request.nextUrl.pathname)) return badRequest();
+
     const headers = adminPageHeaders(
         request.nextUrl.pathname,
         request.method,

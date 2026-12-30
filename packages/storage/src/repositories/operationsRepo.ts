@@ -742,14 +742,16 @@ function getOperationEventStatusExpression() {
 }
 
 function getOperationStatusExpression() {
+    // Keep each lookup on the aggregate ID index before filtering by event type.
     return sql<OperationStatus>`coalesce((
         select ${getOperationEventStatusExpression()}
-        from ${events}
-        where ${events.aggregateId} = CAST(${operations.id} as text)
-          and ${events.type} in (${sql.join(
-              operationTimelineStatusTypes.map((value) => sql`${value}`),
-              sql`, `,
-          )})
+        from (
+            select ${events.id}, ${events.type}, ${events.createdAt}, ${events.data}
+            from ${events}
+            where ${events.aggregateId} = CAST(${operations.id} as text)
+            offset 0
+        ) as ${events}
+        where ${inArray(events.type, operationTimelineStatusTypes)}
         order by ${events.createdAt} desc, ${events.id} desc limit 1
     ), 'new')`;
 }
@@ -1870,6 +1872,7 @@ export async function getAllOperations(filter?: {
     completedFrom?: Date;
     completedTo?: Date;
     status?: OperationStatus | OperationStatus[];
+    isAccepted?: boolean;
 }) {
     return cacheScheduleRead(
         scheduleCacheKeys.adminOperations(filter),
@@ -1884,6 +1887,7 @@ async function getAllOperationsUncached(filter?: {
     completedFrom?: Date;
     completedTo?: Date;
     status?: OperationStatus | OperationStatus[];
+    isAccepted?: boolean;
 }) {
     let operationsWithAggregates: Awaited<
         ReturnType<typeof fillOperationAggregates>
@@ -1905,6 +1909,9 @@ async function getAllOperationsUncached(filter?: {
             .where(
                 and(
                     eq(operations.isDeleted, false),
+                    filter?.isAccepted === undefined
+                        ? undefined
+                        : eq(operations.isAccepted, filter.isAccepted),
                     getOperationStatusWhere(filter?.status),
                     filter?.from
                         ? gte(operations.timestamp, filter.from)
@@ -1926,6 +1933,11 @@ async function getAllOperationsUncached(filter?: {
             : [filter.status];
         operationsWithAggregates = operationsWithAggregates.filter(
             (op) => op && statusArray.includes(op.status as OperationStatus),
+        );
+    }
+    if (filter?.isAccepted !== undefined) {
+        operationsWithAggregates = operationsWithAggregates.filter(
+            (op) => op.isAccepted === filter.isAccepted,
         );
     }
 

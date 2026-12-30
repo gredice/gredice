@@ -1,5 +1,6 @@
 import type { ApiRoute } from '../../../lib/http/apiRoute';
 import accountBillingRoutes from './accountBillingRoutes';
+import accountDeletionRoutes from './accountDeletionRoutes';
 import accountsRoutes from './accountsRoutes';
 import adventReminderRoutes from './adventReminderRoutes';
 import aiOperationNotesRoutes from './aiOperationNotesRoutes';
@@ -265,11 +266,25 @@ export const documentedRoutes = defineRouteManifest({
             route: accountsRoutes.putGardensDefault,
         },
         { method: 'post', path: '/switch', route: accountsRoutes.postSwitch },
-        { method: 'delete', path: '/', route: accountsRoutes.deleteRoot },
+        {
+            method: 'delete',
+            path: '/',
+            route: accountDeletionRoutes.deleteRoot,
+        },
         {
             method: 'post',
             path: '/delete-request',
-            route: accountsRoutes.postDeleteRequest,
+            route: accountDeletionRoutes.postDeleteRequest,
+        },
+        {
+            method: 'get',
+            path: '/delete-request',
+            route: accountDeletionRoutes.getDeleteRequest,
+        },
+        {
+            method: 'post',
+            path: '/delete-preview',
+            route: accountDeletionRoutes.postDeletePreview,
         },
         {
             method: 'get',

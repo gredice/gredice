@@ -1,16 +1,18 @@
 import { tz } from '@date-fns/tz';
-import { sendEmail } from '@gredice/email/acs';
-import { resolvePreferredGarden } from '@gredice/js/gardenSelection';
+import {
+    gardenIdHeader,
+    resolvePreferredGarden,
+} from '@gredice/js/gardenSelection';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
-    AccountDeletionRequiresReviewError,
+    AccountDeletionInProgressError,
+    AccountNotFoundError,
     acceptAccountInvitation,
     accountHasActiveRaisedBed,
     cancelAccountInvitation,
     claimSunflowerDrop,
     claimTutorialChecklistTask,
     createAccountInvitation,
-    deleteAccountWithDependencies,
     earnSunflowers,
     getAccount,
     getAccountAchievementActivity,
@@ -51,13 +53,12 @@ import {
     UserDefaultGardenNotAccessibleError,
     UserDefaultGardenSandboxError,
     updateAccountTimeZone,
+    withAccountDeletionFenceTransaction,
     withSunflowerAccountTransaction,
 } from '@gredice/storage';
-import AccountDeleteConfirmationTemplate from '@gredice/transactional/emails/Account/delete-confirmation';
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import { z } from 'zod';
 import { accountAchievementsResponse } from '../../../lib/accounts/accountAchievementsResponse';
-import { createJwt, verifyJwt } from '../../../lib/auth/auth';
 import {
     accountCookieName,
     cookieDomain,
@@ -68,6 +69,7 @@ import {
     getAuthorizedGardenScene,
     serializeGardenListItem,
 } from '../../../lib/garden/gardenSceneDetails';
+import { privateGardenResourceId } from '../../../lib/garden/privateGardenResourceId';
 import { getSunflowerDropSpawnChance } from '../../../lib/garden/sunflowerDropChance';
 import { isSunflowerDropWeatherEligible } from '../../../lib/garden/sunflowerDropWeather';
 import { setCookie as setResponseCookie } from '../../../lib/http/apiCookies';
@@ -75,7 +77,10 @@ import {
     describeRoute,
     validator as zValidator,
 } from '../../../lib/http/apiOpenApi';
-import { defineApiRoute } from '../../../lib/http/apiRoute';
+import {
+    defineApiRoute,
+    type MiddlewareHandler,
+} from '../../../lib/http/apiRoute';
 import {
     type AuthVariables,
     authValidator,
@@ -98,6 +103,26 @@ import { populateWeatherFromSymbol } from '../../../lib/weather/populateWeatherF
 import { findClosestForecastEntry } from '../../../lib/weather/weatherNowContract';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
+
+// A request can pass authentication just before the account is deleted.
+const handleUnavailableRewardAccount: MiddlewareHandler<{
+    Variables: AuthVariables;
+}> = async (context, next) => {
+    try {
+        await next();
+    } catch (error) {
+        if (
+            error instanceof AccountNotFoundError ||
+            error instanceof AccountDeletionInProgressError
+        ) {
+            return context.json(
+                { error: 'Account unavailable', code: 'ACCOUNT_UNAVAILABLE' },
+                409,
+            );
+        }
+        throw error;
+    }
+};
 
 const dailyRewards = [5, 10, 15, 20, 25, 50];
 const DAILY_REWARD_TIME_ZONE = 'Europe/Zagreb';
@@ -692,13 +717,17 @@ const app = {
             }),
         ),
         authValidator(['user', 'admin']),
+        handleUnavailableRewardAccount,
         async (context) => {
             const { accountId } = context.get('authContext');
-            const gardenIdParam = context.req.valid('param').gardenId;
-            if (!/^\d+$/.test(gardenIdParam)) {
+            const gardenId = privateGardenResourceId(
+                context,
+                context.req.valid('param').gardenId,
+                gardenIdHeader,
+            );
+            if (gardenId === null) {
                 return context.json({ error: 'Invalid garden ID' }, 400);
             }
-            const gardenId = Number.parseInt(gardenIdParam, 10);
 
             const [garden, gardenBlocks] = await Promise.all([
                 getGarden(gardenId),
@@ -760,6 +789,7 @@ const app = {
             }),
         ),
         authValidator(['user', 'admin']),
+        handleUnavailableRewardAccount,
         async (context) => {
             const { accountId } = context.get('authContext');
             const { spawnId } = context.req.valid('param');
@@ -825,25 +855,31 @@ const app = {
             security: authSecurity,
         }),
         authValidator(['user', 'admin']),
+        handleUnavailableRewardAccount,
         async (context) => {
             const { accountId } = context.get('authContext');
             const state = await withSunflowerAccountTransaction(
                 accountId,
-                async (transaction) => {
-                    const reward = await getDailyRewardState(
+                (walletTx) =>
+                    withAccountDeletionFenceTransaction(
                         accountId,
-                        transaction,
-                    );
-                    if (!reward.canClaim) return reward;
+                        async (transaction) => {
+                            const reward = await getDailyRewardState(
+                                accountId,
+                                transaction,
+                            );
+                            if (!reward.canClaim) return reward;
 
-                    await earnSunflowers(
-                        accountId,
-                        reward.current.amount,
-                        `daily:${reward.current.day}`,
-                        transaction,
-                    );
-                    return getDailyRewardState(accountId, transaction);
-                },
+                            await earnSunflowers(
+                                accountId,
+                                reward.current.amount,
+                                `daily:${reward.current.day}`,
+                                transaction,
+                            );
+                            return getDailyRewardState(accountId, transaction);
+                        },
+                        walletTx,
+                    ),
             );
             return context.json(state);
         },
@@ -956,7 +992,7 @@ const app = {
             const acceptUrl = `https://vrt.gredice.com/pozivnica?token=${invitation.token}`;
 
             try {
-                await sendAccountInvitation(email, {
+                await sendAccountInvitation(accountId, email, {
                     email,
                     invitedByName: inviterName,
                     acceptUrl,
@@ -1361,147 +1397,6 @@ const app = {
             });
 
             return context.json({ success: true, accountId });
-        },
-    ),
-    deleteRoot: route(
-        '/',
-        describeRoute({
-            description: 'Deletes the account.',
-        }),
-        async (context) => {
-            // TODO: Use zod
-            const token = context.req.query('token');
-            const hasDeletionToken =
-                typeof token === 'string' && token.length > 0;
-            console.info('Account deletion requested', {
-                hasToken: hasDeletionToken,
-            });
-            let currentUserId: string | undefined;
-            let requestedAccountId: string | undefined;
-            try {
-                const { result, error } = await verifyJwt(
-                    typeof token === 'string' ? token : '',
-                    {
-                        expiry: '72h',
-                    },
-                );
-                if (error || !result?.payload.sub) {
-                    console.warn(
-                        'Account deletion token verification returned error',
-                        {
-                            error,
-                            hasToken: hasDeletionToken,
-                        },
-                    );
-                    throw new Error('Invalid state token');
-                }
-                currentUserId = result.payload.sub;
-                const accountIdClaim = result.payload.accountId;
-                requestedAccountId =
-                    typeof accountIdClaim === 'string'
-                        ? accountIdClaim
-                        : undefined;
-            } catch (error) {
-                console.warn('Account deletion token verification failed', {
-                    error,
-                    hasToken: hasDeletionToken,
-                });
-                return context.json({ error: 'Invalid or expired link.' }, 400);
-            }
-
-            try {
-                const user = await getUser(currentUserId);
-                const accountIds =
-                    user?.accounts?.map((a) => a.accountId) ?? [];
-                const accountId =
-                    requestedAccountId &&
-                    accountIds.includes(requestedAccountId)
-                        ? requestedAccountId
-                        : undefined;
-                if (!accountId) {
-                    return context.json(
-                        { error: 'Invalid or expired link.' },
-                        400,
-                    );
-                }
-
-                // TODO: Move check to delete function (repo)
-                // Check preconditions again
-                const users = await getAccountUsers(accountId);
-                if (users?.length !== 1) {
-                    return context.json(
-                        { error: 'Account must have exactly one user.' },
-                        400,
-                    );
-                }
-
-                await deleteAccountWithDependencies(accountId, currentUserId);
-
-                return context.json({
-                    success: true,
-                    message: 'Account deleted successfully.',
-                });
-            } catch (error) {
-                if (error instanceof AccountDeletionRequiresReviewError) {
-                    return context.json({ error: error.message }, 409);
-                }
-                console.error('Account deletion failed', {
-                    accountId: requestedAccountId,
-                    error,
-                    userId: currentUserId,
-                });
-                return context.json({ error: 'Invalid or expired link.' }, 500);
-            }
-        },
-    ),
-    postDeleteRequest: route(
-        '/delete-request',
-        describeRoute({
-            description:
-                'Requests account deletion by sending a confirmation email.',
-        }),
-        authValidator(['user', 'admin']),
-        async (context) => {
-            const { user, accountId } = context.get('authContext');
-            const accountUsers = await getAccountUsers(accountId);
-            if (accountUsers.length !== 1) {
-                return context.json(
-                    { error: 'Račun mora imati točno jednog korisnika.' },
-                    400,
-                );
-            }
-
-            const accountUser = accountUsers[0];
-            if (!accountUser || accountUser.userId !== user.id) {
-                return context.json(
-                    { error: 'Račun mora imati točno jednog korisnika.' },
-                    400,
-                );
-            }
-            const token = await createJwt(
-                {
-                    sub: user.id,
-                    accountId,
-                },
-                '72h',
-            );
-            const confirmLink = `https://vrt.gredice.com/racun/brisanje?token=${token}`;
-            const email = accountUser.user.userName;
-            await sendEmail({
-                from: 'suncokret@obavijesti.gredice.com',
-                to: email,
-                subject: 'Gredice - potvrda brisanja računa',
-                template: AccountDeleteConfirmationTemplate({
-                    confirmLink,
-                    email,
-                }),
-                templateName: 'account-delete-confirmation',
-                messageType: 'account',
-                metadata: { accountId },
-            });
-            return context.json({
-                success: true,
-            });
         },
     ),
 };

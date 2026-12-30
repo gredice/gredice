@@ -1,20 +1,34 @@
 'use client';
 
-import type { PlantData } from '@gredice/client';
-import { isPlantRecommended } from '@gredice/js/plants';
+import { Chip } from '@gredice/ui/Chip';
 import { SeedTimeInformationBadge } from '@gredice/ui/plants';
 import { useEffect, useState } from 'react';
+import {
+    type PlantCalendar,
+    usesCloves,
+} from '../../../lib/plants/regionalCalendar';
+import { isPlantSowableInMonth, plantCalendarMonth } from '../plantSeason';
 
 export function PlantSowingTimeBadge({
-    calendar,
-    initiallyRecommended,
+    plantName,
+    season,
+    size = 'md',
 }: {
-    calendar: PlantData['calendar'];
-    initiallyRecommended: boolean;
+    plantName: string;
+    season?: { calendar: PlantCalendar; month: number };
+    size?: 'sm' | 'md';
 }) {
-    const [recommended, setRecommended] = useState(initiallyRecommended);
+    const [month, setMonth] = useState(season?.month);
     useEffect(() => {
-        setRecommended(isPlantRecommended({ calendar }));
-    }, [calendar]);
-    return recommended ? <SeedTimeInformationBadge /> : null;
+        if (season) setMonth(plantCalendarMonth(new Date()));
+    }, [season]);
+    if (season && !isPlantSowableInMonth(season, month ?? season.month))
+        return null;
+    return usesCloves(plantName) ? (
+        <Chip color="success" size={size}>
+            Sadnja sada
+        </Chip>
+    ) : (
+        <SeedTimeInformationBadge size={size} />
+    );
 }

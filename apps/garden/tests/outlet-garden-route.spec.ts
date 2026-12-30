@@ -329,10 +329,13 @@ async function mockOutletGardenCommerceApi(
             return;
         }
 
-        const targetGardenIdMatch = pathname.match(/\/api\/gardens\/(1|2)$/u);
-        if (targetGardenIdMatch) {
+        if (pathname.endsWith('/api/gardens/selected')) {
             targetGardenRequestCount += 1;
-            const gardenId = Number(targetGardenIdMatch[1]);
+            const gardenId = Number(request.headers()['x-gredice-garden-id']);
+            expect([
+                outletTargetGarden.id,
+                secondOutletTargetGarden.id,
+            ]).toContain(gardenId);
             const baseGarden =
                 gardenId === secondOutletTargetGarden.id
                     ? secondOutletTargetGarden

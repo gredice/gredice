@@ -26,7 +26,7 @@ export function PlantsViewTabs({
                         search,
                         view: 'popis',
                     })}
-                    prefetch
+                    prefetch={false}
                 >
                     <Row spacing={2} className="cursor-default">
                         <GameGardenPlanIcon
@@ -45,7 +45,7 @@ export function PlantsViewTabs({
                         search,
                         view: 'kalendar',
                     })}
-                    prefetch
+                    prefetch={false}
                 >
                     <Row spacing={2} className="cursor-default">
                         <GameCalendarIcon

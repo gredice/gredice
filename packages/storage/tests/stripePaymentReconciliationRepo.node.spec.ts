@@ -156,6 +156,19 @@ async function finishCurrentRecoveryCycle(maximumCandidates = 2_000) {
     throw new Error('Existing Stripe recovery cycle did not complete');
 }
 
+test('seeded Stripe reconciliation cursors can be loaded in a read-only transaction', async () => {
+    const database = createTestDb();
+    await database.transaction(async (tx) => {
+        await tx.execute(sql`set transaction read only`);
+        const checkpoint = await getStripePaymentDiscoveryCheckpoint({
+            database: tx,
+        });
+        const cursor = await getStripePaymentRecoveryCursor({ database: tx });
+        assert.equal(checkpoint.id, 1);
+        assert.equal(cursor.id, 1);
+    });
+});
+
 test('discovery commit durably enqueues IDs before advancing its frozen cursor', async () => {
     createTestDb();
     const firstId = paymentId('discovery-first');

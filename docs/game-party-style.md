@@ -310,12 +310,14 @@ What changed in the renderer:
   distant and mid-distance cards are rounded leaf clumps with up to three
   seeded produce dots, drawn in two passes so overlapping cards have no halo,
   and sized from the 3D plant so zooming in does not jump.
-- **Chunky crops (`enableGardenChunkyPlants`, on by default).** With the flag on,
-  raised-bed crops follow direction B of the plant style mock-up
-  (`chunkyPlantDefinition.ts`, `plantChunkyLeafGeometry.ts`):
+- **Chunky crops.** Every crop follows direction B of the plant style
+  mock-up. It is the only crop look: a preset is shaped into it where it
+  enters the generator, in the garden, on the WWW plant pages and in the
+  plant editor (`chunkyPlantDefinition.ts`, `plantChunkyLeafGeometry.ts`):
   - Every leaf is one smooth, thick almond that cups upward and droops at
     the tip, drawn front faces only, with a weaker up-bend of its shading
-    normal (`PLANT_CHUNKY_FOLIAGE_UP_BEND`) so the gradient over it shows.
+    normal than the cards use (`PLANT_LEAF_UP_BEND`) so the gradient over it
+    shows.
     Leaves grow out from their node instead of being centred on it.
   - About half as many leaves, 15% larger. Rosettes such as lettuce open
     with the big outer leaves lying low and the young ones cupped upright.
@@ -328,16 +330,67 @@ What changed in the renderer:
     - The bare side branches are half as long, so the fruit hangs close to
       the stem, between the tiers.
     - The mock-up's bush is as wide as it is tall. A tomato in the bed
-      stands about five fields tall, so it fills in instead: about half
-      again as full at its middle, and narrower than the default tomato at
-      its widest.
+      stands about five fields tall, so it fills in instead: against the
+      preset as written, about half again as full at its middle and
+      narrower at its widest.
   - Petioles shorter than 0.35 leaf sizes are dropped and the rest are 25%
     shorter, and herbs without produce keep half their nodes, so the
     minimum stem width no longer shows as round knobs.
   - Stems get eight sides and a round cap on every segment.
-  - The style is part of the plant definition, so it has its own templates,
-    and the cards are rasterised from the chunky leaves. Produce is
-    unchanged.
+  - The cards are rasterised from these leaves. Produce is drawn as the
+    preset has it.
+  - The earlier look, flat leaf cards on thin tube stems, is removed
+    together with the `enableGardenChunkyPlants` flag that switched between
+    the two.
+- **Fruit on the soil.** Fruit that grows at soil level lies on the soil,
+  for a living crop as for a dead one (`developmental/restingProduce.ts`).
+  A fruit is drawn around the point it grows from, so without this a
+  pumpkin, melon or zucchini is half buried.
+  - A long fruit that hangs leans away from the plant only as far as the
+    soil makes it, down to lying level: a zucchini lies under its leaves,
+    tip outward.
+  - A round fruit is lifted and sits the way it grew.
+  - A bud that grows tip up stands on its base: the artichoke
+    (`produceFacing: 'up'` in its preset).
+  - Fruit that hangs clear of the soil is not touched. Roots and bulbs
+    grow in the soil on purpose.
+- **Dead crops.** A crop that failed (status `died`, "Neuspjela") dries out
+  and stays in its field until it is removed. All 50 presets have this
+  variant, staked or not (`deadPlantDefinition.ts`,
+  `developmental/deadPlantPose.ts`, `witheredLeafShape.ts`):
+  - It is the same plant, with the skeleton it grew alive, so the species
+    still shows. It falls the way it grew: rosettes flop open, vines lie down,
+    soft stems fold over, a stem tied to a stake stays up as a bare stalk with
+    a limp tip, and woody plants keep their branches.
+  - Leaves shrivel and roll up around a drooping midrib. Some have dropped
+    around the foot of the plant and some are gone. Broad leaves turn the
+    acorn cap role, grasses and alliums the hay shade.
+  - Flowers are gone. Fruit and roots are left, faded and shrunken; most
+    fruit lies on the soil.
+  - Nothing hangs in the air and nothing is buried. A dry leaf that reaches
+    the ground settles on it whole, resting on its rims and its ends, and
+    fruit rests on its own outline at the size it had: long fruit on its
+    side, a pumpkin or melon upright where it grew. Roots and bulbs stay in
+    the ground. The ground is the level where the plant's stem starts, the
+    same as for a living plant. The far card is measured from where the
+    leaves lie (`plantPartSupport.ts`).
+  - A tall climber shrivels to a heap over its own field. Its leaves are
+    shorter than a field is wide and curl back rather than reach across the
+    neighbours or the wall of the bed.
+  - The plant keeps the size and stage it had the day it died, and at least
+    45% of its mature growth, so a dead seedling can still be seen. A scene
+    that draws crops from its own data must therefore pass on
+    `plantDeadDate`, `plantReadyDate` and the status history of the cycle.
+    Garden photos do. The Farm view is not sent the history, so its crops
+    carry `plantLastLivingStatus` instead: the one status that decides the
+    stage.
+  - It keeps the level of detail it had alive. A bed measures a dead crop
+    by the living plant, because the remains lie lower and would otherwise
+    turn into the plain far shape while the crops beside them are still
+    drawn in full.
+  - It is still: no breathing and no sway.
+  - Near plants, sprites and far cards all draw it, each from its own
+    template. `/debug/plants?catalog=1&dead=1` shows every species.
 - **Legacy materials.** Matte materials that also had metalness lose the
   metalness when a model loads, because it only darkened them.
 
@@ -1021,12 +1074,10 @@ Renderer:
   other lamps and lit its neighbours peach in the entity grid. `gardenNightLightEmissivePeakMultiplier` stays at 0.2.
 - Weather tone is applied twice to the sky by day, once to the background
   and once to each gradient band.
-- Crops: 3D leaves at night are slightly less saturated than the cards, stem
-  segments end in flat caps, the onion card shows a leafy clump where the 3D
-  plant shows a bulb, lettuce and spinach look a little like succulents up
-  close, and crop breathing swells each part instead of the volume-keeping
-  stretch. The chunky crop prototype rounds the stem caps and gives lettuce
-  a frilly rim; it is still off by default.
+- Crops: 3D leaves at night are slightly less saturated than the cards, the
+  onion card shows a leafy clump where the 3D plant shows a bulb, lettuce
+  and spinach look a little like succulents up close, and crop breathing
+  swells each part instead of the volume-keeping stretch.
 - Performance was not profiled with the `profile:game` scenarios. In the
   dense garden on the high tier the live scene has about 100,000 triangles,
   against about 20,000 before, mostly from the grass bank; draw calls are

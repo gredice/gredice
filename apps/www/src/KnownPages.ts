@@ -1,6 +1,7 @@
 import { PublicDirectoryPaths } from '@gredice/directory-types';
 import type { Route } from 'next';
 import {
+    ADVICE_PATH,
     COMPANION_PLANTING_PATH,
     PUBLIC_API_DOCS_PATH,
     PUBLIC_API_VERSION_POLICY_PATH,
@@ -41,7 +42,7 @@ export const KnownPages = {
     RaisedBeds: '/podignuta-gredica',
     Outlet: '/outlet',
     Sowing: '/sjetva',
-    SowingCalendar: '/kalendar-sjetve',
+    SowingCalendar: '/biljke?pregled=kalendar',
     FirstRaisedBedGuide: '/vodic-za-prvu-gredicu',
     Operations: PublicDirectoryPaths.Operations as Route,
     Operation: (alias: string) =>
@@ -57,7 +58,7 @@ export const KnownPages = {
     Pricing: '/cjenik',
     Refunds: '/povrati-i-povrat-novca',
     Referrals: '/preporuke',
-    Advice: '/savjeti',
+    Advice: ADVICE_PATH,
     News: '/novosti',
     WhatsNew: '/novosti/sto-je-novo',
     PublicGardens: '/vrtovi',

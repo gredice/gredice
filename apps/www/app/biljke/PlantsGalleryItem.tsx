@@ -2,13 +2,14 @@ import { gardenActionUrl } from '@gredice/js/gardenActions';
 import { isPlantingPrice } from '@gredice/js/pricing';
 import { Button } from '@gredice/ui/Button';
 import { Add } from '@gredice/ui/icons';
-import { PlantOrSortImage, SeedTimeInformationBadge } from '@gredice/ui/plants';
+import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { ItemCard } from '../../components/shared/ItemCard';
 import { formatPrice } from '../../lib/formatPrice';
 import { KnownPages } from '../../src/KnownPages';
+import { PlantSowingTimeBadge } from './[alias]/PlantSowingTimeBadge';
 import { PlantCardFacts } from './PlantCardFacts';
 import { PlantSeasonStrip } from './PlantSeasonStrip';
 import type { PlantCatalogueItem } from './plantCatalogue';
@@ -132,7 +133,14 @@ export function PlantsGalleryItem(props: PlantsGalleryItemProps) {
                     </Row>
                 </Stack>
             }
-            badge={isSowingTime && <SeedTimeInformationBadge size="sm" />}
+            badge={
+                isSowingTime && (
+                    <PlantSowingTimeBadge
+                        plantName={information.name}
+                        size="sm"
+                    />
+                )
+            }
             href={KnownPages.Plant(information.name)}
             mediaClassName={mediaClassName}
             mediaViewTransitionName={getPlantImageViewTransitionName(id)}

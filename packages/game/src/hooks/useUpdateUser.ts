@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { currentUserRequest } from '@gredice/js/currentUser';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKey, useCurrentUser } from './useCurrentUser';
 import { tutorialChecklistKeys } from './useTutorialChecklist';
@@ -35,9 +36,7 @@ export function useUpdateUser({ enabled = true }: { enabled?: boolean } = {}) {
             const response = await clientAuthenticated().api.users[
                 ':userId'
             ].$patch({
-                param: {
-                    userId: currentUser.data.id,
-                },
+                ...currentUserRequest(currentUser.data.id),
                 json: {
                     displayName,
                     avatarUrl,

@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
     getGardenPreviewBlobDeletionRetryAt,
     processGardenPreviewBlobDeletions,
-    redactGardenPreviewBlobDeletionError,
 } from './gardenPreviewBlobDeletion';
 
 test('processGardenPreviewBlobDeletions records successes and retryable failures', async () => {
@@ -38,20 +37,23 @@ test('processGardenPreviewBlobDeletions records successes and retryable failures
         completedIds: [1],
         failures: [
             {
-                error: 'Error: Blob service unavailable',
+                error: 'Blob deletion failed',
                 id: 2,
             },
         ],
     });
 });
 
-test('redactGardenPreviewBlobDeletionError removes Blob URLs from logs', () => {
-    assert.equal(
-        redactGardenPreviewBlobDeletionError(
-            'Error: failed to delete https://private-store.public.blob.vercel-storage.com/garden-previews/1/day.webp',
-        ),
-        'Error: failed to delete [redacted-url]',
-    );
+test('provider messages cannot expose URLs or paths in queued retries', async () => {
+    const { failures } = await processGardenPreviewBlobDeletions({
+        deletions: [{ id: 1, pathname: 'garden-previews/1/day.webp' }],
+        deleteBlob: async (pathname) => {
+            throw new Error(
+                `Failed to delete https://blob.test/${pathname}, object ${pathname}`,
+            );
+        },
+    });
+    assert.deepEqual(failures, [{ id: 1, error: 'Blob deletion failed' }]);
 });
 
 test('getGardenPreviewBlobDeletionRetryAt backs off and caps retries', () => {

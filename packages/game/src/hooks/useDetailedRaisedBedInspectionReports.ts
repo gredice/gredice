@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { selectedGardenRequest } from '@gredice/js/gardenSelection';
 import { collectCursorPages } from '@gredice/js/paginationClient';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -23,7 +24,7 @@ async function getDetailedRaisedBedInspectionReports(
             'detailed-inspection-reports'
         ].$get(
             {
-                param: { gardenId: gardenId.toString() },
+                ...selectedGardenRequest(gardenId),
                 query: { cursor },
             },
             { init: { signal } },

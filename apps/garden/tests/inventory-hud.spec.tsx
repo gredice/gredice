@@ -50,7 +50,7 @@ test('Advent gift block placement refreshes inventory and replays its operation 
 }) => {
     const operationIds: string[] = [];
     let gardenRefreshes = 0;
-    await page.route('**/api/gardens/1', (route) => {
+    await page.route('**/api/gardens/selected', (route) => {
         gardenRefreshes++;
         return route.fulfill({
             json: { id: 1, name: 'Test garden', isSandbox: false, stacks: {} },

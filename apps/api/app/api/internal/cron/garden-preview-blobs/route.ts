@@ -5,14 +5,15 @@ import {
 } from '@gredice/storage';
 import { del, list } from '@vercel/blob';
 import type { NextRequest } from 'next/server';
+import { runBlobOperationBeforeDeadline } from '../../../../../lib/cron/blobDeadline';
 import {
+    gardenPreviewBlobPrefix,
     getNextGardenPreviewBlobScanCursor,
     selectOrphanedGardenPreviewBlobUrls,
 } from '../../../../../lib/garden/gardenPreviewBlobCleanup';
 
 export const dynamic = 'force-dynamic';
 
-const GARDEN_PREVIEW_BLOB_PREFIX = 'garden-previews/';
 const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 const LIST_PAGE_SIZE = 500;
 const MAX_SCANNED_BLOBS = 5_000;
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
     }
 
     const startedAt = Date.now();
+    const deadline = startedAt + MAX_DURATION_MS;
     const orphanCutoff = startedAt - ORPHAN_MIN_AGE_MS;
     // Vercel repeats the nominal time across deliveries, independent of jitter.
     // Also guard the work window for calls without schedule metadata.
@@ -61,27 +63,37 @@ export async function GET(request: NextRequest) {
     const orphanUrls: string[] = [];
     let scanned = 0;
     let cursor = savedCursor ?? undefined;
-    let hasMore = false;
+    let stoppedDuring: 'list' | 'delete' | undefined;
 
     do {
-        let page: Awaited<ReturnType<typeof list>>;
+        let page: Awaited<ReturnType<typeof list>> | null;
         try {
-            page = await list({
-                prefix: GARDEN_PREVIEW_BLOB_PREFIX,
-                limit: Math.min(LIST_PAGE_SIZE, MAX_SCANNED_BLOBS - scanned),
-                ...(cursor ? { cursor } : {}),
-            });
-        } catch (error) {
+            page = await runBlobOperationBeforeDeadline(
+                deadline,
+                (abortSignal) =>
+                    list({
+                        abortSignal,
+                        prefix: gardenPreviewBlobPrefix,
+                        limit: Math.min(
+                            LIST_PAGE_SIZE,
+                            MAX_SCANNED_BLOBS - scanned,
+                        ),
+                        ...(cursor ? { cursor } : {}),
+                    }),
+            );
+        } catch {
             if (cursor) {
                 await setGardenPreviewBlobScanCursor(null);
-                console.error('Reset invalid garden preview Blob scan cursor', {
-                    cursor,
-                    error,
-                });
+                console.error('Reset invalid garden preview Blob scan cursor');
             }
-            throw error;
+            throw new Error('Garden preview Blob listing failed');
         }
 
+        if (page === null) {
+            // A deadline says nothing about the validity of the saved cursor.
+            stoppedDuring = 'list';
+            break;
+        }
         scanned += page.blobs.length;
         orphanUrls.push(
             ...selectOrphanedGardenPreviewBlobUrls({
@@ -97,34 +109,41 @@ export async function GET(request: NextRequest) {
         });
         await setGardenPreviewBlobScanCursor(nextCursor);
         cursor = nextCursor ?? undefined;
-        hasMore = nextCursor !== null;
-    } while (
-        hasMore &&
-        cursor &&
-        scanned < MAX_SCANNED_BLOBS &&
-        Date.now() - startedAt < MAX_DURATION_MS
-    );
+    } while (cursor && scanned < MAX_SCANNED_BLOBS);
 
     let deleted = 0;
     let failed = 0;
     for (const batch of batches(orphanUrls, DELETE_BATCH_SIZE)) {
-        if (Date.now() - startedAt >= MAX_DURATION_MS) {
-            break;
-        }
-
+        if (stoppedDuring) break;
         try {
-            await del(batch);
+            const result = await runBlobOperationBeforeDeadline(
+                deadline,
+                (abortSignal) => del(batch, { abortSignal }),
+            );
+            if (result === null) {
+                stoppedDuring = 'delete';
+                break;
+            }
             deleted += batch.length;
-        } catch (error) {
+        } catch {
             failed += batch.length;
             console.error('Failed to delete orphaned garden preview blobs', {
                 batchSize: batch.length,
-                error,
             });
         }
     }
 
     const durationMs = Date.now() - startedAt;
+    if (stoppedDuring) {
+        console.warn('Garden preview Blob cleanup reached its time budget', {
+            operation: stoppedDuring,
+            durationMs,
+            scanned,
+            orphaned: orphanUrls.length,
+            deleted,
+            failed,
+        });
+    }
     return Response.json(
         {
             success: failed === 0,
@@ -134,8 +153,9 @@ export async function GET(request: NextRequest) {
             orphaned: orphanUrls.length,
             deleted,
             failed,
-            hasMore,
-            stoppedForTimeBudget: durationMs >= MAX_DURATION_MS,
+            hasMore: Boolean(cursor),
+            stoppedForTimeBudget:
+                Boolean(stoppedDuring) || durationMs >= MAX_DURATION_MS,
             durationMs,
             timestamp: new Date().toISOString(),
         },

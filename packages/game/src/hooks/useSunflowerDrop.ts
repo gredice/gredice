@@ -1,4 +1,5 @@
 import { clientAuthenticated } from '@gredice/client';
+import { selectedGardenRequest } from '@gredice/js/gardenSelection';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { currentAccountKeys } from './useCurrentAccount';
 
@@ -24,11 +25,7 @@ export function useSunflowerDrop(
             const response =
                 await clientAuthenticated().api.accounts.current.sunflowers.drops.gardens[
                     ':gardenId'
-                ].$get({
-                    param: {
-                        gardenId: gardenId.toString(),
-                    },
-                });
+                ].$get(selectedGardenRequest(gardenId));
             if (response.status === 401) {
                 return null;
             }

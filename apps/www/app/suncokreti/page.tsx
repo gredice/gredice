@@ -385,12 +385,12 @@ export default async function SunflowersPage() {
                         tvoj odgovarajući izričit pristanak.
                     </Typography>
                     <Typography level="body2">
-                        Prije zatvaranja računa s uplatama, suncokretima ili
-                        narudžbama javi se podršci radi pregleda uplata,
-                        narudžbi i preostalog salda. Automatsko brisanje takvog
-                        računa zaustavlja se kako bi se sačuvali podaci potrebni
-                        za provjeru povrata. Zahtjev za povrat i zahtjev za
-                        brisanje osobnih podataka različiti su postupci.
+                        Besplatne nagrade u suncokretima, poput dnevne nagrade,
+                        same po sebi ne sprječavaju brisanje računa. Ako imaš
+                        uplate, narudžbe ili potrošnju suncokreta, prije
+                        brisanja računa javi se podršci radi provjere salda i
+                        mogućih povrata. Zahtjev za povrat i zahtjev za brisanje
+                        osobnih podataka različiti su postupci.
                     </Typography>
                     <Typography level="body2">
                         Pročitaj{' '}

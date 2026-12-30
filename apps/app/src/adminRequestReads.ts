@@ -21,3 +21,19 @@ export function adminRequestRead<Result>(
         }
     });
 }
+
+/**
+ * Reads a number shown next to a link. The page works without it, so a failed
+ * read is logged and becomes `null` instead of failing the whole page.
+ */
+export function adminRequestCount(name: string, load: () => Promise<number>) {
+    const read = adminRequestRead(name, load);
+    return cache(async () => {
+        try {
+            return await read();
+        } catch (error) {
+            console.error('Admin count failed:', name, error);
+            return null;
+        }
+    });
+}

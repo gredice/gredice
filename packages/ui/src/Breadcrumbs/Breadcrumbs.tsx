@@ -8,6 +8,7 @@ export type BreadcrumbItem = {
     dropdownHref?: string;
     dropdownLabel?: ReactNode | string | undefined;
     href?: string;
+    prefetch?: boolean;
     label: ReactNode | string | undefined;
 };
 
@@ -29,7 +30,7 @@ export function BreadcrumbsSeparator() {
     );
 }
 
-export function BreadcrumbsItem({ href, label }: BreadcrumbItem) {
+export function BreadcrumbsItem({ href, label, prefetch }: BreadcrumbItem) {
     if (!label) {
         return null;
     }
@@ -39,6 +40,7 @@ export function BreadcrumbsItem({ href, label }: BreadcrumbItem) {
             <Link
                 className="min-w-0 truncate text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 href={href}
+                prefetch={prefetch}
             >
                 {label}
             </Link>

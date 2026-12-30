@@ -25,7 +25,7 @@ overrides:
   '@electron/rebuild@4.2.1>node-gyp': '13.2.0'
   'app-builder-lib@26.18.0>tar': '8.1.12'
   # Electron's packaging tools still request plist 3. Use the desktop app's version.
-  'plist@3': '5.1.2'
+  'plist@3': '6.0.0'
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
   '@hono/node-server': '2.1.11'

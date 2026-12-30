@@ -153,9 +153,8 @@ export default function LoginModal({
                         status: response.status,
                         surface: 'garden',
                     });
-                    console.debug('User email not verified', email);
-                    router.push(
-                        `/prijava/potvrda-emaila/posalji?email=${email}`,
+                    window.location.assign(
+                        `/prijava/potvrda-emaila/posalji#email=${encodeURIComponent(email)}`,
                     );
                     return;
                 }

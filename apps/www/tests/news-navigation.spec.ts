@@ -84,6 +84,48 @@ test.describe('WWW to News navigation', () => {
         }
     }
 
+    for (const destination of ['/savjeti', '/biljke']) {
+        test(`returning from News to ${destination} avoids speculative streams and skipped transitions`, async ({
+            page,
+        }) => {
+            const errors: string[] = [];
+            page.on('pageerror', (error) => errors.push(error.message));
+            const streams: string[] = [];
+            const destinations = new Set([
+                '/',
+                '/biljke',
+                '/cjenik',
+                '/savjeti',
+            ]);
+            page.on('request', (request) => {
+                const path = new URL(request.url()).pathname;
+                if (request.headers().rsc && destinations.has(path)) {
+                    streams.push(path);
+                }
+            });
+            await page.route(
+                (url) => url.pathname === '/novosti',
+                (route) =>
+                    route.fulfill({
+                        contentType: 'text/html',
+                        body: `<!doctype html><style>@view-transition { navigation: auto; }</style><a href="${destination}">Natrag</a>`,
+                    }),
+            );
+            await page.goto('/savjeti');
+            const root = page.locator('html');
+            await expect(root).toHaveAttribute('data-public-environment', 'on');
+            await page.locator('header a[href="/novosti"]').click();
+            await page.getByRole('link', { name: 'Natrag' }).click();
+            await expect(page).toHaveURL(destination);
+            await expect(root).toHaveAttribute('data-public-environment', 'on');
+            await page.locator('header a[href="/biljke"]').hover();
+            // Let the viewport and hover prefetch queues run after hydration.
+            await page.waitForTimeout(750);
+            expect(streams).toEqual([]);
+            expect(errors).toEqual([]);
+        });
+    }
+
     test('keeps client navigation for header links within WWW', async ({
         page,
     }) => {

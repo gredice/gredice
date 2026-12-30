@@ -50,7 +50,6 @@ export default function RootLayout({
         <html lang="hr" translate="no" suppressHydrationWarning>
             <body className={`${montserrat.variable} min-h-dvh antialiased`}>
                 <SkipLink />
-                <style>{'@view-transition { navigation: auto; }'}</style>
                 <PublicChromeProvider
                     apiBasePath="/novosti/api/gredice"
                     environmentDebugApiPath="/novosti/api/public-environment/debug"

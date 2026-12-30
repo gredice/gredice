@@ -1,9 +1,7 @@
 import { Container } from '@gredice/ui/Container';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { NewsArchiveNavigation } from '../../components/NewsArchiveNavigation';
-import { NewsTagFilters } from '../../components/NewsTagFilters';
+import { NewsArchiveHero } from '../../components/NewsArchiveHero';
 import { WeeklyChangelogArchive } from '../../components/WeeklyChangelogArchive';
 import { WeeklyChangelogTimeline } from '../../components/WeeklyChangelogTimeline';
 import {
@@ -29,32 +27,13 @@ export default async function WhatsNewPage() {
     );
     const weeks = buildChangelogWeeks(entries);
 
+    const archive = { dropdownTags, primaryTags, weeks };
+
     return (
-        <Container className="grid gap-8 pt-8 pb-10 md:pt-12">
-            <PageHeader
-                tagline="Što je novo"
-                header="Promjene i nove mogućnosti"
-                subHeader="Tjedni sažeci nadogradnji, poboljšanja i novih značajki u Gredicama, s poveznicama na svaku promjenu."
-            />
-            <NewsArchiveNavigation active="changelog" />
-            <Suspense
-                fallback={
-                    <div className="grid gap-8">
-                        {tags.length > 0 ? (
-                            <NewsTagFilters
-                                dropdownTags={dropdownTags}
-                                primaryTags={primaryTags}
-                            />
-                        ) : null}
-                        <WeeklyChangelogTimeline weeks={weeks} />
-                    </div>
-                }
-            >
-                <WeeklyChangelogArchive
-                    dropdownTags={dropdownTags}
-                    primaryTags={primaryTags}
-                    weeks={weeks}
-                />
+        <Container className="grid grid-cols-1 gap-5 pb-12 sm:gap-9">
+            <NewsArchiveHero weekly />
+            <Suspense fallback={<WeeklyChangelogTimeline {...archive} />}>
+                <WeeklyChangelogArchive {...archive} />
             </Suspense>
         </Container>
     );

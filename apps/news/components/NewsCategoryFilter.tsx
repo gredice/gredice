@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { normalizeNewsFilterValue } from '../lib/newsFilters';
+import { NewsLink } from './NewsLink';
 
 export function NewsCategoryFilter({
     activeCategory,
@@ -22,22 +21,27 @@ export function NewsCategoryFilter({
             </span>
             <ul className="flex min-w-0 flex-wrap gap-2">
                 {categories.map((category) => {
-                    const isActive =
-                        normalizeNewsFilterValue(category.name) ===
-                        normalizeNewsFilterValue(activeCategory);
-
+                    const isActive = category.name === activeCategory;
+                    const query: `?${string}` = `?category=${encodeURIComponent(category.name)}`;
                     return (
                         <li className="max-w-full" key={category.name}>
-                            <Link
+                            <NewsLink
                                 aria-current={isActive ? 'page' : undefined}
                                 className={`flex min-h-11 items-center gap-2 rounded-full border py-2 pl-4 pr-2 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                                     isActive
                                         ? 'border-brand bg-brand text-brand-foreground'
-                                        : 'border-brand/20 bg-brand/5 text-foreground hover:border-brand/40 hover:bg-brand/10'
+                                        : 'border-tertiary bg-card text-foreground hover:border-brand/40 hover:bg-brand/10'
                                 }`}
-                                href={{
-                                    pathname: '/',
-                                    query: { category: category.name },
+                                href={`/${query}`}
+                                onNavigate={(event) => {
+                                    event.preventDefault();
+                                    if (!isActive) {
+                                        window.history.pushState(
+                                            null,
+                                            '',
+                                            query,
+                                        );
+                                    }
                                 }}
                             >
                                 <span className="min-w-0 break-words">
@@ -55,7 +59,7 @@ export function NewsCategoryFilter({
                                     </span>
                                     {category.count}
                                 </span>
-                            </Link>
+                            </NewsLink>
                         </li>
                     );
                 })}

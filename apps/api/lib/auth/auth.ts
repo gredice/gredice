@@ -88,6 +88,37 @@ const rbac = initRbac(
 
 export const { withAuth, verifyJwt, verifyAccessJwt, auth } = rbac;
 
+type AccountEmailPurpose = 'email_verify' | 'password_reset';
+
+export function createAccountEmailJwt(
+    userId: string,
+    email: string,
+    tokenUse: AccountEmailPurpose,
+) {
+    return rbac.createJwtWithClaims(userId, { email, tokenUse }, '1h');
+}
+
+export async function verifyAccountEmailJwt(
+    token: string,
+    purpose: AccountEmailPurpose,
+) {
+    const { result } = await verifyJwt(token);
+    const claims = result?.payload;
+    // Old links used an email as the entire subject. They cannot establish
+    // ownership after address reuse, so require a fresh link.
+    if (
+        claims?.tokenUse !== purpose ||
+        typeof claims.sub !== 'string' ||
+        !claims.sub ||
+        typeof claims.email !== 'string' ||
+        !claims.email ||
+        typeof claims.exp !== 'number'
+    ) {
+        return null;
+    }
+    return { userId: claims.sub, email: claims.email };
+}
+
 export function createOAuthStateJwt(userId: string) {
     return rbac.createJwtWithClaims(userId, { tokenUse: 'oauth_state' }, '10m');
 }
