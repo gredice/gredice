@@ -142,7 +142,6 @@ export const surveys = pgTable(
         uniqueIndex('surveys_key_unique').on(table.key),
         index('surveys_status_idx').on(table.status),
         index('surveys_category_idx').on(table.category),
-        index('surveys_updated_id_idx').on(table.updatedAt, table.id),
     ],
 );
 
