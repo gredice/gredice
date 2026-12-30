@@ -1,7 +1,6 @@
 'use client';
 
 import type { PlantData } from '@gredice/client';
-import { orderBy } from '@gredice/js/arrays';
 import { Gallery } from '@gredice/ui/Gallery';
 import { GameSeedlingIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
@@ -61,9 +60,7 @@ export function PlantBlockGalleryResults({
     plants: PlantData[] | undefined;
     normalizedSearch: string;
 }) {
-    const filteredPlants = orderBy(plants ?? [], (a, b) =>
-        a.information.name.localeCompare(b.information.name),
-    )
+    const filteredPlants = (plants ?? [])
         .filter((plant) => plantMatchesBlockSearch(plant, normalizedSearch))
         .map((plant) => ({ ...plant, id: plant.id.toString() }));
 

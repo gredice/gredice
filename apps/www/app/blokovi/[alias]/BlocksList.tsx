@@ -1,7 +1,6 @@
 'use client';
 
 import type { BlockData } from '@gredice/client';
-import { orderBy } from '@gredice/js/arrays';
 import { ListCollapsable } from '../../../components/shared/ListCollapsable';
 import { PublicBlockImage as BlockImage } from '../../../components/shared/PublicBlockImage';
 import { getBlockRouteAlias } from '../../../lib/blocks/blockRoute';
@@ -14,11 +13,7 @@ export function BlocksList({
     blockData: BlockData[] | undefined;
     selectedLabel: string;
 }) {
-    const entitiesArray = orderBy(blockData ?? [], (a, b) =>
-        a.information.label.localeCompare(b.information.label),
-    );
-
-    const items = entitiesArray.map((entity) => ({
+    const items = (blockData ?? []).map((entity) => ({
         value: entity.information.label,
         label: entity.information.label,
         href: KnownPages.Block(getBlockRouteAlias(entity)),

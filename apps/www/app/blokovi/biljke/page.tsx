@@ -1,3 +1,4 @@
+import { orderBy } from '@gredice/js/arrays';
 import { GameSeedlingIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import type { Metadata } from 'next';
@@ -8,6 +9,7 @@ import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcru
 import { getPlantsData } from '../../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
+import { compareCataloguePlantNames } from '../../biljke/plantCatalogue';
 import { PlantBlockGallery } from '../PlantBlockGallery';
 
 const pageCategory = '3D prikaz biljaka';
@@ -47,7 +49,9 @@ export default async function BlockPlantsPage() {
                 </Suspense>
             </DirectoryHeader>
             <Suspense>
-                <PlantBlockGallery plants={plants} />
+                <PlantBlockGallery
+                    plants={orderBy(plants, compareCataloguePlantNames)}
+                />
             </Suspense>
         </Stack>
     );

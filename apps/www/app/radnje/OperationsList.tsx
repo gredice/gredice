@@ -16,7 +16,6 @@ import { useClientSearchParam } from '../../hooks/useClientSearchParam';
 import { OperationCard } from './OperationCard';
 import { OperationSuggestionCard } from './OperationSuggestionCard';
 import {
-    compareOperationsByStageAndLabel,
     getAvailableOperationStages,
     operationMatchesSearch,
 } from './operationFilters';
@@ -48,9 +47,9 @@ export function OperationsList({
         const publicOperations = filteredOperations.filter(
             (operation) => operation.attributes.internal !== true,
         );
-        const internalOperations = filteredOperations
-            .filter((operation) => operation.attributes.internal === true)
-            .sort(compareOperationsByStageAndLabel);
+        const internalOperations = filteredOperations.filter(
+            (operation) => operation.attributes.internal === true,
+        );
         const availableStages = getAvailableOperationStages(publicOperations);
         const stageOperations = new Map<
             PlantStageName,
@@ -60,17 +59,11 @@ export function OperationsList({
         for (const stage of availableStages) {
             stageOperations.set(
                 stage.name,
-                publicOperations
-                    .filter(
-                        (operation) =>
-                            operation.attributes.stage?.information?.name ===
-                            stage.name,
-                    )
-                    .sort((left, right) =>
-                        left.information.label.localeCompare(
-                            right.information.label,
-                        ),
-                    ),
+                publicOperations.filter(
+                    (operation) =>
+                        operation.attributes.stage?.information?.name ===
+                        stage.name,
+                ),
             );
         }
 
