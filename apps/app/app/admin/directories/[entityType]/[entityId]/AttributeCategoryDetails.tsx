@@ -15,12 +15,15 @@ export type AttributeTabsProps = {
     };
     category: SelectAttributeDefinitionCategory;
     attributeDefinitions: SelectAttributeDefinition[];
+    /** The last import that changed each attribute, see `lastImportIds`. */
+    importIds: Map<number, number>;
 };
 
 export function AttributeCategoryDetails({
     entity,
     category,
     attributeDefinitions,
+    importIds,
 }: AttributeTabsProps) {
     const categoryAttributes = attributeDefinitions.filter(
         (a) => a.category === category.name,
@@ -37,7 +40,10 @@ export function AttributeCategoryDetails({
             {categoryAttributes.map((attributeDefinition) => {
                 return (
                     <AttributeCategoryDefinitionItem
-                        key={attributeDefinition.id}
+                        // A field keeps the text it was opened with, so one that
+                        // an import changed opens again. Otherwise leaving it
+                        // would save the old value over the new one.
+                        key={`${attributeDefinition.id}-${importIds.get(attributeDefinition.id)}`}
                         entity={entity}
                         attributeDefinition={attributeDefinition}
                     />

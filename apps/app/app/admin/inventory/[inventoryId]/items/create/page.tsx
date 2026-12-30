@@ -1,6 +1,5 @@
 import { getEntitiesRaw, getInventoryConfig } from '@gredice/storage';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
@@ -9,13 +8,13 @@ import { Typography } from '@gredice/ui/Typography';
 import { notFound } from 'next/navigation';
 import { AdminPageHeader } from '../../../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
+import { SubmitButton } from '../../../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../../../components/shared/UnsavedChangesGuard';
 import { auth } from '../../../../../../lib/auth/auth';
-import {
-    getInventoryFieldType,
-    getInventorySelectOptions,
-} from '../../../../../../lib/inventoryFieldTypes';
+import { getInventoryFieldType } from '../../../../../../lib/inventoryFieldTypes';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { createInventoryItemAction } from '../../../../../(actions)/inventoryActions';
+import { InventoryChoiceField } from '../InventoryChoiceField';
 
 export const dynamic = 'force-dynamic';
 const noEntityValue = 'none';
@@ -104,6 +103,7 @@ export default async function CreateInventoryItemPage({
             <Card className="max-w-2xl">
                 <Stack spacing={8} className="p-6">
                     <form action={createItemBound}>
+                        <UnsavedChangesGuard />
                         <Stack spacing={8}>
                             <Stack spacing={6}>
                                 <SelectItems
@@ -152,49 +152,17 @@ export default async function CreateInventoryItemPage({
                                                     getInventoryFieldType(
                                                         field.dataType,
                                                     );
-                                                if (fieldType === 'boolean') {
+                                                if (
+                                                    fieldType === 'boolean' ||
+                                                    fieldType === 'select'
+                                                ) {
                                                     return (
-                                                        <SelectItems
+                                                        <InventoryChoiceField
                                                             key={field.id}
                                                             name={`field_${field.name}`}
                                                             label={field.label}
-                                                            items={[
-                                                                {
-                                                                    value: 'true',
-                                                                    label: 'Da',
-                                                                },
-                                                                {
-                                                                    value: 'false',
-                                                                    label: 'Ne',
-                                                                },
-                                                            ]}
-                                                            defaultValue="false"
-                                                            required={
-                                                                field.required
-                                                            }
-                                                        />
-                                                    );
-                                                }
-
-                                                if (fieldType === 'select') {
-                                                    const options =
-                                                        getInventorySelectOptions(
-                                                            field.dataType,
-                                                        );
-                                                    const defaultValue =
-                                                        options[0]?.value;
-                                                    if (!defaultValue) {
-                                                        return null;
-                                                    }
-
-                                                    return (
-                                                        <SelectItems
-                                                            key={field.id}
-                                                            name={`field_${field.name}`}
-                                                            label={field.label}
-                                                            items={options}
-                                                            defaultValue={
-                                                                defaultValue
+                                                            dataType={
+                                                                field.dataType
                                                             }
                                                             required={
                                                                 field.required
@@ -227,13 +195,13 @@ export default async function CreateInventoryItemPage({
                                     </Stack>
                                 )}
                             </Stack>
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
                                 className="w-fit"
+                                pendingLabel="Dodavanje…"
                             >
                                 Dodaj stavku
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>

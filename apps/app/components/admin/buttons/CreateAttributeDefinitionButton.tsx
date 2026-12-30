@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
 import { Add } from '@gredice/ui/icons';
@@ -16,6 +15,7 @@ import {
     buildRangeDataType,
 } from '../../../app/admin/directories/[entityType]/attribute-definitions/AttributeDataTypes';
 import { KnownPages } from '../../../src/KnownPages';
+import { SubmitButton } from '../../shared/SubmitButton';
 
 export function CreateAttributeDefinitionButton({
     entityTypeName,
@@ -146,14 +146,13 @@ export function CreateAttributeDefinitionButton({
                                 </div>
                             )}
                         </Stack>
-                        <Button
+                        <SubmitButton
                             variant="solid"
-                            type="submit"
                             loading={submitting}
-                            disabled={submitting}
+                            pendingLabel="Kreiranje…"
                         >
                             Kreiraj
-                        </Button>
+                        </SubmitButton>
                     </Stack>
                 </form>
             </Stack>

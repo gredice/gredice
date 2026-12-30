@@ -3,7 +3,6 @@
 import type { SelectEntity } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Input } from '@gredice/ui/Input';
 import {
     Delete,
     Edit,
@@ -20,32 +19,61 @@ import {
     DropdownMenuTrigger,
 } from '@gredice/ui/Menu';
 import { Row } from '@gredice/ui/Row';
+import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
-import { startTransition, useState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
+import { useActionState, useState, useTransition } from 'react';
 import { KnownPages } from '../../../../../src/KnownPages';
 import { updateEntityStateAction } from '../../../../(actions)/entityActions';
+import {
+    type EntityImportResult,
+    failedEntityImport,
+} from '../../(actions)/entityImportResult';
+import { EntityDeleteDialog } from './EntityDeleteDialog';
 import { useEntityDetailsSave } from './EntityDetailsSaveContext';
+import { EntityImportForm } from './EntityImportForm';
+import { EntityImportSummary } from './EntityImportSummary';
 
 export function EntityActions({
     entity,
+    entityName,
     entityType,
     importAction,
     deleteAction,
 }: {
     entity: SelectEntity;
+    entityName: string;
     entityType: string;
-    importAction: (formData: FormData) => Promise<void>;
+    importAction: (formData: FormData) => Promise<EntityImportResult>;
     deleteAction: () => Promise<void>;
 }) {
     const [state, setState] = useState(entity.state);
-    const [publishError, setPublishError] = useState<string | null>(null);
-    const [isDeleting, setIsDeleting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [asksToDelete, setAsksToDelete] = useState(false);
+    const [isDeleting, startDeleting] = useTransition();
+    // The form goes away with the menu, so its answer is kept and shown here.
+    const [importResult, runImport, isImporting] = useActionState(
+        async (_previous: EntityImportResult | null, formData: FormData) => {
+            try {
+                return await importAction(formData);
+            } catch (caught) {
+                unstable_rethrow(caught);
+                console.error('Failed to import entity', caught);
+                return {
+                    ...failedEntityImport,
+                    message:
+                        'Uvoz nije potvrđen. Osvježi stranicu i provjeri zapis prije novog pokušaja.',
+                };
+            }
+        },
+        null,
+    );
     const { trackSave } = useEntityDetailsSave();
 
     async function changeState(newState: string) {
         const previousState = state;
         setState(newState);
-        setPublishError(null);
+        setError(null);
         try {
             await trackSave(async () => {
                 const result = await updateEntityStateAction({
@@ -58,35 +86,52 @@ export function EntityActions({
                     );
                 }
             });
-        } catch (error) {
+        } catch (caught) {
             setState(previousState);
-            setPublishError(
-                error instanceof Error
-                    ? error.message
+            setError(
+                caught instanceof Error
+                    ? caught.message
                     : 'Promjena statusa nije uspjela.',
             );
         }
     }
 
-    function handleDelete(event: Event) {
-        event.preventDefault();
-        setIsDeleting(true);
-        startTransition(async () => {
+    function handleDelete() {
+        setError(null);
+        startDeleting(async () => {
             try {
                 await deleteAction();
-            } catch (error) {
-                console.error('Failed to delete entity', error);
-                setIsDeleting(false);
+            } catch (caught) {
+                // A redirect after the deletion also arrives as an error.
+                unstable_rethrow(caught);
+                console.error('Failed to delete entity', caught);
+                setError(
+                    'Zapis nije obrisan. Osvježi stranicu i pokušaj ponovno.',
+                );
             }
         });
     }
 
     const isPublished = state === 'published';
+    const shownImport = isImporting ? null : importResult;
 
     return (
-        <Row spacing={2} className="items-center">
-            {publishError && (
-                <span className="text-sm text-red-600">{publishError}</span>
+        <Row
+            spacing={2}
+            className={cx(
+                'items-center',
+                shownImport && 'flex-1 flex-wrap justify-end',
+            )}
+        >
+            {error && (
+                <span className="text-sm text-red-600" role="alert">
+                    {error}
+                </span>
+            )}
+            {shownImport && (
+                <div className="max-w-md">
+                    <EntityImportSummary result={shownImport} />
+                </div>
             )}
             <Link
                 href={KnownPages.DirectoryEntityPreview(entityType, entity.id)}
@@ -111,9 +156,13 @@ export function EntityActions({
                 </Button>
             )}
             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <IconButton variant="plain" title="Više opcija">
-                        <MoreHorizontal className="size-5" />
+                <DropdownMenuTrigger asChild disabled={isDeleting}>
+                    <IconButton
+                        variant="plain"
+                        title="Više opcija"
+                        loading={isDeleting}
+                    >
+                        {!isDeleting && <MoreHorizontal className="size-5" />}
                     </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-80">
@@ -137,39 +186,31 @@ export function EntityActions({
                         Uvoz podataka
                     </DropdownMenuLabel>
                     <div className="px-2 pb-2 pt-1">
-                        <form
-                            action={importAction}
-                            method="post"
-                            encType="multipart/form-data"
-                            className="space-y-3"
-                        >
-                            <Input
-                                type="file"
-                                name="entityJson"
-                                accept="application/json"
-                                required
-                            />
-                            <Button
-                                type="submit"
-                                className="w-full justify-center"
-                            >
-                                Uvezi
-                            </Button>
-                        </form>
+                        <EntityImportForm
+                            importAction={runImport}
+                            isImporting={isImporting}
+                        />
                     </div>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                        onSelect={handleDelete}
-                        disabled={isDeleting}
+                        onSelect={() => setAsksToDelete(true)}
                         className="text-red-600 focus:bg-red-50 focus:text-red-700"
                     >
                         <Row spacing={2} className="items-center">
                             <Delete className="size-4 shrink-0" />
-                            <span>{isDeleting ? 'Brisanje...' : 'Obriši'}</span>
+                            <span>Obriši</span>
                         </Row>
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+            {asksToDelete && (
+                <EntityDeleteDialog
+                    entityId={entity.id}
+                    entityName={entityName}
+                    onClose={() => setAsksToDelete(false)}
+                    onConfirm={handleDelete}
+                />
+            )}
         </Row>
     );
 }

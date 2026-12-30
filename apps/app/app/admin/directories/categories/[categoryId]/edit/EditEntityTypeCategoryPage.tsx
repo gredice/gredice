@@ -13,6 +13,7 @@ import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
 } from '../../../../../../components/admin/navigation';
+import { SubmitButton } from '../../../../../../components/shared/SubmitButton';
 import {
     removeEntityTypeCategoryById,
     updateEntityTypeCategoryFromForm,
@@ -95,13 +96,13 @@ export function EditEntityTypeCategoryPage({
                                     icon: category.icon,
                                 }}
                             />
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
+                                pendingLabel="Spremanje…"
                                 className="w-fit"
                             >
                                 Spremi promjene
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>
