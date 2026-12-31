@@ -1,9 +1,11 @@
+import { GameMarketStallIcon, GameSeedPacketIcon } from '@gredice/ui/GameIcons';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { DirectoryHeader } from '../../components/shared/DirectoryHeader';
 import { PageFilterInput } from '../../components/shared/PageFilterInput';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
 import { getSeedsData } from '../../lib/seeds/getSeedsData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
@@ -43,7 +45,7 @@ export default async function SeedsPage({ searchParams }: PageProps<'/sjeme'>) {
     const canonicalUrl = `https://www.gredice.com${KnownPages.Seeds}`;
 
     return (
-        <Stack spacing={8} className="py-4">
+        <Stack spacing={6} className="pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -79,30 +81,39 @@ export default async function SeedsPage({ searchParams }: PageProps<'/sjeme'>) {
                     ],
                 }}
             />
-            <PageHeader
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: pageTitle },
+                ]}
+            />
+            <DirectoryHeader
+                visual={
+                    <GameSeedPacketIcon aria-hidden className="size-full" />
+                }
                 tagline={pageCategory}
                 header={pageTitle}
-                subHeader={pageDescription}
-                padded
+                subHeader="Pronađi pakiranje po nazivu, biljci, sorti, brendu, podrijetlu ili barkodu."
             >
-                <div className="flex w-full flex-col items-start gap-3 md:items-end">
-                    <NavigatingButton
-                        href={KnownPages.SeedBrands}
-                        variant="outlined"
-                    >
-                        Brendovi sjemena
-                    </NavigatingButton>
+                <div className="flex w-full flex-col gap-3 @xl/directory:flex-row @5xl/directory:flex-col @5xl/directory:items-end">
                     <Suspense>
                         <PageFilterInput
                             searchParamName="pretraga"
                             fieldName="seed-search"
                             initialValue={search}
                             placeholder="Pretraži sjeme..."
-                            className="w-full lg:flex lg:justify-end"
+                            className="w-full [&>div]:bg-card"
                         />
                     </Suspense>
+                    <NavigatingButton
+                        href={KnownPages.SeedBrands}
+                        variant="outlined"
+                        startDecorator={<GameMarketStallIcon aria-hidden />}
+                    >
+                        Brendovi sjemena
+                    </NavigatingButton>
                 </div>
-            </PageHeader>
+            </DirectoryHeader>
             <Suspense>
                 <SeedsGallery seeds={seeds} initialSearch={search} />
             </Suspense>

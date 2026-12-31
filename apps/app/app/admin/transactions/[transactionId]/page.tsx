@@ -1,7 +1,6 @@
 import { getTransaction } from '@gredice/storage';
 import { Alert } from '@gredice/ui/Alert';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Button } from '@gredice/ui/Button';
 import { Card, CardHeader, CardOverflow, CardTitle } from '@gredice/ui/Card';
 import { Chip } from '@gredice/ui/Chip';
 import { FileText } from '@gredice/ui/icons';
@@ -21,6 +20,7 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { auth } from '../../../../lib/auth/auth';
 import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
 import { financeListContext } from '../../billing/financeQuery';
@@ -117,15 +117,15 @@ export default async function TransactionDetailsPage({
                         <Row className="items-center" spacing={2}>
                             {canGenerateInvoice && (
                                 <form action={generateInvoiceAction}>
-                                    <Button
+                                    <SubmitButton
                                         size="sm"
-                                        type="submit"
+                                        pendingLabel="Generiranje…"
                                         startDecorator={
                                             <FileText className="size-4" />
                                         }
                                     >
                                         Generiraj ponudu
-                                    </Button>
+                                    </SubmitButton>
                                 </form>
                             )}
                             <EntityDetailsPropertiesToggle />

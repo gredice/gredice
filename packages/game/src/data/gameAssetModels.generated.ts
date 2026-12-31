@@ -471,6 +471,27 @@ export const gameAssetModels = {
     WinterSledTrack_Angle: {
         url: '/assets/models/WinterSledTrack_Angle.glb?v=c17e50ecb0b4',
     },
+    FireworkBoxPeony: {
+        url: '/assets/models/FireworkBoxPeony.glb?v=0caaf1729707',
+    },
+    FireworkBoxWillow: {
+        url: '/assets/models/FireworkBoxWillow.glb?v=3d55006afa5d',
+    },
+    FireworkBoxRing: {
+        url: '/assets/models/FireworkBoxRing.glb?v=b4a368af136a',
+    },
+    FireworkBoxCrackle: {
+        url: '/assets/models/FireworkBoxCrackle.glb?v=38e11f6f465c',
+    },
+    FireworkBoxGarden: {
+        url: '/assets/models/FireworkBoxGarden.glb?v=0f060b45a8ad',
+    },
+    FireworkBoxFountain: {
+        url: '/assets/models/FireworkBoxFountain.glb?v=9aaea44e0ad1',
+    },
+    FireworkBoxFinale: {
+        url: '/assets/models/FireworkBoxFinale.glb?v=2c2011bd70ab',
+    },
 } satisfies Record<string, { url: string }>;
 
 export type GameAssetName = keyof typeof gameAssetModels;
@@ -727,6 +748,13 @@ export const lazyGameAssetNames = [
     'WinterSnowBorderCurve',
     'WinterSledTrackCurve',
     'WinterSledTrack_Angle',
+    'FireworkBoxPeony',
+    'FireworkBoxWillow',
+    'FireworkBoxRing',
+    'FireworkBoxCrackle',
+    'FireworkBoxGarden',
+    'FireworkBoxFountain',
+    'FireworkBoxFinale',
 ] satisfies GameAssetName[];
 
 export const allGameAssetNames = [
@@ -975,4 +1003,11 @@ export const allGameAssetNames = [
     'WinterSnowBorderCurve',
     'WinterSledTrackCurve',
     'WinterSledTrack_Angle',
+    'FireworkBoxPeony',
+    'FireworkBoxWillow',
+    'FireworkBoxRing',
+    'FireworkBoxCrackle',
+    'FireworkBoxGarden',
+    'FireworkBoxFountain',
+    'FireworkBoxFinale',
 ] satisfies GameAssetName[];

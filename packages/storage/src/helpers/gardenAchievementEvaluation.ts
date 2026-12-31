@@ -5,7 +5,7 @@ import {
     getAchievementDefinitions,
     thresholdReachedAt,
 } from '@gredice/js/achievements';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { knownEventTypes } from '../repositories/events/knownEventTypes';
 import {
     attributeDefinitions,
@@ -293,7 +293,7 @@ export function mapGardenAchievementCommands(input: {
     return commands;
 }
 
-export async function getPlantIdBySortId() {
+export async function getPlantIdBySortId(sortIds?: readonly number[]) {
     const rows = await storage()
         .select({
             sortId: attributeValues.entityId,
@@ -310,6 +310,9 @@ export async function getPlantIdBySortId() {
                 eq(attributeDefinitions.category, 'information'),
                 eq(attributeDefinitions.name, 'plant'),
                 eq(attributeValues.entityTypeName, 'plantSort'),
+                sortIds === undefined
+                    ? undefined
+                    : inArray(attributeValues.entityId, [...sortIds]),
             ),
         )
         .orderBy(asc(attributeValues.id));

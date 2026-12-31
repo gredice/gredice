@@ -1,4 +1,4 @@
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { GameIdeaIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -7,6 +7,7 @@ import { FaqCategorySection } from '../../components/faq/FaqCategorySection';
 import { FaqCategoryVisual } from '../../components/faq/FaqCategoryVisual';
 import { groupFaqCategories } from '../../components/faq/groupFaqCategories';
 import { CtaBand } from '../../components/shared/CtaBand';
+import { DirectoryHeader } from '../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { PageSectionNav } from '../../components/shared/PageSectionNav';
 import { NoDataPlaceholder } from '../../components/shared/placeholders/NoDataPlaceholder';
@@ -34,14 +35,25 @@ export default async function FaqPage() {
     const sections = groupFaqCategories(faq);
 
     return (
-        <Stack>
-            <div className="pt-8 md:pt-12">
-                <PageHeader
-                    tagline={pageEyebrow}
-                    header="Česta pitanja"
-                    subHeader="Od prve sadnje do dostave: pronađi odgovor za svoj sljedeći korak."
-                />
-            </div>
+        <Stack className="pt-4 pb-12 sm:pt-8">
+            <DirectoryHeader
+                visual={<GameIdeaIcon aria-hidden className="size-full" />}
+                tagline={pageEyebrow}
+                header="Česta pitanja"
+                subHeader={
+                    <>
+                        Pronađi odgovore od prve sadnje do dostave. Za pomoć s
+                        narudžbom{' '}
+                        <Link
+                            className="underline underline-offset-4"
+                            href={KnownPages.Contact}
+                        >
+                            javi nam se
+                        </Link>
+                        .
+                    </>
+                }
+            />
             <PageSectionNav
                 label="Kategorije čestih pitanja"
                 items={sections.map(({ category }) => ({
@@ -50,17 +62,17 @@ export default async function FaqPage() {
                     icon: (
                         <FaqCategoryVisual
                             category={category}
-                            size={24}
-                            className="size-6"
+                            size={40}
+                            className="size-6 sm:size-10"
                             loading="eager"
                         />
                     ),
                 }))}
-                className="mt-6"
+                className="mx-0 mt-5 grid grid-cols-2 overflow-visible px-0 pb-0 md:grid-cols-3 lg:grid-cols-4 [&>a]:min-w-0 [&>a]:rounded-xl [&>a]:px-2 [&>a]:py-2 [&>a]:whitespace-normal [&>a]:wrap-anywhere sm:[&>a]:px-4 sm:[&>a]:py-3 sm:[&>a]:text-base"
             />
             <Stack spacing={8} className="mt-8">
                 {!faq?.length && (
-                    <div className=" border rounded py-4 md:col-span-2">
+                    <div className="rounded border py-4">
                         <NoDataPlaceholder>
                             Nema dostupnih pitanja
                         </NoDataPlaceholder>

@@ -75,6 +75,7 @@ import {
     installCarryPointerAdoption,
     resolveCarryPointerRoot,
 } from './blockMoveCarry';
+import { isDraggedClick } from './deferredClick';
 import { isDragEdgeAutopanArmed } from './dragEdgeAutopan';
 import {
     EntityInteractionActionsContext,
@@ -1779,6 +1780,7 @@ function PickableGroupContent({
             event.stopPropagation();
             return;
         }
+        if (isDraggedClick(event)) return;
         // Terrain stays put so the floor keeps reading as one surface.
         if (!block.name.startsWith('Block_')) {
             playInteractionBounce('tap');

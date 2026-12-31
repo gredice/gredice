@@ -5,6 +5,7 @@ import {
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { notFound } from 'next/navigation';
+import { ReadOnlyKey } from '../../../../../../../components/admin/directories/ReadOnlyKey';
 import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
@@ -55,22 +56,16 @@ export default async function AttributeDefinitionCategoryDetailsPage({
                 }
                 heading={label}
             />
-            <form>
-                <Row spacing={4}>
-                    <FormInput
-                        category={category}
-                        name="label"
-                        label="Naziv"
-                        value={label}
-                    />
-                    <FormInput
-                        category={category}
-                        name="name"
-                        label="Oznaka"
-                        value={name}
-                    />
-                </Row>
-            </form>
+            {/* No form: with a single field, Enter would send it and reload. */}
+            <Row spacing={4}>
+                <FormInput
+                    category={category}
+                    name="label"
+                    label="Naziv"
+                    value={label}
+                />
+                <ReadOnlyKey label="Oznaka" value={name} />
+            </Row>
         </Stack>
     );
 }

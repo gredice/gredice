@@ -7,6 +7,7 @@ import {
     cancelDeliveryRequest,
     cancelDeliveryRequestForAccount,
     changeDeliveryRequestSlot,
+    confirmDeliveryRequest,
     createAttributeDefinition,
     createDeliveryAddress,
     createDeliveryRequest,
@@ -17,9 +18,12 @@ import {
     createOrGetHarvestTraceLink,
     createPickupLocation,
     createTimeSlot,
+    DeliveryRequestSlotChangeError,
     DeliveryRequestStates,
     deliveryRequests,
     events,
+    fulfillDeliveryRequest,
+    getAllEvents,
     getDeliveryDispatchRevision,
     getDeliveryRequest,
     getDeliveryRequestsWithEvents,
@@ -30,8 +34,10 @@ import {
     listCustomerDeliveryRequestsPage,
     listDeliveryAddressesPage,
     operations,
+    prepareDeliveryRequest,
     raisedBedFields,
     raisedBeds,
+    readyDeliveryRequest,
     storage,
     TimeSlotStatuses,
     uncancelDeliveryRequest,
@@ -561,6 +567,92 @@ test('changeDeliveryRequestSlot rejects pickup slots after their close deadline'
     assert.equal(slot?.status, TimeSlotStatuses.CLOSED);
 });
 
+async function createOpenPickupSlot(locationId: number) {
+    const startAt = new Date('2099-01-04T08:00:00.000Z');
+    return await createTimeSlot({
+        locationId,
+        type: 'pickup',
+        startAt,
+        endAt: new Date(startAt.getTime() + 2 * 60 * 60 * 1000),
+        status: TimeSlotStatuses.SCHEDULED,
+    });
+}
+
+async function getSlotChanges(requestId: string) {
+    return await getAllEvents(knownEventTypes.delivery.requestSlotChanged, [
+        requestId,
+    ]);
+}
+
+test('changeDeliveryRequestSlot says whether the slot really changed', async () => {
+    const { locationId, requestId } =
+        await createDeliveryRequestWithTraceFixture();
+    const slotId = await createOpenPickupSlot(locationId);
+
+    assert.equal(await changeDeliveryRequestSlot(requestId, slotId), true);
+    assert.equal((await getDeliveryRequest(requestId))?.slot?.id, slotId);
+
+    assert.equal(await changeDeliveryRequestSlot(requestId, slotId), false);
+    assert.equal((await getSlotChanges(requestId)).length, 1);
+});
+
+for (const state of [
+    DeliveryRequestStates.CANCELLED,
+    DeliveryRequestStates.FULFILLED,
+]) {
+    test(`changeDeliveryRequestSlot refuses a ${state} request`, async () => {
+        const { locationId, requestId } =
+            await createDeliveryRequestWithTraceFixture();
+        const slotId = await createOpenPickupSlot(locationId);
+        const originalSlotId = (await getDeliveryRequest(requestId))?.slot?.id;
+        assert.ok(originalSlotId);
+
+        if (state === DeliveryRequestStates.CANCELLED) {
+            await cancelDeliveryRequest(requestId, 'admin', 'Nema uroda');
+        } else {
+            await fulfillDeliveryRequest(requestId);
+        }
+
+        await assert.rejects(
+            changeDeliveryRequestSlot(requestId, slotId),
+            (error) =>
+                error instanceof DeliveryRequestSlotChangeError &&
+                error.state === state,
+        );
+
+        const request = await getDeliveryRequest(requestId);
+        assert.equal(request?.state, state);
+        assert.equal(request?.slot?.id, originalSlotId);
+        assert.equal((await getSlotChanges(requestId)).length, 0);
+    });
+}
+
+test('changeDeliveryRequestSlot still moves a deferred request', async () => {
+    const { locationId, requestId } =
+        await createDeliveryRequestWithTraceFixture();
+    await createEvent(
+        knownEvents.delivery.requestExceptionRecordedV1(requestId, {
+            runId: randomUUID(),
+            stopId: 1,
+            clientOperationId: randomUUID(),
+            outcome: 'deferred',
+            reason: 'address-inaccessible',
+            retryable: true,
+            occurredAt: new Date('2099-01-01T09:00:00.000Z').toISOString(),
+            recordedByUserId: randomUUID(),
+            routeRevision: 1,
+        }),
+    );
+    assert.equal(
+        (await getDeliveryRequest(requestId))?.state,
+        DeliveryRequestStates.DEFERRED,
+    );
+
+    const slotId = await createOpenPickupSlot(locationId);
+    assert.equal(await changeDeliveryRequestSlot(requestId, slotId), true);
+    assert.equal((await getDeliveryRequest(requestId))?.slot?.id, slotId);
+});
+
 test('getPendingDeliveryReadyEmailRequestIds returns ordered retryable ready events', async () => {
     createTestDb();
 
@@ -1073,6 +1165,64 @@ test('uncancelDeliveryRequest restores cancelled requests to confirmed', async (
 
     assert.equal(restoredRequest?.state, DeliveryRequestStates.CONFIRMED);
     assert.equal(restoredRequest?.cancelReason, undefined);
+});
+
+test('uncancelDeliveryRequest reports one restore, then the request can move', async () => {
+    const { locationId, requestId } =
+        await createDeliveryRequestWithTraceFixture();
+
+    assert.equal(await uncancelDeliveryRequest(requestId), false);
+    assert.equal(
+        (await getDeliveryRequest(requestId))?.state,
+        DeliveryRequestStates.PENDING,
+    );
+
+    await cancelDeliveryRequest(requestId, 'admin', 'Pogrešan zahtjev');
+    assert.equal(await uncancelDeliveryRequest(requestId), true);
+    assert.equal(await uncancelDeliveryRequest(requestId), false);
+
+    const slotId = await createOpenPickupSlot(locationId);
+    assert.equal(await changeDeliveryRequestSlot(requestId, slotId), true);
+});
+
+test('a delivery step saved twice at the same moment is reported once', async () => {
+    const { requestId } = await createDeliveryRequestWithTraceFixture();
+
+    for (const step of [
+        confirmDeliveryRequest,
+        prepareDeliveryRequest,
+        readyDeliveryRequest,
+        (id: string) => cancelDeliveryRequest(id, 'admin', 'Kiša'),
+    ]) {
+        const answers = await Promise.all([step(requestId), step(requestId)]);
+        assert.deepEqual(answers.toSorted(), [false, true]);
+    }
+
+    assert.equal(await uncancelDeliveryRequest(requestId), true);
+    assert.equal(await fulfillDeliveryRequest(requestId), true);
+    assert.equal(await fulfillDeliveryRequest(requestId), false);
+});
+
+test('no delivery step replaces a cancellation, also at the same moment', async () => {
+    const { requestId } = await createDeliveryRequestWithTraceFixture();
+    const steps = [
+        confirmDeliveryRequest,
+        prepareDeliveryRequest,
+        readyDeliveryRequest,
+    ];
+
+    for (const step of steps) {
+        await Promise.all([
+            step(requestId),
+            cancelDeliveryRequest(requestId, 'user', 'Predomislio sam se'),
+        ]);
+        assert.equal(await step(requestId), false);
+        assert.equal(
+            (await getDeliveryRequest(requestId))?.state,
+            DeliveryRequestStates.CANCELLED,
+        );
+        assert.equal(await uncancelDeliveryRequest(requestId), true);
+    }
 });
 
 test('account cancellation cannot mutate another account request', async () => {

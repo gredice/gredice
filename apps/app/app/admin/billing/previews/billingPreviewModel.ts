@@ -143,6 +143,7 @@ function formatDate(value: Date | string | null | undefined, time = false) {
     }
 
     return new Intl.DateTimeFormat('hr-HR', {
+        timeZone: 'Europe/Zagreb',
         dateStyle: 'medium',
         ...(time ? { timeStyle: 'short' } : {}),
     }).format(date);

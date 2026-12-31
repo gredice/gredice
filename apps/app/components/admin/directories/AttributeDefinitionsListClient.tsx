@@ -352,7 +352,14 @@ export function AttributeDefinitionsListClient({
     attributeDefinitionCategories: SelectAttributeDefinitionCategory[];
     attributeDefinitions: ExtendedAttributeDefinition[];
 }) {
-    const [categories, setCategories] = useState(attributeDefinitionCategories);
+    // Only a dragged order is kept here, so new, renamed and removed categories
+    // come in with the props and a refresh does not undo the drag.
+    const [draggedIds, setDraggedIds] = useState<number[]>([]);
+    const position = ({ id }: { id: number }) =>
+        draggedIds.includes(id) ? draggedIds.indexOf(id) : draggedIds.length;
+    const categories = attributeDefinitionCategories.toSorted(
+        (a, b) => position(a) - position(b),
+    );
     const [preventCategoryClick, setPreventCategoryClick] = useState(false);
     const sensors = useSensors(useSensor(PointerSensor));
 
@@ -374,7 +381,7 @@ export function AttributeDefinitionsListClient({
             (c) => c.id.toString() === over.id,
         );
         const newItems = arrayMove(categories, oldIndex, newIndex);
-        setCategories(newItems);
+        setDraggedIds(newItems.map(({ id }) => id));
         setPreventCategoryClick(true);
         const prev = newItems[newIndex - 1]?.order ?? null;
         const next = newItems[newIndex + 1]?.order ?? null;

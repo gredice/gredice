@@ -7,7 +7,8 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Switch } from '@gredice/ui/Switch';
 import { Typography } from '@gredice/ui/Typography';
-import { useState, useTransition } from 'react';
+import { unstable_rethrow } from 'next/navigation';
+import { useOptimistic, useState, useTransition } from 'react';
 import { updateGardenVisibilityAction } from './actions';
 
 type AdminGardenVisibilityToggleProps = {
@@ -21,21 +22,30 @@ export function AdminGardenVisibilityToggle({
     isPublic,
     publicUrl,
 }: AdminGardenVisibilityToggleProps) {
-    const [checked, setChecked] = useState(isPublic);
+    const [checked, setChecked] = useOptimistic(isPublic);
     const [message, setMessage] = useState<string | null>(null);
     const [isPending, startTransition] = useTransition();
 
     function handleChange(nextPublic: boolean) {
-        setChecked(nextPublic);
         setMessage(null);
         startTransition(async () => {
-            const result = await updateGardenVisibilityAction({
-                gardenId,
-                isPublic: nextPublic,
-            });
-            if (!result.success) {
-                setChecked(!nextPublic);
-                setMessage(result.message);
+            setChecked(nextPublic);
+            try {
+                const result = await updateGardenVisibilityAction({
+                    gardenId,
+                    isPublic: nextPublic,
+                });
+                if (!result.success) {
+                    setMessage(result.message);
+                }
+            } catch (error) {
+                // Not caught, it would replace the whole page.
+                unstable_rethrow(error);
+                console.error('Changing the garden visibility failed', {
+                    gardenId,
+                    error,
+                });
+                setMessage('Promjena nije spremljena. Pokušaj ponovno.');
             }
         });
     }

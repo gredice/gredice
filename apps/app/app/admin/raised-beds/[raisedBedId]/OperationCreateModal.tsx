@@ -1,14 +1,16 @@
 'use client';
 
 import { Alert } from '@gredice/ui/Alert';
-import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
 import { Add, Warning } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { useState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import { DateTimeField } from '../../../../components/shared/fields/DateTimeField';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { createOperationAction } from '../../../(actions)/operationActions';
 import { SelectEntity } from './SelectEntity';
 import { SelectRaisedBed } from './SelectRaisedBed';
@@ -32,30 +34,34 @@ export function OperationCreateModal({
     >(raisedBedId?.toString() ?? null);
     const [message, setMessage] = useState<string | null>(null);
     const [isError, setIsError] = useState(false);
+    const [isCreating, startCreating] = useTransition();
 
-    const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        const formData = new FormData(event.currentTarget);
         setMessage(null);
         setIsError(false);
-
-        try {
-            const formData = new FormData(event.currentTarget);
-            const result = await createOperationAction(formData);
-            setMessage(
-                result.success
-                    ? 'Radnja je uspješno kreirana.'
-                    : 'Došlo je do greške pri kreiranju radnje.',
-            );
-            setIsError(!result.success);
-        } catch (error) {
-            setMessage(
-                error instanceof Error
-                    ? error.message
-                    : 'Došlo je do greške pri kreiranju radnje.',
-            );
-            setIsError(true);
-        }
-    };
+        startCreating(async () => {
+            try {
+                const result = await createOperationAction(formData);
+                setMessage(
+                    result.success
+                        ? 'Radnja je uspješno kreirana.'
+                        : (result.message ??
+                              'Došlo je do greške pri kreiranju radnje.'),
+                );
+                setIsError(!result.success);
+            } catch (error) {
+                unstable_rethrow(error);
+                setMessage(
+                    error instanceof Error
+                        ? error.message
+                        : 'Došlo je do greške pri kreiranju radnje.',
+                );
+                setIsError(true);
+            }
+        });
+    }
 
     return (
         <Modal
@@ -121,14 +127,12 @@ export function OperationCreateModal({
                                 defaultValue={raisedBedFieldId?.toString()}
                                 disabled={!selectedRaisedBedId}
                             />
-                            <Input
+                            <DateTimeField
                                 name="timestamp"
-                                type="datetime-local"
                                 label="Datum kreiranja (opcionalno)"
                             />
-                            <Input
+                            <DateTimeField
                                 name="scheduledDate"
-                                type="datetime-local"
                                 label="Planirani datum (opcionalno)"
                             />
                         </div>
@@ -144,7 +148,12 @@ export function OperationCreateModal({
                                 <Typography level="body2">{message}</Typography>
                             </Alert>
                         )}
-                        <Button type="submit">Kreiraj</Button>
+                        <SubmitButton
+                            loading={isCreating}
+                            pendingLabel="Kreiranje…"
+                        >
+                            Kreiraj
+                        </SubmitButton>
                     </Stack>
                 </form>
             </Stack>

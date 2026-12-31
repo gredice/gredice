@@ -33,27 +33,38 @@ test('priceInputValue formats cents for numeric inputs', () => {
     assert.equal(priceInputValue(null), '');
 });
 
+const now = new Date('2026-06-28T10:00:00Z');
+
 test('formatEndAtOffset renders days from the current date', () => {
     assert.equal(
-        formatEndAtOffset('2026-07-05T10:00', new Date('2026-06-28T10:00')),
+        formatEndAtOffset('2026-07-05T10:00:00.000Z', now),
         'Kraj ponude je za 7 dana od sada.',
     );
 });
 
 test('formatEndAtOffset renders mixed days and hours from the current date', () => {
     assert.equal(
-        formatEndAtOffset('2026-06-30T13:00', new Date('2026-06-28T10:00')),
+        formatEndAtOffset('2026-06-30T13:00:00.000Z', now),
         'Kraj ponude je za 2 dana i 3 sata od sada.',
     );
 });
 
 test('formatEndAtOffset handles sub-hour and past end times', () => {
     assert.equal(
-        formatEndAtOffset('2026-06-28T10:30', new Date('2026-06-28T10:00')),
+        formatEndAtOffset('2026-06-28T10:30:00.000Z', now),
         'Kraj ponude je za manje od 1 sata.',
     );
     assert.equal(
-        formatEndAtOffset('2026-06-28T09:00', new Date('2026-06-28T10:00')),
+        formatEndAtOffset('2026-06-28T09:00:00.000Z', now),
         'Kraj ponude je prošao.',
+    );
+});
+
+test('formatEndAtOffset only counts from an exact moment', () => {
+    assert.equal(formatEndAtOffset(null, now), 'Unesite kraj ponude.');
+    // Without a zone, the server and the browser would count differently.
+    assert.equal(
+        formatEndAtOffset('2026-07-05T10:00', now),
+        'Unesite kraj ponude.',
     );
 });

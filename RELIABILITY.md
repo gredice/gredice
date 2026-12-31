@@ -238,6 +238,13 @@ the listener does not retry work, close the shared pool, or intercept query and
 transaction failures. Repeated events warrant investigating database availability
 and transport health even when the associated HTTP request succeeded.
 
+A connection that is lost while a query or transaction holds it is not logged
+here, because its caller gets an error. Inside a transaction that is usually the
+failed `rollback`, which does not name the reason for the loss. A second listener
+takes that connection out of the pool at once. Without it the loss would end the
+process, and Drizzle would keep one place of the pool for every connection lost
+at `begin`.
+
 Run its isolated regression without a database:
 `pnpm --filter @gredice/storage exec node --import tsx --test --conditions=react-server tests/neonStoragePool.node.spec.ts`.
 
@@ -249,7 +256,10 @@ bounded query counts and the garden ID. The pool discards the failed active
 connection and the retry checks out a replacement; it does not reset the shared
 pool. Stable `storage.database.read.retry`, `.recovered`, and `.failed` events
 omit SQL, aggregate IDs, messages, URLs, stacks, clients, and causes. Other reads
-and every write remain non-retrying.
+are not retried, and this helper never repeats a write. The offer of a paid
+transaction has its own second try: `ensureInvoiceForTransaction` starts again
+after any error and logs `Retrying the invoice of a paid transaction`. Its lock
+and its search for an existing offer keep it at one offer.
 
 - Keep console messages stable and action-oriented; put request, account, garden, operation, and entity IDs in the second argument object.
 - Include the caught `error` in that context object when logging failed critical-path work, except for the explicitly sanitized Neon diagnostics above.

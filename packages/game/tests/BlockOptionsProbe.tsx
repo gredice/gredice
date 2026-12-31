@@ -9,6 +9,7 @@ import {
 } from '../src/blockOptions/blockEditingTarget';
 import { resolveBlockExpandStart } from '../src/blockOptions/expand/expansionPlanInput';
 import { instancedBlockNames } from '../src/entities/EntityInstances';
+import { getFireworkBoxLaunchStore } from '../src/fireworkBoxes/fireworkBoxLaunchStore';
 import { useBlockData } from '../src/hooks/useBlockData';
 import { useCurrentGarden } from '../src/hooks/useCurrentGarden';
 import {
@@ -320,6 +321,16 @@ export function BlockOptionsProbe({
         const removal: number[] = [];
         const outline: number[] = [];
         const api: BlockOptionsProbeApi = {
+            fireworkBoxLaunches() {
+                return getFireworkBoxLaunchStore(store).getState().launches;
+            },
+            finishFireworkBox(blockId) {
+                const { finish, launches } =
+                    getFireworkBoxLaunchStore(store).getState();
+                for (const launch of launches) {
+                    if (launch.blockId === blockId) finish(launch.id);
+                }
+            },
             recordExits() {
                 stopRecording?.();
                 removal.length = 0;

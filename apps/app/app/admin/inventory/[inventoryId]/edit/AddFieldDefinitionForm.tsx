@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { Row } from '@gredice/ui/Row';
@@ -8,6 +7,7 @@ import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useMemo, useState } from 'react';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
 
 export function AddFieldDefinitionForm({
     onSubmit,
@@ -54,14 +54,14 @@ export function AddFieldDefinitionForm({
                                 name="required"
                                 value="false"
                             />
-                            <Button
-                                type="submit"
+                            <SubmitButton
                                 variant="outlined"
                                 disabled={hasStatusField}
                                 className="w-fit"
+                                pendingLabel="Dodavanje…"
                             >
                                 Dodaj status atribut
-                            </Button>
+                            </SubmitButton>
                         </form>
                         <form action={onSubmit}>
                             <input type="hidden" name="name" value="amount" />
@@ -80,14 +80,14 @@ export function AddFieldDefinitionForm({
                                 name="required"
                                 value="false"
                             />
-                            <Button
-                                type="submit"
+                            <SubmitButton
                                 variant="outlined"
                                 disabled={hasAmountField}
                                 className="w-fit"
+                                pendingLabel="Dodavanje…"
                             >
                                 Dodaj amount atribut
-                            </Button>
+                            </SubmitButton>
                         </form>
                     </Row>
                 </Stack>
@@ -146,9 +146,13 @@ export function AddFieldDefinitionForm({
                             ]}
                             defaultValue="false"
                         />
-                        <Button variant="solid" type="submit" className="w-fit">
+                        <SubmitButton
+                            variant="solid"
+                            className="w-fit"
+                            pendingLabel="Dodavanje…"
+                        >
                             Dodaj polje
-                        </Button>
+                        </SubmitButton>
                     </Stack>
                 </form>
             </Stack>

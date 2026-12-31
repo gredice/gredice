@@ -13,6 +13,8 @@ type AutomationSlidePanelProps = {
     open: boolean;
     title: string;
     description?: string;
+    /** Stays above the scrolling content, for what must not be missed. */
+    notice?: ReactNode;
     widthClassName?: string;
     onOpenChange(open: boolean): void;
 };
@@ -20,6 +22,7 @@ type AutomationSlidePanelProps = {
 export function AutomationSlidePanel({
     children,
     description,
+    notice,
     onOpenChange,
     open,
     title,
@@ -89,6 +92,9 @@ export function AutomationSlidePanel({
                         <Close className="size-4" />
                     </IconButton>
                 </div>
+                {notice ? (
+                    <div className="shrink-0 px-5 pt-4">{notice}</div>
+                ) : null}
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                     {children}
                 </div>

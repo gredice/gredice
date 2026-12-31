@@ -5,10 +5,10 @@ import { NextRequest } from 'next/server';
 test('only an authenticated edit to the WWW database invalidates its directory HTML', async (t) => {
     const paths: string[] = [];
     t.mock.module('next/cache', {
-        namedExports: { revalidatePath: (path: string) => paths.push(path) },
+        exports: { revalidatePath: (path: string) => paths.push(path) },
     });
     t.mock.module('@gredice/storage', {
-        namedExports: { publicReadDatabaseIdentity: () => 'production' },
+        exports: { publicReadDatabaseIdentity: () => 'production' },
     });
     const original = process.env.GREDICE_WWW_REVALIDATE_SECRET;
     t.after(() => {

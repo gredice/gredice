@@ -6,8 +6,8 @@ import { Close } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type {
-    BulkFieldTarget,
-    BulkOperationTarget,
+    BulkCancelFieldTarget,
+    BulkCancelOperationTarget,
 } from './bulkScheduleActionModel';
 import { CancelRequestModal } from './CancelRequestModal';
 import { useBulkScheduleAction } from './useBulkScheduleAction';
@@ -15,8 +15,13 @@ import { useBulkScheduleAction } from './useBulkScheduleAction';
 interface BulkCancelRaisedBedButtonProps {
     physicalId: string;
     targetLabel?: string;
-    fields: BulkFieldTarget[];
-    operations: BulkOperationTarget[];
+    fields: BulkCancelFieldTarget[];
+    operations: BulkCancelOperationTarget[];
+}
+
+function targetsOfCustomers(targets: { notifiesCustomer: boolean }[]) {
+    const count = targets.filter((target) => target.notifiesCustomer).length;
+    return { any: count > 0, all: count === targets.length };
 }
 
 export function BulkCancelRaisedBedButton({
@@ -26,6 +31,8 @@ export function BulkCancelRaisedBedButton({
     operations,
 }: BulkCancelRaisedBedButtonProps) {
     const runBulkScheduleAction = useBulkScheduleAction(fields, operations);
+    const customerFields = targetsOfCustomers(fields);
+    const customerOperations = targetsOfCustomers(operations);
     const totalItems = fields.length + operations.length;
     const disabled = totalItems === 0;
     const targetText =
@@ -50,7 +57,11 @@ export function BulkCancelRaisedBedButton({
             label={`sve zadatke (${totalItems}) ${targetText}`}
             onSubmit={handleSubmit}
             hiddenFields={null}
-            description={`Svi odabrani zadaci (${totalItems}) bit će otkazani.`}
+            description={`Svi odabrani zadaci (${totalItems}) bit će otkazani.${
+                customerFields.any
+                    ? ` Za sijanja${customerFields.all ? '' : ' u gredicama koje imaju kupca,'} kupac dobiva natrag plaćeni iznos u suncokretima, najviše jednom po sadnji, i obavijest s razlogom otkazivanja.`
+                    : ''
+            }`}
             confirmLabel="Otkaži zadatke"
             additionalFields={
                 operations.length > 0 ? (
@@ -60,17 +71,21 @@ export function BulkCancelRaisedBedButton({
                             name="shouldRefund"
                             value="false"
                         />
-                        <Checkbox
-                            className="size-5"
-                            name="shouldRefund"
-                            value="true"
-                            defaultChecked
-                            label={
-                                <Typography level="body2">
-                                    Vrati suncokrete za radnje
-                                </Typography>
-                            }
-                        />
+                        {customerOperations.any && (
+                            <Checkbox
+                                className="size-5"
+                                name="shouldRefund"
+                                value="true"
+                                defaultChecked
+                                label={
+                                    <Typography level="body2">
+                                        {customerOperations.all
+                                            ? 'Vrati suncokrete za radnje'
+                                            : 'Vrati suncokrete za radnje koje imaju kupca'}
+                                    </Typography>
+                                }
+                            />
+                        )}
                         <input
                             type="hidden"
                             name="shouldNotify"
@@ -83,7 +98,9 @@ export function BulkCancelRaisedBedButton({
                             defaultChecked
                             label={
                                 <Typography level="body2">
-                                    Pošalji obavijest korisniku za radnje
+                                    {customerOperations.any
+                                        ? 'Pošalji obavijest o radnjama korisnicima i farmi (Slack)'
+                                        : 'Pošalji farmi (Slack)'}
                                 </Typography>
                             }
                         />

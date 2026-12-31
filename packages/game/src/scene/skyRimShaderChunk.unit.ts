@@ -13,9 +13,12 @@ test('installs the sky rim once, after the indirect light is gathered', () => {
         assert.equal(ShaderChunk.lights_fragment_end, installed);
         assert.ok(installed.startsWith(original));
         assert.equal(installed.split('gredice:sky-rim').length, 2);
-        // Only lit standard materials with a hemisphere light take part.
+        // Only the rim needs a hemisphere light. Ambient fill alone stays diffuse.
         assert.match(installed, /defined\( STANDARD \)/);
-        assert.match(installed, /NUM_HEMI_LIGHTS > 0/);
+        assert.match(
+            installed,
+            /#ifndef USE_ENVMAP\s+reflectedLight\.indirectSpecular = vec3\( 0\.0 \);\s+#endif\s+#if NUM_HEMI_LIGHTS > 0/,
+        );
     } finally {
         ShaderChunk.lights_fragment_end = original;
     }

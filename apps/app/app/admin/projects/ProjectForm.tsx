@@ -10,6 +10,7 @@ import { Modal } from '@gredice/ui/Modal';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { useId, useState } from 'react';
+import { useUnsavedChangesGuard } from '../../../components/shared/useUnsavedChangesGuard';
 import { KnownPages } from '../../../src/KnownPages';
 import {
     projectParents,
@@ -43,6 +44,8 @@ export function ProjectForm({
 }) {
     const [sectionId, setSectionId] = useState(initial.sectionId);
     const [parentId, setParentId] = useState(initial.parentId);
+    const [isChanged, setIsChanged] = useState(false);
+    const [isDiscarding, setIsDiscarding] = useState(false);
     const ownerList = useId();
     const categoryList = useId();
     const { fields, id, version } = initial;
@@ -53,18 +56,30 @@ export function ProjectForm({
           : 'Novi projekt';
     const parents = projectParents(items, { ...initial, sectionId });
     const hasChildren = id && items.some((item) => item.parentId === id);
+    const markChanged = () => setIsChanged(true);
+    useUnsavedChangesGuard(isChanged);
+
+    function close() {
+        if (isChanged) setIsDiscarding(true);
+        else onCancel();
+    }
 
     return (
         <Modal
             open
             onOpenChange={(open) => {
-                if (!open) onCancel();
+                if (!open) close();
             }}
             dismissible={!pending}
             title={title}
             className="ph-no-capture max-md:[&_input]:text-base max-md:[&_textarea]:text-base max-md:[&_select]:text-base max-w-2xl"
         >
             <form
+                onChange={(event) => {
+                    // Searching inside a list lands here too, from outside.
+                    if (event.currentTarget.contains(event.target))
+                        markChanged();
+                }}
                 onSubmit={(event) => {
                     event.preventDefault();
                     const data = new FormData(event.currentTarget);
@@ -109,6 +124,7 @@ export function ProjectForm({
                             onValueChange={(next) => {
                                 setSectionId(next);
                                 setParentId(null);
+                                markChanged();
                             }}
                             items={sections.map((s) => ({
                                 value: s.id,
@@ -118,7 +134,10 @@ export function ProjectForm({
                         <SelectItems
                             label="Nadređeni zadatak"
                             value={parentId ?? ''}
-                            onValueChange={(next) => setParentId(next || null)}
+                            onValueChange={(next) => {
+                                setParentId(next || null);
+                                markChanged();
+                            }}
                             items={[
                                 { value: '', label: 'Bez nadređenog zadatka' },
                                 ...parents.map((p) => ({
@@ -131,12 +150,14 @@ export function ProjectForm({
                             label="Status"
                             name="status"
                             defaultValue={projectStatus(fields.status).value}
+                            onValueChange={markChanged}
                             items={[...projectStatuses]}
                         />
                         <SelectItems
                             label="Prioritet"
                             name="priority"
                             defaultValue={fields.priority ?? ''}
+                            onValueChange={markChanged}
                             items={[
                                 { value: '', label: 'Nije postavljen' },
                                 ...projectPriorities,
@@ -246,7 +267,7 @@ export function ProjectForm({
                         <Button
                             type="button"
                             variant="outlined"
-                            onClick={onCancel}
+                            onClick={close}
                         >
                             Odustani
                         </Button>
@@ -256,6 +277,16 @@ export function ProjectForm({
                     </div>
                 </fieldset>
             </form>
+            {isDiscarding && (
+                <ModalConfirm
+                    open
+                    title="Potvrda"
+                    header="Odbaciti nespremljene promjene?"
+                    confirmLabel="Odbaci"
+                    onOpenChange={setIsDiscarding}
+                    onConfirm={onCancel}
+                />
+            )}
         </Modal>
     );
 }

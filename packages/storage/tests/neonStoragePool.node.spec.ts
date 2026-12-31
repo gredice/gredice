@@ -188,7 +188,7 @@ for (const fixture of [
     {
         name: 'production Neon transport avoids idle teardown errors and propagates real failures',
         file: 'neonStorageTransport.ts',
-        tests: 6,
+        tests: 8,
     },
 ]) {
     test(fixture.name, () => {
@@ -221,7 +221,7 @@ for (const fixture of [
                 timeout: 30_000,
             },
         );
-        assert.ifError(result.error);
+        assert.equal(result.error, undefined, result.stdout + result.stderr);
         assert.equal(result.status, 0, result.stdout + result.stderr);
         assert.match(result.stdout, new RegExp(`# tests ${fixture.tests}\\b`));
         assert.match(result.stdout, /# fail 0\b/);

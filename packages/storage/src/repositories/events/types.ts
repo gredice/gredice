@@ -83,6 +83,12 @@ export type UserBirthdayRewardPayload = {
     late: boolean;
 };
 
+export type UserNewYearFireworksStartedPayload = {
+    celebrationId: string;
+    attemptId: string;
+    accountId: string;
+};
+
 // ============================================================================
 // Advent event payload types
 // ============================================================================

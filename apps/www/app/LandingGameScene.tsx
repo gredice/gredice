@@ -143,7 +143,8 @@ export function LandingGameScene() {
         const previousBodyOverflow = document.body.style.overflow;
         const previousHtmlOverflow = document.documentElement.style.overflow;
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
+            // A dialog or the New Year show in the garden closes first.
+            if (event.key === 'Escape' && !event.defaultPrevented) {
                 closeInteractiveGarden();
             }
         };
@@ -188,7 +189,7 @@ export function LandingGameScene() {
             <div
                 className={cx(
                     interactiveMounted
-                        ? 'pointer-events-auto fixed z-50 overflow-hidden bg-background transition-[top,left,width,height,border-radius,box-shadow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[top,left,width,height,border-radius] [--game-safe-area-top:env(safe-area-inset-top,0px)] [--game-safe-area-right:env(safe-area-inset-right,0px)] [--game-safe-area-bottom:env(safe-area-inset-bottom,0px)] [--game-safe-area-left:env(safe-area-inset-left,0px)]'
+                        ? 'group/garden pointer-events-auto fixed z-50 overflow-hidden bg-background transition-[top,left,width,height,border-radius,box-shadow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[top,left,width,height,border-radius] [--game-safe-area-top:env(safe-area-inset-top,0px)] [--game-safe-area-right:env(safe-area-inset-right,0px)] [--game-safe-area-bottom:env(safe-area-inset-bottom,0px)] [--game-safe-area-left:env(safe-area-inset-left,0px)]'
                         : 'absolute inset-0 overflow-hidden',
                     interactiveMounted &&
                         (interactiveVisible
@@ -236,6 +237,8 @@ export function LandingGameScene() {
                 {interactiveMounted && (
                     <div
                         className={cx(
+                            // The New Year show has the whole sky to itself.
+                            'group-has-[[data-new-year-show-hud]]/garden:hidden',
                             'pointer-events-none absolute bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] right-[calc(var(--game-safe-area-right,0px)+1rem)] z-10 flex max-w-[calc(100%-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-2rem)] flex-col items-end gap-2 transition-[opacity,transform] duration-300 ease-out md:bottom-[calc(var(--game-safe-area-bottom,0px)+1.5rem)] md:right-[calc(var(--game-safe-area-right,0px)+1.5rem)] md:max-w-sm',
                             interactiveVisible
                                 ? 'translate-y-0 opacity-100 delay-200'

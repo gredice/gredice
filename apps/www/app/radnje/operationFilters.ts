@@ -1,5 +1,6 @@
 import type { OperationData } from '@gredice/client';
 import { PLANT_STAGES, type PlantStageName } from '@gredice/game';
+import { compareCatalogueLabels } from '../../lib/catalogueOrder';
 import { normalizeSearchText } from '../../lib/search/normalizeSearchText';
 
 const plantStageNames = new Set<string>(
@@ -37,9 +38,7 @@ export function compareOperationsByStageAndLabel(
         (stageOrder.get(b.attributes.stage?.information?.name ?? '') ??
             Number.MAX_SAFE_INTEGER);
 
-    return stageDiff !== 0
-        ? stageDiff
-        : a.information.label.localeCompare(b.information.label);
+    return stageDiff !== 0 ? stageDiff : compareCatalogueLabels(a, b);
 }
 
 export function getAvailableOperationStages(

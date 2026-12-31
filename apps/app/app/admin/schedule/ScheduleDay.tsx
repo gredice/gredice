@@ -23,7 +23,9 @@ export function ScheduleDay({ isToday, date }: ScheduleDayProps) {
             !sowing && !tasks ? null : (
                 <ScheduleActionsMenu
                     label="Cijeli dan"
-                    scope={date.toLocaleDateString('hr-HR')}
+                    scope={date.toLocaleDateString('hr-HR', {
+                        timeZone: 'Europe/Zagreb',
+                    })}
                 >
                     {sowing?.actions}
                     {tasks?.actions}

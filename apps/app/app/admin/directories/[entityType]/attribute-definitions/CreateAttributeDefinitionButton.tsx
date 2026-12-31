@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
 import { Add } from '@gredice/ui/icons';
@@ -9,6 +8,7 @@ import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
 import { upsertAttributeDefinition } from '../../../../(actions)/definitionActions';
 import {
     attributeDataTypeItems,
@@ -112,9 +112,9 @@ export function CreateAttributeDefinitionButton({
                                 placeholder="°C, €, cm"
                             />
                         </Stack>
-                        <Button variant="solid" type="submit">
+                        <SubmitButton variant="solid" pendingLabel="Kreiranje…">
                             Kreiraj
-                        </Button>
+                        </SubmitButton>
                     </Stack>
                 </form>
             </Stack>

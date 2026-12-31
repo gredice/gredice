@@ -10,6 +10,7 @@ import {
     changeDeliveryRequestSlot,
     confirmDeliveryRequest,
     createNotification,
+    DeliveryRequestSlotChangeError,
     DeliveryRequestStates,
     DeliveryRunAssignmentError,
     fulfillDeliveryRequest,
@@ -20,27 +21,79 @@ import {
     uncancelDeliveryRequest,
 } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
+import { unstable_rethrow } from 'next/navigation';
 import { notifyDeliveryCancelled } from '../../../../../api/lib/delivery/emailNotifications';
 import { auth } from '../../../../lib/auth/auth';
+import { formText } from '../../../../lib/utils/formValues';
+import { hasDeliveryEmails } from './DeliveryRequestStatusFlow';
+import {
+    deliveryRestoredCopy,
+    deliverySlotChangedCopy,
+} from './deliveryNotificationCopy';
 import {
     progressDeliveryRequestGroup,
     type ReviewedRequest,
 } from './progressDeliveryRequestGroup';
 
+type DeliveryRequest = NonNullable<
+    Awaited<ReturnType<typeof getDeliveryRequest>>
+>;
+
+// The change is already saved. A failed message must not undo it or look like a
+// failed change, so the caller tells the admin that the customer does not know.
+async function notifyCustomer(
+    requestId: string,
+    getCopy: (
+        request: DeliveryRequest,
+    ) => { header: string; content: string } | undefined,
+) {
+    try {
+        const request = await getDeliveryRequest(requestId);
+        const copy = request && getCopy(request);
+        if (!copy) return false;
+
+        await createNotification({
+            accountId: request.accountId,
+            ...copy,
+            timestamp: new Date(),
+        });
+        return true;
+    } catch (error) {
+        console.error('Failed to notify the customer about a delivery change', {
+            requestId,
+            error,
+        });
+        return false;
+    }
+}
+
+// The same for the farm. It also sees the change in the admin.
+async function notifyFarm(
+    ...message: Parameters<typeof notifyDeliveryRequestEvent>
+) {
+    try {
+        await notifyDeliveryRequestEvent(...message);
+    } catch (error) {
+        console.error('Failed to notify the farm about a delivery change', {
+            requestId: message[0],
+            error,
+        });
+    }
+}
+
+/** Returns `null` when the request turns out to be cancelled already. */
 async function applyDeliveryRequestStatus({
     requestId,
     status,
     cancelReason,
     notes,
     actorUserId,
-    notifySlack = true,
 }: {
     requestId: string;
     status: string;
     cancelReason?: string;
     notes?: string;
     actorUserId: string;
-    notifySlack?: boolean;
 }) {
     const request = await getDeliveryRequest(requestId);
 
@@ -48,64 +101,61 @@ async function applyDeliveryRequestStatus({
         throw new Error('Zahtjev za dostavu nije pronađen');
     }
 
+    // A page opened earlier can still offer the next step. Restoring asks first
+    // and messages the customer, so only restoreDeliveryRequestAction does it.
+    // Cancelling once more would message the customer a second time.
+    if (request.state === DeliveryRequestStates.CANCELLED) {
+        return null;
+    }
+
     // TODO: Refactor this so we don't call 3 similar requests for each
     //       status change, notification should be piped through notification service
     //       which should send emails to users and slack messages to admins
+    let changed: boolean;
     if (status === DeliveryRequestStates.CONFIRMED) {
-        if (request.state === DeliveryRequestStates.CANCELLED) {
-            await uncancelDeliveryRequest(requestId);
-        } else {
-            await confirmDeliveryRequest(requestId);
-        }
-        if (notifySlack) {
-            await notifyDeliveryRequestEvent(requestId, 'updated', {
-                status,
-                note: notes,
-            });
-        }
+        changed = await confirmDeliveryRequest(requestId);
     } else if (status === DeliveryRequestStates.CANCELLED) {
-        await cancelDeliveryRequest(
+        changed = await cancelDeliveryRequest(
             requestId,
             'admin',
             cancelReason ?? '',
             notes,
             actorUserId,
         );
-        if (notifySlack) {
-            await notifyDeliveryRequestEvent(requestId, 'cancelled', {
-                reason: cancelReason,
-                note: notes,
-                status,
-            });
-        }
-        await notifyDeliveryCancelled(requestId);
     } else if (status === DeliveryRequestStates.PREPARING) {
-        await prepareDeliveryRequest(requestId);
-        if (notifySlack) {
-            await notifyDeliveryRequestEvent(requestId, 'updated', {
-                status,
-                note: notes,
-            });
-        }
+        changed = await prepareDeliveryRequest(requestId);
     } else if (status === DeliveryRequestStates.READY) {
-        await readyDeliveryRequest(requestId);
-        if (notifySlack) {
-            await notifyDeliveryRequestEvent(requestId, 'updated', {
-                status,
-                note: notes,
-            });
-        }
+        changed = await readyDeliveryRequest(requestId);
     } else if (status === DeliveryRequestStates.FULFILLED) {
-        await fulfillDeliveryRequest(requestId, notes);
-        if (notifySlack) {
-            await notifyDeliveryRequestEvent(requestId, 'updated', {
-                status,
-                note: notes,
-            });
-        }
+        changed = await fulfillDeliveryRequest(requestId, notes);
     } else {
         throw new Error('Nepoznat status zahtjeva');
     }
+
+    // Somebody was faster and has told the farm and the customer already: with
+    // the same step, or with a cancellation, which no step replaces.
+    if (!changed) {
+        const current = await getDeliveryRequestCore(requestId);
+        return current?.state === DeliveryRequestStates.CANCELLED
+            ? null
+            : { notificationFailed: false };
+    }
+
+    if (status !== DeliveryRequestStates.CANCELLED) {
+        await notifyFarm(requestId, 'updated', { status, note: notes });
+        return { notificationFailed: false };
+    }
+
+    const isCustomerTold = await notifyDeliveryCancelled(requestId);
+    await notifyFarm(requestId, 'cancelled', {
+        reason: cancelReason,
+        note: notes,
+        status,
+    });
+    return {
+        // Where there are no emails, the dialog has already said so.
+        notificationFailed: !isCustomerTold && hasDeliveryEmails(request),
+    };
 }
 
 export async function updateDeliveryRequestStatusAction(
@@ -138,25 +188,80 @@ export async function updateDeliveryRequestStatusAction(
             };
         }
 
-        await applyDeliveryRequestStatus({
+        const applied = await applyDeliveryRequestStatus({
             requestId,
             status,
             cancelReason,
             notes,
             actorUserId: userId,
         });
+        if (!applied) {
+            return {
+                success: false,
+                message: 'Zahtjev je u međuvremenu otkazan. Osvježi stranicu.',
+            };
+        }
 
         revalidatePath('/admin/delivery/requests');
 
         return {
             success: true,
-            message: 'Status zahtjeva je uspješno ažuriran',
+            notificationFailed: applied.notificationFailed,
+            message: applied.notificationFailed
+                ? 'Zahtjev je otkazan, ali obavijest kupcu nije poslana. Javi se kupcu.'
+                : 'Status zahtjeva je uspješno ažuriran',
         };
     } catch (error) {
         console.error('Error updating delivery request status:', error);
         return {
             success: false,
             message: 'Greška pri ažuriranju statusa zahtjeva',
+        };
+    }
+}
+
+export async function restoreDeliveryRequestAction(
+    _prevState: unknown,
+    formData: FormData,
+) {
+    try {
+        await auth(['admin']);
+
+        const requestId = formText(formData, 'requestId');
+        if (!requestId) {
+            return {
+                success: false,
+                message: 'Molimo popunite sva obavezna polja',
+            };
+        }
+
+        let notificationFailed = false;
+        if (await uncancelDeliveryRequest(requestId)) {
+            notificationFailed = !(await notifyCustomer(
+                requestId,
+                ({ mode, slot }) =>
+                    deliveryRestoredCopy({ mode, now: new Date(), slot }),
+            ));
+            await notifyFarm(requestId, 'updated', {
+                status: DeliveryRequestStates.CONFIRMED,
+            });
+        }
+
+        revalidatePath('/admin/delivery/requests');
+
+        return {
+            success: true,
+            notificationFailed,
+            message: notificationFailed
+                ? 'Zahtjev je vraćen u potvrđeno, ali obavijest kupcu nije poslana. Javi se kupcu.'
+                : 'Zahtjev je vraćen u potvrđeno',
+        };
+    } catch (error) {
+        unstable_rethrow(error);
+        console.error('Error restoring delivery request:', error);
+        return {
+            success: false,
+            message: 'Greška pri vraćanju zahtjeva u potvrđeno',
         };
     }
 }
@@ -212,31 +317,36 @@ export async function changeDeliveryRequestSlotAction(
             };
         }
 
-        await changeDeliveryRequestSlot(requestId, slotId);
-        const updatedRequest = await getDeliveryRequest(requestId);
-        if (updatedRequest?.accountId && updatedRequest.slot) {
-            const formatted =
-                updatedRequest.slot.startAt.toLocaleString('hr-HR');
-            await createNotification({
-                accountId: updatedRequest.accountId,
-                header: 'Termin dostave promijenjen',
-                content: `Tvoj termin dostave je promijenjen na ${formatted}.`,
-                timestamp: new Date(),
-            });
+        let notificationFailed = false;
+        if (await changeDeliveryRequestSlot(requestId, slotId)) {
+            notificationFailed = !(await notifyCustomer(
+                requestId,
+                ({ mode, slot }) =>
+                    slot && deliverySlotChangedCopy({ mode, slot }),
+            ));
+            await notifyFarm(requestId, 'updated');
         }
-
-        await notifyDeliveryRequestEvent(requestId, 'updated', {
-            status: updatedRequest?.state,
-        });
 
         revalidatePath('/admin/delivery/requests');
 
         return {
             success: true,
-            message: 'Termin dostave je uspješno promijenjen',
+            notificationFailed,
+            message: notificationFailed
+                ? 'Termin je promijenjen, ali obavijest kupcu nije poslana. Javi se kupcu.'
+                : 'Termin dostave je uspješno promijenjen',
         };
     } catch (error) {
+        unstable_rethrow(error);
         console.error('Error changing delivery request slot:', error);
+        if (error instanceof DeliveryRequestSlotChangeError) {
+            const state =
+                error.state === 'cancelled' ? 'otkazan' : 'već ispunjen';
+            return {
+                success: false,
+                message: `Zahtjev je ${state} pa se termin ne može promijeniti. Osvježi stranicu.`,
+            };
+        }
         if (error instanceof DeliveryRunAssignmentError) {
             return {
                 success: false,

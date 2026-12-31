@@ -6,6 +6,7 @@ import { Input } from '@gredice/ui/Input';
 import { Search } from '@gredice/ui/icons';
 import { useActionState, useState } from 'react';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import {
     type DashboardQuickActionOption,
     getDefaultDashboardQuickActions,
@@ -181,9 +182,9 @@ export function DashboardQuickActionsSettingForm({
                         )}
                         <SettingsFormMessage state={state} />
                     </div>
-                    <Button type="submit" disabled={pending}>
-                        {pending ? 'Spremanje…' : 'Spremi brze poveznice'}
-                    </Button>
+                    <SubmitButton pendingLabel="Spremanje…">
+                        Spremi brze poveznice
+                    </SubmitButton>
                 </SettingsCardFooter>
             </div>
         </form>

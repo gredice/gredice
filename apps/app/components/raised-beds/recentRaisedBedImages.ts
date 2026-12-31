@@ -3,6 +3,7 @@ import type { getRaisedBedDiaryEntriesFromOperations } from '@gredice/storage';
 const RECENT_RAISED_BED_IMAGE_LIMIT = 12;
 const recentRaisedBedImageDateFormatter = new Intl.DateTimeFormat('hr-HR', {
     dateStyle: 'short',
+    timeZone: 'Europe/Zagreb',
 });
 
 export function recentRaisedBedImages(

@@ -1,9 +1,8 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { useActionState, useEffect, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { updateSlackNotificationChannelAction } from '../../../(actions)/notificationSettingsActions';
 import { SettingsFormMessage } from '../../settings/_components/SettingsFormMessage';
 
@@ -19,16 +18,6 @@ type SlackChannelSettingFormProps = {
     description: string;
     label: string;
 };
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-
-    return (
-        <Button type="submit" disabled={pending} className="shrink-0">
-            {pending ? 'Spremanje…' : 'Spremi kanal'}
-        </Button>
-    );
-}
 
 /**
  * One row of the Slack channels setting card: what the notification is about
@@ -78,7 +67,12 @@ export function SlackChannelSettingForm({
                         autoComplete="off"
                         fullWidth
                     />
-                    <SubmitButton />
+                    <SubmitButton
+                        pendingLabel="Spremanje…"
+                        className="shrink-0"
+                    >
+                        Spremi kanal
+                    </SubmitButton>
                 </div>
                 <input type="hidden" name="settingKey" value={settingKey} />
                 <SettingsFormMessage

@@ -8,13 +8,22 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@gredice/ui/Menu';
-import { useRouter } from 'next/navigation';
+import { Spinner } from '@gredice/ui/Spinner';
+import { Typography } from '@gredice/ui/Typography';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { DeliveryRequestStatusChip } from '../components';
-import { updateDeliveryRequestStatusAction } from './actions';
-import { getNextDeliveryRequestStatus } from './DeliveryRequestStatusFlow';
+import {
+    restoreDeliveryRequestAction,
+    updateDeliveryRequestStatusAction,
+} from './actions';
+import { DeliveryRequestRestoreConfirm } from './DeliveryRequestRestoreConfirm';
+import {
+    getNextDeliveryRequestStatus,
+    nextStatusNotifiesCustomer,
+} from './DeliveryRequestStatusFlow';
 import type { DeliveryRequestActionData } from './DeliveryRequestTypes';
+import { useDeliveryRequestAction } from './useDeliveryRequestAction';
 
 type NextStatusAction = {
     status: string;
@@ -64,73 +73,84 @@ function getNextStatusAction(state: string): NextStatusAction | undefined {
 }
 
 export function DeliveryRequestStatusAction({
+    label,
     request,
 }: {
+    label: string;
     request: DeliveryRequestActionData;
 }) {
-    const router = useRouter();
-    const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
+    const { error, isPending, run } = useDeliveryRequestAction(request.id);
+    const [isRestoreAsked, setIsRestoreAsked] = useState(false);
     const nextAction = getNextStatusAction(request.state);
-
-    async function updateStatus(status: string) {
-        setLoadingStatus(status);
-
-        try {
-            const formData = new FormData();
-            formData.set('requestId', request.id);
-            formData.set('status', status);
-
-            const result = await updateDeliveryRequestStatusAction(
-                null,
-                formData,
-            );
-            if (!result.success) {
-                alert(result.message);
-                return;
-            }
-
-            router.refresh();
-        } finally {
-            setLoadingStatus(null);
-        }
-    }
 
     if (!nextAction) {
         return <DeliveryRequestStatusChip status={request.state} size="sm" />;
     }
 
+    function selectNextStatus(status: string) {
+        if (request.state === 'cancelled') {
+            setIsRestoreAsked(true);
+        } else {
+            run(updateDeliveryRequestStatusAction, { status });
+        }
+    }
+
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <button
-                    type="button"
-                    className="inline-flex appearance-none rounded-full bg-transparent p-0 text-left"
-                    aria-label="Promijeni status zahtjeva"
-                    disabled={loadingStatus !== null}
-                >
-                    <DeliveryRequestStatusChip
-                        status={request.state}
-                        size="sm"
-                        disabled={loadingStatus !== null}
-                        title="Promijeni status zahtjeva"
-                    />
-                </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuLabel>Sljedeći status</DropdownMenuLabel>
-                <DropdownMenuItem
-                    className="cursor-pointer"
-                    disabled={loadingStatus !== null}
-                    onClick={() => {
-                        void updateStatus(nextAction.status);
-                    }}
-                    startDecorator={nextAction.icon}
-                >
-                    {loadingStatus === nextAction.status
-                        ? 'Ažuriranje...'
-                        : nextAction.label}
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="inline-flex max-w-full flex-col items-start gap-1">
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button
+                        type="button"
+                        className="inline-flex appearance-none rounded-full bg-transparent p-0 text-left"
+                        aria-label="Promijeni status zahtjeva"
+                        disabled={isPending}
+                    >
+                        <DeliveryRequestStatusChip
+                            status={request.state}
+                            size="sm"
+                            disabled={isPending}
+                            startDecorator={
+                                isPending && (
+                                    <Spinner loadingLabel="Spremanje…" />
+                                )
+                            }
+                            title="Promijeni status zahtjeva"
+                        />
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                    <DropdownMenuLabel>Sljedeći status</DropdownMenuLabel>
+                    <DropdownMenuItem
+                        className="cursor-pointer"
+                        disabled={isPending}
+                        onClick={() => selectNextStatus(nextAction.status)}
+                        startDecorator={nextAction.icon}
+                    >
+                        <span>
+                            {nextAction.label}
+                            {nextStatusNotifiesCustomer(request) && (
+                                <span className="block text-xs text-muted-foreground">
+                                    Kupac će dobiti obavijest.
+                                </span>
+                            )}
+                        </span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {isRestoreAsked && (
+                <DeliveryRequestRestoreConfirm
+                    label={label}
+                    mode={request.mode}
+                    slot={request.slot}
+                    onClose={() => setIsRestoreAsked(false)}
+                    onConfirm={() => run(restoreDeliveryRequestAction)}
+                />
+            )}
+            {error && (
+                <Typography level="body3" color="danger" role="alert">
+                    {error}
+                </Typography>
+            )}
+        </div>
     );
 }

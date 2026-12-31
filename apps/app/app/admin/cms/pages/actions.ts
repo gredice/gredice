@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
+    type CmsPageState,
     type CreateCmsPageInput,
     createCmsPage,
     getCmsPage,
@@ -18,8 +19,18 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auth } from '../../../../lib/auth/auth';
 import { revalidatePublicNewsPages } from '../../../../lib/revalidation/publicNewsPages';
+import {
+    formInstant,
+    formOptionalText,
+    formText,
+    parseInstant,
+} from '../../../../lib/utils/formValues';
 import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import {
+    outdatedEditorMessage,
+    saveConflictMessage,
+} from '../saveConflictMessage';
 import { type CmsListQuery, cmsListQuery } from './cmsListQuery';
 
 const maxCmsMarkdownImageSizeBytes = 10 * 1024 * 1024;
@@ -31,26 +42,22 @@ const cmsMarkdownImageContentTypeExtensions: Record<string, string> = {
     'image/webp': 'webp',
 };
 
-export type CmsPageFormState = {
-    success: false;
-    message: string;
-} | null;
+export type CmsPageAutosaveState =
+    | {
+          success: true;
+          message: string;
+          savedAt: string;
+          /** The version this save wrote, for the next save of the same tab. */
+          updatedAt: string;
+      }
+    | {
+          success: false;
+          message: string;
+          /** Somebody else changed the page first, so nothing was written. */
+          conflict?: true;
+      };
 
-export type CmsPageAutosaveState = {
-    success: boolean;
-    message: string;
-    savedAt?: string;
-};
-
-function formText(formData: FormData, key: string) {
-    const value = formData.get(key);
-    return typeof value === 'string' ? value : '';
-}
-
-function formOptionalText(formData: FormData, key: string) {
-    const value = formText(formData, key).trim();
-    return value.length > 0 ? value : null;
-}
+export type CmsPageFormState = CmsPageAutosaveState | null;
 
 function formImagePoiCoordinate(formData: FormData, key: string) {
     const rawValue = formText(formData, key).trim();
@@ -103,10 +110,16 @@ function cmsCdnPublicUrl(pathname: string) {
     return `${CDN_R2_PUBLIC_URL.replace(/\/+$/u, '')}/${pathname}`;
 }
 
-function formCmsPageState(formData: FormData) {
-    const value =
-        formText(formData, 'publishState') || formText(formData, 'state');
-    return isCmsPageState(value) ? value : 'draft';
+/**
+ * Only the publishing buttons send `publishState`, any other save leaves the
+ * status alone. `expectedState` is the status the editor shows.
+ */
+function formPageState(
+    formData: FormData,
+    key: 'publishState' | 'expectedState',
+) {
+    const value = formText(formData, key);
+    return isCmsPageState(value) ? value : undefined;
 }
 
 function formCmsPageContentKind(formData: FormData) {
@@ -122,14 +135,15 @@ function formTags(formData: FormData) {
         .filter((value) => value.length > 0);
 }
 
-function cmsPageInputFromForm(formData: FormData): CreateCmsPageInput {
+function cmsPageInputFromForm(
+    formData: FormData,
+): Omit<CreateCmsPageInput, 'state'> {
     const title = formText(formData, 'title');
     const slug = formText(formData, 'slug') || title;
 
     return {
         title,
         slug,
-        state: formCmsPageState(formData),
         contentKind: formCmsPageContentKind(formData),
         category: formOptionalText(formData, 'category'),
         tags: formTags(formData),
@@ -142,7 +156,7 @@ function cmsPageInputFromForm(formData: FormData): CreateCmsPageInput {
         seoImageUrl: formOptionalText(formData, 'seoImageUrl'),
         canonicalPath: formOptionalText(formData, 'canonicalPath'),
         noIndex: formData.get('noIndex') === 'on',
-        publishedAt: formOptionalText(formData, 'publishedAt'),
+        publishedAt: formInstant(formData, 'publishedAt', 'Datum objave'),
     };
 }
 
@@ -232,49 +246,17 @@ export async function createCmsPageAction(
     query: CmsListQuery,
     _previousState: CmsPageFormState,
     formData: FormData,
-): Promise<CmsPageFormState> {
+): Promise<CmsPageAutosaveState> {
     const authContext = await auth(['admin']);
-    const payload = cmsPageInputFromForm(formData);
+    const state = formPageState(formData, 'publishState');
 
     let pageId: number;
+    let slug: string;
     try {
-        pageId = await createCmsPage(payload, {
-            id: authContext.user.id,
-            name: authContext.user.userName,
-        });
-    } catch (error) {
-        return {
-            success: false,
-            message: cmsPageErrorMessage(error),
-        };
-    }
-
-    revalidateCmsPagePaths(pageId);
-    if (payload.state === 'published') {
-        await revalidatePublicCmsPagePaths([
-            normalizeCmsPageSlug(payload.slug),
-        ]);
-    }
-    redirect(listHref(KnownPages.CmsPageEdit(pageId), cmsListQuery(query)));
-}
-
-export async function updateCmsPageAction(
-    pageId: number,
-    query: CmsListQuery,
-    _previousState: CmsPageFormState,
-    formData: FormData,
-): Promise<CmsPageFormState> {
-    const authContext = await auth(['admin']);
-
-    const payload = cmsPageInputFromForm(formData);
-    const existingPage = await getCmsPage(pageId);
-
-    try {
-        await updateCmsPage(
-            {
-                id: pageId,
-                ...payload,
-            },
+        const payload = cmsPageInputFromForm(formData);
+        slug = payload.slug;
+        pageId = await createCmsPage(
+            { ...payload, state },
             {
                 id: authContext.user.id,
                 name: authContext.user.userName,
@@ -288,30 +270,35 @@ export async function updateCmsPageAction(
     }
 
     revalidateCmsPagePaths(pageId);
-    if (payload.state === 'published' || existingPage?.state === 'published') {
-        const publicSlugs = [
-            existingPage?.slug,
-            normalizeCmsPageSlug(payload.slug),
-        ].filter((slug): slug is string => Boolean(slug));
-        await revalidatePublicCmsPagePaths(publicSlugs);
+    if (state === 'published') {
+        await revalidatePublicCmsPagePaths([normalizeCmsPageSlug(slug)]);
     }
     redirect(listHref(KnownPages.CmsPageEdit(pageId), cmsListQuery(query)));
 }
 
-export async function autosaveCmsPageAction(
+/** Saves the form over the version it was opened with, and nothing newer. */
+async function saveCmsPageForm(
     pageId: number,
     formData: FormData,
+    state?: CmsPageState,
 ): Promise<CmsPageAutosaveState> {
     const authContext = await auth(['admin']);
 
-    const payload = cmsPageInputFromForm(formData);
-    const existingPage = await getCmsPage(pageId);
+    const expectedUpdatedAt = parseInstant(formText(formData, 'updatedAt'));
+    if (!expectedUpdatedAt) {
+        return { success: false, message: outdatedEditorMessage('page') };
+    }
 
+    const existingPage = await getCmsPage(pageId);
+    let savedPage: Awaited<ReturnType<typeof updateCmsPage>>;
     try {
-        await updateCmsPage(
+        savedPage = await updateCmsPage(
             {
+                ...cmsPageInputFromForm(formData),
                 id: pageId,
-                ...payload,
+                state,
+                expectedState: formPageState(formData, 'expectedState'),
+                expectedUpdatedAt,
             },
             {
                 id: authContext.user.id,
@@ -324,20 +311,55 @@ export async function autosaveCmsPageAction(
             message: cmsPageErrorMessage(error),
         };
     }
+    if (!savedPage) {
+        return {
+            success: false,
+            message: saveConflictMessage('page'),
+            conflict: true,
+        };
+    }
 
     revalidateCmsPagePaths(pageId);
-    if (payload.state === 'published' || existingPage?.state === 'published') {
-        const publicSlugs = [
-            existingPage?.slug,
-            normalizeCmsPageSlug(payload.slug),
-        ].filter((slug): slug is string => Boolean(slug));
+    // "Vrati u izradu" on a draft is one whose answer got lost, maybe before
+    // the public site was refreshed.
+    const isRepeatedUnpublish =
+        state === 'draft' && existingPage?.state === 'draft';
+    if (
+        savedPage.state === 'published' ||
+        existingPage?.state === 'published' ||
+        isRepeatedUnpublish
+    ) {
+        const publicSlugs = [existingPage?.slug, savedPage.slug].filter(
+            (slug): slug is string => Boolean(slug),
+        );
         await revalidatePublicCmsPagePaths(publicSlugs);
     }
     return {
         success: true,
         message: 'Promjene spremljene.',
         savedAt: new Date().toISOString(),
+        updatedAt: savedPage.updatedAt.toISOString(),
     };
+}
+
+/** The publishing buttons of an existing page. */
+export async function updateCmsPageAction(
+    pageId: number,
+    _previousState: CmsPageFormState,
+    formData: FormData,
+): Promise<CmsPageAutosaveState> {
+    return saveCmsPageForm(
+        pageId,
+        formData,
+        formPageState(formData, 'publishState'),
+    );
+}
+
+export async function autosaveCmsPageAction(
+    pageId: number,
+    formData: FormData,
+): Promise<CmsPageAutosaveState> {
+    return saveCmsPageForm(pageId, formData);
 }
 
 export async function publishCmsPageAction(pageId: number) {

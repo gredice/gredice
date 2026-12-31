@@ -49,6 +49,10 @@ import { WhatsNewWidget } from './hud/WhatsNewWidget';
 import { useIsLocalHudPreview } from './localPreview';
 import { GiftBoxModal } from './modals/GiftBoxModal';
 import { WoodenSignModal } from './modals/WoodenSignModal';
+import { NewYearHud } from './newYear/hud/NewYearHud';
+import { NewYearRecapLayer } from './newYear/hud/NewYearRecapLayer';
+import { NewYearShowHud } from './newYear/hud/NewYearShowHud';
+import { useNewYearShowActive } from './newYear/newYearShowStore';
 import {
     gameMotionIndex,
     gamePopClassName,
@@ -140,6 +144,7 @@ export function GameHud({
     }>({ confirmed: false, gardenId: null });
     const isCloseup = useGameState((state) => state.view) === 'closeup';
     const gardenAvatarView = useGameState((state) => state.gardenAvatarView);
+    const newYearShowActive = useNewYearShowActive();
     const blockExpandActive = useGameState(
         (state) => state.blockEditing?.mode === 'expand',
     );
@@ -155,6 +160,7 @@ export function GameHud({
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
     );
+    const isMock = useGameState((state) => state.isMock);
     const isLocalHudPreview = useIsLocalHudPreview();
     const layout = useControlledSandbox();
     const showGameHud = !isLocalSandbox || isLocalHudPreview;
@@ -186,12 +192,15 @@ export function GameHud({
     const whatsNewHudEnabled =
         !isLocalSandbox && !suppressOpeningHud && openingFlowComplete;
 
-    // `BlockOptionsHud` keeps one place in every view (below), so a view
-    // switch never remounts it: a pending Expand keeps its state.
+    // During the New Year show nothing else stands in front of the sky.
+    if (newYearShowActive && viewMode === '3d') {
+        return withSharedHud(<NewYearShowHud />);
+    }
+
     if (gardenAvatarView !== 'overview') {
         // Interacting with a garden box or a sign while walking has to open its
         // modal right away, so those keep rendering without their HUD shells.
-        return withBlockOptionsHud(
+        return withSharedHud(
             <>
                 {!isLocalSandbox && currentUser?.isTemporary ? (
                     <TemporaryAccountAuthHud />
@@ -204,7 +213,7 @@ export function GameHud({
         );
     }
 
-    return withBlockOptionsHud(
+    return withSharedHud(
         <SuncokretChatProvider enabled={chatEnabled} gardenId={currentGardenId}>
             {!isLocalSandbox && (
                 <GardenActionHud enabled={openingFlowComplete} />
@@ -275,6 +284,16 @@ export function GameHud({
                             }
                         />
                     </div>
+                )}
+                {viewMode === '3d' && (
+                    <NewYearHud
+                        className={closeupHiddenHudClassName}
+                        // A garden without an account has no opening flow.
+                        enabled={
+                            !suppressOpeningHud &&
+                            (isLocalSandbox || isMock || openingFlowComplete)
+                        }
+                    />
                 )}
                 {showGameHud && (
                     <HudListItemPresence
@@ -439,12 +458,17 @@ export function GameHud({
     );
 }
 
-/** The view's HUD, then `BlockOptionsHud` at the same tree position. */
-function withBlockOptionsHud(viewHud: ReactNode) {
+/**
+ * The view's HUD, then what keeps one place in every view, so a view switch
+ * never remounts it: a pending Expand keeps its state, and the New Year recap
+ * stays open while the show under it gives way to the garden.
+ */
+function withSharedHud(viewHud: ReactNode) {
     return (
         <>
             {viewHud}
             <BlockOptionsHud />
+            <NewYearRecapLayer />
         </>
     );
 }

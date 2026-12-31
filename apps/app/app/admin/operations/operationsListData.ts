@@ -406,6 +406,7 @@ function serializeOperation(
         kind: 'operation',
         rowId: `operation:${operation.id}`,
         id: operation.id,
+        accountId: operation.accountId ?? null,
         entityId: operation.entityId,
         entityTypeName: operation.entityTypeName,
         taskVersionEventId: operation.taskVersionEventId,

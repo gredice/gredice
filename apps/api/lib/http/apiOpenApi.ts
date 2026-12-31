@@ -102,6 +102,7 @@ async function resolveDocumentation(
 }
 
 function resolveReference(schema: Schema, schemas: Components) {
+    if (typeof schema === 'boolean') return undefined;
     if (!('$ref' in schema)) return schema;
     const name = schema.$ref
         .split('/')
@@ -109,7 +110,9 @@ function resolveReference(schema: Schema, schemas: Components) {
         ?.replaceAll('~1', '/')
         .replaceAll('~0', '~');
     const target = name ? schemas[name] : undefined;
-    return target && !('$ref' in target) ? target : undefined;
+    return typeof target === 'object' && !('$ref' in target)
+        ? target
+        : undefined;
 }
 
 function parametersFromSchema(
@@ -123,7 +126,7 @@ function parametersFromSchema(
         const description = property?.description;
         const deprecated = property?.deprecated;
         const schemaWithoutAnnotations =
-            '$ref' in schema
+            typeof schema === 'boolean' || '$ref' in schema
                 ? schema
                 : { ...schema, description: undefined, deprecated: undefined };
         return {

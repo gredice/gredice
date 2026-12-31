@@ -1,9 +1,12 @@
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { GamePetHomeIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
+import { PageSectionNav } from '../../../components/shared/PageSectionNav';
+import { PublicBlockImage } from '../../../components/shared/PublicBlockImage';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
 import { getBlocksData } from '../../../lib/blocks/getBlocksData';
@@ -35,7 +38,7 @@ export default async function GardenPetsPage() {
     const pets = resolveGardenPetHomeBlocks(blocks);
 
     return (
-        <Stack spacing={8} className="py-6 sm:py-8">
+        <Stack spacing={6} className="pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -62,10 +65,28 @@ export default async function GardenPetsPage() {
                         { label: 'Ljubimci' },
                     ]}
                 />
-                <PageHeader
+                <DirectoryHeader
+                    visual={
+                        <GamePetHomeIcon aria-hidden className="size-full" />
+                    }
                     tagline={pageCategory}
                     header="Ljubimci"
                     subHeader={pageDescription}
+                />
+                <PageSectionNav
+                    label="Ljubimci u vrtu"
+                    items={pets.map(({ pet }) => ({
+                        id: pet.slug,
+                        label: pet.name,
+                        icon: (
+                            <PublicBlockImage
+                                aria-hidden
+                                blockName={pet.homeBlockName}
+                                width={32}
+                                height={32}
+                            />
+                        ),
+                    }))}
                 />
                 <GardenPetsIntro />
             </Stack>

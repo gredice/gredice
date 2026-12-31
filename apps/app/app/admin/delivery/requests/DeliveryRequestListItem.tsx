@@ -104,9 +104,11 @@ export function DeliveryRequestListItem({
                                 <DeliveryRequestContents request={request} />
                                 <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 xl:max-w-[40rem] xl:justify-end">
                                     <DeliveryRequestStatusAction
+                                        label={destinationTitle}
                                         request={actionRequest}
                                     />
                                     <DeliveryRequestSlotAction
+                                        label={destinationTitle}
                                         request={actionRequest}
                                     />
                                     <Chip

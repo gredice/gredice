@@ -6,22 +6,13 @@ import { Modal } from '@gredice/ui/Modal';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { useActionState, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { createSensorAction } from '../../(actions)/sensorActions';
 
 type RaisedBed = {
     id: number;
     physicalId: string | null;
 };
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-    return (
-        <Button type="submit" disabled={pending}>
-            {pending ? 'Kreiranje...' : 'Kreiraj senzor'}
-        </Button>
-    );
-}
 
 export function CreateSensorModal({ raisedBeds }: { raisedBeds: RaisedBed[] }) {
     const [selectedRaisedBed, setSelectedRaisedBed] = useState('');
@@ -52,7 +43,9 @@ export function CreateSensorModal({ raisedBeds }: { raisedBeds: RaisedBed[] }) {
                         value={selectedRaisedBed}
                     />
                     <Input label="Signalco ID" name="sensorSignalcoId" />
-                    <SubmitButton />
+                    <SubmitButton pendingLabel="Kreiranje…">
+                        Kreiraj senzor
+                    </SubmitButton>
                     {state?.message && (
                         <div
                             className={`text-sm ${state.success ? 'text-green-600' : 'text-red-600'}`}

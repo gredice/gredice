@@ -59,6 +59,14 @@ export function blobImageFixture(value, method = 'GET') {
     };
 }
 
+export function isCiLocalAsset(url) {
+    return (
+        (['www.gredice.com', 'vrt.gredice.com'].includes(url.hostname) &&
+            url.pathname.startsWith('/assets/')) ||
+        url.href === 'https://www.gredice.com/seo-fallback.png'
+    );
+}
+
 export function createBlobFixtureFetch(fetch) {
     return async (input, init) => {
         const request =
@@ -98,8 +106,7 @@ export function createBlobFixtureFetch(fetch) {
             }
             if (
                 process.env.GREDICE_CI_NETWORK_ISOLATION === '1' &&
-                ['www.gredice.com', 'vrt.gredice.com'].includes(url.hostname) &&
-                url.pathname.startsWith('/assets/')
+                isCiLocalAsset(url)
             ) {
                 const app =
                     url.hostname === 'vrt.gredice.com' ? 'garden' : 'www';
@@ -146,6 +153,44 @@ export function createBlobFixtureFetch(fetch) {
         const fixture = blobImageFixture(value, method);
         return new Response(fixture.body, fixture);
     };
+}
+
+// Next checks remote IPs before fetching, so a fetch fixture alone cannot
+// serve optimized remote images. Keep relative images on the real optimizer.
+export async function installCiOptimizerFixtures(context) {
+    if (process.env.GREDICE_CI_NETWORK_ISOLATION !== '1') return;
+    const localFetch = createBlobFixtureFetch(() => {
+        throw new Error('An explicit local image fixture is required.');
+    });
+    await context.route(
+        (url) =>
+            url.pathname === '/_next/image' &&
+            ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname),
+        async (route) => {
+            const request = route.request();
+            const source = URL.parse(
+                new URL(request.url()).searchParams.get('url') ?? '',
+            );
+            if (
+                !source ||
+                source.protocol !== 'https:' ||
+                source.port ||
+                (!isCiLocalAsset(source) &&
+                    source.hostname !== 'cdn.gredice.com' &&
+                    !source.hostname.endsWith('.public.blob.vercel-storage.com'))
+            ) {
+                return route.fallback();
+            }
+            const response = await localFetch(source.href, {
+                method: request.method(),
+            });
+            await route.fulfill({
+                status: response.status,
+                headers: Object.fromEntries(response.headers.entries()),
+                body: Buffer.from(await response.arrayBuffer()),
+            });
+        },
+    );
 }
 
 // Chromium's DNS guard is a backstop for tests that create their own contexts

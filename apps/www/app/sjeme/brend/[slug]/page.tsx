@@ -1,13 +1,12 @@
 import { decodeRouteParam } from '@gredice/js/uri';
 import { GameGlobeIcon, GameLocationIcon } from '@gredice/ui/GameIcons';
 import { ExternalLink } from '@gredice/ui/icons';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { AttributeCard } from '../../../../components/attributes/DetailCard';
+import { DirectoryHeader } from '../../../../components/shared/DirectoryHeader';
 import { PageFilterInput } from '../../../../components/shared/PageFilterInput';
 import { PublicBreadcrumbs } from '../../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../../components/shared/seo/StructuredDataScript';
@@ -125,7 +124,7 @@ export default async function SeedBrandPage(
     const description = brandPageDescription(brand, seeds.length);
 
     return (
-        <div className="py-8">
+        <div className="pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -166,7 +165,7 @@ export default async function SeedBrandPage(
                     ],
                 }}
             />
-            <Stack spacing={8}>
+            <Stack spacing={6}>
                 <PublicBreadcrumbs
                     items={[
                         { label: 'Sjeme', href: KnownPages.Seeds },
@@ -177,10 +176,11 @@ export default async function SeedBrandPage(
                         { label: brand.information.name },
                     ]}
                 />
-                <PageHeader
+                <DirectoryHeader
+                    tagline="Brend sjemena"
                     visual={
                         <span
-                            className="public-content-card-view-transition inline-flex size-48 items-center justify-center overflow-hidden"
+                            className="public-content-card-view-transition inline-flex size-full overflow-hidden rounded-2xl border border-tertiary bg-white"
                             style={{
                                 viewTransitionName:
                                     getSeedBrandLogoViewTransitionName(
@@ -192,70 +192,79 @@ export default async function SeedBrandPage(
                                 brand={brand}
                                 width={192}
                                 height={192}
+                                className="p-1.5 sm:p-3"
                                 preload
                             />
                         </span>
                     }
                     header={brand.information.name}
-                    alternativeName={brand.information.country}
-                    subHeader={description}
-                />
-
-                {brand.information.country || website ? (
-                    <Stack spacing={4}>
-                        <Typography level="h2" className="text-2xl">
-                            Osnovne informacije
-                        </Typography>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                            {brand.information.country ? (
-                                <AttributeCard
-                                    icon={<GameLocationIcon aria-hidden />}
-                                    header="Zemlja"
-                                    value={brand.information.country}
-                                />
-                            ) : null}
-                            {website ? (
-                                <AttributeCard
-                                    icon={<GameGlobeIcon aria-hidden />}
-                                    header="Web stranica"
-                                    value={
-                                        <a
-                                            href={website}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 break-all underline"
-                                        >
-                                            {new URL(website).hostname}
-                                            <ExternalLink
-                                                aria-hidden
-                                                className="size-4 shrink-0"
-                                            />
-                                        </a>
-                                    }
-                                />
-                            ) : null}
-                        </div>
-                    </Stack>
-                ) : null}
-
-                <Stack spacing={4}>
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <Typography level="h2" className="text-2xl">
-                            Sjeme brenda {brand.information.name}
-                        </Typography>
-                        <Suspense>
-                            <PageFilterInput
-                                searchParamName="pretraga"
-                                fieldName="brand-seed-search"
-                                initialValue={search}
-                                placeholder="Pretraži sjeme brenda..."
-                            />
-                        </Suspense>
-                    </div>
+                    subHeader={
+                        (brand.information.country || website) && (
+                            <dl
+                                aria-label="Osnovne informacije"
+                                className="flex flex-wrap gap-x-6 gap-y-2 text-base"
+                            >
+                                {brand.information.country && (
+                                    <div className="flex min-w-0 items-center gap-2">
+                                        <dt>
+                                            <GameLocationIcon aria-hidden />
+                                            <span className="sr-only">
+                                                Zemlja
+                                            </span>
+                                        </dt>
+                                        <dd>{brand.information.country}</dd>
+                                    </div>
+                                )}
+                                {website && (
+                                    <div className="flex min-w-0 items-center gap-2">
+                                        <dt>
+                                            <GameGlobeIcon aria-hidden />
+                                            <span className="sr-only">
+                                                Web stranica
+                                            </span>
+                                        </dt>
+                                        <dd className="min-w-0">
+                                            <a
+                                                href={website}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="flex items-center gap-1 underline underline-offset-4"
+                                            >
+                                                {new URL(website).hostname}
+                                                <ExternalLink
+                                                    aria-hidden
+                                                    className="size-4 shrink-0"
+                                                />
+                                            </a>
+                                        </dd>
+                                    </div>
+                                )}
+                            </dl>
+                        )
+                    }
+                >
+                    <Suspense>
+                        <PageFilterInput
+                            searchParamName="pretraga"
+                            fieldName="brand-seed-search"
+                            initialValue={search}
+                            placeholder="Pretraži sjeme brenda..."
+                            className="[&>div]:bg-card"
+                        />
+                    </Suspense>
+                </DirectoryHeader>
+                <section aria-labelledby="sjeme-brenda">
+                    <Typography
+                        level="h2"
+                        id="sjeme-brenda"
+                        className="sr-only"
+                    >
+                        Sjeme brenda {brand.information.name}
+                    </Typography>
                     <Suspense>
                         <SeedsGallery seeds={seeds} initialSearch={search} />
                     </Suspense>
-                </Stack>
+                </section>
             </Stack>
         </div>
     );

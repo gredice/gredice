@@ -130,10 +130,11 @@ Game prints two summaries. Most files share a Node process. Tests that need fres
 
 ### Local component tests
 
-Admin and Garden can run Chromium `.spec.tsx` tests that mount components without starting Next.js. Use a file and an optional title filter. Garden WebGL and block options use separate projects. Route tests still need the app server.
+Admin, Farm and Garden can run Chromium `.spec.tsx` tests that mount components without starting Next.js. Use a file and an optional title filter. Garden WebGL and block options use separate projects. Route tests still need the app server.
 
 ```bash
 pnpm --filter app test:component tests/social-integrations-overview.spec.tsx -g 'long account key'
+pnpm --filter farm exec playwright test --config=playwright.components.config.ts app/FarmTodayView.spec.tsx
 pnpm --filter garden test:component tests/items-hud.spec.tsx -g 'phone dock'
 ```
 
@@ -297,6 +298,15 @@ profiler, zoom in until crops switch from cards to 3D:
 `/debug/plants?catalog=1` shows every species side by side; add `dead=1`
 for the dead variants.
 
+#### Looking at the New Year fireworks
+
+- `/debug/profile/game?mode=baseline&date=2026-12-31&controls=1&hud=1&legend=0&zoom=100&newYear=1`
+
+This offers the show without an account or the API. `newYearAt=65` starts it
+at that second, `fixedTimeSeconds=0` holds it there for a picture and `sound=1`
+turns the sound on. The [guide](./docs/new-year-fireworks.md) has the timeline
+and the test on production.
+
 #### Garden flags managed in Vercel
 
 Before shipping a Garden flag that uses `vercelAdapter`, register its exact key
@@ -331,8 +341,9 @@ select app and package jobs. A single lint job runs the selected app scripts.
 The public site builds once per group for accessibility and other browser tests.
 Garden runs the Outlet project together, with separate servers for the two
 seasonal routes. The WebGL routes that need a built Garden server run in a
-separate Chromium job. The two ordinary Chromium shards share the remaining
-tests. The WebGL component groups use observed spec durations and a catch-all
+separate Chromium job. Ordinary routes run on their own server. Two Chromium
+shards each use two workers for mount-only tests without a Next.js build.
+The WebGL component groups use observed spec durations and a catch-all
 group so new component specs stay covered.
 
 Changes limited to Garden profiling tools run lint and the unit suite, including
@@ -561,7 +572,22 @@ Turbo build/test results are cached remotely through Vercel for the `gredice` te
 Next.js 16.3 enables the Turbopack filesystem cache for development and
 production builds by default. Vercel persists `.next/cache` automatically,
 while the reusable GitHub Actions workflow persists it only when the caller
-sets `nextBuildCache: true`.
+sets `nextBuildCache: true`. All eight Next.js apps opt in. On affected pushes
+to `main`, CI builds each app once if its cache is missing. PR builds prefer
+an exact lockfile match and fall back to the same app, OS, architecture, Node
+version, Next.js version and Next.js config. Turbopack revalidates the inputs
+on each build. Only the first shard uploads a cache, so place a server build
+first in each matrix. PRs reuse a compatible fallback without uploading a
+private copy for each lockfile change. Component-only and unit-only shards
+skip this cache.
+
+Admin and Farm run their mount-only tests and their remaining tests in parallel
+with two Chromium workers per job. Delivery uses two workers for each of its
+browser suites. API splits `test:node` across two disposable databases. Its
+first job builds the app and runs the other test scripts once alongside the
+first half of the Node tests. News and Delivery run `test:ci` after the
+workflow builds the app. Use the regular test scripts locally to include the
+build.
 
 ### Public page revalidation
 

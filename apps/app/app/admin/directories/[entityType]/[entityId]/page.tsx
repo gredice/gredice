@@ -1,6 +1,5 @@
 import { slugify } from '@gredice/js/slug';
 import {
-    createInventoryItem,
     getAttributeDefinitionCategories,
     getAttributeDefinitions,
     getEntitiesRaw,
@@ -9,7 +8,6 @@ import {
     getEntityTypeByName,
     getInventoryConfigByEntityTypeName,
     getInventoryItemsByConfig,
-    updateInventoryItem,
 } from '@gredice/storage';
 import { getEntityCompleteness } from '@gredice/storage/entityCompleteness';
 import { Alert } from '@gredice/ui/Alert';
@@ -18,11 +16,9 @@ import { Calendar, Code, ExternalLink, Warning } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
-import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { importEntityData } from '../../../../../app/admin/directories/(actions)/importEntityData';
 import { EntityAttributeProgress } from '../../../../../components/admin/directories/EntityAttributeProgress';
 import { EntityTypeIcon } from '../../../../../components/admin/directories/EntityTypeIcon';
 import {
@@ -39,6 +35,8 @@ import { auth } from '../../../../../lib/auth/auth';
 import { entityDisplayName } from '../../../../../src/entities/entityAttributes';
 import { KnownPages } from '../../../../../src/KnownPages';
 import { handleEntityDelete } from '../../../../(actions)/entityActions';
+import { importEntityData } from '../../(actions)/importEntityData';
+import { saveEntityInventory } from '../../(actions)/saveEntityInventory';
 import { AttributeDataTypeIcon } from '../attribute-definitions/AttributeDataTypes';
 import { AttributeCategoryDetails } from './AttributeCategoryDetails';
 import { EntityActions } from './EntityActions';
@@ -57,6 +55,7 @@ import { EntityDetailsStickyHeader } from './EntityDetailsStickyHeader';
 import { EntityInventoryCard } from './EntityInventoryCard';
 import { EntityLinksPanel } from './EntityLinksPanel';
 import { HistoryRevisionListClient } from './HistoryRevisionListClient';
+import { lastImportIds } from './lastImportIds';
 import { PlantRelationshipAuthoringPanel } from './PlantRelationshipAuthoringPanel';
 
 export const dynamic = 'force-dynamic';
@@ -149,61 +148,7 @@ export default async function EntityDetailsPage(props: {
         params.entityType,
         entityId,
     );
-    async function upsertInventoryAction(formData: FormData) {
-        'use server';
-        await auth(['admin']);
-
-        if (!inventoryConfig) {
-            return;
-        }
-
-        const quantityParsed = Number.parseInt(
-            (formData.get('quantity') as string) ?? '0',
-            10,
-        );
-        const quantity = Number.isFinite(quantityParsed)
-            ? Math.max(0, quantityParsed)
-            : 0;
-        const notes = (formData.get('notes') as string) || undefined;
-
-        if (entityInventoryItem) {
-            await updateInventoryItem({
-                id: entityInventoryItem.id,
-                entityId,
-                trackingType: entityInventoryItem.trackingType,
-                quantity,
-                notes,
-                lowCountThreshold:
-                    entityInventoryItem.lowCountThreshold ?? undefined,
-            });
-        } else {
-            await createInventoryItem({
-                inventoryConfigId: inventoryConfig.id,
-                entityId,
-                trackingType: inventoryConfig.defaultTrackingType,
-                quantity,
-                notes,
-            });
-        }
-
-        revalidatePath(KnownPages.DirectoryEntity(params.entityType, entityId));
-        revalidatePath(KnownPages.InventoryConfig(inventoryConfig.id));
-    }
-
-    async function importAction(formData: FormData) {
-        'use server';
-        await auth(['admin']);
-        try {
-            await importEntityData(
-                params.entityType,
-                parseInt(params.entityId, 10),
-                formData,
-            );
-        } catch (e) {
-            console.error('Error importing entity data:', e);
-            // Optionally handle error
-        }
-    }
+    const importIds = lastImportIds(revisions);
 
     const displayDefinitions = attributeDefinitions.filter((d) => d.display);
     const refDefinitions = displayDefinitions.filter((definition) =>
@@ -413,7 +358,12 @@ export default async function EntityDetailsPage(props: {
                         inventoryConfig.lowCountThreshold
                     }
                     entityInventoryItem={entityInventoryItem}
-                    upsertInventoryAction={upsertInventoryAction}
+                    upsertInventoryAction={saveEntityInventory.bind(
+                        null,
+                        params.entityType,
+                        entityId,
+                        entityInventoryItem?.id ?? null,
+                    )}
                 />
             )}
             <EntityLinksPanel entityId={entityId} />
@@ -460,8 +410,13 @@ export default async function EntityDetailsPage(props: {
                             <EntityDetailsPropertiesToggle />
                             <EntityActions
                                 entity={entity}
+                                entityName={entityTitle}
                                 entityType={params.entityType}
-                                importAction={importAction}
+                                importAction={importEntityData.bind(
+                                    null,
+                                    params.entityType,
+                                    entityId,
+                                )}
                                 deleteAction={entityDeleteBound}
                             />
                         </Row>
@@ -534,6 +489,7 @@ export default async function EntityDetailsPage(props: {
                                             attributeDefinitions={
                                                 attributeDefinitions
                                             }
+                                            importIds={importIds}
                                         />
                                         {params.entityType === 'plant' &&
                                         category.name === 'relationships' ? (

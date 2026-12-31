@@ -1,3 +1,5 @@
+import { harvestTraceDay } from './harvestTraceDay';
+
 export type HarvestTraceWateringGridItem = {
     isWatering?: boolean;
     occurredAt: string;
@@ -16,15 +18,6 @@ export type HarvestTraceWateringGridWeek = {
     days: HarvestTraceWateringGridDay[];
     key: string;
 };
-
-function startOfLocalDay(date: Date) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function dateFromUnknown(value: string) {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : startOfLocalDay(date);
-}
 
 function addDays(date: Date, days: number) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
@@ -72,7 +65,7 @@ export function buildHarvestTraceWateringGrid(
     items: HarvestTraceWateringGridItem[],
 ) {
     const datedItems = items.flatMap((item) => {
-        const date = dateFromUnknown(item.occurredAt);
+        const date = harvestTraceDay(item.occurredAt);
         return date ? [{ date, item }] : [];
     });
 

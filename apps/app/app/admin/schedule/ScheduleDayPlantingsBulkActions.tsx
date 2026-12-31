@@ -5,7 +5,10 @@ import { BulkApproveRaisedBedButton } from './BulkApproveRaisedBedButton';
 import { BulkAssignRaisedBedButton } from './BulkAssignRaisedBedButton';
 import { BulkCancelRaisedBedButton } from './BulkCancelRaisedBedButton';
 import { BulkRescheduleRaisedBedButton } from './BulkRescheduleRaisedBedButton';
-import type { BulkFieldTarget } from './bulkScheduleActionModel';
+import type {
+    BulkCancelFieldTarget,
+    BulkFieldTarget,
+} from './bulkScheduleActionModel';
 import {
     isDayBulkFieldApprovalTargetVisible,
     isDayBulkFieldAssignmentTargetVisible,
@@ -25,7 +28,7 @@ interface ScheduleDayPlantingsBulkActionsProps {
     fieldsToApprove: BulkFieldTarget[];
     fieldsToAssign: FieldAssignmentTarget[];
     fieldsToReschedule: BulkFieldTarget[];
-    fieldsToCancel: BulkFieldTarget[];
+    fieldsToCancel: BulkCancelFieldTarget[];
 }
 
 export function ScheduleDayPlantingsBulkActions({

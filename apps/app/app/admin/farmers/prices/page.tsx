@@ -160,6 +160,7 @@ export default async function AdminFarmerPricesPage() {
                                     <PriceRow
                                         key={row.entityTypeName}
                                         farmId={farm.id}
+                                        farmName={farm.name}
                                         entityTypeName={row.entityTypeName}
                                         entityId={row.entityId}
                                         label={row.label}
@@ -189,6 +190,7 @@ export default async function AdminFarmerPricesPage() {
                                         <PriceRow
                                             key={op.id}
                                             farmId={farm.id}
+                                            farmName={farm.name}
                                             entityTypeName="operation"
                                             entityId={op.id}
                                             label={op.information.label}
@@ -205,6 +207,11 @@ export default async function AdminFarmerPricesPage() {
                                             currentPrice={toCurrentPrice(
                                                 priceMap.get(
                                                     `${farm.id}:operation:${op.id}`,
+                                                ),
+                                            )}
+                                            fallbackPrice={toCurrentPrice(
+                                                priceMap.get(
+                                                    `${farm.id}:operation:null`,
                                                 ),
                                             )}
                                         />

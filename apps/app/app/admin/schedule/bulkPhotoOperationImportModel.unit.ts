@@ -18,6 +18,7 @@ function target(
         expectedEntityId: 100,
         expectedTaskVersionEventId: 200 + operationId,
         physicalId,
+        notifiesCustomer: true,
     };
 }
 

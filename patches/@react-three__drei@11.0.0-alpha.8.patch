@@ -1,0 +1,31 @@
+diff --git a/legacy/index.mjs b/legacy/index.mjs
+index abf42c1d52baecbc414fe7b4fa8197f0fe27ffd2..bc1ff69c6cf2fc68dbd83df4df034815fb81ed8d 100644
+--- a/legacy/index.mjs
++++ b/legacy/index.mjs
+@@ -51,7 +51,7 @@ import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurS
+ import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js';
+ import { SelectionBox } from 'three/examples/jsm/interactive/SelectionBox.js';
+ import { shallow } from 'zustand/shallow';
+-import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader.js';
++import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+@@ -3127,7 +3127,7 @@ const Effects = /* @__PURE__ */ React.forwardRef(
+     type,
+     ...props
+   }, ref) => {
+-    React.useMemo(() => extend({ EffectComposer, RenderPass, ShaderPass }), []);
++    React.useMemo(() => extend({ EffectComposer, RenderPass, ShaderPass, OutputPass }), []);
+     const composer = React.useRef(null);
+     React.useImperativeHandle(ref, () => composer.current, []);
+     const { scene, camera, renderer, size, viewport } = useThree();
+@@ -3159,7 +3159,7 @@ const Effects = /* @__PURE__ */ React.forwardRef(
+     if (!disableRenderPass)
+       passes.push(/* @__PURE__ */ React.createElement("renderPass", { key: "renderpass", attach: `passes-${passes.length}`, args: [scene, camera] }));
+     if (!disableGamma)
+-      passes.push(/* @__PURE__ */ React.createElement("shaderPass", { attach: `passes-${passes.length}`, key: "gammapass", args: [GammaCorrectionShader] }));
++      passes.push(/* @__PURE__ */ React.createElement("outputPass", { attach: `passes-${passes.length}`, key: "gammapass" }));
+     React.Children.forEach(children, (el) => {
+       el && passes.push(React.cloneElement(el, { key: passes.length, attach: `passes-${passes.length}` }));
+     });

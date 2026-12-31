@@ -1,0 +1,46 @@
+{
+    "mode": "Codex with its built-in image_gen tool. The tool did not report which image model it used.",
+    "useCase": "lighting-weather",
+    "file": "new-year-hero.webp",
+    "prompt": "Use case: lighting-weather\nEdit only the lighting and colour in image 1, the New Year garden. Keep the beautiful framing and objects precisely where they are. Preserve the wide empty sky on all four sides. Fully opaque full-bleed landscape 3:2, 1536 × 1024 PNG.\nMake the light of the three fireworks visible on the snow. Let the golden burst cast soft honey highlights on the left snow bank, the coral-pink burst cast a rosy blush over the snow on the pine and back of the beds, and the mint sky-blue burst cast a distinct soft turquoise rim of light on the snow along the right edge of the island and on the leeks. Preserve the white snow and lovely lavender shadows, warm upper-left highlights, the warm string lights and the lantern's warm pool. Natural soft falloff of coloured light, subtle but clear, like a painted toy.\nThe empty sky at the edges should be a slightly lighter, more muted indigo than in image 1. Match the exact solid page background colour sRGB #1b1840 (27 red, 24 green, 64 blue) across the outer 8% on ALL sides. Plain and even. Seamless gentle transition to the existing violet centre. Keep the few soft stars within the central area.\nPreserve all of image 1's details: three big rounded toy-like bursts above one small centred floating island of snow-capped grass blocks in the lower part, two chunky wooden raised beds of kale and leeks, one snow-covered pine, one lantern. Preserve the raised three-quarter view and smooth nearly matte Gredice bevels. Images 2–4 (garden island, doorstep, snow) are style references only. No added objects, ground, low-poly faceting, people, animals, words, digits, logo, border, frame or watermark.",
+    "styleReferences": [
+        "packages/ui/src/GameIcons/assets/garden-island.webp",
+        "apps/garden/public/assets/arrangements/winter/doorstep.webp",
+        "apps/garden/public/assets/arrangements/winter/snow.webp"
+    ],
+    "earlierSteps": [
+        {
+            "step": 1,
+            "useCase": "stylized-concept",
+            "styleReferences": [
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "packages/ui/src/GameIcons/assets/login-garden-hero.webp",
+                "apps/garden/public/assets/arrangements/winter/snow.webp",
+                "apps/garden/public/assets/arrangements/winter/doorstep.webp",
+                "apps/garden/public/assets/arrangements/winter/market.webp"
+            ],
+            "prompt": "Use case: stylized-concept\nCreate a polished original landscape 3:2 garden game hero illustration, 1536 × 1024 pixels or larger, fully opaque and full bleed. A magical, clear New Year's night above a tiny floating kitchen garden. Use the previously viewed garden-island.webp and login-garden-hero.webp as STYLE references for the floating block, wood and plants, and snow.webp, doorstep.webp and market.webp as STYLE references for the winter diorama, angle and lavender snow. Keep the same charming miniature scale and sunny warmth, now at night. No characters.\nA single compact floating island centred in the lower 55% of the picture, fully visible including underside with clear dark sky below. Slightly elevated three-quarter isometric view. The island is a squat, softly rounded square of chunky grass blocks, warm earthen sides, a visible vivid green layer and a light pillowy cap of fresh snow. On it exactly TWO distinct wooden raised beds side by side, with thick rounded honey-coloured timber boards meeting neatly at four chunky posts per bed. A few lush ruffled blue-green kale rosettes in one, little clumps of upright leeks with ivory bases and broad flat green leaves in the other, poking through patches of snow. One small tiered evergreen pine at the back dressed in snow and a single strand of glowing warm yellow bulbs. One small freestanding garden lantern with a loop handle and glowing amber glass just beside the beds, casting a warm pool of light.\nIn the upper sky, exactly THREE big distinct toy-like firework bursts, arranged in a gently staggered arc above the island, one golden yellow, one coral pink and one mint sky blue. Each is a joyful radial bloom of fat, rounded luminous strokes with bulbous ends and a bright centre, with soft coloured light reflected on the snow below. Leave breathing room around each. A few very soft tiny stars. Keep the whole silhouette of the garden readable and each burst separate from the pine.\nQuiet deep indigo night sky with a soft violet wash only in the middle behind the subjects. Fade gently back to plain, uniform deep indigo #1b1840 (RGB 27,24,64) well before ALL FOUR edges, including the bottom. Keep the outermost edges completely empty and even so they disappear seamlessly against that page colour. No horizon, ground plane, moon, clouds or scenery.\nHigh-end stylized 3D toy diorama. Chunky rounded forms, thick soft painted bevels, nearly matte clean saturated colours, warm upper-left highlights and cool lavender shadows. Smooth shading throughout, no low-poly facets, outlines, grain, busy textures or photorealism. No people, faces, animals, text, letters, digits, logos, borders, frame, vignette rim, UI or watermark."
+        },
+        {
+            "step": 2,
+            "useCase": "precise-object-edit",
+            "styleReferences": [
+                "packages/ui/src/GameIcons/assets/garden-island.webp",
+                "apps/garden/public/assets/arrangements/winter/doorstep.webp",
+                "apps/garden/public/assets/arrangements/winter/snow.webp"
+            ],
+            "prompt": "Use case: precise-object-edit\nEdit image 1, the three-firework winter garden. Make the framing a little wider so it can fade into a web page. Keep the 1536 × 1024 landscape 3:2 opaque illustration. Pull back the camera to roughly 85% of the current subject scale, keeping everything centred. Preserve the relative placements, with the floating block in the lower 55% and all three bursts in the upper sky. There should be ample empty deep indigo sky below the island and above the highest firework, about a tenth of the image height each. Keep the charming island large enough to see the individual vegetables.\nAll four edges need the same smooth, plain, flat deep indigo sky colour #1B1840 (red 27, green 24, blue 64), with no detail or light spilling to the edges. Fade softly to violet only near the middle. Keep a few tiny soft stars well inside. Preserve exactly THREE separated big, softly rounded toy firework bursts, golden on the left, coral pink above, mint sky blue on the right, with a touch of their matching coloured light across the snow. Keep the existing slightly raised three-quarter view and the same small floating rounded grass blocks with a light snow cap. Keep exactly two complete, neat raised timber beds (one of ruffled kale and one of leeks), one snow-covered pine with warm string lights, one lit garden lantern with handle. Do not add any other objects.\nImages 2–4 (garden island, doorstep, snow) are Gredice STYLE references only. Retain the first image's clean, colourful matte toy look, soft painted bevels, warm upper-left highlights, cool lavender shadows. No faceted low-poly shading. No people, animals, faces, writing, numbers, logos, watermark, frame or border. No transparency."
+        }
+    ],
+    "processing": "The third image of three, each an edit of the one before. The 1536 × 1024 PNG is encoded as WebP at quality 86 with sharp YUV, without cropping. Its edges are close to #1b1445, the colour of the panels and the share card behind it.",
+    "derived": [
+        {
+            "files": [
+                "new-year-burst-gold.webp",
+                "new-year-burst-coral.webp",
+                "new-year-burst-mint.webp"
+            ],
+            "processing": "Cut from the PNG of the hero: a circle around each firework, with the sky unblended from it. The sky is a plane fitted to the edge of the circle, alpha below 5% is cleared, and the snowy tip of the pine is masked out of the coral one. WebP at quality 88 with alpha quality 95."
+        }
+    ]
+}

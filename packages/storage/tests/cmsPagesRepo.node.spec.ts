@@ -19,7 +19,7 @@ import {
     updateCmsPage,
     updateCmsPageState,
 } from '@gredice/storage';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { createTestDb } from './testDb';
 
 test('CMS pages normalize slugs and support CRUD lifecycle', async () => {
@@ -422,6 +422,30 @@ test('CMS pages reject invalid published dates', async () => {
     );
 });
 
+test('CMS pages refuse a published date without a time zone', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `published-date-zone-${randomUUID()}`,
+        title: 'Published date zone',
+        publishedAt: '2026-03-01T08:00:00+01:00',
+    });
+    assert.equal(
+        (await getCmsPage(pageId))?.publishedAt?.toISOString(),
+        '2026-03-01T07:00:00.000Z',
+    );
+
+    for (const publishedAt of ['2026-03-01T08:00', '2026-03-01']) {
+        await assert.rejects(
+            () => updateCmsPage({ id: pageId, publishedAt }),
+            /Published date must be a valid date with a time zone/,
+        );
+    }
+    assert.equal(
+        (await getCmsPage(pageId))?.publishedAt?.toISOString(),
+        '2026-03-01T07:00:00.000Z',
+    );
+});
+
 test('CMS page content stores valid SectionData JSON payload', async () => {
     createTestDb();
     const sectionData = [
@@ -601,6 +625,309 @@ test('CMS page revisions are recorded and can be restored', async () => {
     assert.equal(restored?.metaImagePoiX, 25);
     assert.equal(restored?.metaImagePoiY, 75);
     assert.equal(restored?.noIndex, true);
+});
+
+test('CMS page update from a stale version changes nothing', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `stale-version-${randomUUID()}`,
+        title: 'Loaded title',
+        content: JSON.stringify([{ component: 'Feature1', header: 'Text' }]),
+        metaTitle: 'Loaded title',
+        metaDescription: 'A page two people have open.',
+    });
+    const loaded = await getCmsPage(pageId);
+    assert.ok(loaded);
+
+    const newer = await updateCmsPage({
+        id: pageId,
+        title: 'Title of a colleague',
+        expectedUpdatedAt: loaded.updatedAt,
+    });
+    assert.equal(newer?.title, 'Title of a colleague');
+    assert.ok(newer.updatedAt > loaded.updatedAt);
+    const revisions = await getCmsPageRevisions(pageId);
+
+    assert.equal(
+        await updateCmsPage({
+            id: pageId,
+            title: 'Title of the older tab',
+            state: 'in-review',
+            expectedUpdatedAt: loaded.updatedAt,
+        }),
+        null,
+    );
+
+    assert.deepEqual(await getCmsPage(pageId), newer);
+    assert.deepEqual(await getCmsPageRevisions(pageId), revisions);
+});
+
+test('CMS page saves follow each other with the version of the last one', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `version-chain-${randomUUID()}`,
+        title: 'First',
+    });
+    let version = (await getCmsPage(pageId))?.updatedAt;
+
+    for (const title of ['Second', 'Third']) {
+        const saved = await updateCmsPage({
+            id: pageId,
+            title,
+            expectedUpdatedAt: version,
+        });
+        assert.equal(saved?.title, title);
+        version = saved.updatedAt;
+    }
+
+    assert.equal((await getCmsPageRevisions(pageId)).length, 3);
+});
+
+test('CMS page status change makes older versions stale', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `status-version-${randomUUID()}`,
+        title: 'Published page',
+        content: JSON.stringify([{ component: 'Feature1', header: 'Text' }]),
+        state: 'published',
+        metaTitle: 'Published page',
+        metaDescription: 'A published page taken back to draft.',
+    });
+    const loaded = await getCmsPage(pageId);
+    assert.ok(loaded);
+
+    await updateCmsPageState(pageId, 'draft');
+
+    assert.equal(
+        await updateCmsPage({
+            id: pageId,
+            title: 'Late automatic save',
+            expectedUpdatedAt: loaded.updatedAt,
+        }),
+        null,
+    );
+    const page = await getCmsPage(pageId);
+    assert.equal(page?.state, 'draft');
+    assert.equal(page?.title, 'Published page');
+});
+
+test('CMS page update without a change keeps the version and the history', async () => {
+    createTestDb();
+    const values = {
+        slug: `novosti/no-change-${randomUUID()}`,
+        title: 'Loaded title',
+        content: JSON.stringify([{ component: 'Feature1', header: 'Text' }]),
+        contentKind: 'blog' as const,
+        category: 'Savjeti',
+        tags: ['vrt', 'ljeto'],
+        metaTitle: 'Loaded title',
+        metaDescription: 'A page two people have open.',
+        metaImageUrl: 'https://www.gredice.com/cover.png',
+        metaImagePoiX: 20,
+        metaImagePoiY: 80,
+        seoImageUrl: 'https://www.gredice.com/seo.png',
+        canonicalPath: '/novosti/loaded-title',
+        noIndex: true,
+        publishedAt: '2026-03-01T07:00:00.000Z',
+    };
+    const pageId = await createCmsPage(values);
+    const loaded = await getCmsPage(pageId);
+    assert.ok(loaded);
+    const revisions = await getCmsPageRevisions(pageId);
+
+    for (const expectedUpdatedAt of [loaded.updatedAt, undefined]) {
+        assert.deepEqual(
+            await updateCmsPage({ ...values, id: pageId, expectedUpdatedAt }),
+            loaded,
+        );
+    }
+    assert.deepEqual(await getCmsPage(pageId), loaded);
+    assert.deepEqual(await getCmsPageRevisions(pageId), revisions);
+
+    const colleague = await updateCmsPage({
+        id: pageId,
+        title: 'Title of a colleague',
+        expectedUpdatedAt: loaded.updatedAt,
+    });
+    assert.equal(colleague?.title, 'Title of a colleague');
+});
+
+test('CMS page save sent again with its old version finds itself stored', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `lost-answer-${randomUUID()}`,
+        title: 'Loaded title',
+        content: JSON.stringify([{ component: 'Feature1', header: 'Text' }]),
+        metaTitle: 'Loaded title',
+        metaDescription: 'A page whose editor lost an answer.',
+    });
+    const loaded = await getCmsPage(pageId);
+    assert.ok(loaded);
+    const automatic = {
+        id: pageId,
+        title: 'Typed title',
+        publishedAt: null,
+        expectedUpdatedAt: loaded.updatedAt,
+        expectedState: 'draft' as const,
+    };
+    const stored = await updateCmsPage(automatic);
+    assert.ok(stored);
+    assert.ok(stored.updatedAt > loaded.updatedAt);
+
+    assert.deepEqual(await updateCmsPage(automatic), stored);
+    for (const other of [
+        { expectedState: undefined },
+        { expectedState: 'published' as const },
+        { title: 'Never stored' },
+    ]) {
+        assert.equal(await updateCmsPage({ ...automatic, ...other }), null);
+    }
+
+    const publish = {
+        ...automatic,
+        state: 'published' as const,
+        expectedUpdatedAt: stored.updatedAt,
+    };
+    const published = await updateCmsPage(publish);
+    assert.equal(published?.state, 'published');
+    assert.ok(published.publishedAt);
+    assert.deepEqual(await updateCmsPage(publish), published);
+    // The text is the same, but this editor does not know the page is public.
+    assert.equal(await updateCmsPage(automatic), null);
+
+    assert.deepEqual(await getCmsPage(pageId), published);
+    assert.equal((await getCmsPageRevisions(pageId)).length, 3);
+});
+
+test('CMS page stays as it was when its revision cannot be stored', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `failed-revision-${randomUUID()}`,
+        title: 'Loaded title',
+    });
+    const loaded = await getCmsPage(pageId);
+    const revisions = await getCmsPageRevisions(pageId);
+
+    await assert.rejects(
+        // PostgreSQL refuses this character, and only the revision has it.
+        updateCmsPage({ id: pageId, title: 'New title' }, { name: '\u0000' }),
+    );
+
+    assert.deepEqual(await getCmsPage(pageId), loaded);
+    assert.deepEqual(await getCmsPageRevisions(pageId), revisions);
+});
+
+test('published CMS page keeps its date when the date is emptied', async () => {
+    createTestDb();
+    const publishedAt = new Date('2026-03-01T07:00:00.000Z');
+    const pageId = await createCmsPage({
+        slug: `emptied-date-${randomUUID()}`,
+        title: 'Published page',
+        content: JSON.stringify([{ component: 'Feature1', header: 'Text' }]),
+        state: 'published',
+        publishedAt,
+        metaTitle: 'Published page',
+        metaDescription: 'A published page with a date.',
+    });
+
+    for (const input of [
+        { title: 'Saved automatically' },
+        { title: 'Saved by the button', state: 'published' as const },
+    ]) {
+        const saved = await updateCmsPage({
+            ...input,
+            id: pageId,
+            publishedAt: null,
+        });
+        assert.equal(saved?.title, input.title);
+        assert.equal(saved?.state, 'published');
+        assert.deepEqual(saved?.publishedAt, publishedAt);
+    }
+
+    await storage()
+        .update(cmsPages)
+        .set({ publishedAt: null })
+        .where(eq(cmsPages.id, pageId));
+    const dated = await updateCmsPage({ id: pageId, publishedAt: null });
+    assert.ok(dated?.publishedAt);
+    assert.ok(Date.now() - dated.publishedAt.getTime() < 60_000);
+});
+
+test('publishing a CMS page takes the emptied date for the present', async () => {
+    createTestDb();
+    const publishedAt = new Date('2026-03-01T07:00:00.000Z');
+    const publish = async (input: { publishedAt?: null }) => {
+        const pageId = await createCmsPage({
+            slug: `published-date-${randomUUID()}`,
+            title: 'Dated draft',
+            content: JSON.stringify([
+                { component: 'Feature1', header: 'Text' },
+            ]),
+            publishedAt,
+            metaTitle: 'Dated draft',
+            metaDescription: 'A draft with a date.',
+        });
+        return updateCmsPage({ ...input, id: pageId, state: 'published' });
+    };
+
+    const emptied = await publish({ publishedAt: null });
+    assert.ok(emptied?.publishedAt);
+    assert.ok(Date.now() - emptied.publishedAt.getTime() < 60_000);
+    // The button in the list of pages says nothing about the date.
+    assert.deepEqual((await publish({}))?.publishedAt, publishedAt);
+});
+
+test('CMS page that is not public can lose its date', async () => {
+    createTestDb();
+    for (const state of ['draft', 'in-review'] as const) {
+        const pageId = await createCmsPage({
+            slug: `lost-date-${randomUUID()}`,
+            title: 'Dated page',
+            content: JSON.stringify([
+                { component: 'Feature1', header: 'Text' },
+            ]),
+            state,
+            publishedAt: new Date('2026-03-01T07:00:00.000Z'),
+            metaTitle: 'Dated page',
+            metaDescription: 'A page that is not public yet.',
+        });
+        const saved = await updateCmsPage({ id: pageId, publishedAt: null });
+        assert.equal(saved?.state, state);
+        assert.equal(saved?.publishedAt, null);
+    }
+});
+
+test('CMS page version ignores the microseconds of the database', async () => {
+    createTestDb();
+    const pageId = await createCmsPage({
+        slug: `microseconds-${randomUUID()}`,
+        title: 'Loaded title',
+    });
+    await storage()
+        .update(cmsPages)
+        .set({ updatedAt: sql`timestamp '2026-03-01 08:00:00.123456'` })
+        .where(eq(cmsPages.id, pageId));
+    const loaded = await getCmsPage(pageId);
+    assert.equal(loaded?.updatedAt.toISOString(), '2026-03-01T08:00:00.123Z');
+
+    for (const milliseconds of ['122', '124']) {
+        assert.equal(
+            await updateCmsPage({
+                id: pageId,
+                title: 'Another millisecond',
+                expectedUpdatedAt: new Date(
+                    `2026-03-01T08:00:00.${milliseconds}Z`,
+                ),
+            }),
+            null,
+        );
+    }
+    const saved = await updateCmsPage({
+        id: pageId,
+        title: 'Saved title',
+        expectedUpdatedAt: loaded.updatedAt,
+    });
+    assert.equal(saved?.title, 'Saved title');
 });
 
 test('CMS page cache keys include normalized page and list variants', () => {

@@ -9736,7 +9736,10 @@ async function startSettledStaticSceneCache(
     }
     // An uncached run waits as long. The pictures of a pair then show the
     // animals, the water and the leaves at the same age.
-    await wait(trialMs - (Date.now() - startedAt));
+    const remainingMs = trialMs - (Date.now() - startedAt);
+    if (remainingMs > 0) {
+        await wait(remainingMs);
+    }
 }
 
 /**

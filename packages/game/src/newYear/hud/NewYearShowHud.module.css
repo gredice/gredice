@@ -1,0 +1,66 @@
+/*
+ * The HUD of the New Year show. It stands over a night sky in both themes,
+ * so the big digits and the greeting take fixed role colours with a dark
+ * edge instead of the theme's.
+ */
+
+.look {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+}
+
+.look:active {
+    cursor: grabbing;
+}
+
+.countdown,
+.newYear {
+    position: absolute;
+    left: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+}
+
+/* Slightly above the middle, in the sky that is still empty. */
+.countdown {
+    top: 42%;
+}
+
+/* Low over the garden, clear of the first burst. */
+.newYear {
+    top: 78%;
+}
+
+/*
+ * Candy lettering: a sunflower face with a thick rim that is deeper along
+ * the bottom, like every raised piece. `paint-order` keeps the rim outside
+ * the figure.
+ */
+.digit,
+.greeting {
+    display: block;
+    color: var(--tone-face);
+    font-weight: 900;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    -webkit-text-stroke: 0.09em var(--tone-rim);
+    paint-order: stroke fill;
+    text-shadow:
+        0 0.045em 0 var(--tone-rim),
+        0 0.09em 0.16em rgb(12 10 34 / 0.6);
+}
+
+.digit {
+    font-size: clamp(8rem, 40vmin, 17rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.greeting {
+    font-size: clamp(2.5rem, 12.5vmin, 7rem);
+}

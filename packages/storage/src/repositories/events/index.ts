@@ -137,5 +137,6 @@ export type {
     TransactionUpdatePayload,
     // User
     UserBirthdayRewardPayload,
+    UserNewYearFireworksStartedPayload,
 } from './types';
 export { raisedBedPlantingLifecycleStatuses } from './types';

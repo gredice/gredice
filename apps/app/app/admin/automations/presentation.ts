@@ -1,3 +1,4 @@
+import { notSproutedRefundMinimumDays } from '@gredice/js/plants';
 import type {
     AutomationDefinitionStatus,
     AutomationGraph,
@@ -238,6 +239,7 @@ const automationModulePresentations: Record<
         fields: {
             targetStatus: {
                 label: 'Ciljani status',
+                description: `Status notSprouted šalje kupcu obavijest. Ako je od sijanja prošlo najmanje ${notSproutedRefundMinimumDays} dana i biljka nikad nije proklijala, jednom po sadnji vraća kupcu plaćeni iznos i farmeru oduzima 50 % cijene sijanja.`,
                 placeholder: 'sprouted',
             },
             targetSowingLocation: {

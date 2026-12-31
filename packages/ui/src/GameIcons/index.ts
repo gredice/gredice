@@ -16,6 +16,7 @@ export { GameContactIcon } from './GameContactIcon';
 export { GameControllerIcon } from './GameControllerIcon';
 export { GameCrouchIcon } from './GameCrouchIcon';
 export { GameDeliveryIcon } from './GameDeliveryIcon';
+export { GameFireworksIcon } from './GameFireworksIcon';
 export { GameGardenIcon } from './GameGardenIcon';
 export { GameGardenPlanIcon } from './GameGardenPlanIcon';
 export { GameGiftIcon } from './GameGiftIcon';

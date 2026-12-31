@@ -10,13 +10,14 @@ import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { Skeleton } from '@gredice/ui/Skeleton';
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     handleValueDelete,
     handleValueSave,
 } from '../../../app/(actions)/entityActions';
 import { useEntityDetailsSave } from '../../../app/admin/directories/[entityType]/[entityId]/EntityDetailsSaveContext';
 import type { AttributeInputProps } from './AttributeInputProps';
+import { createChangeSaver } from './changeSaver';
 import { BarcodeInput } from './typed/BarcodeInput';
 import { BooleanInput } from './typed/BooleanInput';
 import { ImageInput } from './typed/ImageInput';
@@ -54,6 +55,10 @@ export function AttributeInput({
 }) {
     const { trackSave } = useEntityDetailsSave();
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const loadedValue = attributeValue?.value || null;
+    const [changes] = useState(() => createChangeSaver(loadedValue));
+
+    useEffect(() => changes.load(loadedValue), [changes, loadedValue]);
 
     const handleChange = async (value: string | null) => {
         console.debug(
@@ -63,28 +68,21 @@ export function AttributeInput({
             attributeValue?.entityId,
         );
 
-        // Ignore if not changed or empty/null value
-        if (
-            value === attributeValue?.value ||
-            (value === '' && !attributeValue?.value)
-        ) {
-            console.debug('AttributeInput handleChange: no change');
-            return;
-        }
-
         try {
-            await trackSave(async () => {
-                const result = await handleValueSave(
-                    entityType,
-                    entityId,
-                    attributeDefinition,
-                    attributeValue?.id,
-                    value,
-                );
-                if (!result.success) {
-                    throw new Error(result.message);
-                }
-            });
+            await changes.save(value || null, () =>
+                trackSave(async () => {
+                    const result = await handleValueSave(
+                        entityType,
+                        entityId,
+                        attributeDefinition,
+                        attributeValue?.id,
+                        value,
+                    );
+                    if (!result.success) {
+                        throw new Error(result.message);
+                    }
+                }),
+            );
             setErrorMessage(null);
         } catch (error) {
             console.error('AttributeInput handleChange error', error);

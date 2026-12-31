@@ -4,6 +4,7 @@ import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
+import { Typography } from '@gredice/ui/Typography';
 import { useState, useTransition } from 'react';
 import { markPayoutAsPaidAction } from '../../../(actions)/payoutAdminActions';
 
@@ -58,6 +59,9 @@ export function MarkAsPaidForm({
                     Odustani
                 </Button>
             </Row>
+            <Typography level="body3" className="text-muted-foreground">
+                Farmer će dobiti obavijest.
+            </Typography>
         </Stack>
     );
 }

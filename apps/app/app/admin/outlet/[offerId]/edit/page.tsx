@@ -40,7 +40,6 @@ export default async function EditOutletOfferPage({
                         items={[
                             {
                                 label: <AdminBreadcrumbLevelSelector />,
-                                href: KnownPages.Outlet,
                             },
                             {
                                 label: `Outlet ponuda ${offer.id}`,

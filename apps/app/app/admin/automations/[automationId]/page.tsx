@@ -159,6 +159,7 @@ export default async function AutomationDetailPage({
                 editor={
                     <AutomationFlowEditor
                         automationId={definition.id}
+                        initialUpdatedAt={definition.updatedAt.toISOString()}
                         initialKey={definition.key}
                         initialName={definition.name}
                         initialDescription={definition.description}

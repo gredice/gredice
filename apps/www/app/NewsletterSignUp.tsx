@@ -49,6 +49,7 @@ export function NewsletterSignUp() {
                             type="email"
                         />
                         <Button
+                            type="submit"
                             variant="solid"
                             className="w-fit text-nowrap"
                             startDecorator={

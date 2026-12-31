@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { useSwiftShader, webglLaunchOptions } from '../playwright/webgl';
+import { expect, test } from './gardenRouteTest';
 
 test.describe.configure({ timeout: useSwiftShader ? 150_000 : 60_000 });
 

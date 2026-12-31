@@ -54,17 +54,14 @@ import {
 } from '@xyflow/react';
 import { useRouter } from 'next/navigation';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
-import {
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-    useTransition,
-} from 'react';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import { AdminPageHeader } from '../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
+import { useUnsavedChangesGuard } from '../../../components/shared/useUnsavedChangesGuard';
 import { KnownPages } from '../../../src/KnownPages';
+import type { RecordSaveResult } from '../cms/recordSaveQueue';
+import { SaveConflictNotice } from '../cms/SaveConflictNotice';
+import { type RecordSaveStatus, useRecordSaves } from '../cms/useRecordSaves';
 import { AutomationActionsMenu } from './AutomationActionsMenu';
 import { AutomationConfigFieldInput } from './AutomationConfigFieldInput';
 import { AutomationSlidePanel } from './AutomationSlidePanel';
@@ -95,11 +92,12 @@ type FlowNodeData = Record<string, unknown> & {
 
 type FlowNode = Node<FlowNodeData>;
 type AutomationEditorPanel = 'details' | 'modules' | 'settings' | 'testing';
-type AutosaveStatus = 'saved' | 'unsaved' | 'saving' | 'failed';
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
 type AutomationFlowEditorProps = {
     automationId?: number;
+    /** The version of the automation, left out for a new one. */
+    initialUpdatedAt?: string;
     initialKey: string;
     initialName: string;
     initialDescription: string | null;
@@ -392,14 +390,12 @@ function automationDraftSnapshot({
     key,
     maxConcurrentRunsInput,
     name,
-    status,
 }: {
     description: string;
     graph: AutomationGraph;
     key: string;
     maxConcurrentRunsInput: string;
     name: string;
-    status: AutomationDefinitionStatus;
 }) {
     return JSON.stringify({
         description,
@@ -407,12 +403,22 @@ function automationDraftSnapshot({
         key,
         maxConcurrentRunsInput,
         name,
-        status,
     });
 }
 
-function autosaveLabel(status: AutosaveStatus) {
+function toRecordSaveResult(result: AutomationSaveResult): RecordSaveResult {
+    if (result.ok) {
+        return { status: 'saved', updatedAt: result.updatedAt };
+    }
+    return result.conflict
+        ? { status: 'conflict' }
+        : { status: 'failed', errors: result.errors };
+}
+
+function autosaveLabel(status: RecordSaveStatus) {
     switch (status) {
+        case 'conflict':
+            return 'Spremanje je zaustavljeno.';
         case 'failed':
             return 'Spremanje nije uspjelo.';
         case 'saving':
@@ -453,14 +459,13 @@ export function AutomationFlowEditor({
     initialMaxConcurrentRuns,
     initialName,
     initialStatus,
+    initialUpdatedAt,
     maxConcurrentRunsLimit,
     modules,
     testPanel,
 }: AutomationFlowEditorProps) {
     const router = useRouter();
-    const [currentAutomationId, setCurrentAutomationId] =
-        useState(automationId);
-    const [definitionKey, setDefinitionKey] = useState(initialKey);
+    const [isCreated, setIsCreated] = useState(false);
     const modulesByKey = useMemo(
         () => new Map(modules.map((module) => [module.key, module])),
         [modules],
@@ -489,11 +494,6 @@ export function AutomationFlowEditor({
     const [result, setResult] = useState<AutomationSaveResult | null>(null);
     const { drafts: jsonConfigDrafts, setDraft: setJsonConfigDraft } =
         useAutomationJsonConfigDrafts();
-    const [autosaveStatus, setAutosaveStatus] =
-        useState<AutosaveStatus>('saved');
-    const [lastSavedSnapshot, setLastSavedSnapshot] = useState<string | null>(
-        null,
-    );
     const [isPending, startTransition] = useTransition();
     const selectedNode = nodes.find((node) => node.id === selectedNodeId);
     const selectedModule = selectedNode
@@ -501,13 +501,10 @@ export function AutomationFlowEditor({
         : null;
     const automationKey = useMemo(
         () =>
-            currentAutomationId
-                ? definitionKey || initialKey || 'automatizacija'
-                : slugify(name) ||
-                  definitionKey ||
-                  initialKey ||
-                  'nova-automatizacija',
-        [currentAutomationId, definitionKey, initialKey, name],
+            automationId
+                ? initialKey || 'automatizacija'
+                : slugify(name) || initialKey || 'nova-automatizacija',
+        [automationId, initialKey, name],
     );
     const draftGraph = useMemo(() => flowToGraph(nodes, edges), [nodes, edges]);
     const saveSnapshot = useMemo(
@@ -518,18 +515,9 @@ export function AutomationFlowEditor({
                 key: automationKey,
                 maxConcurrentRunsInput,
                 name,
-                status,
             }),
-        [
-            automationKey,
-            description,
-            draftGraph,
-            maxConcurrentRunsInput,
-            name,
-            status,
-        ],
+        [automationKey, description, draftGraph, maxConcurrentRunsInput, name],
     );
-    const latestSaveSnapshot = useRef(saveSnapshot);
     const groupedModules = useMemo(
         () =>
             modules.reduce<
@@ -549,15 +537,39 @@ export function AutomationFlowEditor({
         [modules],
     );
 
-    useEffect(() => {
-        latestSaveSnapshot.current = saveSnapshot;
-    }, [saveSnapshot]);
-
-    useEffect(() => {
-        if (lastSavedSnapshot === null) {
-            setLastSavedSnapshot(saveSnapshot);
-        }
-    }, [lastSavedSnapshot, saveSnapshot]);
+    const draft = {
+        id: automationId,
+        key: automationKey,
+        name,
+        description,
+        maxConcurrentRuns: Number(maxConcurrentRunsInput),
+        graph: draftGraph,
+    };
+    /** The automation as the server confirmed it last. */
+    const confirmed = useRef({ ...draft, expectedStatus: initialStatus });
+    // JSON that is not valid yet stays out of the graph, so it is never saved.
+    // The draft of a deleted module stays behind and does not count.
+    const nodeWithJsonDraft = nodes.find((node) =>
+        Object.keys(jsonConfigDrafts).some((key) =>
+            key.startsWith(jsonConfigDraftKey(node.id, '')),
+        ),
+    );
+    const hasJsonDrafts = nodeWithJsonDraft !== undefined;
+    const saves = useRecordSaves({
+        autosave: automationId
+            ? () => {
+                  const saveDraft = takeDraft();
+                  return async (updatedAt) =>
+                      toRecordSaveResult(await saveDraft(updatedAt));
+              }
+            : undefined,
+        delay: 700,
+        snapshot: saveSnapshot,
+        version: initialUpdatedAt ?? null,
+    });
+    useUnsavedChangesGuard(
+        hasJsonDrafts || (saves.isUnsaved && (!automationId || saves.isStuck)),
+    );
 
     function selectNode(nodeId: string | null) {
         setSelectedNodeId(nodeId);
@@ -638,162 +650,119 @@ export function AutomationFlowEditor({
         setResult(null);
     }
 
-    const saveDraft = useCallback(
-        async ({
-            requireLatest = false,
-            snapshot,
-            statusOverride,
-        }: {
-            requireLatest?: boolean;
-            snapshot?: string;
-            statusOverride?: AutomationDefinitionStatus;
-        } = {}) => {
-            const draftStatus = statusOverride ?? status;
-            const draftSnapshot =
-                snapshot ??
-                automationDraftSnapshot({
-                    description,
-                    graph: draftGraph,
-                    key: automationKey,
-                    maxConcurrentRunsInput,
-                    name,
-                    status: draftStatus,
-                });
-
-            setAutosaveStatus('saving');
-
+    /** Keeps the draft as it is now until it is its turn to be saved. */
+    function takeDraft() {
+        return async (updatedAt: string | null) => {
+            const { expectedStatus } = confirmed.current;
             const saveResult = await saveAutomationDefinitionAction({
-                id: currentAutomationId,
-                key: automationKey,
-                name,
-                description,
-                status: draftStatus,
-                maxConcurrentRuns: Number(maxConcurrentRunsInput),
-                graph: draftGraph,
+                ...draft,
+                expectedStatus,
+                updatedAt,
             });
-
-            if (requireLatest && latestSaveSnapshot.current !== draftSnapshot) {
-                return saveResult;
-            }
-
             if (saveResult.ok) {
-                setResult(null);
-                setAutosaveStatus('saved');
-                setLastSavedSnapshot(draftSnapshot);
-                setCurrentAutomationId(saveResult.automationId);
-                setDefinitionKey(automationKey);
-            } else {
-                setResult(saveResult);
-                setAutosaveStatus('failed');
+                confirmed.current = { ...draft, expectedStatus };
             }
-
             return saveResult;
-        },
-        [
-            automationKey,
-            currentAutomationId,
-            description,
-            draftGraph,
-            maxConcurrentRunsInput,
-            name,
-            status,
-        ],
-    );
-
-    useEffect(() => {
-        if (!currentAutomationId || lastSavedSnapshot === null) {
-            return;
-        }
-
-        if (saveSnapshot === lastSavedSnapshot) {
-            setAutosaveStatus('saved');
-            return;
-        }
-
-        setAutosaveStatus('unsaved');
-
-        const timeout = window.setTimeout(() => {
-            void saveDraft({
-                requireLatest: true,
-                snapshot: saveSnapshot,
-            });
-        }, 700);
-
-        return () => window.clearTimeout(timeout);
-    }, [currentAutomationId, lastSavedSnapshot, saveDraft, saveSnapshot]);
+        };
+    }
 
     function save() {
-        startTransition(async () => {
-            const saveResult = await saveDraft({
-                snapshot: saveSnapshot,
+        if (nodeWithJsonDraft) {
+            selectNode(nodeWithJsonDraft.id);
+            setActivePanel('settings');
+            setResult({
+                ok: false,
+                errors: [
+                    'Automatizacija nije kreirana jer JSON u ovom modulu nije valjan. Ispravi ga pa ponovno odaberi „Kreiraj”.',
+                ],
             });
+            return;
+        }
 
-            if (saveResult.ok) {
-                router.replace(KnownPages.Automation(saveResult.automationId));
-                router.refresh();
+        const saveDraft = takeDraft();
+        setResult(null);
+
+        startTransition(async () => {
+            const saved = await saves.save({
+                snapshot: saveSnapshot,
+                send: async (updatedAt) => {
+                    const saveResult = await saveDraft(updatedAt);
+                    if (saveResult.ok) {
+                        setIsCreated(true);
+                        router.replace(
+                            KnownPages.Automation(saveResult.automationId),
+                        );
+                        router.refresh();
+                    }
+                    return toRecordSaveResult(saveResult);
+                },
+            });
+            if (saved?.status === 'failed') {
+                setResult({ ok: false, errors: saved.errors });
             }
         });
     }
 
     function changeDefinitionStatus(nextStatus: AutomationDefinitionStatus) {
-        if (!currentAutomationId) {
+        if (!automationId) {
             return;
         }
 
-        const previousStatus = status;
-        const hadUnsavedChanges =
-            lastSavedSnapshot !== null && saveSnapshot !== lastSavedSnapshot;
-        const nextSnapshot = automationDraftSnapshot({
-            description,
-            graph: draftGraph,
-            key: automationKey,
-            maxConcurrentRunsInput,
-            name,
-            status: nextStatus,
-        });
-
+        let sentVersion: string | null | undefined;
         setStatus(nextStatus);
         setResult(null);
-        setAutosaveStatus('saving');
 
         startTransition(async () => {
-            const statusResult = await updateAutomationStatusAction(
-                currentAutomationId,
-                nextStatus,
-            );
-
-            if (!statusResult.ok) {
-                setStatus(previousStatus);
-                setResult(statusResult);
-                setAutosaveStatus('failed');
-                return;
+            const saved = await saves.save({
+                send: async (updatedAt) => {
+                    // The same version again asks whether this change was stored
+                    // although its answer got lost. Only the whole automation
+                    // shows that nothing else changed with it.
+                    const isQuestion = updatedAt === sentVersion;
+                    sentVersion = updatedAt;
+                    const changed = {
+                        ...confirmed.current,
+                        expectedStatus: nextStatus,
+                    };
+                    const statusResult = isQuestion
+                        ? await saveAutomationDefinitionAction({
+                              ...changed,
+                              updatedAt,
+                          })
+                        : await updateAutomationStatusAction(
+                              automationId,
+                              nextStatus,
+                              updatedAt,
+                          );
+                    if (statusResult.ok) {
+                        confirmed.current = changed;
+                        setStatus(nextStatus);
+                        setResult(null);
+                        router.refresh();
+                    }
+                    return toRecordSaveResult(statusResult);
+                },
+            });
+            setStatus(confirmed.current.expectedStatus);
+            if (saved?.status === 'failed') {
+                setResult({ ok: false, errors: saved.errors });
             }
-
-            setResult(null);
-            if (hadUnsavedChanges) {
-                setAutosaveStatus('unsaved');
-            } else {
-                setLastSavedSnapshot(nextSnapshot);
-                setAutosaveStatus('saved');
-            }
-            router.refresh();
         });
     }
 
     const statusMeta = automationStatusMeta(status);
-    const canAutosave = Boolean(currentAutomationId);
+    // From the press until the page of the new automation is here, so nothing
+    // is typed into a form that is already sent.
+    const isLocked = !automationId && (isPending || isCreated);
 
-    const header = currentAutomationId ? (
+    const header = automationId ? (
         <AdminPageHeader
             breadcrumbs={
                 <Row spacing={2} className="min-w-0 items-center">
                     <div className="min-w-0">
                         <Breadcrumbs
                             items={[
-                                {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Automations,
-                                },
+                                { label: <AdminBreadcrumbLevelSelector /> },
                                 { label: name },
                             ]}
                         />
@@ -839,7 +808,7 @@ export function AutomationFlowEditor({
                         Detalji
                     </Button>
                     <AutomationActionsMenu
-                        disabled={isPending}
+                        disabled={isPending || saves.hasConflict}
                         onStatusChange={changeDefinitionStatus}
                         status={status}
                     />
@@ -902,11 +871,11 @@ export function AutomationFlowEditor({
                     className="min-h-28 w-full rounded-md border border-input bg-field px-3 py-2 text-sm outline-hidden ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 />
             </Stack>
-            {!currentAutomationId ? (
+            {!automationId ? (
                 <Button
                     type="button"
-                    disabled={isPending}
-                    loading={isPending}
+                    disabled={isLocked}
+                    loading={isLocked}
                     onClick={save}
                     startDecorator={<Add className="size-4" />}
                 >
@@ -1034,9 +1003,10 @@ export function AutomationFlowEditor({
                                 updateSelectedConfig(field.key, nextValue)
                             }
                             jsonDraft={jsonConfigDrafts[draftKey]}
-                            onJsonDraftChange={(draft) =>
-                                setJsonConfigDraft(draftKey, draft)
-                            }
+                            onJsonDraftChange={(draft) => {
+                                setJsonConfigDraft(draftKey, draft);
+                                setResult(null);
+                            }}
                         />
                     );
                 })}
@@ -1055,25 +1025,41 @@ export function AutomationFlowEditor({
             </Stack>
         );
 
+    const failedResult: AutomationSaveResult | null =
+        result ??
+        (saves.status === 'failed'
+            ? { ok: false, errors: saves.errors }
+            : null);
+    const notice = saves.hasConflict ? (
+        <SaveConflictNotice
+            hasUnsavedChanges={saves.isUnsaved || hasJsonDrafts}
+            record="automation"
+        />
+    ) : failedResult ? (
+        <SaveResultNotice result={failedResult} />
+    ) : null;
+
     return (
         <>
             {header}
-            <Stack spacing={3}>
-                {result ? <SaveResultNotice result={result} /> : null}
+            <Stack spacing={3} inert={isLocked}>
+                {/* An open panel covers the whole screen of a phone. */}
+                {activePanel ? null : notice}
 
                 <div className="min-w-0 overflow-hidden rounded-md border bg-background shadow-xs dark:bg-neutral-950">
                     <div className="flex flex-col gap-3 border-b px-4 py-3 lg:flex-row lg:items-center">
                         <div className="min-w-0 flex-1">
-                            {canAutosave ? (
+                            {automationId ? (
                                 <Typography
                                     level="body3"
                                     className={
-                                        autosaveStatus === 'failed'
+                                        saves.status === 'failed' ||
+                                        saves.status === 'conflict'
                                             ? 'text-red-700 dark:text-red-300'
                                             : 'text-muted-foreground'
                                     }
                                 >
-                                    {autosaveLabel(autosaveStatus)}
+                                    {autosaveLabel(saves.status)}
                                 </Typography>
                             ) : null}
                         </div>
@@ -1081,7 +1067,7 @@ export function AutomationFlowEditor({
                             spacing={2}
                             className="ml-auto flex-wrap justify-end"
                         >
-                            {!currentAutomationId ? (
+                            {!automationId ? (
                                 <Button
                                     type="button"
                                     size="sm"
@@ -1124,6 +1110,7 @@ export function AutomationFlowEditor({
                                 edges={edges}
                                 nodeTypes={nodeTypes}
                                 onNodesChange={onNodesChange}
+                                onNodesDelete={() => setResult(null)}
                                 onEdgesChange={onEdgesChange}
                                 onConnect={onConnect}
                                 onNodeClick={(_event, node) => {
@@ -1131,6 +1118,8 @@ export function AutomationFlowEditor({
                                     setActivePanel('settings');
                                 }}
                                 onPaneClick={() => selectNode(null)}
+                                // Listens on the whole page, so `inert` does not stop it.
+                                deleteKeyCode={isLocked ? null : undefined}
                                 fitView
                                 fitViewOptions={automationFitViewOptions}
                             >
@@ -1150,16 +1139,19 @@ export function AutomationFlowEditor({
                 open={Boolean(activePanel)}
                 title={panelTitle(activePanel)}
                 description={panelDescription(activePanel)}
+                notice={activePanel ? notice : null}
                 onOpenChange={(open) => {
                     if (!open) {
                         setActivePanel(null);
                     }
                 }}
             >
-                {activePanel === 'details' ? detailPanel : null}
-                {activePanel === 'modules' ? modulesPanel : null}
-                {activePanel === 'settings' ? settingsPanel : null}
-                {activePanel === 'testing' ? testPanel : null}
+                <div inert={isLocked}>
+                    {activePanel === 'details' ? detailPanel : null}
+                    {activePanel === 'modules' ? modulesPanel : null}
+                    {activePanel === 'settings' ? settingsPanel : null}
+                    {activePanel === 'testing' ? testPanel : null}
+                </div>
             </AutomationSlidePanel>
         </>
     );

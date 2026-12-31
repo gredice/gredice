@@ -96,7 +96,6 @@ export default async function BillingDocumentPreviewsPage({
                         items={[
                             {
                                 label: <AdminBreadcrumbLevelSelector />,
-                                href: KnownPages.BillingPreviews,
                             },
                             { label: 'Pregledi dokumenata' },
                         ]}

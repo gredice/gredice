@@ -12,6 +12,7 @@ import {
     shouldReusePlaywrightServer,
 } from '../../scripts/app-registry.ts';
 import { blobGuardLaunchArgs } from '../../scripts/blob-test-fixtures.mjs';
+import { componentViteConfig } from '../../scripts/playwright-ct-vite.mjs';
 import { faunaPoseOraclePlugin } from './playwright/faunaPoseOraclePlugin.mjs';
 import { gardenTestFlagsSecret } from './playwright/gardenFlagTestSupport';
 import { metalArgs, webglLaunchOptions } from './playwright/webgl';
@@ -84,10 +85,12 @@ export const config: PlaywrightTestConfig = {
         ctPort,
         ctCacheDir: `playwright/.cache/${ctPort}`,
         ctViteConfig: {
-            // Playwright CT 1.62 bundles Vite 8, whose CJS interop turns default imports
-            // of Next's CJS entry points (e.g. next/image) into module objects.
-            legacy: { inconsistentCjsInterop: true },
-            plugins: [nextFontMockPlugin(), faunaPoseOraclePlugin()],
+            ...componentViteConfig,
+            plugins: [
+                ...componentViteConfig.plugins,
+                nextFontMockPlugin(),
+                faunaPoseOraclePlugin(),
+            ],
             optimizeDeps: {
                 exclude: ['next/font/google'],
             },

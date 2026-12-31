@@ -36,7 +36,7 @@ export function SeedsGallery({
                 level="body2"
                 secondary
                 aria-live="polite"
-                className="sr-only"
+                className="flex items-center gap-4 font-medium tabular-nums after:h-px after:grow after:bg-border"
             >
                 {seedCountLabel(filteredSeeds.length)}
             </Typography>

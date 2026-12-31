@@ -7,15 +7,15 @@ import { KnownPages } from '../../src/KnownPages';
 export function GardenPetLink({ pet }: { pet: GardenPet }) {
     return (
         <Link
-            className="flex flex-col items-center gap-2 rounded-lg p-2 no-underline transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-1 rounded-full bg-muted/50 py-1 pr-3 pl-1 no-underline transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             href={`${KnownPages.BlockPets}#${pet.slug}`}
         >
-            <div className="relative size-16 overflow-hidden rounded-full border bg-muted/40 sm:size-20">
+            <div className="relative size-10 shrink-0">
                 <BlockImage
                     alt={`Dom ${pet.genitive} u 3D vrtu`}
                     blockName={pet.homeBlockName}
                     fill
-                    sizes="80px"
+                    sizes="40px"
                 />
             </div>
             <Typography level="body2">{pet.name}</Typography>

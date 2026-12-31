@@ -1,17 +1,25 @@
-import { getAttributeDefinition, getEntityTypeByName } from '@gredice/storage';
+import {
+    countEntitiesWithAttributeValue,
+    getAttributeDefinition,
+    getAttributeDefinitionCategories,
+    getEntityTypeByName,
+} from '@gredice/storage';
 import { Delete } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { notFound } from 'next/navigation';
+import { attributeDeletionText } from '../../../../../../components/admin/directories/attributeDeletionText';
+import { ReadOnlyKey } from '../../../../../../components/admin/directories/ReadOnlyKey';
 import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
 } from '../../../../../../components/admin/navigation';
-import { ServerActionIconButton } from '../../../../../../components/shared/ServerActionIconButton';
+import { ConfirmActionButton } from '../../../../../../components/shared/ConfirmActionButton';
 import { auth } from '../../../../../../lib/auth/auth';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { deleteAttributeDefinition } from '../../../../../(actions)/definitionActions';
 import { FormCheckbox, FormDataTypeSelect, FormInput } from './Form';
+import { FormCategorySelect } from './FormCategorySelect';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,9 +41,13 @@ export default async function AttributeDefinitionPage({
         notFound();
     }
 
+    const [categories, filledRecords] = await Promise.all([
+        getAttributeDefinitionCategories(entityTypeName),
+        countEntitiesWithAttributeValue(id),
+    ]);
+
     const {
         name,
-        category,
         dataType,
         defaultValue,
         unit,
@@ -70,23 +82,32 @@ export default async function AttributeDefinitionPage({
                     />
                 }
                 actions={
-                    <ServerActionIconButton
-                        title="Obriši"
-                        onClick={deleteAttributeDefinitionBound}
+                    <ConfirmActionButton
+                        action={deleteAttributeDefinitionBound}
+                        aria-label="Obriši atribut"
+                        className="aspect-square px-0"
+                        confirmLabel="Obriši atribut"
+                        dialogTitle="Brisanje atributa"
+                        errorMessage="Atribut nije obrisan. Pokušaj ponovno."
+                        explanation={attributeDeletionText(
+                            entityType.label,
+                            filledRecords,
+                        )}
+                        question={`Obrisati atribut „${label}”?`}
                         variant="plain"
                     >
                         <Delete className="size-5" />
-                    </ServerActionIconButton>
+                    </ConfirmActionButton>
                 }
                 heading={label}
             />
             <form>
                 <Stack spacing={6}>
-                    <FormInput
+                    <FormCategorySelect
                         definition={definition}
-                        name="category"
-                        label="Kategorija"
-                        value={category}
+                        categories={categories.filter(
+                            (category) => !category.isDeleted,
+                        )}
                     />
                     <Row spacing={4}>
                         <FormInput
@@ -95,12 +116,7 @@ export default async function AttributeDefinitionPage({
                             label="Naziv"
                             value={label}
                         />
-                        <FormInput
-                            definition={definition}
-                            name="name"
-                            label="Oznaka"
-                            value={name}
-                        />
+                        <ReadOnlyKey label="Oznaka" value={name} />
                     </Row>
                     <FormInput
                         definition={definition}
