@@ -284,6 +284,9 @@ test('the flag offers a rehearsal that is never recorded', async ({
     const dialog = await openStartDialog(page, rehearsalName);
     await expect(dialog.getByText(/Proba, možeš je ponoviti/u)).toBeVisible();
     await expect(dialog.getByText(/samo jednom/u)).toHaveCount(0);
+    // The names of the icons belong to other places and never show here.
+    for (const icon of await dialog.locator('svg:has(title)').all())
+        await expect(icon).toHaveCSS('pointer-events', 'none');
 
     await dialog.getByRole('button', { name: 'Pokreni vatromet' }).click();
     await expect.poll(() => readStage(page)).toBe('arrival');
@@ -481,7 +484,9 @@ test('opens the recap on every later visit once the show is used up', async ({
     await expect(entry(page, entryName)).toHaveCount(0);
     for (let visit = 0; visit < 2; visit++) {
         await entry(page, recapName).click();
-        const recap = page.getByRole('dialog');
+        const recap = page.getByRole('dialog', {
+            name: 'Tvoja 2026. u Gredicama',
+        });
         await expect(recap).toBeVisible();
         await settleMotion(recap);
         expect(await readStage(page)).toBe('idle');

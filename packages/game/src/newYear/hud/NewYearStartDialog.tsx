@@ -22,6 +22,9 @@ const steps = [
     { Icon: GameGiftIcon, label: `Tvoja ${newYearCelebration.recapYear}.` },
 ];
 
+/** The artwork is named after another use, and a browser shows that name. */
+const noTooltipClassName = 'pointer-events-none';
+
 /** What is going to happen, told in pictures. */
 function ShowPreview({ withSteps }: { withSteps: boolean }) {
     return (
@@ -51,7 +54,10 @@ function ShowPreview({ withSteps }: { withSteps: boolean }) {
                             key={label}
                             style={gameMotionIndex(index + 1)}
                         >
-                            <Icon aria-hidden className="size-11" />
+                            <Icon
+                                aria-hidden
+                                className={cx('size-11', noTooltipClassName)}
+                            />
                             {label}
                         </li>
                     ))}
@@ -78,7 +84,9 @@ function MutedNotice() {
                     Uključi zvuk
                 </GameCandyButton>
             }
-            icon={<GameSpeakerIcon aria-hidden className="size-6 shrink-0" />}
+            icon={
+                <GameSpeakerIcon aria-hidden className={noTooltipClassName} />
+            }
             tone="water"
         >
             Zvuk je isključen.
@@ -140,7 +148,7 @@ export function NewYearStartDialog({
                             icon={
                                 <GameLightningIcon
                                     aria-hidden
-                                    className="size-6 shrink-0"
+                                    className={noTooltipClassName}
                                 />
                             }
                             tone={rehearsal ? 'water' : 'sunflower'}
