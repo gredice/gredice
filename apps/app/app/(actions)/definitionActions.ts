@@ -2,6 +2,8 @@
 
 import { lexinsert } from '@gredice/js/lexorder';
 import {
+    getAttributeDefinitionCategories,
+    getAttributeDefinitions,
     type InsertAttributeDefinition,
     type InsertAttributeDefinitionCategory,
     createAttributeDefinition as storageCreateAttributeDefinition,
@@ -17,6 +19,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auth } from '../../lib/auth/auth';
 import { revalidatePublicDirectoryPagesForEntityType } from '../../lib/revalidation/publicDirectoryPages';
+import { formText } from '../../lib/utils/formValues';
 import { KnownPages } from '../../src/KnownPages';
 
 async function revalidateAttributeDefinitionPages(
@@ -29,14 +32,74 @@ async function revalidateAttributeDefinitionPages(
     await revalidatePublicDirectoryPagesForEntityType(entityTypeName, reason);
 }
 
+/**
+ * Records, attributes and public pages are tied to these keys. A page opened
+ * before they became read-only can still send a new one.
+ */
+function assertKeysUnchanged(
+    update: { entityTypeName?: string; name?: string },
+    stored: { entityTypeName: string; name: string },
+) {
+    if (
+        (update.name !== undefined && update.name !== stored.name) ||
+        (update.entityTypeName !== undefined &&
+            update.entityTypeName !== stored.entityTypeName)
+    ) {
+        throw new Error('Oznaka se ne može mijenjati jer je zapisi koriste.');
+    }
+}
+
+async function findCategory(entityTypeName: string, name: string) {
+    const categories = await getAttributeDefinitionCategories(entityTypeName);
+    return categories.find(
+        (category) => !category.isDeleted && category.name === name,
+    );
+}
+
+/** Gives a `message` when the attribute cannot move to the chosen category. */
 export async function upsertAttributeDefinition(
     definition: InsertAttributeDefinition | UpdateAttributeDefinition,
-): Promise<{ id: number }> {
+): Promise<{ id: number; message?: string }> {
     await auth(['admin']);
 
     const id = definition.id;
     let resultId: number;
+    let entityTypeName = definition.entityTypeName;
     if (id) {
+        const storedDefinition = await storageGetAttributeDefinition(id);
+        if (!storedDefinition) {
+            throw new Error('Definition not found');
+        }
+        assertKeysUnchanged(definition, storedDefinition);
+        entityTypeName = storedDefinition.entityTypeName;
+        if (
+            definition.category !== undefined &&
+            definition.category !== storedDefinition.category
+        ) {
+            const category = await findCategory(
+                entityTypeName,
+                definition.category,
+            );
+            if (!category) {
+                throw new Error('Odabrana kategorija ne postoji.');
+            }
+
+            // Public records hold one value per category and key.
+            const { name } = storedDefinition;
+            const definitions = await getAttributeDefinitions(entityTypeName);
+            if (
+                definitions.some(
+                    (other) =>
+                        other.category === category.name && other.name === name,
+                )
+            ) {
+                return {
+                    id,
+                    message: `Kategorija „${category.label}” već ima atribut s oznakom „${name}”.`,
+                };
+            }
+        }
+
         await storageUpdateAttributeDefinition({
             ...definition,
             id,
@@ -46,7 +109,6 @@ export async function upsertAttributeDefinition(
         // Validate required fields
         const name = definition.name;
         const label = definition.label;
-        const entityTypeName = definition.entityTypeName;
         const category = definition.category;
         const dataType = definition.dataType;
         if (!name || !label || !entityTypeName || !category || !dataType) {
@@ -70,21 +132,10 @@ export async function upsertAttributeDefinition(
         });
     }
 
-    let entityTypeName = definition.entityTypeName;
-    if (!entityTypeName && id) {
-        const storedDefinition = await storageGetAttributeDefinition(id);
-        if (!storedDefinition) {
-            throw new Error('Definition not found');
-        }
-        entityTypeName = storedDefinition.entityTypeName;
-    }
-
-    if (entityTypeName) {
-        await revalidateAttributeDefinitionPages(
-            entityTypeName,
-            'attribute-definition.upsert',
-        );
-    }
+    await revalidateAttributeDefinitionPages(
+        entityTypeName,
+        'attribute-definition.upsert',
+    );
 
     return { id: resultId };
 }
@@ -113,7 +164,17 @@ export async function upsertAttributeDefinitionCategory(
     await auth(['admin']);
 
     const id = category.id;
+    let entityTypeName = category.entityTypeName;
     if (id) {
+        const storedCategory = (await getAttributeDefinitionCategories()).find(
+            (stored) => stored.id === id,
+        );
+        if (!storedCategory) {
+            throw new Error('Category not found');
+        }
+        assertKeysUnchanged(category, storedCategory);
+        entityTypeName = storedCategory.entityTypeName;
+
         await storageUpdateAttributeDefinitionCategory({
             ...category,
             id,
@@ -121,7 +182,6 @@ export async function upsertAttributeDefinitionCategory(
     } else {
         const name = category.name;
         const label = category.label;
-        const entityTypeName = category.entityTypeName;
         if (!name || !label || !entityTypeName) {
             throw new Error('Missing required fields');
         }
@@ -133,12 +193,10 @@ export async function upsertAttributeDefinitionCategory(
             entityTypeName,
         });
     }
-    if (category.entityTypeName) {
-        await revalidateAttributeDefinitionPages(
-            category.entityTypeName,
-            'attribute-definition-category.upsert',
-        );
-    }
+    await revalidateAttributeDefinitionPages(
+        entityTypeName,
+        'attribute-definition-category.upsert',
+    );
 }
 
 export async function reorderAttributeDefinitionCategory(
@@ -177,8 +235,19 @@ export async function createAttributeDefinitionCategoryFromForm(
 ) {
     await auth(['admin']);
 
-    const name = formData.get('name') as string;
-    const label = formData.get('label') as string;
+    const name = formText(formData, 'name').trim();
+    const label = formText(formData, 'label').trim();
+    if (!name || !label) {
+        return { success: false, message: 'Upiši naziv i labelu.' } as const;
+    }
+
+    const existing = await findCategory(entityTypeName, name);
+    if (existing) {
+        return {
+            success: false,
+            message: `Naziv „${name}” već ima kategorija „${existing.label}”.`,
+        } as const;
+    }
 
     await storageCreateAttributeDefinitionCategory({
         name,
@@ -189,4 +258,6 @@ export async function createAttributeDefinitionCategoryFromForm(
         entityTypeName,
         'attribute-definition-category.create',
     );
+
+    return { success: true, message: null } as const;
 }

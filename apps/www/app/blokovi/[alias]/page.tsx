@@ -1,7 +1,7 @@
+import { orderBy } from '@gredice/js/arrays';
 import { decodeRouteParam } from '@gredice/js/uri';
 import { ListHeader } from '@gredice/ui/List';
 import { Markdown } from '@gredice/ui/Markdown';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { Row } from '@gredice/ui/Row';
 import { SplitView } from '@gredice/ui/SplitView';
 import { Stack } from '@gredice/ui/Stack';
@@ -11,8 +11,10 @@ import { notFound } from 'next/navigation';
 import { DirectoryContributors } from '../../../components/community-edits/DirectoryContributors';
 import { PageContributors } from '../../../components/community-edits/PageContributors';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { PublicBlockImage as BlockImage } from '../../../components/shared/PublicBlockImage';
+import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import {
     blockPageDescription,
     blockPageTitle,
@@ -23,6 +25,7 @@ import {
     resolveBlockRoute,
 } from '../../../lib/blocks/blockRoute';
 import { getBlocksData } from '../../../lib/blocks/getBlocksData';
+import { compareCatalogueLabels } from '../../../lib/catalogueOrder';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { BlockAttributeCards } from './BlockAttributeCards';
@@ -80,24 +83,45 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
     const feedbackData = { blockName: entity.information.name };
 
     const content = (
-        <div className="border-b">
-            <SplitView>
-                <Stack spacing={2} className="md:p-4 py-2 md:py-10">
-                    <ListHeader header="Blokovi" />
-                    <BlocksList blockData={blockData} />
+        <div className="space-y-6 pb-12">
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Blokovi', href: KnownPages.Blocks },
+                    { label: entity.information.label },
+                ]}
+            />
+            <SplitView minSize={220} maxSize={400}>
+                <Stack
+                    spacing={2}
+                    className="md:sticky md:top-24 md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto md:pr-4"
+                >
+                    <ListHeader header="Blokovi" className="hidden md:block" />
+                    <BlocksList
+                        blockData={orderBy(blockData, compareCatalogueLabels)}
+                        selectedLabel={entity.information.label}
+                    />
                 </Stack>
-                <Stack spacing={8} className="md:p-4 py-2 md:py-10">
-                    <PageHeader
+                <Stack spacing={6} className="pt-4 md:pt-0 md:pl-6">
+                    <DirectoryHeader
                         visual={
                             <BlockImage
                                 blockName={entity.information.name}
-                                width={172}
-                                height={172}
+                                alt={entity.information.label}
+                                className="size-full object-contain"
+                                width={192}
+                                height={192}
                             />
                         }
                         tagline={pageCategory}
                         header={entity.information.label}
-                        subHeader={entity.information.shortDescription}
+                        subHeader={
+                            <>
+                                {entity.information.shortDescription}
+                                <span className="mt-2 block text-sm">
+                                    {blockVirtualItemNote}
+                                </span>
+                            </>
+                        }
                     />
                     <SectionContributionBar
                         feedback={{
@@ -110,27 +134,8 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                             sectionLabel: 'Pregled',
                         }}
                     />
-                    <Typography level="body1" className="text-muted-foreground">
-                        {blockVirtualItemNote}
-                    </Typography>
                     <Stack spacing={3}>
-                        <Markdown size="md">
-                            {entity.information.fullDescription}
-                        </Markdown>
-                        <SectionContributionBar
-                            feedback={{
-                                topic: 'www/blocks/description',
-                                data: feedbackData,
-                            }}
-                            edit={{
-                                ...editTarget,
-                                sectionKey: 'description',
-                                sectionLabel: 'Opis',
-                            }}
-                        />
-                    </Stack>
-                    <Stack spacing={3}>
-                        <Typography level="h5" component="h2">
+                        <Typography level="h2" className="text-2xl">
                             Svojstva
                         </Typography>
                         <BlockAttributeCards {...entity} />
@@ -143,6 +148,25 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                                 ...editTarget,
                                 sectionKey: 'attributes',
                                 sectionLabel: 'Svojstva',
+                            }}
+                        />
+                    </Stack>
+                    <Stack spacing={3} className="max-w-prose">
+                        <Typography level="h2" className="text-2xl">
+                            Opis
+                        </Typography>
+                        <Markdown size="md">
+                            {entity.information.fullDescription}
+                        </Markdown>
+                        <SectionContributionBar
+                            feedback={{
+                                topic: 'www/blocks/description',
+                                data: feedbackData,
+                            }}
+                            edit={{
+                                ...editTarget,
+                                sectionKey: 'description',
+                                sectionLabel: 'Opis',
                             }}
                         />
                     </Stack>

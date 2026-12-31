@@ -1,7 +1,8 @@
+import { GameMarketStallIcon, GameSeedPacketIcon } from '@gredice/ui/GameIcons';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { Stack } from '@gredice/ui/Stack';
 import type { Metadata } from 'next';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
 import { getSeedBrandsData } from '../../../lib/seeds/getSeedBrandsData';
@@ -39,7 +40,7 @@ export default async function SeedBrandsPage() {
     const canonicalUrl = `https://www.gredice.com${KnownPages.SeedBrands}`;
 
     return (
-        <Stack spacing={8} className="py-4">
+        <Stack spacing={6} className="pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -76,25 +77,28 @@ export default async function SeedBrandsPage() {
             />
             <PublicBreadcrumbs
                 items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
                     { label: 'Sjeme', href: KnownPages.Seeds },
                     { label: pageTitle },
                 ]}
             />
-            <PageHeader
+            <DirectoryHeader
+                visual={
+                    <GameMarketStallIcon aria-hidden className="size-full" />
+                }
                 tagline={pageCategory}
                 header={pageTitle}
-                subHeader={pageDescription}
-                padded
+                subHeader="Odaberi brend i pregledaj njegova pakiranja sjemena, sorte i cijene."
             >
-                <div className="flex items-start md:justify-end">
-                    <NavigatingButton
-                        href={KnownPages.Seeds}
-                        variant="outlined"
-                    >
-                        Sva sjemena
-                    </NavigatingButton>
-                </div>
-            </PageHeader>
+                <NavigatingButton
+                    href={KnownPages.Seeds}
+                    variant="outlined"
+                    className="w-full @xl/directory:w-fit @5xl/directory:ml-auto"
+                    startDecorator={<GameSeedPacketIcon aria-hidden />}
+                >
+                    Sva sjemena
+                </NavigatingButton>
+            </DirectoryHeader>
             <SeedBrandsGallery brands={brands} seeds={seeds} />
         </Stack>
     );

@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { installCiOptimizerFixtures } from '../../../scripts/blob-test-fixtures.mjs';
+
+test.beforeEach(async ({ context }) => {
+    await installCiOptimizerFixtures(context);
+});
 
 test('identifies the canonical Gredice API documentation', async ({ page }) => {
     await page.goto('/');

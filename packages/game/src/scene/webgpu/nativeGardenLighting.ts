@@ -49,6 +49,8 @@ function bindGardenLighting(material: MeshStandardNodeMaterial) {
         const lighting = rendererLighting.get(renderer);
         if (!lighting) return model;
 
+        // Match the WebGL sky rim. The fill lights contribute diffuse light only.
+        model.indirectRadiance = () => {};
         const ambientOcclusion = model.ambientOcclusion;
         model.ambientOcclusion = function (lightingBuilder) {
             // The authored veil, terrain tint and rim run before AO. The

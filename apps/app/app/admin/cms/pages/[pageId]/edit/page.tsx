@@ -41,7 +41,7 @@ export default async function EditCmsPagePage({
     }
 
     const query = cmsListQuery(await searchParams);
-    const updateAction = updateCmsPageAction.bind(null, id, query);
+    const updateAction = updateCmsPageAction.bind(null, id);
     const autosaveAction = autosaveCmsPageAction.bind(null, id);
     const deleteAction = deleteCmsPageAction.bind(null, id, query);
 

@@ -31,9 +31,7 @@ export function BlockPlantGalleries({
     return (
         <>
             {matchingPets.length > 0 && (
-                <div className="mb-8">
-                    <GardenPetsHighlight pets={matchingPets} />
-                </div>
+                <GardenPetsHighlight pets={matchingPets} />
             )}
             <BlockGallery
                 blocks={blocks}
@@ -41,7 +39,7 @@ export function BlockPlantGalleries({
                 normalizedSearch={normalizedSearch}
             />
             {hasMatchingPlant && (
-                <Stack spacing={4} className="mt-8">
+                <Stack spacing={4}>
                     <Typography level="h3" component="h2" className="px-2">
                         Biljke
                     </Typography>

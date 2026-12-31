@@ -42,6 +42,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import type { EntityStandardized } from '../../lib/@types/EntityStandardized';
 import { auth } from '../../lib/auth/auth';
+import { formInstant, formTaskDate } from '../../lib/utils/formValues';
 import { KnownPages } from '../../src/KnownPages';
 import { operationDefinitionMatchesTargetScope } from '../admin/operations/operationScope';
 import {
@@ -172,9 +173,24 @@ export async function createOperationAction(formData: FormData) {
         throw new Error('Account ID is required');
     }
 
-    const scheduledDate = formData.get('scheduledDate')
-        ? new Date(formData.get('scheduledDate') as string)
-        : undefined;
+    let scheduledDate: Date | null;
+    let timestamp: Date | null;
+    try {
+        scheduledDate = formTaskDate(
+            formData,
+            'scheduledDate',
+            'Planirani datum',
+        );
+        timestamp = formInstant(formData, 'timestamp', 'Datum kreiranja');
+    } catch (error) {
+        return {
+            success: false,
+            message:
+                error instanceof Error
+                    ? error.message
+                    : 'Vrijeme nije ispravno.',
+        };
+    }
 
     const operation: InsertOperation = {
         entityId,
@@ -192,9 +208,7 @@ export async function createOperationAction(formData: FormData) {
         raisedBedFieldId: formData.get('raisedBedFieldId')
             ? Number(formData.get('raisedBedFieldId'))
             : undefined,
-        timestamp: formData.get('timestamp')
-            ? new Date(formData.get('timestamp') as string)
-            : undefined,
+        timestamp: timestamp ?? undefined,
     };
     await assertRaisedBedAllowsNewOperation(operation.raisedBedId ?? undefined);
     const operationId = await createOperation({
@@ -298,9 +312,11 @@ export async function bulkCreateOperationsAction(
         if (!entityId) {
             throw new Error('Entity ID is required');
         }
-        const scheduledDate = formData.get('scheduledDate')
-            ? new Date(formData.get('scheduledDate') as string)
-            : undefined;
+        const scheduledDate = formTaskDate(
+            formData,
+            'scheduledDate',
+            'Planirani datum',
+        );
         const selectedAssignedUserId =
             getStringFormValue(formData, 'assignedUserId') || undefined;
         const approveOnCreate =
@@ -1268,9 +1284,11 @@ export async function cancelOperationAction(formData: FormData) {
     let linkUrl: string | undefined;
 
     // Calculate refund amount (operation price in sunflowers - multiplied by 1000 as per checkout logic)
-    const refundAmount = operationData?.prices?.perOperation
-        ? Math.round(operationData.prices.perOperation * 1000)
-        : 0;
+    // A farm task has no customer, so there is nobody to refund.
+    const refundAmount =
+        operation.accountId && operationData?.prices?.perOperation
+            ? Math.round(operationData.prices.perOperation * 1000)
+            : 0;
 
     const header = 'Radnja je otkazana';
     let content = `Radnja **${operationData?.information?.label}** je otkazana.`;
@@ -1317,6 +1335,11 @@ export async function cancelOperationAction(formData: FormData) {
         content += `\nSredstva su ti vraćena u iznosu od ${cancellation.refundAmount} 🌻.`;
     }
 
+    const notifyFarm = () =>
+        notifyOperationUpdate(operationId, 'canceled', {
+            reason: cancellation.reason,
+            canceledBy: cancellation.canceledBy,
+        });
     if (
         cancellation.notificationRequested &&
         cancellation.operation.accountId
@@ -1351,16 +1374,18 @@ export async function cancelOperationAction(formData: FormData) {
         if (cancellation.operatorNotificationRequested) {
             const delivery = await deliverNotificationOperatorAlert(
                 notificationId,
-                () =>
-                    notifyOperationUpdate(operationId, 'canceled', {
-                        reason: cancellation.reason,
-                        canceledBy: cancellation.canceledBy,
-                    }),
+                notifyFarm,
             );
             if (delivery.status === 'failed') {
                 throw delivery.error;
             }
         }
+    } else if (
+        cancellation.created &&
+        cancellation.operatorNotificationRequested
+    ) {
+        // A farm task has no customer, so only the farm is told.
+        await notifyFarm();
     }
 
     await revalidateOperationPaths(cancellation.operation);

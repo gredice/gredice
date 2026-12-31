@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildDeliverySlackNotificationMessage } from './deliverySlackNotificationMessage';
 
+process.env.TZ = 'UTC';
+
 test('preserves the existing single delivery request Slack message', () => {
     const message = buildDeliverySlackNotificationMessage(
         [
@@ -26,10 +28,7 @@ test('preserves the existing single delivery request Slack message', () => {
             '• Radnja: Berba rajcice',
             '• Farma: Farma Zagreb',
             '• Lokacija: vrt Istok · gredica 12 · polje 3',
-            `• Termin: ${new Intl.DateTimeFormat('hr-HR', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-            }).format(new Date('2026-08-06T08:00:00.000Z'))}`,
+            '• Termin: 6. kol 2026. 10:00',
             '• Način: Dostava',
             '• Status: preparing',
         ].join('\n'),

@@ -270,6 +270,23 @@ Admins manage automations in `apps/app` at `/admin/automations`.
   input/output/error snapshots. Slide panels render on `<body>`, so header
   actions open them from either tab.
 - The editor uses `@xyflow/react` and stores layout in the definition graph.
+- An open automation saves itself shortly after the last change. Its saves run
+  one after another and carry the `updatedAt` that the tab loaded or saved
+  last (`useRecordSaves`, shared with the content page editor in
+  `apps/app/app/admin/cms`). If somebody else changed the automation in the
+  meantime, `updateAutomationDefinition` writes nothing and the editor stops
+  saving, keeps the typed values and asks the admin to refresh the page. A save
+  that changes nothing writes nothing and keeps the version. When the answer to
+  a save gets lost, the next refused save first asks, with the same old version,
+  whether the lost one was stored. Only if it was not is it a conflict.
+- An automatic save never changes the status; it sends the one on screen only to
+  be compared. Only the actions menu in the page header changes it, with the same
+  version check.
+- A new automation is first saved with `Kreiraj`, which locks the form until the
+  new page opens. Until then, while saving has failed or stopped, and with JSON
+  that is not valid yet, leaving the page asks first. Closing the tab also asks
+  while the last change is not confirmed; a link inside the admin sends it at
+  once.
 - The right panel is the module store and selected-node configuration surface.
 - Clicking a graph block opens its configuration in the right panel; the graph
   toolbar has no separate settings button.

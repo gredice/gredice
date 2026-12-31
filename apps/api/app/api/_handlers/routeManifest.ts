@@ -643,6 +643,21 @@ export const documentedRoutes = defineRouteManifest({
             path: '/advent/campaigns/:campaignId/open',
             route: occasionsRoutes.postAdventCampaignsByCampaignIdOpen,
         },
+        {
+            method: 'get',
+            path: '/new-year',
+            route: occasionsRoutes.getNewYear,
+        },
+        {
+            method: 'post',
+            path: '/new-year/start',
+            route: occasionsRoutes.postNewYearStart,
+        },
+        {
+            method: 'get',
+            path: '/new-year/recap',
+            route: occasionsRoutes.getNewYearRecap,
+        },
     ],
     'advent-reminders': [
         {

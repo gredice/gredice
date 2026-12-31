@@ -40,6 +40,7 @@ import {
     newsArticleBlob,
     publishedNewsBlobs,
 } from '../helpers/publishedNewsBlob';
+import { changesNothing, matchesVersion, nextVersion } from './recordVersion';
 
 export type CmsPageState = 'draft' | 'in-review' | 'published';
 export const cmsPageContentKinds = ['page', 'blog', 'changelog'] as const;
@@ -67,6 +68,10 @@ export type CreateCmsPageInput = {
 
 export type UpdateCmsPageInput = Partial<CreateCmsPageInput> & {
     id: number;
+    /** The version the caller loaded. A newer page is then left alone. */
+    expectedUpdatedAt?: Date;
+    /** The status the caller's editor shows. Only compared, never written. */
+    expectedState?: CmsPageState;
 };
 type CmsActor = { id?: string; name?: string };
 
@@ -222,6 +227,8 @@ function requiredText(value: string, fieldLabel: string) {
     return trimmed;
 }
 
+const timeZonePattern = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
 function optionalDate(
     value: Date | string | null | undefined,
     fieldLabel: string,
@@ -238,11 +245,14 @@ function optionalDate(
         if (!normalized) {
             return null;
         }
-        date = new Date(normalized);
+        // The server would read text without a zone in its own zone.
+        date = new Date(
+            timeZonePattern.test(normalized) ? normalized : Number.NaN,
+        );
     }
 
     if (Number.isNaN(date.getTime())) {
-        throw new Error(`${fieldLabel} must be a valid date.`);
+        throw new Error(`${fieldLabel} must be a valid date with a time zone.`);
     }
 
     return date;
@@ -1091,6 +1101,7 @@ export async function createCmsPage(
     return created.id;
 }
 
+/** Returns the saved page, or `null` when somebody changed it meanwhile. */
 export async function updateCmsPage(
     input: UpdateCmsPageInput,
     actor?: CmsActor,
@@ -1211,49 +1222,73 @@ export async function updateCmsPage(
         }
 
         if (isPublishing) {
-            updateData.publishedAt =
-                updateData.publishedAt ?? existing.publishedAt ?? new Date();
+            const publishedAt =
+                updateData.publishedAt === undefined
+                    ? existing.publishedAt
+                    : updateData.publishedAt;
+            updateData.publishedAt = publishedAt ?? new Date();
         } else if (
             input.state === 'published' &&
             updateData.publishedAt === null
         ) {
-            updateData.publishedAt = new Date();
+            updateData.publishedAt = existing.publishedAt ?? new Date();
         }
     } else if (
         existing.state === 'published' &&
         updateData.publishedAt === null
     ) {
-        updateData.publishedAt = new Date();
+        updateData.publishedAt = existing.publishedAt ?? new Date();
     }
 
-    if (Object.keys(updateData).length === 0) {
-        return;
+    if (changesNothing(updateData, existing)) {
+        // A save whose answer got lost comes again with its old version. The
+        // editor may go on only if the page also has the status it counts on.
+        const isStored =
+            !input.expectedUpdatedAt ||
+            input.expectedUpdatedAt.getTime() ===
+                existing.updatedAt.getTime() ||
+            existing.state === (input.state ?? input.expectedState);
+        return isStored ? existing : null;
     }
 
-    await storage()
-        .update(cmsPages)
-        .set(updateData)
-        .where(and(eq(cmsPages.id, input.id), eq(cmsPages.isDeleted, false)));
-    const next = await getCmsPage(input.id);
-    if (!next) {
-        return;
-    }
+    const next = await storage().transaction(async (tx) => {
+        const [updated] = await tx
+            .update(cmsPages)
+            .set({
+                ...updateData,
+                updatedAt: nextVersion(input.expectedUpdatedAt),
+            })
+            .where(
+                and(
+                    eq(cmsPages.id, input.id),
+                    eq(cmsPages.isDeleted, false),
+                    matchesVersion(cmsPages.updatedAt, input.expectedUpdatedAt),
+                ),
+            )
+            .returning();
+        if (!updated) {
+            return null;
+        }
 
-    const action =
-        existing.state !== next.state
-            ? 'cms_page.state_changed'
-            : 'cms_page.updated';
-    await storage()
-        .insert(cmsPageRevisions)
-        .values({
-            ...cmsPageRevisionValues(existing, next),
+        await tx.insert(cmsPageRevisions).values({
+            ...cmsPageRevisionValues(existing, updated),
             cmsPageId: input.id,
-            action,
+            action:
+                existing.state !== updated.state
+                    ? 'cms_page.state_changed'
+                    : 'cms_page.updated',
             actorId: actor?.id,
             actorName: actor?.name,
         });
+        return updated;
+    });
+    if (!next) {
+        return null;
+    }
 
     await bustCmsPageCaches([existing.slug, next.slug]);
+
+    return next;
 }
 
 export async function updateCmsPageState(

@@ -91,8 +91,9 @@ export const databaseBlockPlugin = realmPlugin({
                 if (
                     mdastNode.type !== 'paragraph' ||
                     mdastNode.children.length !== 1 ||
+                    !('append' in lexicalParent) ||
                     !(
-                        $isRootNode(lexicalParent) ||
+                        lexicalParent.getType() === 'root' ||
                         lexicalParent instanceof ColumnNode
                     )
                 )

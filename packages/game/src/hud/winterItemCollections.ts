@@ -3,7 +3,7 @@ import {
     winterAnimalNames,
     type winterCollectionNames,
 } from '@gredice/js/winterCollection';
-import { isInternalSceneBlockData } from '../internalSceneBlockData';
+import { getReleasedItemNames } from './releasedItemNames';
 
 type WinterItemName = (typeof winterCollectionNames)[number];
 
@@ -91,9 +91,8 @@ const winterItemCollections: {
 ];
 
 /**
- * The winter groups with something in them to place. An item counts once its
- * published catalogue row has a price; a sandbox previews every supported
- * model for free. A companion never opens a group alone.
+ * The winter groups with something in them to place. A companion never opens a
+ * group alone.
  */
 export function getWinterItemCollections({
     blockData,
@@ -102,15 +101,7 @@ export function getWinterItemCollections({
     blockData: BlockData[] | null | undefined;
     isSandbox: boolean;
 }) {
-    const available = new Set(
-        blockData
-            ?.filter(
-                (block) =>
-                    !isInternalSceneBlockData(block) &&
-                    (isSandbox || (block.prices.sunflowers ?? 0) > 0),
-            )
-            .map((block) => block.information.name),
-    );
+    const available = getReleasedItemNames({ blockData, isSandbox });
     return winterItemCollections.flatMap(
         ({ label, names, companions = [] }) => {
             const released = names.filter((name) => available.has(name));

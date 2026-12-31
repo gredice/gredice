@@ -40,6 +40,7 @@ export function SproutedDateQuickAction({
     expectedPlantCycleEventId,
     expectedPlantCycleVersionEventId,
     expectedPlantSortId,
+    notifiesCustomer,
 }: {
     raisedBedId: number;
     positionIndex: number;
@@ -48,6 +49,7 @@ export function SproutedDateQuickAction({
     expectedPlantCycleEventId: number;
     expectedPlantCycleVersionEventId: number;
     expectedPlantSortId: number;
+    notifiesCustomer: boolean;
 }) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
@@ -151,6 +153,11 @@ export function SproutedDateQuickAction({
                     type="date"
                     value={selectedDate}
                 />
+                {notifiesCustomer && (
+                    <Typography level="body2">
+                        Kupac će dobiti obavijest.
+                    </Typography>
+                )}
                 <Row spacing={2} className="justify-end">
                     <Button
                         type="button"

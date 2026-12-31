@@ -7,6 +7,10 @@ import { autumnShrub } from '@gredice/js/autumnShrub';
 import { birdFeeder } from '@gredice/js/birdFeeder';
 import { chestnutRoastingCart } from '@gredice/js/chestnutRoastingCart';
 import { fallenLog } from '@gredice/js/fallenLog';
+import {
+    fireworkBoxCollection,
+    fireworkBoxNames,
+} from '@gredice/js/fireworkBoxes';
 import { gardenBrazier } from '@gredice/js/gardenBrazier';
 import { gardenScarecrow } from '@gredice/js/gardenScarecrow';
 import { gardenTeaTable } from '@gredice/js/gardenTeaTable';
@@ -3188,6 +3192,64 @@ for (const { freezeTime, tray, other } of [
         ).toBeVisible();
     });
 }
+
+for (const { season, freezeTime, tray } of [
+    { season: 'winter', freezeTime: '2026-12-31T20:00:00.000Z', tray: 'Zima' },
+    {
+        season: 'summer',
+        freezeTime: '2026-07-01T12:00:00.000Z',
+        tray: 'Dekoracija',
+    },
+]) {
+    test(`firework boxes are sold under ${tray} in ${season}, each at its own price`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await mount(
+            <WinterItemsHudStory
+                freezeTime={freezeTime}
+                includeFireworkBoxes
+            />,
+        );
+        await page.getByRole('button', { name: tray, exact: true }).click();
+        await page
+            .getByRole('button', { name: 'Vatromet', exact: true })
+            .click();
+        const group = page.locator('[data-active-items-picker="Vatromet"]');
+        const boxes = group.locator('[data-items-hud-entity]');
+        await expect(boxes).toHaveCount(fireworkBoxNames.length);
+        expect(
+            await boxes.evaluateAll((nodes) =>
+                nodes.map((node) => node.getAttribute('data-items-hud-entity')),
+            ),
+        ).toEqual(fireworkBoxNames);
+        const [box] = fireworkBoxCollection;
+        await group.locator(`[data-items-hud-entity="${box?.name}"]`).click();
+        await expect(
+            page.getByRole('button', {
+                name: new RegExp(`Postavi.*${box?.sunflowers}`, 'u'),
+            }),
+        ).toBeVisible();
+    });
+}
+
+test('firework boxes stay out of the shop until they are published', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize(TABLET_VIEWPORT);
+    await mount(<WinterItemsHudStory freezeTime="2026-12-31T20:00:00.000Z" />);
+    const fireworks = page.getByRole('button', {
+        name: 'Vatromet',
+        exact: true,
+    });
+    await page.getByRole('button', { name: 'Zima', exact: true }).click();
+    await expect(
+        page.getByRole('button', { name: 'Zimske životinje', exact: true }),
+    ).toBeVisible();
+    await expect(fireworks).toHaveCount(0);
+});
 
 test('a winter animal is sold at its own price', async ({ mount, page }) => {
     await page.setViewportSize(TABLET_VIEWPORT);

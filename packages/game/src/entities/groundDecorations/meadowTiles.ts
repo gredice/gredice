@@ -255,6 +255,14 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['WoodlandMushroomBasket', { radius: 0.3 }],
     // The candle shows through the gaps between the four tiles.
     ['RoofTileLantern', { radius: 0.24 }],
+    // The pictures and the fuse on the front corner stay clear of the grass.
+    ['FireworkBoxPeony', { halfWidth: 0.35, halfDepth: 0.35 }],
+    ['FireworkBoxWillow', { halfWidth: 0.27, halfDepth: 0.27 }],
+    ['FireworkBoxRing', { radius: 0.35 }],
+    ['FireworkBoxCrackle', { halfWidth: 0.42, halfDepth: 0.42 }],
+    ['FireworkBoxGarden', { halfWidth: 0.38, halfDepth: 0.34 }],
+    ['FireworkBoxFountain', { halfWidth: 0.37, halfDepth: 0.37 }],
+    ['FireworkBoxFinale', { halfWidth: 0.42, halfDepth: 0.42 }],
     // Holly leaves and berries lie low around the lantern.
     ['WinterIceLantern', { radius: 0.4 }],
     ['WinterHollowTree', { radius: 0.42 }],

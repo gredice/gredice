@@ -104,6 +104,7 @@ function buildOperation(
         ...shared,
         rowId: `operation-${dayKey}-${index}`,
         kind: 'operation',
+        accountId: 'account-1',
         entityId: 500 + index,
         entityTypeName: 'operation',
         taskVersionEventId: 1000 + index,

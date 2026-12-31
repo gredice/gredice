@@ -94,7 +94,7 @@ test('page logs record the final response separately from HTML selection without
     const flush = t.mock.fn(async () => {});
     let enabled = true;
     t.mock.module('../lib/posthog-server.ts', {
-        namedExports: {
+        exports: {
             POSTHOG_SERVICE_NAME: 'gredice-www',
             isPostHogLoggingEnabled: () => enabled,
             getPostHogLogger: () => ({

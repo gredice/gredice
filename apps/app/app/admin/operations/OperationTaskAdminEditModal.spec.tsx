@@ -32,6 +32,76 @@ for (const status of [
     });
 }
 
+for (const { status, offered } of [
+    { status: 'planned', offered: false },
+    { status: 'completed', offered: false },
+    { status: 'canceled', offered: true },
+] as const) {
+    test(`"Otkazano" is ${offered ? 'kept' : 'not offered'} for ${status} tasks`, async ({
+        mount,
+        page,
+    }) => {
+        await mount(<OperationTaskAdminEditHarness status={status} />);
+        await page
+            .getByRole('button', { name: 'Uredi zadatak radnje' })
+            .click();
+        await page.getByRole('combobox', { name: 'Status' }).click();
+        await expect(
+            page.getByRole('option', { name: 'Blokirano' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('option', { name: 'Otkazano' }),
+        ).toHaveCount(offered ? 1 : 0);
+    });
+}
+
+for (const { task, status, hasCustomer, shown } of [
+    {
+        task: 'a cancelled task of a customer',
+        status: 'canceled',
+        hasCustomer: true,
+        shown: true,
+    },
+    {
+        task: 'a cancelled task of the farm itself',
+        status: 'canceled',
+        hasCustomer: false,
+        shown: false,
+    },
+    {
+        task: 'a blocked task of a customer',
+        status: 'blocked',
+        hasCustomer: true,
+        shown: false,
+    },
+] as const) {
+    test(`reopening ${task} ${shown ? 'says that an earlier refund stays' : 'names no refund'}`, async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <OperationTaskAdminEditHarness
+                status={status}
+                hasCustomer={hasCustomer}
+            />,
+        );
+        await page
+            .getByRole('button', { name: 'Uredi zadatak radnje' })
+            .click();
+        const statusSelect = page.getByRole('combobox', { name: 'Status' });
+        await expect(statusSelect).toBeVisible();
+        const refundNote = page.getByText(
+            'Ako su suncokreti za ovu radnju već vraćeni, ostaju kupcu i ne vraćaju se ponovno.',
+        );
+        await expect(refundNote).toHaveCount(0);
+
+        await statusSelect.click();
+        await page.getByRole('option', { name: 'Planirano' }).click();
+        await expect(statusSelect).toHaveText('Planirano');
+        await expect(refundNote).toHaveCount(shown ? 1 : 0);
+    });
+}
+
 test('saves approval, assignees, dates, and preserved precision for a verified task', async ({
     mount,
     page,
@@ -59,6 +129,48 @@ test('saves approval, assignees, dates, and preserved precision for a verified t
     });
     expect(saved[2].completedAt).toBe('2026-10-02T06:30:00.000Z');
 });
+
+for (const { typed, saved } of [
+    { typed: '2026-12-31T00:00', saved: '2026-12-31T00:00:00.000Z' },
+    { typed: '2026-12-31T01:00', saved: '2026-12-31T00:00:00.000Z' },
+    { typed: '2026-07-01T00:00', saved: '2026-07-01T00:00:00.000Z' },
+    { typed: '2026-07-01T08:30', saved: '2026-07-01T06:30:00.000Z' },
+]) {
+    test(`a task planned for ${typed} is saved for that day`, async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <OperationTaskAdminEditHarness scheduledDate="2026-12-29T00:00:00.000Z" />,
+        );
+        await page
+            .getByRole('button', { name: 'Uredi zadatak radnje' })
+            .click();
+        const planned = page.getByLabel('Zakazano za');
+        await expect(planned).toHaveValue('2026-12-29T00:00');
+
+        await planned.fill(typed);
+        await expect(planned).toHaveValue(typed);
+        // The dates of a status still replace what was typed before.
+        await page.getByLabel('Datum blokade').fill('2026-12-30T10:00');
+        await page.getByRole('combobox', { name: 'Status' }).click();
+        await page.getByRole('option', { name: 'Planirano' }).click();
+        await expect(page.getByLabel('Datum blokade')).toHaveValue('');
+        await expect(planned).toHaveValue(typed);
+
+        await page.getByRole('button', { name: 'Spremi izmjene' }).click();
+        await expect(page.getByRole('dialog')).not.toBeVisible();
+        expect(
+            await page.evaluate(
+                () =>
+                    JSON.parse(
+                        document.documentElement.dataset.savedAdminTask ??
+                            'null',
+                    )[2],
+            ),
+        ).toMatchObject({ scheduledDate: saved, blockedAt: null });
+    });
+}
 
 test('a concurrent edit preserves the draft and locks save until the editor is reopened', async ({
     mount,

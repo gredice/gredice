@@ -11,6 +11,8 @@ import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useActionState, useMemo, useState } from 'react';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../components/shared/UnsavedChangesGuard';
 import { KnownPages } from '../../../src/KnownPages';
 import {
     createSurveyDefinitionAction,
@@ -95,7 +97,7 @@ export function SurveyDefinitionForm({
     const [questions, setQuestions] = useState<SurveyQuestionFormState[]>(() =>
         values.questions.map((question) => ({ ...question })),
     );
-    const [state, formAction, pending] = useActionState(
+    const [state, formAction, isSaving] = useActionState(
         actionForMode(mode),
         {} satisfies SurveyActionState,
     );
@@ -169,6 +171,7 @@ export function SurveyDefinitionForm({
 
     return (
         <form action={formAction} className="space-y-4">
+            <UnsavedChangesGuard failed={state.success === false} />
             {surveyId ? (
                 <input name="surveyId" type="hidden" value={surveyId} />
             ) : null}
@@ -281,6 +284,7 @@ export function SurveyDefinitionForm({
                             type="button"
                             variant="outlined"
                             size="sm"
+                            disabled={isSaving}
                             onClick={() => addQuestion('opinion_scale')}
                         >
                             Skala
@@ -289,6 +293,7 @@ export function SurveyDefinitionForm({
                             type="button"
                             variant="outlined"
                             size="sm"
+                            disabled={isSaving}
                             onClick={() => addQuestion('long_text')}
                         >
                             Tekst
@@ -297,6 +302,7 @@ export function SurveyDefinitionForm({
                             type="button"
                             variant="outlined"
                             size="sm"
+                            disabled={isSaving}
                             onClick={() => addQuestion('contact_info')}
                         >
                             Kontakt
@@ -318,7 +324,7 @@ export function SurveyDefinitionForm({
                                     type="button"
                                     size="xs"
                                     variant="outlined"
-                                    disabled={index === 0}
+                                    disabled={isSaving || index === 0}
                                     onClick={() =>
                                         setQuestions((items) =>
                                             moveItem(items, index, -1),
@@ -331,7 +337,10 @@ export function SurveyDefinitionForm({
                                     type="button"
                                     size="xs"
                                     variant="outlined"
-                                    disabled={index === questions.length - 1}
+                                    disabled={
+                                        isSaving ||
+                                        index === questions.length - 1
+                                    }
                                     onClick={() =>
                                         setQuestions((items) =>
                                             moveItem(items, index, 1),
@@ -345,7 +354,9 @@ export function SurveyDefinitionForm({
                                     size="xs"
                                     variant="plain"
                                     color="danger"
-                                    disabled={questions.length === 1}
+                                    disabled={
+                                        isSaving || questions.length === 1
+                                    }
                                     onClick={() =>
                                         setQuestions((items) =>
                                             items.filter(
@@ -738,25 +749,18 @@ export function SurveyDefinitionForm({
                     Otvori spremljeni nacrt
                 </Button>
             )}
-            <Button
-                type="submit"
-                disabled={
-                    pending ||
-                    questions.some(
-                        (q) =>
-                            q.type === 'contact_info' &&
-                            !q.contactFields.length,
-                    )
-                }
+            <SubmitButton
+                pendingLabel="Spremanje…"
+                disabled={questions.some(
+                    (q) => q.type === 'contact_info' && !q.contactFields.length,
+                )}
             >
-                {pending
-                    ? 'Spremanje...'
-                    : mode === 'create-survey'
-                      ? 'Spremi nacrt'
-                      : mode === 'edit-draft'
-                        ? 'Spremi promjene nacrta'
-                        : 'Spremi novu verziju'}
-            </Button>
+                {mode === 'create-survey'
+                    ? 'Spremi nacrt'
+                    : mode === 'edit-draft'
+                      ? 'Spremi promjene nacrta'
+                      : 'Spremi novu verziju'}
+            </SubmitButton>
         </form>
     );
 }

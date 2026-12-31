@@ -53,11 +53,13 @@ const server = createServer((request, response) => {
                 totalPlantedPlants: 0,
             };
             break;
+        case '/api/delivery/slots':
         case '/api/outlet/offers':
-            body = { items: [], nextCursor: null };
-            break;
         case '/api/gardens/public':
             body = { items: [], nextCursor: null };
+            break;
+        case '/api/users/public/leaderboard':
+            body = { items: [], userCount: 0, editors: [] };
             break;
         case '/api/directories/pages/dostava-povrca-zagreb':
             body = ciDeliveryPage;

@@ -7,7 +7,9 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useEffect, useState, useTransition } from 'react';
+import { ConfirmActionButton } from '../../../../components/shared/ConfirmActionButton';
 import { KnownPages } from '../../../../src/KnownPages';
+import { formatBillingMoney } from '../../billing/previews/billingPreviewModel';
 import {
     cancelInvoiceAction,
     changeInvoiceStatusAction,
@@ -26,6 +28,8 @@ type Invoice = {
     id: number;
     status: string;
     invoiceNumber: string;
+    totalAmount: string;
+    currency: string;
 };
 
 interface InvoiceActionsProps {
@@ -44,6 +48,7 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
     const canEdit = canEditInvoice(status);
     const canDelete = canDeleteInvoice(status);
     const canCancel = canCancelInvoice(status);
+    const amount = formatBillingMoney(invoice.totalAmount, invoice.currency);
 
     // Check for existing receipt when invoice is paid
     useEffect(() => {
@@ -88,16 +93,6 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
         });
     };
 
-    const handleCreateReceipt = () => {
-        startTransition(async () => {
-            setError(null);
-            const result = await createReceiptAction(invoice.id);
-            if (result && !result.success) {
-                setError(result.error || 'Failed to create receipt');
-            }
-        });
-    };
-
     return (
         <Stack spacing={4}>
             {error && (
@@ -135,39 +130,55 @@ export function InvoiceActions({ invoice }: InvoiceActionsProps) {
                 )}
 
                 {status === 'pending' && (
-                    <Button
-                        variant="solid"
-                        startDecorator={<Send className="size-4" />}
+                    <ConfirmActionButton
+                        action={() =>
+                            changeInvoiceStatusAction(invoice.id, 'sent')
+                        }
+                        confirmLabel="Zaključaj ponudu"
+                        dialogTitle="Zaključavanje ponude"
                         disabled={isPending}
-                        onClick={() => handleStatusChange('sent')}
+                        explanation="Nakon toga je više ne možeš uređivati ni obrisati, samo označiti kao plaćenu ili otkazati. To se ne može poništiti. Kupcu se ništa ne šalje."
+                        question={`Zaključati ponudu ${invoice.invoiceNumber}?`}
+                        startDecorator={<Send className="size-4" />}
+                        variant="solid"
                     >
                         Zaključaj
-                    </Button>
+                    </ConfirmActionButton>
                 )}
 
                 {status === 'sent' && (
-                    <Button
-                        variant="solid"
+                    <ConfirmActionButton
+                        action={() =>
+                            changeInvoiceStatusAction(invoice.id, 'paid')
+                        }
                         color="success"
-                        startDecorator={<Check className="size-4" />}
+                        confirmLabel="Označi kao plaćeno"
+                        dialogTitle="Označavanje ponude kao plaćene"
                         disabled={isPending}
-                        onClick={() => handleStatusChange('paid')}
+                        explanation={`Time potvrđuješ da je plaćeno ${amount}. Ponudu nakon toga više ne možeš otkazati, a račun stvaraš posebno. To se ne može poništiti.`}
+                        question={`Označiti ponudu ${invoice.invoiceNumber} kao plaćenu?`}
+                        startDecorator={<Check className="size-4" />}
+                        variant="solid"
                     >
                         Označi kao plaćeno
-                    </Button>
+                    </ConfirmActionButton>
                 )}
 
                 {/* Create Receipt Button - only when invoice is paid */}
                 {status === 'paid' && receiptChecked && !existingReceipt && (
-                    <Button
-                        variant="solid"
+                    <ConfirmActionButton
+                        action={() => createReceiptAction(invoice.id)}
                         color="primary"
-                        startDecorator={<FileText className="size-4" />}
+                        confirmLabel="Stvori račun"
+                        dialogTitle="Stvaranje računa"
                         disabled={isPending}
-                        onClick={handleCreateReceipt}
+                        explanation={`Nastat će fiskalni račun na ${amount} sa sljedećim brojem. Poreznoj upravi se šalje tek kad ga fiskaliziraš. Dotad ga možeš obrisati, ali se njegov broj više neće koristiti.`}
+                        question={`Stvoriti račun za ponudu ${invoice.invoiceNumber}?`}
+                        startDecorator={<FileText className="size-4" />}
+                        variant="solid"
                     >
                         Stvori račun
-                    </Button>
+                    </ConfirmActionButton>
                 )}
 
                 {/* View Receipt Button - when receipt already exists */}

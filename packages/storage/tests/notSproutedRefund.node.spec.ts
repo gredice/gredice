@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
+    cancelPlantingTaskWithRefund,
     completeSelectedRaisedBedPlantingTask,
     createAccount,
     createEvent,
     createFarm,
+    deleteRaisedBedFieldEventById,
     events,
     farmerPayoutRequests,
     gardens,
@@ -194,6 +196,74 @@ test('recorded growth prevents refunds and payout deductions after status correc
             assert.match(notice?.content ?? '', /već proklijala/);
         });
     }
+});
+
+async function cancelSowing(raisedBedId: number) {
+    const [field] = await getRaisedBedFieldsWithEvents(raisedBedId);
+    const cycle = field?.plantCycles.find(({ active }) => active);
+    assert.ok(field?.plantSortId && cycle);
+    return cancelPlantingTaskWithRefund({
+        canceledBy: 'admin-1',
+        expectedPlantCycleEventId: cycle.plantPlaceEventId,
+        expectedPlantCycleVersionEventId: cycle.endedEventId,
+        expectedPlantSortId: field.plantSortId,
+        fallbackRefundAmount: 0,
+        notificationRequested: true,
+        positionIndex: 0,
+        raisedBedId,
+        reason: 'Test',
+        refundEnabled: true,
+    });
+}
+
+/** Admins can delete a status in the history of the bed. */
+async function deleteStatuses(aggregateId: string) {
+    const statuses = await storage().query.events.findMany({
+        where: and(
+            eq(events.aggregateId, aggregateId),
+            eq(events.type, knownEventTypes.raisedBedFields.plantUpdate),
+        ),
+    });
+    for (const { id } of statuses) await deleteRaisedBedFieldEventById(id);
+}
+
+test('a sowing refunded on cancellation is not refunded again when it does not sprout', async () => {
+    const f = await fixture();
+    await deleteStatuses(f.aggregateId);
+    const cancelled = await cancelSowing(f.bedId);
+    assert.equal(cancelled.refundAmount, 1234);
+
+    // The cancellation was a mistake, and the sowing was done after all.
+    await deleteRaisedBedFieldEventById(cancelled.cancellationEventId);
+    await createEvent({
+        ...knownEvents.raisedBedFields.plantUpdateV1(f.aggregateId, {
+            status: 'sowed',
+        }),
+        createdAt: f.sowedAt,
+    });
+    await f.change(new Date());
+
+    assert.equal(await getSunflowers(f.accountId), f.initialBalance + 1234);
+    // The farm still gives back half of the price of the sowing.
+    assert.equal((await getFarmerBalance('', f.farmId)).availableBalance, 2);
+    const notice = await storage().query.notifications.findFirst({
+        where: and(
+            eq(notifications.accountId, f.accountId),
+            eq(notifications.header, '😢 Biljka nije proklijala'),
+        ),
+    });
+    assert.match(notice?.content ?? '', /već je obrađen/);
+    assert.doesNotMatch(notice?.content ?? '', /🌻/);
+});
+
+test('a refund for a plant that did not sprout is not repeated on cancellation', async () => {
+    const f = await fixture();
+    await f.change(new Date());
+    assert.equal(await getSunflowers(f.accountId), f.initialBalance + 1234);
+
+    await deleteStatuses(f.aggregateId);
+    assert.equal((await cancelSowing(f.bedId)).refundAmount, 0);
+    assert.equal(await getSunflowers(f.accountId), f.initialBalance + 1234);
 });
 
 test('missing sowing date and sandbox planting do not issue refunds', async () => {

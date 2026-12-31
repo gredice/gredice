@@ -6,16 +6,6 @@ const searchParamsUpdatedEventName = 'gredice:search-params-updated';
 
 let nativeReplaceState: History['replaceState'] | null = null;
 
-function getWindowSearchParam(name: string, defaultValue: string) {
-    if (typeof window === 'undefined') {
-        return defaultValue;
-    }
-
-    return (
-        new URLSearchParams(window.location.search).get(name) ?? defaultValue
-    );
-}
-
 function getNativeReplaceState() {
     if (nativeReplaceState) {
         return nativeReplaceState;
@@ -62,13 +52,14 @@ export function useClientSearchParam(
     name: string,
     defaultValue = '',
 ): [string, (value: string) => void] {
-    const [value, setValue] = useState(() =>
-        getWindowSearchParam(name, defaultValue),
-    );
+    // Static catalogues render without URL filters until hydration finishes.
+    const [value, setValue] = useState(defaultValue);
 
     useEffect(() => {
         const updateValueFromLocation = () => {
-            setValue(getWindowSearchParam(name, ''));
+            setValue(
+                new URLSearchParams(window.location.search).get(name) ?? '',
+            );
         };
 
         updateValueFromLocation();

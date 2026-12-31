@@ -78,6 +78,7 @@ import {
     resolveCarryPointerRoot,
 } from './blockMoveCarry';
 import { canRotatePlacedBlock } from './blockRotation';
+import { isDraggedClick } from './deferredClick';
 import { isDragEdgeAutopanArmed } from './dragEdgeAutopan';
 import {
     getInstancedInteractionMountProfileMetadata,
@@ -1819,6 +1820,7 @@ export function InstancedBlockInteractionController({
             event.stopPropagation();
             return;
         }
+        if (isDraggedClick(event)) return;
         // Terrain stays put so the floor keeps reading as one surface.
         if (!target.block.name.startsWith('Block_')) {
             bounceBlock(target.block.id, 'tap');

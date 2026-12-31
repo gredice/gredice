@@ -2,7 +2,7 @@ import type {
     SelectSurveyQuestion,
     SelectSurveyVersion,
 } from '@gredice/storage';
-import { Button } from '@gredice/ui/Button';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { publishSurveyVersionAction } from './actions';
 
 type VersionGroup = {
@@ -77,9 +77,9 @@ export function SurveyPublishReview({
             <form action={publishSurveyVersionAction}>
                 <input name="surveyId" type="hidden" value={version.surveyId} />
                 <input name="versionId" type="hidden" value={version.id} />
-                <Button type="submit" size="xs">
+                <SubmitButton pendingLabel="Objavljivanje…" size="xs">
                     Potvrdi objavu
-                </Button>
+                </SubmitButton>
             </form>
         </details>
     );

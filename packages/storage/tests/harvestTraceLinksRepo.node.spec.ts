@@ -1093,3 +1093,38 @@ test('group traces accept exactly nine consecutive harvest fields', async () => 
         9,
     );
 });
+
+test('the same work at night counts to its Zagreb day', async () => {
+    const fixture = await createHarvestTraceFixture();
+    for (const completedAt of [
+        '2026-05-20T22:30:00.000Z',
+        '2026-05-21T10:00:00.000Z',
+        '2026-05-22T10:00:00.000Z',
+        '2026-05-22T22:30:00.000Z',
+    ]) {
+        await createAcceptedOperation({
+            accountId: fixture.accountId,
+            farmId: fixture.farmId,
+            gardenId: fixture.gardenId,
+            raisedBedId: fixture.raisedBedId,
+            entityId: fixture.photoEntityId,
+            timestamp: new Date(completedAt),
+            completedAt: new Date(completedAt),
+        });
+    }
+    const trace = await getPublicHarvestTraceByToken(fixture.link.publicToken);
+    assert.deepEqual(
+        trace?.timeline
+            .filter(
+                (item) =>
+                    item.title === 'Fotografiranje gredice' &&
+                    item.occurredAt > '2026-05-20',
+            )
+            .map((item) => [item.occurredAt, item.operationCount ?? 1]),
+        [
+            ['2026-05-20T22:30:00.000Z', 2],
+            ['2026-05-22T10:00:00.000Z', 1],
+            ['2026-05-22T22:30:00.000Z', 1],
+        ],
+    );
+});

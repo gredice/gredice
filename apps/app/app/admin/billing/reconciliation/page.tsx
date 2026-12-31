@@ -220,7 +220,6 @@ export default async function BillingReconciliationPage({
                         items={[
                             {
                                 label: <AdminBreadcrumbLevelSelector />,
-                                href: KnownPages.BillingReconciliation,
                             },
                             { label: 'Usklađenje naplate' },
                         ]}

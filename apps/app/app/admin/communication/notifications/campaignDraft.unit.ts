@@ -32,7 +32,7 @@ const campaigns = new Map<
 const tests: InsertNotification[] = [];
 const queued: string[] = [];
 mock.module('../../../../lib/auth/auth.ts', {
-    namedExports: {
+    exports: {
         auth: async (roles: string[]) => {
             assert.deepEqual(roles, ['admin']);
             return admin;
@@ -40,7 +40,7 @@ mock.module('../../../../lib/auth/auth.ts', {
     },
 });
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         createNotification: async (
             message: InsertNotification,
             options: unknown,

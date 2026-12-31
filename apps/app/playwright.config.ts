@@ -11,6 +11,8 @@ import {
     shouldReusePlaywrightServer,
 } from '../../scripts/app-registry.ts';
 import { blobGuardLaunchArgs } from '../../scripts/blob-test-fixtures.mjs';
+import { componentViteConfig } from '../../scripts/playwright-ct-vite.mjs';
+import { serverModuleMock } from './playwright/serverModuleMocks.ts';
 
 const app = getAppByName('app');
 const reporter: PlaywrightTestConfig['reporter'] = [
@@ -25,7 +27,7 @@ export const config: PlaywrightTestConfig = {
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    workers: process.env.CI ? 2 : undefined,
     reporter,
     use: {
         launchOptions: { args: blobGuardLaunchArgs() },
@@ -37,14 +39,22 @@ export const config: PlaywrightTestConfig = {
                 'process.env.NEXT_PUBLIC_VERCEL_BLOB_API_URL':
                     'globalThis.__testBlobApiUrl',
             },
-            // Playwright CT 1.62 bundles Vite 8, whose CJS interop turns default imports
-            // of Next's CJS entry points (e.g. next/image) into module objects.
-            legacy: { inconsistentCjsInterop: true },
+            ...componentViteConfig,
             plugins: [
+                ...componentViteConfig.plugins,
                 {
                     name: 'selected-planting-status-actions',
                     enforce: 'pre',
                     resolveId(source, importer) {
+                        const mock = serverModuleMock(source, importer);
+                        if (mock) {
+                            return fileURLToPath(
+                                new URL(
+                                    `./playwright/${mock}`,
+                                    import.meta.url,
+                                ),
+                            );
+                        }
                         if (
                             importer?.includes('/app/admin/settings/') &&
                             (source.endsWith(
@@ -65,7 +75,6 @@ export const config: PlaywrightTestConfig = {
                             (source === './actions' ||
                                 source === './preview') &&
                             [
-                                '/SurveyDefinitionForm.tsx',
                                 '/SurveySendPanel.tsx',
                                 '/DeliveryGroupReviewModal.tsx',
                                 '/NotificationComposerClient.tsx',

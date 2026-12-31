@@ -24,6 +24,7 @@ export function ScheduleDayMarker({ date, isToday }: ScheduleDayMarkerProps) {
                         ? 'Danas'
                         : new Intl.DateTimeFormat('hr-HR', {
                               weekday: 'long',
+                              timeZone: 'Europe/Zagreb',
                           })
                               .format(date)
                               .substring(0, 3)}

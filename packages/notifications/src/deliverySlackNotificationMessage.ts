@@ -1,3 +1,5 @@
+import { formatDateTime } from './formatDateTime';
+
 export type DeliverySlackNotificationEventType =
     | 'created'
     | 'updated'
@@ -18,16 +20,6 @@ export type DeliverySlackNotificationMessageOptions = {
     note?: string | null;
     status?: string | null;
 };
-
-function formatDateTime(value?: Date | string | null) {
-    if (!value) return undefined;
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return undefined;
-    return new Intl.DateTimeFormat('hr-HR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    }).format(date);
-}
 
 function uniqueValues(values: (string | undefined)[]) {
     return Array.from(new Set(values.filter((value) => value !== undefined)));

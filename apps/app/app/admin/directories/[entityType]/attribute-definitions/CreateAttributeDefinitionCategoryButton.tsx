@@ -1,11 +1,11 @@
 import { createAttributeDefinitionCategory } from '@gredice/storage';
-import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
 import { Add } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
 import { auth } from '../../../../../lib/auth/auth';
 
 export function CreateAttributeDefinitionCategoryButton({
@@ -49,9 +49,9 @@ export function CreateAttributeDefinitionCategoryButton({
                             <Input name="name" label="Naziv" />
                             <Input name="label" label="Labela" />
                         </Stack>
-                        <Button variant="solid" type="submit">
+                        <SubmitButton variant="solid" pendingLabel="Kreiranje…">
                             Kreiraj
-                        </Button>
+                        </SubmitButton>
                     </Stack>
                 </form>
             </Stack>

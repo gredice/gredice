@@ -15,6 +15,8 @@ import {
     newsPageSourceEntry,
 } from './newsSource';
 
+export { formatNewsDate } from './formatNewsDate';
+
 type NewsListQuery = {
     category?: string;
     tag?: string;
@@ -155,18 +157,6 @@ export function getChangelogEntry(slug: string) {
 
 export type NewsListItem = Awaited<ReturnType<typeof getBlogPosts>>[number];
 export type NewsDetail = NonNullable<Awaited<ReturnType<typeof getBlogPost>>>;
-
-export function formatNewsDate(value: string | Date | null) {
-    if (!value) {
-        return null;
-    }
-
-    return new Intl.DateTimeFormat('hr-HR', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-    }).format(new Date(value));
-}
 
 export function uniqueNewsValues<T>(
     items: T[],

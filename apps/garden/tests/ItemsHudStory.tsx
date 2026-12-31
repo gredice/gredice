@@ -17,6 +17,10 @@ import { autumnShrub } from '@gredice/js/autumnShrub';
 import { birdFeeder } from '@gredice/js/birdFeeder';
 import { chestnutRoastingCart } from '@gredice/js/chestnutRoastingCart';
 import { fallenLog } from '@gredice/js/fallenLog';
+import {
+    fireworkBoxNames,
+    getFireworkBoxItem,
+} from '@gredice/js/fireworkBoxes';
 import { gardenBrazier } from '@gredice/js/gardenBrazier';
 import { gardenScarecrow } from '@gredice/js/gardenScarecrow';
 import { gardenTeaTable } from '@gredice/js/gardenTeaTable';
@@ -518,6 +522,7 @@ const blockFixtures: Record<
 function createBlockData(name: string, index: number) {
     const decoration =
         getWinterItem(name) ??
+        getFireworkBoxItem(name) ??
         getAutumnEntrance(name) ??
         getHedgehogShelter(name) ??
         getHalloweenAccent(name) ??
@@ -621,6 +626,7 @@ function createMockGameCamera(
 
 const blockNames = [
     ...winterCollectionNames,
+    ...fireworkBoxNames,
     ...harvestPumpkinNames,
     ...autumnAsterPotNames,
     gardenScarecrow.name,
@@ -803,6 +809,8 @@ type ItemsHudStoryOptions = {
     includeAutumnEntrances?: boolean;
     /** Publishes the winter collection; a sandbox has it in any case. */
     includeWinterCollection?: boolean;
+    /** Publishes the firework boxes; a sandbox has them in any case. */
+    includeFireworkBoxes?: boolean;
     freezeTime?: string;
     accountSunflowers?: number;
     cameraTarget?: [x: number, y: number, z: number];
@@ -842,6 +850,7 @@ function createItemsHudQueryClient({
     includeHalloweenAccents = true,
     includeAutumnEntrances = true,
     includeWinterCollection = false,
+    includeFireworkBoxes = false,
     isSandbox = false,
     switchable = false,
     occupiedCells = [],
@@ -856,6 +865,7 @@ function createItemsHudQueryClient({
         ['blocks'],
         blockNames
             .filter((name) => includeWinterCollection || !getWinterItem(name))
+            .filter((name) => includeFireworkBoxes || !getFireworkBoxItem(name))
             .filter(
                 (name) => includeHedgehogShelter || !getHedgehogShelter(name),
             )
@@ -1001,6 +1011,7 @@ function ItemsHudTestProviders({
     includeHalloweenAccents = true,
     includeAutumnEntrances = true,
     includeWinterCollection = false,
+    includeFireworkBoxes = false,
     freezeTime = '2026-05-13T12:00:00.000Z',
     children,
     accountSunflowers,
@@ -1045,6 +1056,7 @@ function ItemsHudTestProviders({
                 includeHalloweenAccents,
                 includeAutumnEntrances,
                 includeWinterCollection,
+                includeFireworkBoxes,
             }),
         [
             accountSunflowers,
@@ -1075,6 +1087,7 @@ function ItemsHudTestProviders({
             includeHalloweenAccents,
             includeAutumnEntrances,
             includeWinterCollection,
+            includeFireworkBoxes,
             occupiedCells,
         ],
     );
@@ -1656,11 +1669,18 @@ export function SandboxItemsHudDropTargetStory() {
     );
 }
 
-export function WinterItemsHudStory({ freezeTime }: { freezeTime: string }) {
+export function WinterItemsHudStory({
+    freezeTime,
+    includeFireworkBoxes = false,
+}: {
+    freezeTime: string;
+    includeFireworkBoxes?: boolean;
+}) {
     return (
         <ItemsHudTestProviders
             accountSunflowers={100}
             freezeTime={freezeTime}
+            includeFireworkBoxes={includeFireworkBoxes}
             includeWinterCollection
         >
             <div className="relative h-screen w-screen overflow-hidden">

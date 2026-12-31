@@ -1,6 +1,9 @@
-import { getInventoryConfig } from '@gredice/storage';
+import { croatianPlural } from '@gredice/js/i18n';
+import {
+    getInventoryConfig,
+    getInventoryStatusItemsByConfigIds,
+} from '@gredice/storage';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
@@ -9,6 +12,9 @@ import { Typography } from '@gredice/ui/Typography';
 import { notFound } from 'next/navigation';
 import { AdminPageHeader } from '../../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
+import { ConfirmActionButton } from '../../../../../components/shared/ConfirmActionButton';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../../components/shared/UnsavedChangesGuard';
 import { auth } from '../../../../../lib/auth/auth';
 import {
     getInventoryFieldType,
@@ -41,6 +47,16 @@ export default async function EditInventoryConfigPage({
     if (!config) {
         notFound();
     }
+    const items = await getInventoryStatusItemsByConfigIds([id]);
+    const itemNoun = croatianPlural(items.length, {
+        one: 'stavku',
+        few: 'stavke',
+        many: 'stavki',
+    });
+    const lostOnDelete =
+        items.length > 0
+            ? `Zaliha sadrži ${items.length} ${itemNoun}. Brisanjem nestaje i njezin sadržaj.`
+            : 'Zaliha nema stavki.';
 
     const attributeItems = [
         { value: noAttributeValue, label: '- Nije odabrano -' },
@@ -112,6 +128,7 @@ export default async function EditInventoryConfigPage({
             <Card className="max-w-2xl">
                 <Stack spacing={8} className="p-6">
                     <form action={updateConfigBound}>
+                        <UnsavedChangesGuard />
                         <Stack spacing={8}>
                             <Stack spacing={6}>
                                 <Input
@@ -173,13 +190,13 @@ export default async function EditInventoryConfigPage({
                                     helperText="Prikaži indikator niske zalihe kada je količina manja ili jednaka ovoj vrijednosti"
                                 />
                             </Stack>
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
                                 className="w-fit"
+                                pendingLabel="Spremanje…"
                             >
                                 Spremi promjene
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>
@@ -257,16 +274,18 @@ export default async function EditInventoryConfigPage({
                 <Typography level="h3" semiBold>
                     Opasna zona
                 </Typography>
-                <form action={deleteConfigBound}>
-                    <Button
-                        variant="solid"
-                        color="danger"
-                        type="submit"
-                        className="w-fit"
-                    >
-                        Obriši zalihu
-                    </Button>
-                </form>
+                <ConfirmActionButton
+                    action={deleteConfigBound}
+                    variant="solid"
+                    color="danger"
+                    className="w-fit"
+                    dialogTitle="Brisanje zalihe"
+                    question={`Obrisati zalihu „${config.label}”?`}
+                    explanation={`${lostOnDelete} To se ne može poništiti.`}
+                    confirmLabel="Obriši zalihu"
+                >
+                    Obriši zalihu
+                </ConfirmActionButton>
             </Stack>
         </Stack>
     );

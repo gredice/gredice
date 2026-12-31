@@ -83,7 +83,9 @@ import {
     upsertAttributeValue,
     upsertEntityType,
     upsertRaisedBedField,
+    users,
     validateAutomationGraph,
+    withDueWorkCommitSignals,
 } from '@gredice/storage';
 import { eq } from 'drizzle-orm';
 import {
@@ -731,6 +733,181 @@ test('automation definitions persist graph trigger metadata and event-run idempo
         automationDefinitionId: definition.id,
     });
     assert.ok(listedRuns.some((run) => run.id === claimedRun.id));
+});
+
+test('automation update from a stale version changes nothing', async () => {
+    createTestDb();
+    const loaded = await createAutomationDefinition({
+        key: 'test.stale-version',
+        name: 'Loaded name',
+        status: 'enabled',
+    });
+
+    // The status change of a colleague makes the version of an older tab stale.
+    const newer = await updateAutomationDefinition(loaded.id, {
+        status: 'disabled',
+        expectedUpdatedAt: loaded.updatedAt,
+    });
+    assert.equal(newer?.status, 'disabled');
+    assert.ok(newer.updatedAt > loaded.updatedAt);
+
+    assert.equal(
+        await updateAutomationDefinition(loaded.id, {
+            name: 'Name from the older tab',
+            status: 'enabled',
+            expectedUpdatedAt: loaded.updatedAt,
+        }),
+        null,
+    );
+    assert.deepEqual(await getAutomationDefinitionByKey(loaded.key), newer);
+
+    const saved = await updateAutomationDefinition(loaded.id, {
+        name: 'Name from the newest version',
+        expectedUpdatedAt: newer.updatedAt,
+    });
+    assert.equal(saved?.name, 'Name from the newest version');
+    assert.equal(saved.status, 'disabled');
+});
+
+test('automation update without a version saves as before', async () => {
+    createTestDb();
+    const definition = await createAutomationDefinition({
+        key: 'test.no-version',
+        name: 'First name',
+    });
+    for (const name of ['Second name', 'Third name']) {
+        const saved = await updateAutomationDefinition(definition.id, { name });
+        assert.equal(saved?.name, name);
+    }
+});
+
+/** An automation of one admin, with what an editor that has it open sends. */
+async function createOpenAutomation(key: string) {
+    const [admin, colleague] = await storage()
+        .insert(users)
+        .values(
+            ['admin', 'colleague'].map((name) => ({
+                id: randomUUID(),
+                userName: `${name}-${randomUUID()}@example.com`,
+                role: 'admin',
+            })),
+        )
+        .returning();
+    assert.ok(admin && colleague);
+    const content = {
+        name: 'Monthly note',
+        description: null,
+        maxConcurrentRuns: 1,
+        graph: seasonalSowedWateringAutomationGraph(),
+        updatedByUserId: admin.id,
+    };
+    const loaded = await createAutomationDefinition({
+        ...content,
+        key,
+        status: 'enabled',
+        createdByUserId: admin.id,
+    });
+    return { colleague, content, loaded };
+}
+
+test('automation update that changes nothing keeps the version', async () => {
+    createTestDb();
+    const { colleague, content, loaded } = await createOpenAutomation(
+        'test.changes-nothing',
+    );
+    const signals: string[] = [];
+    const update = (input: Parameters<typeof updateAutomationDefinition>[1]) =>
+        withDueWorkCommitSignals(
+            () => updateAutomationDefinition(loaded.id, input),
+            async (job) => {
+                signals.push(job);
+            },
+        );
+
+    for (const expectedUpdatedAt of [loaded.updatedAt, undefined]) {
+        assert.deepEqual(
+            await update({
+                ...content,
+                key: loaded.key,
+                updatedByUserId: colleague.id,
+                expectedUpdatedAt,
+            }),
+            loaded,
+        );
+        assert.deepEqual(
+            await update({ status: 'enabled', expectedUpdatedAt }),
+            loaded,
+        );
+    }
+    assert.deepEqual(signals, []);
+
+    const changed = await update({
+        ...content,
+        name: 'Weekly note',
+        expectedStatus: 'disabled',
+        expectedUpdatedAt: loaded.updatedAt,
+    });
+    assert.equal(changed?.name, 'Weekly note');
+    assert.equal(changed.status, 'enabled');
+    assert.ok(changed.updatedAt > loaded.updatedAt);
+    assert.deepEqual(signals, ['automations']);
+});
+
+test('automation save is recognized after its answer got lost', async () => {
+    createTestDb();
+    const { colleague, content, loaded } =
+        await createOpenAutomation('test.lost-answer');
+    const save = {
+        ...content,
+        name: 'Weekly note',
+        expectedStatus: 'enabled' as const,
+        expectedUpdatedAt: loaded.updatedAt,
+    };
+    const stored = await updateAutomationDefinition(loaded.id, save);
+    assert.ok(stored);
+
+    assert.deepEqual(await updateAutomationDefinition(loaded.id, save), stored);
+    for (const other of [
+        { updatedByUserId: colleague.id },
+        { expectedStatus: 'disabled' as const },
+        { expectedStatus: undefined },
+        { name: 'Daily note' },
+    ]) {
+        assert.equal(
+            await updateAutomationDefinition(loaded.id, { ...save, ...other }),
+            null,
+            JSON.stringify(other),
+        );
+    }
+    assert.deepEqual(await getAutomationDefinitionByKey(loaded.key), stored);
+});
+
+test('automation status that is already set does not hide a newer content', async () => {
+    createTestDb();
+    const { content, loaded } = await createOpenAutomation('test.two-tabs');
+
+    // One tab of the admin renames the automation and turns it off.
+    const renamed = await updateAutomationDefinition(loaded.id, {
+        ...content,
+        name: 'Weekly note',
+        expectedUpdatedAt: loaded.updatedAt,
+    });
+    await updateAutomationDefinition(loaded.id, {
+        status: 'disabled',
+        updatedByUserId: content.updatedByUserId,
+        expectedUpdatedAt: renamed?.updatedAt,
+    });
+
+    // Another one still has the old name. With the newest version its next
+    // automatic save would bring that name back.
+    assert.equal(
+        await updateAutomationDefinition(loaded.id, {
+            status: 'disabled',
+            updatedByUserId: content.updatedByUserId,
+            expectedUpdatedAt: loaded.updatedAt,
+        }),
+        null,
+    );
 });
 
 test('automation graph validation waits for all incoming dependencies', () => {

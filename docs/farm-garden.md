@@ -20,10 +20,11 @@ number plate on the short end facing the camera. The **Gredice** picker
 marks empty positions as **prazna**.
 
 Each new bed starts on dirt with a one-tile border of coconut mulch. Adjacent
-beds share their border. The wooden fence runs across the bottom and along
-both long sides to the open top. Two tiles separate the front bed ends
-from the bottom fence. New rows extend the side fences where they meet the
-old edge. Moving or removing items leaves the other pieces in place.
+beds share their border. The wooden fence runs across the bottom, two tiles
+from the front bed ends, then up the side by bed 3 and the pine. The side
+by bed 1 and the well stays open. New rows extend the pine-side fence only
+if it still reaches the old top edge. Moving or removing items leaves the
+other pieces in place.
 
 Multiple records for one identifier share a position. A replacement bed
 takes over its position, even if a farmer previously moved the empty bed.

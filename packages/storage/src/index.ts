@@ -125,6 +125,8 @@ export * from './repositories/knowledgePersonalViewsRepo';
 export * from './repositories/knowledgeRepo';
 export * from './repositories/liveDomainRepo';
 export * from './repositories/newsletterRepo';
+export * from './repositories/newYearCelebrationRepo';
+export * from './repositories/newYearRecapRepo';
 export * from './repositories/notificationSettingsRepo';
 export * from './repositories/notificationsRepo';
 export * from './repositories/occasionsRepo';

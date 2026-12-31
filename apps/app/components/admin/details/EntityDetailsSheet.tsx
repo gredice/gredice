@@ -6,7 +6,8 @@ import { Modal } from '@gredice/ui/Modal';
 import { type ReactNode, useState } from 'react';
 
 export function EntityDetailsSheet({ children }: { children: ReactNode }) {
-    const [open, setOpen] = useState(false);
+    // `null` until it is opened for the first time.
+    const [open, setOpen] = useState<boolean | null>(null);
     return (
         <Modal
             title="Detalji zapisa"
@@ -15,7 +16,9 @@ export function EntityDetailsSheet({ children }: { children: ReactNode }) {
                     Detalji
                 </Button>
             }
-            open={open}
+            // A form in here can still be waiting for the answer to its save.
+            keepMounted={open !== null}
+            open={open === true}
             onOpenChange={setOpen}
             hideClose
             className="md:left-auto md:right-0 md:top-0 md:flex md:h-dvh md:max-h-dvh md:w-96 md:translate-x-0 md:translate-y-0 md:flex-col md:rounded-none md:p-4"

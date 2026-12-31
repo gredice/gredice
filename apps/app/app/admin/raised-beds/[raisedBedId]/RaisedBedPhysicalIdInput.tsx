@@ -1,7 +1,11 @@
 'use client';
 
 import { Input } from '@gredice/ui/Input';
-import { type ChangeEvent, useState } from 'react';
+import { Stack } from '@gredice/ui/Stack';
+import { useEffect } from 'react';
+import { FieldSaveError } from '../../../../components/shared/attributes/FieldSaveError';
+import { useChangeSaver } from '../../../../components/shared/attributes/useChangeSaver';
+import { useStoredText } from '../../../../components/shared/useStoredText';
 import { setRaisedBedPhysicalId } from '../../../(actions)/raisedBedActions';
 
 interface RaisedBedPhysicalIdInputProps {
@@ -13,25 +17,36 @@ export function RaisedBedPhysicalIdInput({
     raisedBedId,
     physicalId,
 }: RaisedBedPhysicalIdInputProps) {
-    const [value, setValue] = useState(physicalId ?? '');
+    const storedId = physicalId ?? '';
+    const { field, markSent } = useStoredText(storedId, raisedBedId);
+    const { error, load, save } = useChangeSaver(storedId);
 
-    const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-        setValue(e.target.value);
-    };
+    useEffect(() => load(storedId), [load, storedId]);
 
-    const handleBlur = async () => {
-        await setRaisedBedPhysicalId(
-            raisedBedId,
-            value.trim().length ? value.trim() : null,
-        );
-    };
+    function saveId(newId: string) {
+        return save(newId, async () => {
+            const undo = markSent(newId);
+            try {
+                await setRaisedBedPhysicalId(raisedBedId, newId || null);
+            } catch (caught) {
+                undo();
+                throw caught;
+            }
+        });
+    }
 
     return (
-        <Input
-            label="Fizička oznaka"
-            value={value}
-            onChange={handleChange}
-            onBlur={handleBlur}
-        />
+        <Stack spacing={1}>
+            <Input
+                ref={field}
+                label="Fizička oznaka"
+                defaultValue={storedId}
+                onBlur={({ target }) => {
+                    target.value = target.value.trim();
+                    void saveId(target.value);
+                }}
+            />
+            <FieldSaveError error={error} />
+        </Stack>
     );
 }

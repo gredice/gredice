@@ -50,6 +50,13 @@
             "allowedVersions": "1.62.1"
         },
         {
+            "description": "Choose Fiber canaries manually. Their commit hashes can sort older builds without Drei's extension entry point above newer builds.",
+            "matchPackageNames": [
+                "@react-three/fiber"
+            ],
+            "allowedVersions": "!/-canary[.]/"
+        },
+        {
             "description": "Open one routine dependency batch on Monday and automerge it after CI in the afternoon.",
             "matchUpdateTypes": [
                 "minor",

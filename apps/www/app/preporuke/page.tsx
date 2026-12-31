@@ -1,35 +1,25 @@
+import { REFERRAL_REWARD_AMOUNT } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Container } from '@gredice/ui/Container';
 import {
+    GameCommunityIcon,
     GameGiftIcon,
-    GameLightningIcon,
-    GameReceiptIcon,
-    GameSunflowerIcon,
+    GameMailboxIcon,
+    GameSeedlingIcon,
 } from '@gredice/ui/GameIcons';
-import { PageHeader } from '@gredice/ui/PageHeader';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { StyledHtml } from '@gredice/ui/StyledHtml';
-import { SunflowerMascot3D, SunflowerText } from '@gredice/ui/SunflowerVisuals';
-import { Typography } from '@gredice/ui/Typography';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '../../components/shared/Card';
+import { SunflowerMascot3D } from '@gredice/ui/SunflowerVisuals';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { RewardsNav } from '../../components/shared/RewardsNav';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { formatPrice } from '../../lib/formatPrice';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { sunflowerRateLabel, sunflowersPerEuro } from '../../lib/sunflowerRate';
 import { KnownPages } from '../../src/KnownPages';
 
-const referralReward = 10000;
-const combinedReferralReward = referralReward * 2;
+const combinedReferralReward = REFERRAL_REWARD_AMOUNT * 2;
 const combinedRewardValue = combinedReferralReward / sunflowersPerEuro;
 const formattedReferralReward = new Intl.NumberFormat('hr-HR').format(
-    referralReward,
+    REFERRAL_REWARD_AMOUNT,
 );
 const formattedCombinedReferralReward = new Intl.NumberFormat('hr-HR').format(
     combinedReferralReward,
@@ -50,252 +40,150 @@ export const metadata = createPublicMetadata({
     ],
 });
 
-const referralFlows = [
+const referralSteps = [
     {
-        title: 'Daješ preporuku',
-        ctaLabel: 'Otvori i podijeli kod',
-        steps: [
-            {
-                title: 'Uredi i kopiraj svoj kod',
-                rule: 'Kod možeš mijenjati dok račun nema aktivnu gredicu, a dva računa ne mogu imati isti kod.',
-            },
-            {
-                title: 'Podijeli kod ili poveznicu',
-                rule: 'Isti kod može iskoristiti više različitih računa.',
-            },
-            {
-                title: 'Dobivaš nagradu',
-                rule: 'Kada pozvani račun posadi svoje prvo povrće u gredici, tvoj račun dobiva 10.000 🌻.',
-            },
-        ],
+        title: 'Pošalji pozivnicu',
+        icon: GameMailboxIcon,
+        text: 'Kopiraj svoj kod ili poveznicu u vrtu. Pozivnicu možeš poslati i većem broju prijatelja.',
     },
     {
-        title: 'Primaš preporuku',
-        ctaLabel: 'Otvori i unesi kod',
-        steps: [
-            {
-                title: 'Unesi kod prijatelja',
-                rule: 'Kod možeš iskoristiti i ako račun već ima aktivnu gredicu.',
-            },
-            {
-                title: 'Iskoristi samo jedan kod',
-                rule: 'Svaki račun može iskoristiti samo jedan kod preporuke; nakon toga ne možeš iskoristiti drugi.',
-            },
-            {
-                title: 'Dobivaš nagradu',
-                rule: 'Kada tvoj račun posadi svoje prvo povrće u gredici, dobivaš 10.000 🌻.',
-            },
-        ],
+        title: 'Prva sadnja',
+        icon: GameSeedlingIcon,
+        text: 'Pozvana osoba unosi tvoj kod i sadi prvo povrće. Kod može unijeti i ako već ima aktivnu gredicu.',
+    },
+    {
+        title: 'Nagrada za oboje',
+        icon: GameGiftIcon,
+        text: `Na svaki račun stiže po ${formattedReferralReward} suncokreta. Možete ih iskoristiti za sadnju, njegu i berbu.`,
     },
 ];
 
 export default function ReferralsLandingPage() {
     return (
-        <Container maxWidth="md" padded={false}>
-            <Stack spacing={10}>
-                <PageHeader
-                    header="Preporuke"
-                    subHeader={`Podijeli svoj kod, pozovi nekoga u Gredice i zajedno ostvarite ukupno ${formattedCombinedReferralReward} suncokreta kada pozvani račun posadi svoje prvo povrće u gredici.`}
-                    padded
-                    visual={
-                        <SunflowerMascot3D
-                            expression="gift"
-                            aria-label="Poklon sa suncokretima"
-                            className="size-48 shrink-0"
-                            width={192}
-                            height={192}
-                        />
-                    }
-                />
-
-                <RewardsNav current="referrals" />
-
-                <StyledHtml size="md">
-                    <p>
-                        Program preporuka je jednostavan: podijeli svoj kod s
-                        osobom koja želi koristiti Gredice. Ta osoba može
-                        unijeti tvoj kod u aplikaciji, a nagrada se povezuje s
-                        oba računa kada pozvani račun posadi svoje prvo povrće u
-                        gredici.
+        <Container
+            maxWidth="lg"
+            padded={false}
+            className="space-y-8 py-8 sm:py-12"
+        >
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Početna', href: KnownPages.Landing },
+                    { label: 'Preporuke' },
+                ]}
+            />
+            <header className="grid items-center gap-6 lg:grid-cols-[1.4fr_1fr] lg:gap-10">
+                <div>
+                    <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                        <GameCommunityIcon aria-hidden className="size-6" />
+                        Pozovi prijatelje u vrt
                     </p>
-                    <p>
-                        Kodovi nisu jednokratne pozivnice. Isti kod možeš
-                        dijeliti više puta, a različiti računi ga mogu
-                        iskoristiti neovisno jedan o drugome.
-                    </p>
-                </StyledHtml>
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>
-                                <GameGiftIcon
-                                    aria-hidden
-                                    className="mr-2 inline-block size-7 align-text-bottom"
-                                />{' '}
-                                Nagrada
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Typography level="h3" component="p">
-                                {formattedReferralReward}
-                                <GameSunflowerIcon className="ml-2 inline-block size-8 align-text-bottom" />
-                            </Typography>
-                            <Typography level="body2" secondary>
-                                Toliko dobiva račun koji je podijelio kod, a još
-                                toliko dobiva račun koji kod iskoristi.
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>
-                                <GameReceiptIcon
-                                    aria-hidden
-                                    className="mr-2 inline-block size-7 align-text-bottom"
-                                />{' '}
-                                Vrijednost
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Typography level="h3" component="p">
-                                {formatPrice(combinedRewardValue)}
-                            </Typography>
-                            <Typography level="body2" secondary>
-                                Svaki račun dobiva {formattedReferralReward}{' '}
-                                <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                                . Zajedno je to{' '}
-                                {formattedCombinedReferralReward}{' '}
-                                <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />{' '}
-                                prema orijentacijskom odnosu{' '}
-                                {sunflowerRateLabel}.
-                            </Typography>
-                        </CardContent>
-                    </Card>
-                    <Card className="flex h-full flex-col">
-                        <CardHeader>
-                            <CardTitle>
-                                <GameLightningIcon
-                                    aria-hidden
-                                    className="mr-2 inline-block size-7 align-text-bottom"
-                                />{' '}
-                                Brzi pristup
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-1 flex-col gap-4">
-                            <Typography level="body2" secondary>
-                                U pregledu preporuka možeš kopirati svoj kod,
-                                podijeliti poveznicu ili unijeti kod prijatelja.
-                            </Typography>
-                            <Button
-                                className="mt-auto w-fit"
-                                href={KnownPages.GardenReferrals}
-                            >
-                                Otvori pregled
-                            </Button>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <Stack spacing={4}>
-                    <Stack spacing={2}>
-                        <Typography level="h3" component="h2">
-                            Kako funkcioniraju preporuke
-                        </Typography>
-                        <Typography
-                            level="body2"
-                            secondary
-                            className="max-w-3xl"
-                        >
-                            Odaberi tok koji odgovara tvojoj situaciji: podijeli
-                            svoj kod ili unesi kod prijatelja. Nagrada se
-                            dodjeljuje kada preporučeni račun posadi svoje prvo
-                            povrće u gredici.
-                        </Typography>
-                    </Stack>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {referralFlows.map((flow) => (
-                            <Stack
-                                spacing={3}
-                                key={flow.title}
-                                className="h-full"
-                            >
-                                <Typography level="h5" component="h3">
-                                    {flow.title}
-                                </Typography>
-                                <Stack spacing={3}>
-                                    {flow.steps.map((step, index) => (
-                                        <div
-                                            className="rounded-lg border bg-card p-4 text-card-foreground"
-                                            key={step.title}
-                                        >
-                                            <Row spacing={3} alignItems="start">
-                                                <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                                                    {index + 1}
-                                                </span>
-                                                <Stack spacing={1}>
-                                                    <Typography
-                                                        level="body1"
-                                                        semiBold
-                                                    >
-                                                        {step.title}
-                                                    </Typography>
-                                                    <Typography
-                                                        level="body3"
-                                                        secondary
-                                                    >
-                                                        <SunflowerText>
-                                                            {step.rule}
-                                                        </SunflowerText>
-                                                    </Typography>
-                                                </Stack>
-                                            </Row>
-                                        </div>
-                                    ))}
-                                </Stack>
-                                <Button
-                                    className="mt-auto w-fit self-center"
-                                    href={KnownPages.GardenReferrals}
-                                >
-                                    {flow.ctaLabel}
-                                </Button>
-                            </Stack>
-                        ))}
-                    </div>
-                </Stack>
-
-                <StyledHtml size="md">
-                    <h2>Kako podijeliti ili iskoristiti kod?</h2>
-                    <p>
-                        Otvori pregled preporuka u aplikaciji. Tamo možeš
-                        kopirati samo kod, kopirati punu poveznicu za dijeljenje
-                        ili promijeniti svoj kod ako tvoj račun još nema aktivnu
-                        gredicu.
-                    </p>
-                    <p>
-                        Ako želiš iskoristiti kod prijatelja, unesi ga u istom
-                        pregledu. Nakon što jedan kod iskoristiš, više ne možeš
-                        iskoristiti drugi kod na istom računu.
-                    </p>
-                    <p>
-                        Više o vrijednosti i korištenju{' '}
-                        <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />{' '}
-                        pročitaj na{' '}
-                        <a href={KnownPages.Sunflowers}>
-                            stranici o{' '}
-                            <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                        </a>
+                    <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+                        Preporuke
+                    </h1>
+                    <p className="mt-4 max-w-xl text-muted-foreground sm:text-lg">
+                        Kad prijatelj iskoristi tvoj kod i posadi prvo povrće,
+                        svatko od vas dobiva{' '}
+                        <strong className="text-foreground">
+                            {formattedReferralReward} suncokreta
+                        </strong>
                         .
                     </p>
-                </StyledHtml>
+                    <div className="mt-6 flex flex-wrap gap-3">
+                        <Button href={KnownPages.GardenReferrals}>
+                            Otvori preporuke u vrtu
+                        </Button>
+                        <Button href={KnownPages.Sunflowers} variant="outlined">
+                            O suncokretima
+                        </Button>
+                    </div>
+                </div>
+                <div className="earth-card flex items-center gap-4 rounded-2xl border border-b-4 p-5 sm:gap-6 sm:p-6">
+                    <SunflowerMascot3D
+                        expression="gift"
+                        aria-hidden
+                        className="size-20 shrink-0 sm:size-32"
+                    />
+                    <div>
+                        <p className="text-sm font-medium">Zajedno dobivate</p>
+                        <p className="my-1 text-xl font-semibold leading-tight sm:text-2xl">
+                            {formattedCombinedReferralReward} suncokreta
+                        </p>
+                        <p className="text-sm">
+                            Oko {formatPrice(combinedRewardValue)} za vrtne
+                            radnje prema omjeru {sunflowerRateLabel}.
+                        </p>
+                    </div>
+                </div>
+            </header>
 
-                <Row spacing={4} className="mt-4">
-                    <Typography level="body1">
-                        Jesu li ti informacije korisne?
-                    </Typography>
-                    <FeedbackModal topic="www/referrals" />
-                </Row>
-            </Stack>
+            <RewardsNav current="referrals" />
+
+            <section aria-labelledby="preporuke-koraci">
+                <h2
+                    id="preporuke-koraci"
+                    className="text-2xl font-semibold tracking-tight"
+                >
+                    Kako funkcioniraju preporuke
+                </h2>
+                <ol className="mt-5 grid gap-6 md:grid-cols-3">
+                    {referralSteps.map(({ title, text, icon: Icon }, index) => (
+                        <li
+                            key={title}
+                            className="flex items-start gap-4 md:block"
+                        >
+                            <Icon
+                                aria-hidden
+                                className="size-14 shrink-0 md:mb-3 md:size-20"
+                            />
+                            <div>
+                                <h3 className="text-lg font-semibold">
+                                    {index + 1}. {title}
+                                </h3>
+                                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                    {text}
+                                </p>
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+            </section>
+
+            <div className="grid gap-6 rounded-2xl bg-muted/50 p-5 sm:p-8 md:grid-cols-2 md:gap-10">
+                <section className="flex flex-col items-start gap-3">
+                    <h2 className="text-xl font-semibold">Daješ preporuku</h2>
+                    <p className="mb-2 leading-relaxed">
+                        Isti kod možeš podijeliti s više osoba. Svaki račun ima
+                        jedinstven kod koji možeš promijeniti dok nemaš aktivnu
+                        gredicu.
+                    </p>
+                    <Button
+                        className="mt-auto"
+                        href={KnownPages.GardenReferrals}
+                    >
+                        Otvori i podijeli kod
+                    </Button>
+                </section>
+                <section className="flex flex-col items-start gap-3">
+                    <h2 className="text-xl font-semibold">Primaš preporuku</h2>
+                    <p className="mb-2 leading-relaxed">
+                        Po računu možeš iskoristiti jedan kod prijatelja.
+                        Uneseni kod možeš promijeniti dok nagrada ne bude
+                        dodijeljena. Ne možeš upotrijebiti vlastiti kod ni
+                        uzvratiti preporuku istom računu.
+                    </p>
+                    <Button
+                        className="mt-auto"
+                        href={KnownPages.GardenReferrals}
+                    >
+                        Otvori i unesi kod
+                    </Button>
+                </section>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+                <p>Jesu li ti informacije korisne?</p>
+                <FeedbackModal topic="www/referrals" />
+            </div>
         </Container>
     );
 }

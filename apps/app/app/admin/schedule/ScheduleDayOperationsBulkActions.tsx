@@ -7,7 +7,10 @@ import { BulkCancelRaisedBedButton } from './BulkCancelRaisedBedButton';
 import { BulkPhotoOperationImportModal } from './BulkPhotoOperationImportModal';
 import { BulkRescheduleRaisedBedButton } from './BulkRescheduleRaisedBedButton';
 import type { BulkPhotoOperationTarget } from './bulkPhotoOperationImportModel';
-import type { BulkOperationTarget } from './bulkScheduleActionModel';
+import type {
+    BulkCancelOperationTarget,
+    BulkOperationTarget,
+} from './bulkScheduleActionModel';
 import {
     isDayBulkOperationApprovalTargetVisible,
     isDayBulkOperationAssignmentTargetVisible,
@@ -28,7 +31,7 @@ interface ScheduleDayOperationsBulkActionsProps {
     operationsToApprove: BulkOperationTarget[];
     operationsToAssign: OperationAssignmentTarget[];
     operationsToReschedule: BulkOperationTarget[];
-    operationsToCancel: BulkOperationTarget[];
+    operationsToCancel: BulkCancelOperationTarget[];
 }
 
 export function ScheduleDayOperationsBulkActions({

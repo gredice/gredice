@@ -1,4 +1,5 @@
 import { GameDeliveryIcon, GameLocationIcon } from '@gredice/ui/GameIcons';
+import { Typography } from '@gredice/ui/Typography';
 import { type NextOpenSlot, NextOpenSlotItem } from './NextOpenSlotItem';
 
 /** The first bookable delivery and pickup slot, shown above the full schedule. */
@@ -15,19 +16,21 @@ export function NextOpenSlots({
 
     return (
         <section aria-labelledby="sljedeci-slobodan-termin">
-            <h3
+            <Typography
                 id="sljedeci-slobodan-termin"
-                className="mb-2 text-lg font-semibold"
+                level="h4"
+                component="h2"
+                className="mb-3"
             >
                 Sljedeći slobodan termin
-            </h3>
-            <dl className="grid gap-3 sm:grid-cols-2">
+            </Typography>
+            <dl className="grid gap-3 sm:auto-cols-fr sm:grid-flow-col">
                 {delivery ? (
                     <NextOpenSlotItem
                         icon={
                             <GameDeliveryIcon
                                 aria-hidden
-                                className="size-5 shrink-0"
+                                className="size-10 shrink-0 sm:size-12"
                             />
                         }
                         label="Dostava na adresu"
@@ -39,7 +42,7 @@ export function NextOpenSlots({
                         icon={
                             <GameLocationIcon
                                 aria-hidden
-                                className="size-5 shrink-0"
+                                className="size-10 shrink-0 sm:size-12"
                             />
                         }
                         label="Osobno preuzimanje"

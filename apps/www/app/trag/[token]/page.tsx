@@ -41,6 +41,7 @@ import {
 import { InvalidTraceState } from '../InvalidTraceState';
 import { HarvestTraceStatusEvent } from './HarvestTraceStatusEvent';
 import { HarvestTraceWateringGrid } from './HarvestTraceWateringGrid';
+import { harvestTraceDay } from './harvestTraceDay';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,11 +86,6 @@ const monthFormatter = new Intl.DateTimeFormat('hr-HR', {
 });
 
 const croatianPluralRules = new Intl.PluralRules('hr-HR');
-
-function getTraceDate(value: string) {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date;
-}
 
 function paddedDatePart(value: number) {
     return value.toString().padStart(2, '0');
@@ -225,7 +221,7 @@ function groupTimelineByWeek(
     const weekGroupsByKey = new Map<string, TimelineWeekGroup>();
 
     for (const item of timeline) {
-        const date = getTraceDate(item.occurredAt);
+        const date = harvestTraceDay(item.occurredAt);
         const weekStart = date ? getWeekStart(date) : null;
         const weekEnd = weekStart ? getWeekEnd(weekStart) : null;
         const monthKey = weekStart ? getMonthKey(weekStart) : 'unknown';
@@ -512,7 +508,7 @@ function TraceStatusCalendar({
     const parsedRows = dates
         .map((date) => ({
             ...date,
-            parsedDate: getTraceDate(date.occurredAt),
+            parsedDate: harvestTraceDay(date.occurredAt),
         }))
         .filter(
             (
@@ -523,7 +519,7 @@ function TraceStatusCalendar({
         )
         .sort(
             (left, right) =>
-                left.parsedDate.getTime() - right.parsedDate.getTime(),
+                Date.parse(left.occurredAt) - Date.parse(right.occurredAt),
         );
 
     if (parsedRows.length === 0) {

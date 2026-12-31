@@ -34,6 +34,7 @@ const sharedFields = {
     | 'rowId'
     | 'timestamp'
     | 'kind'
+    | 'accountId'
     | 'entityId'
     | 'entityTypeName'
     | 'taskVersionEventId'
@@ -47,6 +48,7 @@ function buildOperation(
     return {
         ...sharedFields,
         kind: 'operation',
+        accountId: null,
         entityId: 501,
         entityTypeName: 'operation',
         taskVersionEventId: 1,

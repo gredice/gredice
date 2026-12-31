@@ -22,6 +22,7 @@ import {
     buildDeliverySlackNotificationMessage,
     type DeliverySlackNotificationItem,
 } from './deliverySlackNotificationMessage';
+import { formatDateTime } from './formatDateTime';
 
 export * from './customerDeliveryNotifications';
 export * from './deliveryLifecycle';
@@ -71,16 +72,6 @@ interface OperationContext {
     farmSlackChannelId?: string | null;
     locationDescription?: string;
     scheduledDate?: Date;
-}
-
-function formatDateTime(value?: Date | string | null) {
-    if (!value) return undefined;
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return undefined;
-    return new Intl.DateTimeFormat('hr-HR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    }).format(date);
 }
 
 function formatCurrency(amountCents?: number | null, currency?: string | null) {

@@ -9,6 +9,7 @@ import {
     MeshStandardMaterial,
     Vector3,
 } from 'three';
+import { isDraggedClick } from '../../controls/deferredClick';
 import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
@@ -965,6 +966,7 @@ function Bee({ habitat }: { habitat: BeeHabitat }) {
 
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
 
         const group = groupRef.current;
         const runtime = runtimeRef.current;

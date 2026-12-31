@@ -1,4 +1,5 @@
 import { getInvoice } from '@gredice/storage';
+import { Alert } from '@gredice/ui/Alert';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
 import { Button } from '@gredice/ui/Button';
 import {
@@ -33,6 +34,7 @@ import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
 import { financeListContext } from '../../billing/financeQuery';
+import { findInvoiceMismatch } from '../shared/findInvoiceMismatch';
 import { InvoiceActions } from './InvoiceActions';
 import { isOverdue } from './invoiceUtils';
 
@@ -94,6 +96,7 @@ export default async function InvoicePage({
         notFound();
     }
     const invoiceIsOverdue = isOverdue(invoice);
+    const mismatch = findInvoiceMismatch(invoice);
     const statusValue = (
         <Row spacing={2} className="flex-wrap">
             <Chip color={getStatusColor(invoice.status)}>
@@ -245,6 +248,12 @@ export default async function InvoicePage({
                     status={invoiceIsOverdue ? 'overdue' : invoice.status}
                     params={await searchParams}
                 />
+                {mismatch && (
+                    <Alert color="warning">
+                        {mismatch} Provjeri stavke prije zaključavanja, plaćanja
+                        ili izrade računa.
+                    </Alert>
+                )}
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
                     <Stack spacing={4}>
                         <Card>

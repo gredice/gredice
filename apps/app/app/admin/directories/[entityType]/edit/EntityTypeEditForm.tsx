@@ -12,6 +12,8 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
 import { IconPicker } from '../../../../../components/admin/directories/IconPicker';
+import { ReadOnlyKey } from '../../../../../components/admin/directories/ReadOnlyKey';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
 import {
     deleteEntityTypeFromEditPage,
     updateEntityTypeFromEditPage,
@@ -72,16 +74,13 @@ export function EntityTypeEditForm({
                             />
                             <input
                                 type="hidden"
-                                name="originalName"
+                                name="name"
                                 value={entityType.name}
                             />
 
-                            <Input
-                                name="name"
+                            <ReadOnlyKey
                                 label="Naziv"
-                                defaultValue={entityType.name}
-                                required
-                                helperText="Naziv se koristi u URL-u i API pozivima"
+                                value={entityType.name}
                             />
 
                             <Input
@@ -137,9 +136,9 @@ export function EntityTypeEditForm({
                             />
                         </Stack>
 
-                        <Button variant="solid" type="submit">
+                        <SubmitButton variant="solid" pendingLabel="Spremanje…">
                             Spremi promjene
-                        </Button>
+                        </SubmitButton>
                     </Stack>
                 </form>
 

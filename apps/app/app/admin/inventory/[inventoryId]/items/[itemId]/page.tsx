@@ -5,7 +5,6 @@ import {
     getInventoryItemEvents,
 } from '@gredice/storage';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Button } from '@gredice/ui/Button';
 import { Card, CardOverflow } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
@@ -16,6 +15,8 @@ import { notFound } from 'next/navigation';
 import { AdminPageHeader } from '../../../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../../../components/admin/navigation/AdminPageTitle';
+import { SubmitButton } from '../../../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../../../components/shared/UnsavedChangesGuard';
 import { auth } from '../../../../../../lib/auth/auth';
 import {
     getInventoryFieldType,
@@ -26,7 +27,9 @@ import {
     quickAdjustInventoryItemAction,
     updateInventoryItemAction,
 } from '../../../../../(actions)/inventoryActions';
+import { inventoryFieldText } from '../../../inventoryItemFields';
 import { isInventoryItemOrphaned } from '../../inventoryStatus';
+import { InventoryChoiceField } from '../InventoryChoiceField';
 import { DeleteInventoryItemEventButton } from './DeleteInventoryItemEventButton';
 
 export const dynamic = 'force-dynamic';
@@ -98,28 +101,28 @@ export default async function InventoryItemPage({
         : `Stavka #${id}`;
 
     const additionalFields = item.additionalFields ?? {};
-    const trackingTypeItems =
-        config.defaultTrackingType === 'serialNumber'
-            ? [
-                  {
-                      value: 'pieces',
-                      label: 'Komadi',
-                  },
-                  {
-                      value: 'serialNumber',
-                      label: 'Serijski broj',
-                  },
-              ]
-            : [
-                  {
-                      value: 'pieces',
-                      label: 'Komadi',
-                  },
-              ];
-    const trackingTypeDefault =
-        config.defaultTrackingType === 'serialNumber'
-            ? item.trackingType
-            : 'pieces';
+    // An item keeps its serial number after its list switches to pieces.
+    const usesSerialNumber =
+        config.defaultTrackingType === 'serialNumber' ||
+        item.trackingType === 'serialNumber';
+    const trackingTypeItems = usesSerialNumber
+        ? [
+              {
+                  value: 'pieces',
+                  label: 'Komadi',
+              },
+              {
+                  value: 'serialNumber',
+                  label: 'Serijski broj',
+              },
+          ]
+        : [
+              {
+                  value: 'pieces',
+                  label: 'Komadi',
+              },
+          ];
+    const trackingTypeDefault = usesSerialNumber ? item.trackingType : 'pieces';
 
     const updateItemBound = updateInventoryItemAction.bind(
         null,
@@ -137,12 +140,13 @@ export default async function InventoryItemPage({
               (field) => field.name === statusAttributeName,
           )
         : undefined;
-    const statusOptions = statusFieldDefinition
-        ? getInventorySelectOptions(statusFieldDefinition.dataType)
-        : [];
+    const statusDataType = statusFieldDefinition?.dataType ?? 'text';
+    const isStatusChoice =
+        getInventoryFieldType(statusDataType) === 'boolean' ||
+        getInventorySelectOptions(statusDataType).length > 0;
     const currentState = statusAttributeName
-        ? ((additionalFields[statusAttributeName] as string) ?? '')
-        : '';
+        ? additionalFields[statusAttributeName]
+        : null;
 
     return (
         <Stack spacing={8}>
@@ -174,6 +178,7 @@ export default async function InventoryItemPage({
             <Card className="max-w-2xl">
                 <Stack spacing={8} className="p-6">
                     <form action={updateItemBound}>
+                        <UnsavedChangesGuard />
                         <Stack spacing={8}>
                             <Stack spacing={6}>
                                 <SelectItems
@@ -202,8 +207,7 @@ export default async function InventoryItemPage({
                                     items={trackingTypeItems}
                                     defaultValue={trackingTypeDefault}
                                 />
-                                {config.defaultTrackingType ===
-                                    'serialNumber' && (
+                                {usesSerialNumber && (
                                     <Input
                                         name="serialNumber"
                                         label="Serijski broj (opcionalno)"
@@ -211,11 +215,16 @@ export default async function InventoryItemPage({
                                     />
                                 )}
                                 <Input
+                                    // An open field ignores a later default.
+                                    // Without a new key this form would put
+                                    // back what the quick form just changed.
+                                    key={item.quantity}
                                     name="quantity"
                                     label="Količina"
                                     type="number"
                                     defaultValue={item.quantity.toString()}
-                                    min={1}
+                                    min={0}
+                                    required
                                 />
                                 <Input
                                     name="notes"
@@ -249,71 +258,35 @@ export default async function InventoryItemPage({
                                                         field.dataType,
                                                     );
 
-                                                if (fieldType === 'boolean') {
+                                                if (
+                                                    fieldType === 'boolean' ||
+                                                    fieldType === 'select'
+                                                ) {
                                                     return (
-                                                        <SelectItems
+                                                        <InventoryChoiceField
                                                             key={field.id}
                                                             name={`field_${field.name}`}
                                                             label={field.label}
-                                                            items={[
-                                                                {
-                                                                    value: 'true',
-                                                                    label: 'Da',
-                                                                },
-                                                                {
-                                                                    value: 'false',
-                                                                    label: 'Ne',
-                                                                },
-                                                            ]}
-                                                            defaultValue={
-                                                                typeof fieldValue ===
-                                                                'boolean'
-                                                                    ? String(
-                                                                          fieldValue,
-                                                                      )
-                                                                    : ((fieldValue as string) ??
-                                                                      'false')
+                                                            dataType={
+                                                                field.dataType
                                                             }
                                                             required={
                                                                 field.required
                                                             }
+                                                            value={fieldValue}
                                                         />
                                                     );
                                                 }
 
-                                                if (fieldType === 'select') {
-                                                    const options =
-                                                        getInventorySelectOptions(
-                                                            field.dataType,
-                                                        );
-                                                    const selectedValue =
-                                                        typeof fieldValue ===
-                                                        'string'
-                                                            ? fieldValue
-                                                            : options[0]?.value;
-                                                    if (!selectedValue) {
-                                                        return null;
-                                                    }
-
-                                                    return (
-                                                        <SelectItems
-                                                            key={field.id}
-                                                            name={`field_${field.name}`}
-                                                            label={field.label}
-                                                            items={options}
-                                                            defaultValue={
-                                                                selectedValue
-                                                            }
-                                                            required={
-                                                                field.required
-                                                            }
-                                                        />
+                                                const savedText =
+                                                    inventoryFieldText(
+                                                        fieldValue,
                                                     );
-                                                }
-
                                                 return (
                                                     <Input
-                                                        key={field.id}
+                                                        // The status can be
+                                                        // plain text as well.
+                                                        key={`${field.id}-${savedText}`}
                                                         name={`field_${field.name}`}
                                                         label={field.label}
                                                         type={
@@ -325,10 +298,7 @@ export default async function InventoryItemPage({
                                                                   ? 'date'
                                                                   : 'text'
                                                         }
-                                                        defaultValue={
-                                                            (fieldValue as string) ??
-                                                            ''
-                                                        }
+                                                        defaultValue={savedText}
                                                         required={
                                                             field.required
                                                         }
@@ -339,13 +309,13 @@ export default async function InventoryItemPage({
                                     </Stack>
                                 )}
                             </Stack>
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
                                 className="w-fit"
+                                pendingLabel="Spremanje…"
                             >
                                 Spremi promjene
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>
@@ -358,7 +328,9 @@ export default async function InventoryItemPage({
                     </Typography>
                     <form action={quickAdjustItemBound}>
                         <Stack spacing={6}>
+                            {/* Own ids: the form above has the same names. */}
                             <Input
+                                id="quick-quantity"
                                 name="quantity"
                                 label="Nova količina (opcionalno)"
                                 type="number"
@@ -366,34 +338,34 @@ export default async function InventoryItemPage({
                                 defaultValue={item.quantity.toString()}
                             />
                             {statusAttributeName &&
-                                (statusOptions.length > 0 ? (
-                                    <SelectItems
+                                (isStatusChoice ? (
+                                    <InventoryChoiceField
                                         name="state"
                                         label="Novo stanje (opcionalno)"
-                                        items={statusOptions}
-                                        defaultValue={
-                                            currentState ||
-                                            statusOptions[0].value
-                                        }
+                                        dataType={statusDataType}
+                                        value={currentState}
                                     />
                                 ) : (
                                     <Input
                                         name="state"
                                         label="Novo stanje (opcionalno)"
-                                        defaultValue={currentState}
+                                        defaultValue={inventoryFieldText(
+                                            currentState,
+                                        )}
                                     />
                                 ))}
                             <Input
+                                id="quick-notes"
                                 name="notes"
                                 label="Napomena događaja (opcionalno)"
                             />
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
                                 className="w-fit"
+                                pendingLabel="Dodavanje…"
                             >
                                 Dodaj događaj
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>

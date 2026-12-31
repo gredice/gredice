@@ -90,10 +90,7 @@ function workspaceBreadcrumbs(
     view: SurveyWorkspaceView,
 ) {
     const items: Array<{ href?: string; label: ReactNode }> = [
-        {
-            href: KnownPages.Surveys,
-            label: <AdminBreadcrumbLevelSelector />,
-        },
+        { label: <AdminBreadcrumbLevelSelector /> },
     ];
 
     if (view === 'create') {

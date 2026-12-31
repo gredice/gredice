@@ -10,9 +10,11 @@ import { BlockInteractionRegistryProvider } from '../src/controls/BlockInteracti
 import { GameCameraRig } from '../src/controls/GameCameraRig';
 import { HudPlacementDragPreview } from '../src/controls/HudPlacementDragPreview';
 import { PendingHudPlacementPreview } from '../src/controls/PendingHudPlacementPreview';
+import { GardenAvatar } from '../src/entities/avatar/GardenAvatar';
 import { EntityInstances } from '../src/entities/EntityInstances';
 import { Sheep } from '../src/entities/farmAnimals/FarmAnimals';
 import { RetainedEntityChunks } from '../src/entities/RetainedEntityChunks';
+import { SunflowerDropReward } from '../src/entities/SunflowerDropReward';
 import {
     gameHudBottomBarClassName,
     gameHudBottomControlsClassName,
@@ -69,6 +71,7 @@ import {
 
 const entitiesRootName = 'BlockOptionsFixture:Entities';
 const instancedRootName = 'BlockOptionsFixture:Instances';
+const gardenerCell = { x: 1, z: 1 };
 const cameraZoomByViewport: Record<BlockOptionsFixtureViewport, number> = {
     desktop: 65,
     phone: 50,
@@ -107,6 +110,11 @@ export type BlockOptionsFixtureProps = {
      * sheep is a `PickableGroup` handle for its fold (`blockProxy`).
      */
     sheep?: boolean;
+    /**
+     * Mount the gardener on the grass at (1, 1) and the sunflower drop that
+     * the API returns (default false). Neither is a block.
+     */
+    gardenerAndDrop?: boolean;
     /**
      * Publish the scene's runtime frame loop (render leases) to
      * `window.__grediceGameProfile` (default false).
@@ -147,6 +155,7 @@ export function BlockOptionsFixture({
     time = blockOptionsFixtureDayTime,
     hud = true,
     sheep = false,
+    gardenerAndDrop = false,
     profileStats = false,
     blockOptionsUi = true,
     itemsHud = false,
@@ -290,6 +299,7 @@ export function BlockOptionsFixture({
                     >
                         <BlockOptionsFixtureScene
                             blockOptionsUi={blockOptionsUi}
+                            gardenerAndDrop={gardenerAndDrop}
                             gardenQueryKey={gardenQueryKey}
                             profileStats={profileStats}
                             sheep={sheep}
@@ -311,12 +321,14 @@ export function BlockOptionsFixture({
 
 function BlockOptionsFixtureScene({
     blockOptionsUi,
+    gardenerAndDrop,
     gardenQueryKey,
     profileStats,
     sheep,
     viewport,
 }: {
     blockOptionsUi: boolean;
+    gardenerAndDrop: boolean;
     gardenQueryKey: readonly unknown[];
     profileStats: boolean;
     sheep: boolean;
@@ -371,6 +383,18 @@ function BlockOptionsFixtureScene({
                                     stacks={retainedScene.stacks}
                                     weatherDisabled
                                 />
+                            ) : null}
+                            {gardenerAndDrop ? (
+                                <>
+                                    <GardenAvatar
+                                        initialSpawnPoint={gardenerCell}
+                                        stacks={retainedScene.stacks}
+                                    />
+                                    <SunflowerDropReward
+                                        enabled
+                                        garden={garden}
+                                    />
+                                </>
                             ) : null}
                             <group name={instancedRootName}>
                                 <EntityInstances

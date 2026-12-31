@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import type { PGlite, Transaction } from '@electric-sql/pglite';
-import { Client, Pool } from '@neondatabase/serverless';
+import { Client, Pool, type PoolClient } from '@neondatabase/serverless';
 import {
     type NeonDatabase,
     drizzle as neonDrizzle,
@@ -183,6 +183,18 @@ class NeonStorageClient extends Client {
     }
 }
 
+/**
+ * Listens to a connection while somebody holds it. Losing it would end the
+ * process without a listener, although the query already rejects for its caller,
+ * who may try again. Drizzle never gives back a connection that is lost at
+ * `begin`: ten of those would leave no room for any other query.
+ */
+function leavePool(this: PoolClient, error: Error) {
+    this.release(error);
+    // The holder may still give it back.
+    this.release = () => undefined;
+}
+
 function neonStorage() {
     if (!pool) {
         const neonPool = new Pool({
@@ -201,6 +213,12 @@ function neonStorage() {
                 idleCount: neonPool.idleCount,
                 waitingCount: neonPool.waitingCount,
             });
+        });
+        neonPool.on('acquire', (client: PoolClient) => {
+            client.on('error', leavePool);
+        });
+        neonPool.on('release', (_error: unknown, client: PoolClient) => {
+            client.off('error', leavePool);
         });
         pool = neonPool;
     }

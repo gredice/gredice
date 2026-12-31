@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { kestenijadaItems } from '@gredice/js/kestenijada';
-import { expect, test } from '@playwright/test';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
+import { expect, test } from './gardenRouteTest';
 
 // Match chromium-webgl-outlet's functional startup bound for cold game imports
 // and software WebGL initialization.

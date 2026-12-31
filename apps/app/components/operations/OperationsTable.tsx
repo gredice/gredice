@@ -206,6 +206,8 @@ export function OperationsTable({
                                                 operation.taskVersionEventId
                                             }
                                             label={operationLabel}
+                                            // Every row is read for the bed's customer.
+                                            notifiesCustomer
                                             trigger={
                                                 <IconButton
                                                     variant="plain"

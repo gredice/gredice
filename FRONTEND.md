@@ -83,6 +83,39 @@ compatibility, and dependency-audit decisions.
 - Preserve existing form action result shapes and error display patterns.
 - Keep optimistic UI conservative for inventory, payment, delivery, account, and schedule workflows.
 - After mutations, revalidate every page or query that can show stale data.
+- `Button` and `IconButton` are `type="button"` unless they say `type="submit"`, so
+  a button added to a form cannot save it by accident.
+- Ask before an action that cannot be undone in the same app, moves money or a tax
+  document, or messages a customer. Do not ask for a change people can reverse on
+  the same page. Name the record, say what happens with real numbers, and repeat
+  the verb on the confirm button. Use `ModalConfirm`; in the admin,
+  `ConfirmActionButton` adds the waiting state and shows a failure on the page.
+- When an admin action messages a customer, say so before it runs: "Kupac će dobiti
+  obavijest."
+- Admin forms with `<form action={…}>` use `SubmitButton`. It blocks a second click
+  while saving. A form with its own `onSubmit` passes `loading`.
+- Long admin forms ask before typed text is lost: put `UnsavedChangesGuard` inside
+  the `<form>`, or call `useUnsavedChangesGuard` when the form keeps its own state.
+  The guard sees links, Back and closing the tab, not `router.push`, so make
+  "Odustani" a link.
+- Admin forms read date and time with `DateTimeField`, which sends the exact moment,
+  and server actions parse it with `formInstant` or `parseInstant`. The server may
+  run in another time zone, so never parse text without a zone. Pass
+  `timeZone: 'Europe/Zagreb'` when formatting a date on the server.
+- Send `null` for an optional field that was emptied. Drizzle skips `undefined` in an
+  update and the old value stays. `formOptionalText` does this.
+- Automatic saves send the `updatedAt` they loaded and stop when the record has
+  changed since. They never change a status that people change with its own button;
+  the status on screen is sent only to be compared. `useRecordSaves` in
+  `apps/app/app/admin/cms` does both for an open editor.
+- A field that saves when it is left compares with the last value it sent, not with
+  the loaded one. After a failed save it sends every value, because the server may
+  have stored the last one and only its answer was lost. `createChangeSaver` in
+  `apps/app/components/shared/attributes` does this, and `useChangeSaver` also says
+  when a change was not saved.
+- A field with a `defaultValue` keeps its old text when the page refreshes, so a later
+  save would write that back. `useStoredText` in `apps/app/components/shared` takes
+  over a newer stored text unless the admin has typed.
 
 ## Assets and media
 

@@ -1,3 +1,10 @@
+import {
+    GameDeliveryIcon,
+    GameHarvestIcon,
+    GameSeedlingIcon,
+    GameToolsIcon,
+    GameWaterIcon,
+} from '@gredice/ui/GameIcons';
 import { Down } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
@@ -46,36 +53,6 @@ export function GardenCostExamples({
             className="grid scroll-mt-28 items-start gap-6 lg:grid-cols-2"
             id="primjeri"
         >
-            <section aria-labelledby="dijelovi-troska">
-                <Typography component="h2" id="dijelovi-troska" level="h4">
-                    Od čega se sastoji trošak?
-                </Typography>
-                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                    <dt className="font-semibold">Sadnja</dt>
-                    <dd>Cijenu odabrane sorte pomnoži s brojem sadnji.</dd>
-                    <dt className="font-semibold">Njega</dt>
-                    <dd>
-                        Provjeri što je uključeno i koliko puta naručuješ
-                        dodatne radnje.
-                    </dd>
-                    <dt className="font-semibold">Berba</dt>
-                    <dd>
-                        Možeš odabrati berbu pojedine biljke ili cijele gredice.
-                    </dd>
-                    <dt className="font-semibold">Dostava</dt>
-                    <dd>
-                        <Link
-                            className="underline underline-offset-2"
-                            href={KnownPages.Delivery}
-                        >
-                            Provjeri cijenu za svoju adresu
-                        </Link>{' '}
-                        ili besplatno preuzmi urod.
-                    </dd>
-                    <dt className="font-semibold">Dodaci</dt>
-                    <dd>Potpornje i zaštitu plaćaš ako ih naručiš.</dd>
-                </dl>
-            </section>
             <section aria-labelledby="primjeri-naslov">
                 <Typography component="h2" id="primjeri-naslov" level="h4">
                     Primjeri troškova
@@ -152,6 +129,66 @@ export function GardenCostExamples({
                         Bez berbe, dostave i osobnih popusta.
                     </Typography>
                 )}
+            </section>
+            <section aria-labelledby="dijelovi-troska">
+                <Typography component="h2" id="dijelovi-troska" level="h4">
+                    Od čega se sastoji trošak?
+                </Typography>
+                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm leading-6 sm:gap-x-5">
+                    <dt className="flex items-start gap-2 font-semibold">
+                        <GameSeedlingIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        Sadnja
+                    </dt>
+                    <dd>Cijenu odabrane sorte pomnoži s brojem sadnji.</dd>
+                    <dt className="flex items-start gap-2 font-semibold">
+                        <GameWaterIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        Njega
+                    </dt>
+                    <dd>
+                        Provjeri što je uključeno i koliko puta naručuješ
+                        dodatne radnje.
+                    </dd>
+                    <dt className="flex items-start gap-2 font-semibold">
+                        <GameHarvestIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        Berba
+                    </dt>
+                    <dd>
+                        Možeš odabrati berbu pojedine biljke ili cijele gredice.
+                    </dd>
+                    <dt className="flex items-start gap-2 font-semibold">
+                        <GameDeliveryIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        Dostava
+                    </dt>
+                    <dd>
+                        <Link
+                            className="underline underline-offset-2"
+                            href={KnownPages.Delivery}
+                        >
+                            Provjeri cijenu za svoju adresu
+                        </Link>{' '}
+                        ili besplatno preuzmi urod.
+                    </dd>
+                    <dt className="flex items-start gap-2 font-semibold">
+                        <GameToolsIcon
+                            aria-hidden
+                            className="size-6 shrink-0"
+                        />
+                        Dodaci
+                    </dt>
+                    <dd>Potpornje i zaštitu plaćaš ako ih naručiš.</dd>
+                </dl>
             </section>
         </div>
     );

@@ -6,6 +6,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { KnownPages } from '../../../src/KnownPages';
 import { followUpSurveyAction } from './actions';
 import {
@@ -244,8 +245,8 @@ export function SurveyResponseList({
                                     ) : followUp === 'done' ? (
                                         <Chip color="success">Riješeno</Chip>
                                     ) : null}
-                                    <Button
-                                        type="submit"
+                                    <SubmitButton
+                                        pendingLabel="Spremanje…"
                                         size="xs"
                                         variant="plain"
                                         name="state"
@@ -258,17 +259,17 @@ export function SurveyResponseList({
                                         {followUp === 'open'
                                             ? 'Označi riješenim'
                                             : 'Prati odgovor'}
-                                    </Button>
+                                    </SubmitButton>
                                     {Boolean(followUp) && (
-                                        <Button
-                                            type="submit"
+                                        <SubmitButton
+                                            pendingLabel="Spremanje…"
                                             size="xs"
                                             variant="plain"
                                             name="state"
                                             value="none"
                                         >
                                             Ukloni oznaku
-                                        </Button>
+                                        </SubmitButton>
                                     )}
                                 </form>
                             </Stack>

@@ -1,6 +1,5 @@
 import { getEntityTypes } from '@gredice/storage';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
@@ -8,6 +7,8 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../components/shared/UnsavedChangesGuard';
 import { auth } from '../../../../lib/auth/auth';
 import { createInventoryConfigAction } from '../../../(actions)/inventoryActions';
 
@@ -50,6 +51,7 @@ export default async function CreateInventoryPage() {
             <Card className="max-w-2xl">
                 <Stack spacing={8} className="p-6">
                     <form action={createInventoryConfigAction}>
+                        <UnsavedChangesGuard />
                         <Stack spacing={8}>
                             <Stack spacing={6}>
                                 <SelectItems
@@ -78,13 +80,13 @@ export default async function CreateInventoryPage() {
                                     defaultValue="pieces"
                                 />
                             </Stack>
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
                                 className="w-fit"
+                                pendingLabel="Kreiranje…"
                             >
                                 Kreiraj zalihu
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>

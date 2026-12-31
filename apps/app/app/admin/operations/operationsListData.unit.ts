@@ -242,6 +242,37 @@ test('operations list merges operation and sowing rows before sorting, filtering
     );
 });
 
+test('operations list rows say whether the task has a customer', () => {
+    const task = {
+        entityId: 501,
+        entityTypeName: 'operation',
+        taskVersionEventId: 9101,
+        status: 'pendingVerification' as const,
+        timestamp: new Date('2026-07-03T07:00:00.000Z'),
+    };
+    const page = buildOperationsListPage({
+        context: buildContext(),
+        fromDate: new Date('2026-07-02T00:00:00.000Z'),
+        operationEntityIds: [501],
+        operations: [
+            { ...task, id: 301, accountId: 'account-1' },
+            { ...task, id: 302, farmId: 1 },
+        ],
+        sort: { key: 'date', direction: 'asc' },
+    });
+
+    assert.deepEqual(
+        page.items.map((row) => [
+            row.id,
+            row.kind === 'operation' && row.accountId,
+        ]),
+        [
+            [302, null],
+            [301, 'account-1'],
+        ],
+    );
+});
+
 test('operations list entity filter narrows operations and hides sowing rows', () => {
     const page = buildOperationsListPage({
         context: buildContext(),

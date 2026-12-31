@@ -24,10 +24,14 @@ export function SeedRelatedCard({
         <Link
             href={href}
             aria-label={`${linkLabel} ${name}`}
-            className="group rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="group min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-            <Card className="border-tertiary border-b-4 p-0 transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
-                <Row alignItems="center" spacing={3} className="min-w-0 pr-3">
+            <Card className="flex h-full items-center p-0 transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
+                <Row
+                    alignItems="center"
+                    spacing={3}
+                    className="w-full min-w-0 pr-3"
+                >
                     <div className="size-20 shrink-0 overflow-hidden rounded-l-md bg-muted">
                         {visual}
                     </div>
@@ -35,7 +39,10 @@ export function SeedRelatedCard({
                         <Typography level="body3" secondary component="h3">
                             {header}
                         </Typography>
-                        <Typography semiBold className="truncate">
+                        <Typography
+                            semiBold
+                            className="text-sm wrap-anywhere sm:text-base"
+                        >
                             {name}
                         </Typography>
                     </Stack>

@@ -20,7 +20,6 @@ import {
     Warning,
 } from '@gredice/ui/icons';
 import { OperationImage } from '@gredice/ui/OperationImage';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -325,37 +324,24 @@ export default async function PricingPage() {
                     ]}
                     className="mt-2"
                 />
-                <Stack spacing={2} className="pb-2">
-                    <PageHeader
-                        highlight={
-                            <Suspense fallback={null}>
-                                <StartingPriceHighlightChip kind="planting" />
-                            </Suspense>
-                        }
-                        header="Koliko košta vlastita gredica?"
-                        visual={
-                            <GameReceiptIcon
-                                aria-hidden
-                                className="size-48 p-6"
-                            />
-                        }
-                        subHeader="Trošak ovisi o tome što želiš posaditi i koje radnje naručiš tijekom uzgoja."
+                <header className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 sm:gap-x-6">
+                    <div className="space-y-3">
+                        <Suspense fallback={null}>
+                            <StartingPriceHighlightChip kind="planting" />
+                        </Suspense>
+                        <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">
+                            Koliko košta vlastita gredica?
+                        </h1>
+                    </div>
+                    <GameReceiptIcon
+                        aria-hidden
+                        className="size-16 sm:row-span-2 sm:size-32 lg:size-36"
                     />
-                    <Typography
-                        level="body2"
-                        secondary
-                        className="flex items-start gap-1.5"
-                    >
-                        <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-                        <span>
-                            Minimalna vrijednost narudžbe iznosi{' '}
-                            {formatPrice(minimumShoppingCartAmountEur)}. Za
-                            narudžbe koje sadrže samo Outlet presadnice nema
-                            minimalnog iznosa narudžbe. Iznose ispod 0,50 € u
-                            Outletu možeš platiti suncokretima.
-                        </span>
-                    </Typography>
-                </Stack>
+                    <p className="col-span-full max-w-2xl text-muted-foreground sm:col-span-1 sm:text-lg">
+                        Trošak ovisi o tome što želiš posaditi i koje radnje
+                        naručiš tijekom uzgoja.
+                    </p>
+                </header>
 
                 <GardenCostExamples
                     {...getPricingExamples(
@@ -365,6 +351,21 @@ export default async function PricingPage() {
                         operationPricingRows,
                     )}
                 />
+
+                <Typography
+                    level="body2"
+                    secondary
+                    className="flex items-start gap-2 rounded-xl bg-muted/50 p-4"
+                >
+                    <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                        Minimalna vrijednost narudžbe iznosi{' '}
+                        {formatPrice(minimumShoppingCartAmountEur)}. Za narudžbe
+                        koje sadrže samo Outlet presadnice nema minimalnog
+                        iznosa narudžbe. Iznose ispod 0,50 € u Outletu možeš
+                        platiti suncokretima.
+                    </span>
+                </Typography>
 
                 <section aria-labelledby="postavljanje-gredice">
                     <Stack spacing={2}>
@@ -419,7 +420,7 @@ export default async function PricingPage() {
                                             }
                                             subtitle={`${sunflowerFormatter.format(pkg.sunflowers)} suncokreta${
                                                 pkg.bonusSunflowers > 0
-                                                    ? ` + ${sunflowerFormatter.format(pkg.bonusSunflowers)} bonus`
+                                                    ? `, od toga ${sunflowerFormatter.format(pkg.bonusSunflowers)} bonus`
                                                     : ''
                                             } · ${
                                                 pkg.isOneTime

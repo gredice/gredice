@@ -28,6 +28,7 @@ type CompleteOperationModalProps = {
     label: string;
     raisedBedPhysicalId?: string;
     conditions?: EntityStandardized['conditions'];
+    notifiesCustomer?: boolean;
     onConfirm?: (
         imageUrls: string[] | undefined,
         notes?: string,
@@ -41,6 +42,7 @@ export function CompleteOperationModal({
     label,
     raisedBedPhysicalId,
     conditions,
+    notifiesCustomer,
     onConfirm,
 }: CompleteOperationModalProps) {
     const [isOpen, setIsOpen] = useState(false);
@@ -203,6 +205,9 @@ export function CompleteOperationModal({
                     Jeste li sigurni da želite označiti operaciju kao završenu:{' '}
                     <strong>{label}</strong>?
                 </Typography>
+                {notifiesCustomer ? (
+                    <Typography>Kupac će dobiti obavijest.</Typography>
+                ) : null}
                 {attachImages && (
                     <Stack spacing={2}>
                         {imageRequirementText && (

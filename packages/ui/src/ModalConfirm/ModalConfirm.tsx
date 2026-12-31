@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
-import type { FormEvent, HTMLAttributes, MouseEvent, ReactNode } from 'react';
+import type { FormEvent, HTMLAttributes, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '../Button';
 import { Input } from '../Input';
@@ -95,7 +95,8 @@ export function ModalConfirm({
     }
 
     function confirm() {
-        if (!canConfirm) {
+        // The second click of a double click lands on the closing dialog.
+        if (!canConfirm || !currentOpen) {
             return;
         }
 
@@ -105,11 +106,8 @@ export function ModalConfirm({
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        confirm();
-    }
-
-    function handleConfirmClick(event: MouseEvent<HTMLButtonElement>) {
-        event.preventDefault();
+        // React passes this on to a form around the dialog, which would save.
+        event.stopPropagation();
         confirm();
     }
 
@@ -199,7 +197,6 @@ export function ModalConfirm({
                                     <Button
                                         disabled={!canConfirm}
                                         type="submit"
-                                        onClick={handleConfirmClick}
                                     >
                                         {confirmLabel}
                                     </Button>

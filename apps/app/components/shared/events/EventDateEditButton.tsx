@@ -8,14 +8,7 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState, useTransition } from 'react';
-
-function toDateTimeLocalValue(date: Date): string {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return (
-        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-        `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-    );
-}
+import { toDateTimeLocalValue } from '../fields/dateTimeLocal';
 
 export interface EventDateEditButtonProps {
     date: Date;
