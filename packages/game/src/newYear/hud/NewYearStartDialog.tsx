@@ -18,7 +18,7 @@ import { NewYearRecapSky } from '../recap/NewYearRecapSky';
 
 const steps = [
     { Icon: GameTimerIcon, label: '10, 9, 8…' },
-    { Icon: GameFireworksIcon, label: '2 minute' },
+    { Icon: GameFireworksIcon, label: '1 minuta' },
     { Icon: GameGiftIcon, label: `Tvoja ${newYearCelebration.recapYear}.` },
 ];
 

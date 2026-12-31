@@ -28,8 +28,8 @@ test('arrives, counts down from ten and then lights up', () => {
     );
 });
 
-test('the fireworks last two minutes', () => {
-    assert.equal(newYearShowTotalSeconds - newYearFireworksStartAt, 120);
+test('the fireworks last one minute', () => {
+    assert.equal(newYearShowTotalSeconds - newYearFireworksStartAt, 60);
     assert.equal(
         getNewYearShowMoment(newYearShowTotalSeconds - 0.001).stage,
         'fireworks',

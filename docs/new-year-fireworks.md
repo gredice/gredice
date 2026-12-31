@@ -1,6 +1,6 @@
 # New Year fireworks 2027
 
-A two-minute fireworks show over the player's own garden, followed by a recap of their 2026 that they can share.
+A one-minute fireworks show over the player's own garden, followed by a recap of their 2026 that they can share.
 
 ## When it is on
 
@@ -28,7 +28,7 @@ The flag `enableNewYearFireworks` shows the button early. The show is then a reh
 
   Add `sound=1` to hear it. The recap there is a sample.
 
-  `newYearAt=<seconds>` starts the show at that second: 0 is the flight, 9 the countdown, 19 the first firework, 130.5 the big shell and 139 the end. Add `fixedTimeSeconds=0` to hold it there for a picture.
+  `newYearAt=<seconds>` starts the show at that second: 0 is the flight, 9 the countdown, 19 the first firework, 70.5 the big shell and 79 the end. Add `fixedTimeSeconds=0` to hold it there for a picture.
 
 Inside the window the flag changes nothing: the show is real and can be started once.
 
@@ -38,7 +38,7 @@ Inside the window the flag changes nothing: the show is real and can be started 
 | ---: | --- |
 | 0 to 9 | The camera flies down to the nearest ground block, or to the middle of the garden when there is none, sits down there and looks up. The player can look around |
 | 9 to 19 | Countdown from 10 |
-| 19 to 139 | Fireworks, with the finale from second 117 |
+| 19 to 79 | Fireworks, with the finale from second 57 |
 | then | The recap opens over the night sky |
 
 The exit button is where the walking mode has it, and Escape works too. Leaving early also opens the recap. A hidden tab pauses the show.
@@ -63,7 +63,7 @@ The shared picture is drawn in the browser. It holds no name, email, garden name
 - The light that bursts throw on the garden is one slow, smoothed glow instead of a flash per burst. With reduced motion it is off, the flight is replaced by a cut and the fireworks are calmer.
 - This is the only effect that lights the sky at night like this. The limit for lightning in [GAME_ART.md](../GAME_ART.md) still applies to weather.
 
-- The bursts were measured against the flash limit of WCAG 2.3.1 (no more than three flashes in one second over a quarter of any 341 × 256 pixel block): the whole show on a wide screen and a phone, and its busiest parts with the view turned 25 degrees. The worst second reaches two thirds of the allowed area. Long trails keep their sparks where the star drew them, because sparks that fly along light the same spot about eight times a second. Keep that and the pace of the barrage when you change `fireworkField.ts` or `fireworkShow.ts`. The start dialog still says that there are flashes, since no limit makes a show safe for everyone.
+- The bursts were measured against the flash limit of WCAG 2.3.1 (no more than three flashes in one second over a quarter of any 341 × 256 pixel block): the whole show on a wide screen and a phone, and its busiest parts with the view turned 25 degrees. The worst second reaches three fifths of the allowed area. Long trails keep their sparks where the star drew them, because sparks that fly along light the same spot about eight times a second. Keep that and the pace of the barrage when you change `fireworkField.ts` or `fireworkShow.ts`. The start dialog still says that there are flashes, since no limit makes a show safe for everyone.
 
 ## Artwork and sound
 
