@@ -299,7 +299,7 @@ function drawCard(
     context.fillStyle = palette.ink;
     context.textAlign = 'right';
     context.font = createFont(800, 36, family);
-    context.fillText('gredice.com', width - margin, 1293);
+    context.fillText('www.gredice.com', width - margin, 1293);
 }
 
 function loadImage(url: string) {
@@ -338,7 +338,7 @@ async function loadFonts(card: NewYearRecapCard, fontFamily: string) {
         card.title,
         card.membership,
         card.wish,
-        'gredice.com',
+        'www.gredice.com',
         ...card.facts.flatMap(({ label, value }) => [label, value]),
     ].join(' ');
     await Promise.all([

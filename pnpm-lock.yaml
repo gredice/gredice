@@ -184,7 +184,7 @@ settings:
 overrides:
   '@axe-core/playwright>playwright-core': 1.62.1
   '@electron/rebuild@4.2.1>node-gyp': 13.2.0
-  app-builder-lib@26.18.0>tar: 8.1.12
+  app-builder-lib@26.18.0>tar: 8.2.1
   plist@3: 6.0.2
   '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
@@ -199,7 +199,7 @@ overrides:
   openapi-typescript@7.13.0>typescript: '-'
   postcss: 8.5.35
   qs: 6.17.2
-  socket.io-adapter@2.5.8>ws: 8.23.1
+  socket.io-adapter@2.5.8>ws: 8.23.4
   react: 19.3.1
   react-dom: 19.3.1
 
@@ -253,8 +253,8 @@ importers:
         specifier: 3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@scalar/api-reference-react':
         specifier: 0.9.107
         version: 0.9.107(@oxc-project/types@0.164.0)(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.159.0)(react@19.3.1)(rolldown@1.6.0)(supports-color@10.2.2)(tailwindcss@4.3.5)(typescript@7.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@2.3.0)(tsx@4.23.16)(yaml@2.9.1))(zod@4.6.7)
@@ -263,7 +263,7 @@ importers:
         version: 0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(valibot@1.6.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@standard-community/standard-openapi':
         specifier: 0.2.13
-        version: 0.2.13(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(valibot@1.6.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@12.1.3)(valibot@1.6.0(typescript@7.1.2))(zod-openapi@6.0.3(zod@4.6.7))(zod@4.6.7)
+        version: 0.2.13(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(valibot@1.6.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@13.1.1)(valibot@1.6.0(typescript@7.1.2))(zod-openapi@6.0.3(zod@4.6.7))(zod@4.6.7)
       '@upstash/redis':
         specifier: 1.41.1
         version: 1.41.1
@@ -275,7 +275,7 @@ importers:
         version: 3.0.1
       '@vercel/functions':
         specifier: 4.0.8
-        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
       '@vercel/sandbox':
         specifier: 5.4.1
         version: 5.4.1
@@ -295,8 +295,8 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
       posthog-node:
-        specifier: 5.74.0
-        version: 5.74.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 6.13.5
+        version: 6.13.5(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       prettier:
         specifier: 3.10.3
         version: 3.10.3
@@ -410,8 +410,8 @@ importers:
         specifier: 9.0.3
         version: 9.0.3
       openapi-types:
-        specifier: 12.1.3
-        version: 12.1.3
+        specifier: 13.1.1
+        version: 13.1.1
       postcss:
         specifier: 8.5.35
         version: 8.5.35
@@ -461,8 +461,8 @@ importers:
         specifier: 3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@retusha/embed':
         specifier: file:vendor/retusha-embed-0.2.0.tgz
         version: file:apps/app/vendor/retusha-embed-0.2.0.tgz
@@ -471,7 +471,7 @@ importers:
         version: 3.0.1
       '@vercel/functions':
         specifier: 4.0.8
-        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
       '@vvo/tzdb':
         specifier: 6.212.0
         version: 6.212.0
@@ -567,8 +567,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@mdxeditor/editor':
-        specifier: 4.6.8
-        version: 4.6.8(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@7.1.2)(yjs@13.6.27)
+        specifier: 5.0.7
+        version: 5.0.7(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@7.1.2)
       '@playwright/experimental-ct-react':
         specifier: 1.62.1
         version: 1.62.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@2.3.0)(tsx@4.23.16)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@2.3.0)(tsx@4.23.16)(yaml@2.9.1))(yaml@2.9.1)
@@ -744,17 +744,17 @@ importers:
         specifier: 3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@posthog/react':
         specifier: 1.11.3
-        version: 1.11.3(@types/react@19.3.4)(posthog-js@1.467.13(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+        version: 1.11.3(@types/react@19.3.4)(posthog-js@1.467.18(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
       '@vercel/blob':
         specifier: 3.0.1
         version: 3.0.1
       '@vercel/functions':
         specifier: 4.0.8
-        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
       flags:
         specifier: 4.7.0
         version: 4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -765,8 +765,8 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
       posthog-js:
-        specifier: 1.467.13
-        version: 1.467.13(@types/react@19.3.4)(react@19.3.1)
+        specifier: 1.467.18
+        version: 1.467.18(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -848,7 +848,7 @@ importers:
     dependencies:
       '@flags-sdk/vercel':
         specifier: 1.6.5
-        version: 1.6.5(@aws-sdk/credential-provider-web-identity@3.973.4)(flags@4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.1)
+        version: 1.6.5(@aws-sdk/credential-provider-web-identity@3.973.4)(flags@4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.4)
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -859,11 +859,11 @@ importers:
         specifier: 3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/functions':
         specifier: 4.0.8
-        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
       flags:
         specifier: 4.7.0
         version: 4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -958,8 +958,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/js
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/analytics':
         specifier: 2.0.1
         version: 2.0.1(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react@19.3.1)(vue@3.5.48(typescript@7.1.2))
@@ -1160,13 +1160,13 @@ importers:
     dependencies:
       '@flags-sdk/vercel':
         specifier: 1.6.5
-        version: 1.6.5(@aws-sdk/credential-provider-web-identity@3.973.4)(flags@4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.1)
+        version: 1.6.5(@aws-sdk/credential-provider-web-identity@3.973.4)(flags@4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.4)
       '@googlemaps/js-api-loader':
         specifier: 2.1.3
         version: 2.1.3
       '@mdxeditor/editor':
-        specifier: 4.6.8
-        version: 4.6.8(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@7.1.2)(yjs@13.6.27)
+        specifier: 5.0.7
+        version: 5.0.7(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@7.1.2)
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -1177,14 +1177,14 @@ importers:
         specifier: 3.2.0
         version: 3.2.0(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/blob':
         specifier: 3.0.1
         version: 3.0.1
       '@vercel/functions':
         specifier: 4.0.8
-        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+        version: 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3
@@ -1851,8 +1851,8 @@ importers:
         specifier: 2.1.0
         version: 2.1.0(supports-color@10.2.2)
       openapi-types:
-        specifier: 12.1.3
-        version: 12.1.3
+        specifier: 13.1.1
+        version: 13.1.1
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -1872,8 +1872,8 @@ importers:
         specifier: 14.0.3
         version: 14.0.3
       ws:
-        specifier: 8.23.2
-        version: 8.23.2
+        specifier: 8.23.4
+        version: 8.23.4
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1961,8 +1961,8 @@ importers:
         specifier: workspace:*
         version: link:../js
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.4.0
+        version: 1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@shadcn/react':
         specifier: 0.3.1
         version: 0.3.1(@types/react@19.3.4)(react@19.3.1)
@@ -2410,9 +2410,6 @@ packages:
   '@codemirror/autocomplete@6.20.4':
     resolution: {integrity: sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ==}
 
-  '@codemirror/commands@6.11.1':
-    resolution: {integrity: sha512-O/4hG3SC1YwcmQ0d2UVNDs+AsaNWd1iHVxbTeEBuqH+6bExAiPK3iS/BvpY6rZGURALv4ZD3sIgcCmRvw3ehBg==}
-
   '@codemirror/commands@6.11.2':
     resolution: {integrity: sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg==}
 
@@ -2502,9 +2499,6 @@ packages:
 
   '@codemirror/streamparser@6.0.0':
     resolution: {integrity: sha512-JTFPF6xrfjt0mnfGPgzcLiMwYmvIyNaoizp8BYzv8FE8KrT6GBGDZ190rtt+O7Wke3gG/MFHyiY9YGNeimof4w==}
-
-  '@codemirror/view@6.43.15':
-    resolution: {integrity: sha512-HHsfpqFeHyXLs983pSRe38Xajs0vFWZQ2BuX0m7Ki8w3jZ5iD8cuR3lBz2/5/X53Dhf32SBHKh6rtSTB6tKeGw==}
 
   '@codemirror/view@6.44.5':
     resolution: {integrity: sha512-mFVeR1A4126S6l/N6kaCLENrbXu3JhLRC1ClR62l1vG8YtS8ACL5YM3WGvIM7SBezmFcrNvBVB+rnThHNM5iJQ==}
@@ -3349,24 +3343,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lexical/a11y@0.48.0':
-    resolution: {integrity: sha512-18W4ehyipkUim4YVoDZitoH63Om3j6iCN4c84zdqE9RgkWf/PE4rvI/8BHTm6Ni7NkVE14nimXgkpaP5ok15zA==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@lexical/a11y@0.54.0':
     resolution: {integrity: sha512-8EwNRqtJH4mjO3N80d8v9Dvjq9E5k2LyGW50qRSIS8rSJ43SES3yJXU6SoQ+DttBa3oPqaNXgZioev1nhHc7fw==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/clipboard@0.48.0':
-    resolution: {integrity: sha512-xO2trk6+yBl8XXa/VNe20kXczmPxFoWtUHjidbBLEtlGBj+mo63pJj6H5o/WlZsoMKmIOJxwxsn2ejrS8G0/7A==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -3381,16 +3359,16 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/code-core@0.48.0':
-    resolution: {integrity: sha512-+O1Ge06AuSo6+r8R2Xk6SkWG07H5/e4K/Scw9aqCM/BRjITxgvFTHTNvgQbaobCsP0uBJiwW1+ZGeWAWcBCY4w==}
+  '@lexical/code-core@0.54.0':
+    resolution: {integrity: sha512-qJDJ/NkNY3VaENyTSH5Q6kjSfXYpwKRFk0xYC9zwjudRU5x73hYTeN+jJR+06OdX9bD81LmkZuMIMNTTEzMpNA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/devtools-core@0.48.0':
-    resolution: {integrity: sha512-4kvKWW6ebgQnJNLXPLmw7dqgSChvzYIBNYtfuR6c48Sw+V/QXQTWqfIUbCIe5X4uG8EEXd5O/udXaJx7GBuP+w==}
+  '@lexical/devtools-core@0.54.0':
+    resolution: {integrity: sha512-XhUpMVTcHGEI1OXbRFlbaOq2yIUqiTWFE/K7XY+5hnHyN/cnUAkYJBMe/R4fGWtYLVv+rapZKDSXq42klIjkAQ==}
     peerDependencies:
       react: 19.3.1
       react-dom: 19.3.1
@@ -3399,24 +3377,8 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/dragon@0.48.0':
-    resolution: {integrity: sha512-uPuu7fVca9vmL/Oz30CRZ7FIPIodwMrTgNsRmV8jE6Qd6a7RNiTW7r3+EhbhIdkLb/sjcWsYyOMyUR1TJAB0wQ==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@lexical/dragon@0.54.0':
     resolution: {integrity: sha512-zjmA0BnqznyGh2ZXsiF8DDoICOAbPxIMNAJybagv5lJNEC0/6AQ8raQd21ne9nR4A7yYW0WuRwpFp6evEJfJQg==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/extension@0.48.0':
-    resolution: {integrity: sha512-4uBObgz84mVbQWiumndmIhkuJL0ojHiMwFSvSUM/FCo1YMVIZvpI56blI0y+2Vix/oLui9EgVQSJjjWV4NAszw==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -3431,24 +3393,16 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/hashtag@0.48.0':
-    resolution: {integrity: sha512-hPQtdnbVoNAFsmfnCGfgY7mDbvk6mIznlCRmIR7tLeQKXqz/0Tb6eH3W24EESk9hAF8wFUYNKWE1/Kb3Hl2vEQ==}
+  '@lexical/hashtag@0.54.0':
+    resolution: {integrity: sha512-hylOXRxDWptmzjjchJwMvrCu0UY6pVDODJafGusZK2TtnsAjNaYt5G8OAC2PwwS+xmaAK3Zu34MObxvoDCYY5Q==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/history@0.48.0':
-    resolution: {integrity: sha512-NllvUfO+u3mfi5uC8k2CodwdzeeopFFVtMZ/NMifzFbZFysdWi9m9mqfO46NrEA1rSFOydyefv6oMzC8ULXInA==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/html@0.48.0':
-    resolution: {integrity: sha512-uBxlgKl4YgSNEgHJSshdBqtGDzruWdx1ewop+u6faT67qHUdP3P0cUXIrG6NToDWvsL6fzCstAbN76PMER1Pnw==}
+  '@lexical/history@0.54.0':
+    resolution: {integrity: sha512-g8s8bL/5UOP9icrfzGkHJy3Dqwg4Nr8LS2mGAog1He1rkY0XOztv9YCkigky0bEl9YJ2rHocn+JPeRBem6rtiw==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -3463,24 +3417,8 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/internal@0.48.0':
-    resolution: {integrity: sha512-sRwg53K7N0ZQ7KNAvcCY38LSwGizbXP1zlR1lIojZp0GoqHWNvR+vL49t1wYXu1nXx3Osf4ilHHm+aGcwq5hTw==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@lexical/internal@0.54.0':
     resolution: {integrity: sha512-Ff8khGK84sTcuFaRLB4A08sXFg26abucxHYK8ZBX4Biu3KqsqZrQ3K5LvAtRu1gTyeBTmXMcw9CwZ9bMoRRSNQ==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/link@0.48.0':
-    resolution: {integrity: sha512-E0UDmNLUXs/yMCnnE7hbFO0CvhWghmqa+qqPksFfzLkpMHdPpdS1yg59YEbYoNHLi/DXIu4cFRvpHIEuooxwNg==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -3495,14 +3433,6 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/list@0.48.0':
-    resolution: {integrity: sha512-9Qe/Vur44v9F9enj55SUzf79FVsijcGOQug7SpiIU8ekLr7JNzcilKYBYcZ6etGEo7bqQHsYMHXeJcSBbCI2zA==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@lexical/list@0.54.0':
     resolution: {integrity: sha512-DFcqf0w89mqzTCbHh/i/Hy06d76GslJaV8Y2+viOQvaL/HdGIM6HYDFqGwtN1dG/jQ+LUpheNOjh7fVfAM3mMg==}
     peerDependencies:
@@ -3511,69 +3441,53 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/mark@0.48.0':
-    resolution: {integrity: sha512-DTtypWvnYSXyNUxEmsUnh4y0xXkmdk8Y72EZl8WDHcCwjqaLJlUakH7p/TuSJczs3uVSaoJzu0yh7oGkP1Vsvw==}
+  '@lexical/mark@0.54.0':
+    resolution: {integrity: sha512-K699fuBDbbsxB7MZakKbKhiseqplFZgXsdgsJNggjoVd4vkW1/FKch5sAHvxpSw6heTqDNEWshO6qy3AnsvJEA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/markdown@0.48.0':
-    resolution: {integrity: sha512-1WasBenW4bEsa5xtnycVo8G2hcxIqyYLn3/r98yD2Y+54ZyeFuIQfOeJYhIgCh4YkKpfqyrFwkMQwAOsQDqZjA==}
+  '@lexical/markdown@0.54.0':
+    resolution: {integrity: sha512-gEBocPEOkTKXt2oXORhQ23N8Z0okoOnqV59fDvhX7+vavIXx/MvZZKaDjfXrbHCCljpBNbHMLaTK8UnA3Iugtw==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/overflow@0.48.0':
-    resolution: {integrity: sha512-1YEvMz2tW3EbwrON9mjrkjMVl/vdTcPYSn9P1j6mf5gj0LOoLDNI4TbvSD4SViy+TDghxNdG8YdCISyU2b4YKA==}
+  '@lexical/overflow@0.54.0':
+    resolution: {integrity: sha512-ogZjCuarl8ZHVu4HDo6rzLeHtohv5FpIt0T8jGf84qYvb6pAfkixG1NzSVKpLKyqvL6nUENS3ljge48rr6jU1Q==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/plain-text@0.48.0':
-    resolution: {integrity: sha512-q4f/4VZKVgCrIW2FhDFR2RII1BU0ljedPgEmJ8XQn1zc+JOFPom8Lp0lV5nyEvZaAJYwM/TfoJ9g2V7ESFKznA==}
+  '@lexical/plain-text@0.54.0':
+    resolution: {integrity: sha512-GgyeIPz0+cK2ayYlLkrf6gJUipVQnUIasbskcKK9/UeaWMeTkmYYUjCxed6DefsPDAlGQr+oxnhGrj32lWMrrA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/react@0.48.0':
-    resolution: {integrity: sha512-uVh9/QSrbtjLjVbxfJ+sfiMyhUq/rv7H6uBEVDDIw1rkZJSDY1fvf/CX+dyKgwcDFjKQZ8/9i5f9UCVPeQ01hA==}
+  '@lexical/react@0.54.0':
+    resolution: {integrity: sha512-EyF4xQTo8ZW721t+1NXnjRAnwmfTXGPhesvJPdWhSObz5CpraWDxDWcDNgbAQHdBjo3kI/irJPMzsztVJJ69jg==}
     peerDependencies:
       react: 19.3.1
       react-dom: 19.3.1
       typescript: '>=5.2'
-      yjs: '>=13.5.22'
+      yjs: '>=13.5.37'
     peerDependenciesMeta:
       typescript:
         optional: true
       yjs:
         optional: true
 
-  '@lexical/rich-text@0.48.0':
-    resolution: {integrity: sha512-QMXFnwCKAQ4yzxvx5FwmANcx3K+NaBkGTxAVD8s8pOKDD/U5rzDS1iIvhH6TLWaFp7VzvLmLB+Sl1Ie/RnkaDQ==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   '@lexical/rich-text@0.54.0':
     resolution: {integrity: sha512-A18YnTvhQ+KXsYM7O8/9bGFaqP+IOSL75PWy0+Fr81ukGaLysum7jXd17ECSxDg4SOy19v/SjFI4HvVGOtLyPg==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/selection@0.48.0':
-    resolution: {integrity: sha512-Uc0wTrEtHcYK6z/aHHjkgH3vX/R4Bf8mO+qH3VbxfSAKYzNYktM0j+ZGdq5kIEL4frnw/9SulNCXlH7xpjuDgA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -3588,24 +3502,16 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/table@0.48.0':
-    resolution: {integrity: sha512-t9Mz7q6ODLUz0lG5Xn9EY/5YiVpTHCqlPQP4EtFXlnBQT3DuKeDS3cC0Cn8sGSZc11YY5OLDfWpB64Frs9BL3g==}
+  '@lexical/table@0.54.0':
+    resolution: {integrity: sha512-5LKpT8fXDjkVlqDVig7nHXf5TUWfof0bmB8ixFuQIjOKTCZmdFLbz4uV7/mtk6Xz3dUpCe7bXhvreIBhHPd1bA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@lexical/text@0.48.0':
-    resolution: {integrity: sha512-ktTMRbsX4wKxdG2OpZCkrqtt8k9Vg/ZpWdukOQ0r1xPRtCuL1T+q91l7cy2ywIuCfMGYS0aoZGB4LdpUMe/H1g==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
-  '@lexical/utils@0.48.0':
-    resolution: {integrity: sha512-W4k4P+y6jmRfna8+ad4X+iMd5h8es5PC3bUw5tbi7MRApxaaFG/0w+uJiZVSwbT2Q6JnA2xhBaqzPgt/Gn6djg==}
+  '@lexical/text@0.54.0':
+    resolution: {integrity: sha512-pkKo3YkosEFHvD5gJVrzlU2mM34nCXyrihZlAQKfgpQ7i7ikWHpTAHmXppolRtMLwNV8a+0wrewPC8sUPmHmuQ==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -3620,13 +3526,15 @@ packages:
       typescript:
         optional: true
 
-  '@lexical/yjs@0.48.0':
-    resolution: {integrity: sha512-fFsE8EnPM/2KK9rMJ0z6T+Da5UW5V4P+XiAA03LoHTY5YQ/Oy8Q0i7Wcmocv/B/SpsY2o8g07euZEfudl9MVKA==}
+  '@lexical/yjs@0.54.0':
+    resolution: {integrity: sha512-ilzhkRJHu8FiZA0DOmxXu+W0+6/2nTHhQ1sEpTB1g5eZqLQBgByT2TexHO0o9kVpH0gTrRpV/7/e5SYlv1jDhQ==}
     peerDependencies:
       typescript: '>=5.2'
-      yjs: '>=13.5.22'
+      yjs: '>=13.5.37'
     peerDependenciesMeta:
       typescript:
+        optional: true
+      yjs:
         optional: true
 
   '@lezer/common@1.5.7':
@@ -3697,8 +3605,8 @@ packages:
       '@types/react': 19.3.4
       react: 19.3.1
 
-  '@mdxeditor/editor@4.6.8':
-    resolution: {integrity: sha512-1av41cwJWuSUAaTdtKg9BXVpW+I1XZAfQMlwrcpQTsLNpHsUkM04vJZYgztsCimDRxTsqaeuR+JRz3mk4I72vg==}
+  '@mdxeditor/editor@5.0.7':
+    resolution: {integrity: sha512-w0ERbJzVWj2ZGCcCBk0r2XLNUqC7vwta0H9hmUULOkNDnkqTzG4C+Eoijqmeu9ltWD/TPXf16vaoo3mcnYpdRQ==}
     engines: {node: '>=16'}
     peerDependencies:
       react: 19.3.1
@@ -4377,21 +4285,16 @@ packages:
   '@posthog/browser-common@0.16.21':
     resolution: {integrity: sha512-bdy4eqj6kA/FskPcVGUbKD5msNSxoZHmqgvcfSXNiGSvzO3q/t10htnpFZno0czBBbZctcgi/GueULNRHFi+mg==}
 
-  '@posthog/core@1.69.2':
-    resolution: {integrity: sha512-toMfPKklwLW+a4ZY3/EzM3GNMVXmk2ylGb8NPJXRH4igXMoI8wgNL2jqXOiglWAXqFBLZGYFN1oQx6LVmUTxTg==}
-
-  '@posthog/core@1.71.5':
-    resolution: {integrity: sha512-Pb4naVWUO6EwdlB1PkBp0sQxQVCTFPCYD1uHIktlIOWbsiwxz85KyHjrGMaj80evf6H4dC7IJXXMQMXi0jInSQ==}
-
   '@posthog/core@1.74.9':
     resolution: {integrity: sha512-MHAstsYhYJDsxaJcllIucMouC4Ral9aixowUVoV8qX8xIQaqAYc/9PXxYNUoudcsonPdr+SVgZEjVixoRfVfzA==}
 
-  '@posthog/next@0.11.1':
-    resolution: {integrity: sha512-eRGeG2Z2WD2+BzS174zJT9l+CWnXZE1fz1n1gA3dHxDFC0ZkRHHWgeyFyZfd5c6n8zs9tNPZ44q3VXUQaxy8IA==}
+  '@posthog/next@1.4.0':
+    resolution: {integrity: sha512-jmdxQnUPj3mnHW6hAMKOcEi8oZhCzfyXMzFPyRIbqBGr/e9gXfNj4K1FKRUoYlphcYFJ8um1M/cCnyfAMEzrpQ==}
+    engines: {node: '>=22.22.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
       '@vercel/functions': '>=1.0.0'
-      next: '>=13.0.0'
+      next: '>=13.4.0'
       react: 19.3.1
       react-dom: 19.3.1
     peerDependenciesMeta:
@@ -4409,12 +4312,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  '@posthog/types@1.427.0':
-    resolution: {integrity: sha512-2RPVfuGIx0iys78mTOcfdzN7/w7AM1Ak3yu9++4/FonPf08mwGqDkJjThz2dA/34666ToNw5Q4fZoFdgvfNUHw==}
-
-  '@posthog/types@1.428.1':
-    resolution: {integrity: sha512-Aq35UVDX/fUIlsfIYtau18Rn10ZCcNy9fEwkED6GfsvCjYn+VGE1EtXj/qZN+3RmBkltBxRAzNw2XTXgxuXD7Q==}
 
   '@posthog/types@1.430.2':
     resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
@@ -7724,9 +7621,6 @@ packages:
     resolution: {integrity: sha512-FFUtZMpoZ8RqHS3XeXEmHWLA4thH+ZxCv2lOiPIn1Xc7CxrqhWzNSDzD+/chS/zbYezmiwWLdQC09JdQKmthOw==}
     engines: {node: '>=20'}
 
-  isomorphic.js@0.2.5:
-    resolution: {integrity: sha512-PIeMbHqMt4DnUP3MA/Flc0HElYjMXArsw1qwJZcm9sqR8mq3l8NYizFMty0pWwE/tzIGH3EKK5+jes5mAr85yw==}
-
   its-fine@2.1.1:
     resolution: {integrity: sha512-C5ZoVkeqSt0Aje0tzESO+iT/EQpNFNL39GkP7mCACtoZUFD6GcyerFCr6kp0ZtiII4W9HoYkY48Soy5xE/uHKw==}
     peerDependencies:
@@ -7855,14 +7749,6 @@ packages:
   leac@0.7.0:
     resolution: {integrity: sha512-qMrZeyEekgdRQ9o6a4NAB2EQZrv827GJdn1vnapwSJ90hWRB4TzUSunvacPkxQ2TnNqHNI1/zSt0hlo0crG8Jw==}
 
-  lexical@0.48.0:
-    resolution: {integrity: sha512-KK4Tyr/cPsleoZ7XvhGRiRmcrZidSmoFUdIXK9nPubIifoC+80Dc5THyc4xtGKtsW24S1TsHzk5gmfBU+TxmEg==}
-    peerDependencies:
-      typescript: '>=5.2'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
-
   lexical@0.54.0:
     resolution: {integrity: sha512-yXOpv6g/XXxM1OPZHm0mdY3HQTmbDnrCZqvpGIaoACkVTt+jOK1dCMUxIHZFnHLDX1x2oUxzOHdT/wv4mzz5LQ==}
     peerDependencies:
@@ -7870,11 +7756,6 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
-
-  lib0@0.2.117:
-    resolution: {integrity: sha512-DeXj9X5xDCjgKLU/7RR+/HQEVzuuEUiwldwOGsHK/sfAfELGWEyTcf0x+uOvCvK3O2zPmZePXWL85vtia6GyZw==}
-    engines: {node: '>=16'}
-    hasBin: true
 
   lie@3.3.0:
     resolution: {integrity: sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==}
@@ -8530,8 +8411,8 @@ packages:
   openapi-fetch@0.17.0:
     resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
 
-  openapi-types@12.1.3:
-    resolution: {integrity: sha512-N4YtSYJqghVu4iek2ZUvcN/0aqH1kRDuNqzcycDxhOUpg7GdvLa2F3DgS6yBNhInhv2r/6I0Flkn7CqL8+nIcw==}
+  openapi-types@13.1.1:
+    resolution: {integrity: sha512-t5nEPDFpCBY0Sz0MwZ+D8W0u/cOuYJ/xuN9RnUv76yFyKHE3b+dA//UMqJcc2wy4g+AEwcTOpdke5CLs20GddA==}
 
   openapi-typescript-helpers@0.1.0:
     resolution: {integrity: sha512-OKTGPthhivLw/fHz6c3OPtg72vi86qaMlqbJuVJ23qOvQ+53uw1n7HdmkJFibloF7QEjDrDkzJiOJuockM/ljw==}
@@ -8758,8 +8639,8 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
-  posthog-js@1.467.13:
-    resolution: {integrity: sha512-zP9xIYxx6r3MKpFl3Qt7aGO9CAyTgQGDx12BoipLmY1QFGuzqPkTSBjODHyOA/SJSgYcumjkU2k+NcUlRtB7hg==}
+  posthog-js@1.467.18:
+    resolution: {integrity: sha512-zLr9IcI6JYyhPUj7jhISwCjd7P3YS0VA1E7oTI6wbSRMbBRH6n3MYzUbPizDsConV1gjiU+JU4+QeuGTPdWZAw==}
     peerDependencies:
       '@types/react': 19.3.4
       react: 19.3.1
@@ -8769,9 +8650,9 @@ packages:
       react:
         optional: true
 
-  posthog-node@5.74.0:
-    resolution: {integrity: sha512-lAnGzPVobruQ7rZe45kzcXKZAcCK3J+1dMNS3WOOdx9mnM4ECRc2WRxBdS1ncBO/h/vDtHIEmcuIr/LUxxze5w==}
-    engines: {node: ^20.20.0 || >=22.22.0}
+  posthog-node@6.13.5:
+    resolution: {integrity: sha512-wb8SLgs8wsRqWTh54F8HSce87xPDq9yw89ieMsjR69gNW9ABE8TYbD8QKvO8poNNxWlQwFHK+sjElk6x9XpJNA==}
+    engines: {node: '>=22.22.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.2.0
       '@react-email/render': ^2.1.0
@@ -9520,8 +9401,8 @@ packages:
   tar-stream@3.1.7:
     resolution: {integrity: sha512-qJj60CXt7IU1Ffyc3NJMjh6EkuCFej46zUqJ4J7pqYlThyd9bO0XBTmcOIhSzZJVWfsLks0+nle/j538YAW9RQ==}
 
-  tar@8.1.12:
-    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
+  tar@8.2.1:
+    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
     engines: {node: '>=22'}
 
   temp-file@3.4.0:
@@ -10036,30 +9917,6 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
-  ws@8.23.2:
-    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.4:
     resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
@@ -10149,10 +10006,6 @@ packages:
   yargs@17.7.3:
     resolution: {integrity: sha512-GZtjxm/J/4TSxuL3FNYjCmLktBTnIw/rVmKSIyKeYAZpmJB2ig9VauCC5xsa82GNKVKDAqpOn3KVzNt0zmrU0g==}
     engines: {node: '>=12'}
-
-  yjs@13.6.27:
-    resolution: {integrity: sha512-OIDwaflOaq4wC6YlPBy2L6ceKeKuF7DeTxx+jPzv1FHn9tCZ0ZwSRnUBxD05E3yed46fv/FWJbvR+Ud7x0L7zw==}
-    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
 
   yocto-queue@0.1.0:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
@@ -10756,13 +10609,6 @@ snapshots:
       '@codemirror/view': 6.44.5
       '@lezer/common': 1.5.7
 
-  '@codemirror/commands@6.11.1':
-    dependencies:
-      '@codemirror/language': 6.13.1
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
-      '@lezer/common': 1.5.7
-
   '@codemirror/commands@6.11.2':
     dependencies:
       '@codemirror/language': 6.13.1
@@ -10833,7 +10679,7 @@ snapshots:
       '@codemirror/lang-html': 6.4.12
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
       '@lezer/common': 1.5.7
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.10
@@ -10857,7 +10703,7 @@ snapshots:
       '@codemirror/lang-html': 6.4.12
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
       '@lezer/common': 1.5.7
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.10
@@ -10868,7 +10714,7 @@ snapshots:
       '@codemirror/lang-html': 6.4.12
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
       '@lezer/common': 1.5.7
       '@lezer/markdown': 1.7.2
 
@@ -10995,14 +10841,14 @@ snapshots:
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
       '@lezer/highlight': 1.2.5
       style-mod: 4.1.4
 
   '@codemirror/search@6.7.2':
     dependencies:
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
       crelt: 1.0.7
 
   '@codemirror/state@6.7.6':
@@ -11010,13 +10856,6 @@ snapshots:
       '@marijn/find-cluster-break': 1.0.4
 
   '@codemirror/streamparser@6.0.0': {}
-
-  '@codemirror/view@6.43.15':
-    dependencies:
-      '@codemirror/state': 6.7.6
-      crelt: 1.0.7
-      style-mod: 4.1.4
-      w3c-keyname: 2.2.8
 
   '@codemirror/view@6.44.5':
     dependencies:
@@ -11442,9 +11281,9 @@ snapshots:
   '@ffmpeg-installer/win32-x64@4.1.0':
     optional: true
 
-  '@flags-sdk/vercel@1.6.5(@aws-sdk/credential-provider-web-identity@3.973.4)(flags@4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.1)':
+  '@flags-sdk/vercel@1.6.5(@aws-sdk/credential-provider-web-identity@3.973.4)(flags@4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.4)':
     dependencies:
-      '@vercel/flags-core': 1.12.3(@aws-sdk/credential-provider-web-identity@3.973.4)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.1)
+      '@vercel/flags-core': 1.12.3(@aws-sdk/credential-provider-web-identity@3.973.4)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.4)
       flags: 4.7.0(@opentelemetry/api@1.10.0)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-web-identity'
@@ -11650,32 +11489,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lexical/a11y@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
   '@lexical/a11y@0.54.0(typescript@7.1.2)':
     dependencies:
       '@lexical/extension': 0.54.0(typescript@7.1.2)
       '@lexical/utils': 0.54.0(typescript@7.1.2)
       lexical: 0.54.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
-  '@lexical/clipboard@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/list': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      '@types/trusted-types': 2.0.7
-      lexical: 0.48.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11692,33 +11510,26 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/code-core@0.48.0(typescript@7.1.2)':
+  '@lexical/code-core@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/devtools-core@0.48.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
+  '@lexical/devtools-core@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
     dependencies:
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/link': 0.48.0(typescript@7.1.2)
-      '@lexical/mark': 0.48.0(typescript@7.1.2)
-      '@lexical/table': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/mark': 0.54.0(typescript@7.1.2)
+      '@lexical/table': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-    optionalDependencies:
-      typescript: 7.1.2
-
-  '@lexical/dragon@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11726,15 +11537,6 @@ snapshots:
     dependencies:
       '@lexical/extension': 0.54.0(typescript@7.1.2)
       lexical: 0.54.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
-  '@lexical/extension@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      '@preact/signals-core': 1.14.4
-      lexical: 0.48.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11747,29 +11549,19 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/hashtag@0.48.0(typescript@7.1.2)':
+  '@lexical/hashtag@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/text': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/history@0.48.0(typescript@7.1.2)':
+  '@lexical/history@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
-  '@lexical/html@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11783,21 +11575,7 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/internal@0.48.0(typescript@7.1.2)':
-    optionalDependencies:
-      typescript: 7.1.2
-
   '@lexical/internal@0.54.0(typescript@7.1.2)':
-    optionalDependencies:
-      typescript: 7.1.2
-
-  '@lexical/link@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11812,16 +11590,6 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/list@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
   '@lexical/list@0.54.0(typescript@7.1.2)':
     dependencies:
       '@lexical/extension': 0.54.0(typescript@7.1.2)
@@ -11832,81 +11600,71 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/mark@0.48.0(typescript@7.1.2)':
+  '@lexical/mark@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/markdown@0.48.0(typescript@7.1.2)':
+  '@lexical/markdown@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/code-core': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/link': 0.48.0(typescript@7.1.2)
-      '@lexical/list': 0.48.0(typescript@7.1.2)
-      '@lexical/rich-text': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      '@lexical/text': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/code-core': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/overflow@0.48.0(typescript@7.1.2)':
+  '@lexical/overflow@0.54.0(typescript@7.1.2)':
     dependencies:
-      lexical: 0.48.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/plain-text@0.48.0(typescript@7.1.2)':
+  '@lexical/plain-text@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/clipboard': 0.48.0(typescript@7.1.2)
-      '@lexical/dragon': 0.48.0(typescript@7.1.2)
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/react@0.48.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)(yjs@13.6.27)':
+  '@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
     dependencies:
       '@floating-ui/react': 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@lexical/a11y': 0.48.0(typescript@7.1.2)
-      '@lexical/devtools-core': 0.48.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
-      '@lexical/dragon': 0.48.0(typescript@7.1.2)
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/hashtag': 0.48.0(typescript@7.1.2)
-      '@lexical/history': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/link': 0.48.0(typescript@7.1.2)
-      '@lexical/list': 0.48.0(typescript@7.1.2)
-      '@lexical/mark': 0.48.0(typescript@7.1.2)
-      '@lexical/markdown': 0.48.0(typescript@7.1.2)
-      '@lexical/overflow': 0.48.0(typescript@7.1.2)
-      '@lexical/plain-text': 0.48.0(typescript@7.1.2)
-      '@lexical/rich-text': 0.48.0(typescript@7.1.2)
-      '@lexical/table': 0.48.0(typescript@7.1.2)
-      '@lexical/text': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      '@lexical/yjs': 0.48.0(typescript@7.1.2)(yjs@13.6.27)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/devtools-core': 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/hashtag': 0.54.0(typescript@7.1.2)
+      '@lexical/history': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/mark': 0.54.0(typescript@7.1.2)
+      '@lexical/markdown': 0.54.0(typescript@7.1.2)
+      '@lexical/overflow': 0.54.0(typescript@7.1.2)
+      '@lexical/plain-text': 0.54.0(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/table': 0.54.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      '@lexical/yjs': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-    optionalDependencies:
-      typescript: 7.1.2
-      yjs: 13.6.27
-
-  '@lexical/rich-text@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/clipboard': 0.48.0(typescript@7.1.2)
-      '@lexical/dragon': 0.48.0(typescript@7.1.2)
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11923,13 +11681,6 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/selection@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
   '@lexical/selection@0.54.0(typescript@7.1.2)':
     dependencies:
       '@lexical/internal': 0.54.0(typescript@7.1.2)
@@ -11937,29 +11688,21 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/table@0.48.0(typescript@7.1.2)':
+  '@lexical/table@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/clipboard': 0.48.0(typescript@7.1.2)
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/html': 0.48.0(typescript@7.1.2)
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/text@0.48.0(typescript@7.1.2)':
+  '@lexical/text@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
-  '@lexical/utils@0.48.0(typescript@7.1.2)':
-    dependencies:
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -11971,12 +11714,11 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.2
 
-  '@lexical/yjs@0.48.0(typescript@7.1.2)(yjs@13.6.27)':
+  '@lexical/yjs@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      lexical: 0.48.0(typescript@7.1.2)
-      yjs: 13.6.27
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
 
@@ -12094,25 +11836,25 @@ snapshots:
       '@types/react': 19.3.4
       react: 19.3.1
 
-  '@mdxeditor/editor@4.6.8(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@7.1.2)(yjs@13.6.27)':
+  '@mdxeditor/editor@5.0.7(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
-      '@codemirror/commands': 6.11.1
+      '@codemirror/commands': 6.11.2
       '@codemirror/lang-markdown': 6.5.2
       '@codemirror/language-data': 6.5.2
       '@codemirror/merge': 6.12.2
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
-      '@lexical/clipboard': 0.48.0(typescript@7.1.2)
-      '@lexical/extension': 0.48.0(typescript@7.1.2)
-      '@lexical/history': 0.48.0(typescript@7.1.2)
-      '@lexical/link': 0.48.0(typescript@7.1.2)
-      '@lexical/list': 0.48.0(typescript@7.1.2)
-      '@lexical/markdown': 0.48.0(typescript@7.1.2)
-      '@lexical/plain-text': 0.48.0(typescript@7.1.2)
-      '@lexical/react': 0.48.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)(yjs@13.6.27)
-      '@lexical/rich-text': 0.48.0(typescript@7.1.2)
-      '@lexical/selection': 0.48.0(typescript@7.1.2)
-      '@lexical/utils': 0.48.0(typescript@7.1.2)
+      '@codemirror/view': 6.44.5
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/history': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/markdown': 0.54.0(typescript@7.1.2)
+      '@lexical/plain-text': 0.54.0(typescript@7.1.2)
+      '@lexical/react': 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
       '@mdxeditor/gurx': 1.2.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/colors': 3.0.0
       '@radix-ui/react-dialog': 1.1.23(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -12124,13 +11866,13 @@ snapshots:
       '@radix-ui/react-toolbar': 1.1.19(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tooltip': 1.2.16(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       classnames: 2.5.1
-      cm6-theme-basic-light: 0.2.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)(@lezer/highlight@1.2.5)
+      cm6-theme-basic-light: 0.2.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@lezer/highlight@1.2.5)
       codemirror: 6.0.2
       downshift: 7.6.2(react@19.3.1)
       js-yaml: 4.3.2
-      lexical: 0.48.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
       mdast-util-directive: 3.1.0(supports-color@10.2.2)
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
       mdast-util-frontmatter: 2.0.1(supports-color@10.2.2)
       mdast-util-gfm-strikethrough: 2.0.1(supports-color@10.2.2)
       mdast-util-gfm-table: 2.0.0(supports-color@10.2.2)
@@ -12138,7 +11880,7 @@ snapshots:
       mdast-util-highlight-mark: 1.2.2
       mdast-util-mdx: 3.0.0(supports-color@10.2.2)
       mdast-util-mdx-jsx: 3.2.0(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-to-markdown: 2.2.6
       micromark-extension-directive: 3.0.2
       micromark-extension-frontmatter: 2.0.0
       micromark-extension-gfm-strikethrough: 2.1.0
@@ -12688,66 +12430,36 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@posthog/core@1.69.2':
-    dependencies:
-      '@posthog/types': 1.427.0
-
-  '@posthog/core@1.71.5':
-    dependencies:
-      '@posthog/types': 1.428.1
-
   '@posthog/core@1.74.9':
     dependencies:
       '@posthog/types': 1.430.2
 
-  '@posthog/next@0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@posthog/next@1.4.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@posthog/core': 1.69.2
-      '@posthog/react': 1.11.3(@types/react@19.3.4)(posthog-js@1.467.13(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+      '@posthog/browser-common': 0.16.21
+      '@posthog/core': 1.74.9
+      '@posthog/react': 1.11.3(@types/react@19.3.4)(posthog-js@1.467.18(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
       next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0)
-      posthog-js: 1.467.13(@types/react@19.3.4)(react@19.3.1)
-      posthog-node: 5.74.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      posthog-js: 1.467.18(@types/react@19.3.4)(react@19.3.1)
+      posthog-node: 6.13.5(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       server-only: 0.0.1
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
-      '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+      '@vercel/functions': 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
     transitivePeerDependencies:
       - '@react-email/render'
       - '@types/react'
       - preact-render-to-string
       - rxjs
 
-  '@posthog/next@0.11.1(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1))(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@posthog/react@1.11.3(@types/react@19.3.4)(posthog-js@1.467.18(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@posthog/core': 1.69.2
-      '@posthog/react': 1.11.3(@types/react@19.3.4)(posthog-js@1.467.13(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
-      next: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0)
-      posthog-js: 1.467.13(@types/react@19.3.4)(react@19.3.1)
-      posthog-node: 5.74.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      server-only: 0.0.1
-    optionalDependencies:
-      '@opentelemetry/api': 1.10.0
-      '@vercel/functions': 4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
-    transitivePeerDependencies:
-      - '@react-email/render'
-      - '@types/react'
-      - preact-render-to-string
-      - rxjs
-
-  '@posthog/react@1.11.3(@types/react@19.3.4)(posthog-js@1.467.13(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      posthog-js: 1.467.13(@types/react@19.3.4)(react@19.3.1)
+      posthog-js: 1.467.18(@types/react@19.3.4)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
-
-  '@posthog/types@1.427.0': {}
-
-  '@posthog/types@1.428.1': {}
 
   '@posthog/types@1.430.2': {}
 
@@ -13860,11 +13572,11 @@ snapshots:
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
 
-  '@standard-community/standard-openapi@0.2.13(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(valibot@1.6.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@12.1.3)(valibot@1.6.0(typescript@7.1.2))(zod-openapi@6.0.3(zod@4.6.7))(zod@4.6.7)':
+  '@standard-community/standard-openapi@0.2.13(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(valibot@1.6.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@13.1.1)(valibot@1.6.0(typescript@7.1.2))(zod-openapi@6.0.3(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@standard-community/standard-json': 0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(valibot@1.6.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
-      openapi-types: 12.1.3
+      openapi-types: 13.1.1
     optionalDependencies:
       valibot: 1.6.0(typescript@7.1.2)
       zod: 4.6.7
@@ -14508,9 +14220,9 @@ snapshots:
 
   '@vercel/firewall@2.0.2': {}
 
-  '@vercel/flags-core@1.12.3(@aws-sdk/credential-provider-web-identity@3.973.4)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.1)':
+  '@vercel/flags-core@1.12.3(@aws-sdk/credential-provider-web-identity@3.973.4)(next@16.5.3(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@2.3.0))(ws@8.23.4)':
     dependencies:
-      '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)
+      '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)
       '@vercel/oidc': 6.0.4
       dequal: 2.0.3
       jose: 5.10.0
@@ -14521,19 +14233,19 @@ snapshots:
       - '@aws-sdk/credential-provider-web-identity'
       - ws
 
-  '@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)':
+  '@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)':
     dependencies:
       '@vercel/oidc': 5.0.0
     optionalDependencies:
       '@aws-sdk/credential-provider-web-identity': 3.973.4
-      ws: 8.23.1
+      ws: 8.23.4
 
-  '@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.1)':
+  '@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.4)(ws@8.23.4)':
     dependencies:
       '@vercel/oidc': 6.0.8
     optionalDependencies:
       '@aws-sdk/credential-provider-web-identity': 3.973.4
-      ws: 8.23.1
+      ws: 8.23.4
 
   '@vercel/oidc@3.2.0': {}
 
@@ -14841,7 +14553,7 @@ snapshots:
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.7.4
-      tar: 8.1.12
+      tar: 8.2.1
       temp-file: 3.4.0
       tiny-async-pool: 1.3.0
       unzipper: 0.12.5
@@ -15122,11 +14834,11 @@ snapshots:
 
   clsx@2.1.1: {}
 
-  cm6-theme-basic-light@0.2.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.43.15)(@lezer/highlight@1.2.5):
+  cm6-theme-basic-light@0.2.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@lezer/highlight@1.2.5):
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
       '@lezer/highlight': 1.2.5
 
   code-block-writer@13.0.3: {}
@@ -15134,12 +14846,12 @@ snapshots:
   codemirror@6.0.2:
     dependencies:
       '@codemirror/autocomplete': 6.20.4
-      '@codemirror/commands': 6.11.1
+      '@codemirror/commands': 6.11.2
       '@codemirror/language': 6.13.1
       '@codemirror/lint': 6.9.8
       '@codemirror/search': 6.7.2
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
+      '@codemirror/view': 6.44.5
 
   collapse-white-space@2.1.0: {}
 
@@ -16456,8 +16168,6 @@ snapshots:
 
   isexe@4.0.0: {}
 
-  isomorphic.js@0.2.5: {}
-
   its-fine@2.1.1(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       '@types/react-reconciler': 0.28.9(@types/react@19.3.4)
@@ -16572,21 +16282,11 @@ snapshots:
 
   leac@0.7.0: {}
 
-  lexical@0.48.0(typescript@7.1.2):
-    dependencies:
-      '@lexical/internal': 0.48.0(typescript@7.1.2)
-    optionalDependencies:
-      typescript: 7.1.2
-
   lexical@0.54.0(typescript@7.1.2):
     dependencies:
       '@lexical/internal': 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
-
-  lib0@0.2.117:
-    dependencies:
-      isomorphic.js: 0.2.5
 
   lie@3.3.0:
     dependencies:
@@ -16720,8 +16420,8 @@ snapshots:
       '@types/unist': 3.0.3
       ccount: 2.0.1
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-to-markdown: 2.2.6
       parse-entities: 4.0.2
       stringify-entities: 4.0.4
       unist-util-visit-parents: 6.1.0
@@ -16774,8 +16474,8 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       escape-string-regexp: 5.0.0
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-to-markdown: 2.2.6
       micromark-extension-frontmatter: 2.0.0
     transitivePeerDependencies:
       - supports-color
@@ -16847,8 +16547,8 @@ snapshots:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -16860,8 +16560,8 @@ snapshots:
       '@types/unist': 3.0.3
       ccount: 2.0.1
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-to-markdown: 2.2.6
       parse-entities: 4.0.2
       stringify-entities: 4.0.4
       unist-util-stringify-position: 4.0.0
@@ -16871,11 +16571,11 @@ snapshots:
 
   mdast-util-mdx@3.0.0(supports-color@10.2.2):
     dependencies:
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
       mdast-util-mdx-expression: 2.0.1(supports-color@10.2.2)
       mdast-util-mdx-jsx: 3.2.0(supports-color@10.2.2)
       mdast-util-mdxjs-esm: 2.0.1(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -16885,8 +16585,8 @@ snapshots:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       devlop: 1.1.0
-      mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
-      mdast-util-to-markdown: 2.1.3
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -17440,7 +17140,7 @@ snapshots:
       nopt: 10.0.1
       proc-log: 7.0.0
       semver: 7.7.4
-      tar: 8.1.12
+      tar: 8.2.1
       tinyglobby: 0.2.17
       undici: 8.14.1
       which: 7.0.0
@@ -17493,7 +17193,7 @@ snapshots:
     dependencies:
       openapi-typescript-helpers: 0.1.0
 
-  openapi-types@12.1.3: {}
+  openapi-types@13.1.1: {}
 
   openapi-typescript-helpers@0.1.0: {}
 
@@ -17726,7 +17426,7 @@ snapshots:
     dependencies:
       xtend: 4.0.2
 
-  posthog-js@1.467.13(@types/react@19.3.4)(react@19.3.1):
+  posthog-js@1.467.18(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       '@posthog/browser-common': 0.16.21
       '@posthog/core': 1.74.9
@@ -17743,9 +17443,9 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  posthog-node@5.74.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
+  posthog-node@6.13.5(@opentelemetry/api@1.10.0)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
     dependencies:
-      '@posthog/core': 1.71.5
+      '@posthog/core': 1.74.9
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       '@react-email/render': 2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18401,7 +18101,7 @@ snapshots:
   socket.io-adapter@2.5.8(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -18627,7 +18327,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  tar@8.1.12: {}
+  tar@8.2.1: {}
 
   temp-file@3.4.0:
     dependencies:
@@ -19142,10 +18842,6 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.23.1: {}
-
-  ws@8.23.2: {}
-
   ws@8.23.4: {}
 
   wsdl-tsclient@1.7.1:
@@ -19229,10 +18925,6 @@ snapshots:
       string-width: 4.2.3
       y18n: 5.0.8
       yargs-parser: 21.1.1
-
-  yjs@13.6.27:
-    dependencies:
-      lib0: 0.2.117
 
   yocto-queue@0.1.0: {}
 

@@ -73,6 +73,13 @@ test('auth captures omit browser identifiers added by the Next SDK to ordinary c
         assert.ok(control.includes(id), id);
     }
     assert.doesNotMatch(signup, /browser-|\$(device|session|window)_id/);
-    assert.match(signup, /"\$process_person_profile":false/);
-    assert.match(signup, /"\$geoip_disable":true/);
+    assert.partialDeepStrictEqual(JSON.parse(signup), {
+        batch: [
+            {
+                event: 'user_signed_up',
+                options: { process_person_profile: false },
+                properties: { $geoip_disable: true },
+            },
+        ],
+    });
 });

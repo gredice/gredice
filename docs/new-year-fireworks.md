@@ -17,7 +17,7 @@ Moving the window means changing those dates and deploying both API and Garden. 
 
 ## Testing before it opens
 
-The flag `enableNewYearFireworks` shows the button early. The show is then a rehearsal: it can be repeated, and it does not use up the person's one show. The recap is the real one.
+The flag `enableNewYearFireworks` shows the button early. The show is then a rehearsal: it can be repeated, and it does not use up the person's one show. The recap is the real one, and the start dialog of a rehearsal can open it without another show.
 
 - **Production, as an administrator:** open `/debug/flags` in Garden, set `enableNewYearFireworks` to **On**, press **Spremi** and reload the garden. The override lasts one hour in that browser.
 - **Local, without an account or the API:**
