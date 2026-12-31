@@ -18959,3 +18959,5 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
 
   zwitch@2.0.4: {}
+
+# Temporary cache verification for PR 6534. No dependency changes.
