@@ -16,6 +16,7 @@ import {
     collectPageErrors,
     createBlockOptionsTouch,
     doubleClickWithMouse,
+    dragWithMouse,
     getBlockScreenPosition,
     installBlockOptionsBackend,
     readBlockOptionsProbe,
@@ -43,6 +44,8 @@ const sheepFold = 'sheep-fold';
 const stacksPath = `/api/gardens/${blockOptionsFixtureGardenId}/stacks`;
 /** The pop-up ignores activations this soon after it opened (§3.5). */
 const popupGhostClickGuardMs = 350;
+/** Longer than a deferred single click (340 ms), so a late one would show. */
+const clickSettleMs = 700;
 /** Generous for swiftshader on a loaded machine; a lift takes 320 ms. */
 const liftTimeoutMs = 10_000;
 
@@ -225,6 +228,29 @@ async function mountGestureFixture(
         />,
     );
     await waitForBlockOptionsFixture(page, { blockId });
+    await installGestureSpy(page);
+    return { backend, errors };
+}
+
+const fenceGate = 'fence-gate';
+const fenceGatePath = `/api/gardens/${blockOptionsFixtureGardenId}/blocks/${fenceGate}`;
+
+/** The fixture garden with a shut `FenceGate` on grass at (-1, 1). */
+async function mountFenceGateFixture(
+    page: Page,
+    mount: (component: JSX.Element) => Promise<unknown>,
+) {
+    const errors = collectPageErrors(page);
+    const stacks = createBlockOptionsFixtureStacks();
+    stacks
+        .find((stack) => stack.position.x === -1 && stack.position.z === 1)
+        ?.blocks.push({ id: fenceGate, name: 'FenceGate', rotation: 0 });
+    const backend = await installBlockOptionsBackend(page, {
+        garden: createBlockOptionsFixtureGarden({ stacks }),
+    });
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await mount(<BlockOptionsFixture viewport="desktop" stacks={stacks} />);
+    await waitForBlockOptionsFixture(page, { blockId: fenceGate });
     await installGestureSpy(page);
     return { backend, errors };
 }
@@ -736,6 +762,75 @@ test.describe('mouse', () => {
             expect(rotateWrites(backend.writes)).toHaveLength(2);
         }
         expect(backend.writes.length).toBe(2);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14b a quick drag pans from a gate and a garden box without opening them; a click does', async ({
+        mount,
+        page,
+    }) => {
+        const { backend, errors } = await mountFenceGateFixture(page, mount);
+        const readTarget = async () =>
+            (await readBlockOptionsProbe(page))?.camera.target;
+
+        for (const blockId of [fenceGate, gardenBox]) {
+            // Moving at once, before the hold, pans. Sideways the block stays
+            // under the pointer, so the release arrives as a click on it.
+            for (const dx of [60, -60]) {
+                const target = await readTarget();
+                const from = await getBlockScreenPosition(page, blockId);
+                await dragWithMouse(page, from, { x: from.x + dx, y: from.y });
+                await expect.poll(readTarget).not.toEqual(target);
+                const to = await getBlockScreenPosition(page, blockId);
+                expect(Math.abs(to.x - from.x - dx)).toBeLessThan(1);
+                await page.waitForTimeout(clickSettleMs);
+            }
+        }
+        expect(backend.writes).toEqual([]);
+        expect(await readOpenGardenBoxBlockId(page)).toBeNull();
+
+        // A click with a slightly shaky hand still opens both.
+        for (const blockId of [fenceGate, gardenBox]) {
+            const point = await getBlockScreenPosition(page, blockId);
+            await dragWithMouse(page, point, { x: point.x + 5, y: point.y });
+            await page.waitForTimeout(clickSettleMs);
+        }
+        await expect
+            .poll(() =>
+                backend.writes.map(({ method, path, body }) => ({
+                    method,
+                    path,
+                    body,
+                })),
+            )
+            .toEqual([
+                { method: 'PUT', path: fenceGatePath, body: { variant: 1 } },
+            ]);
+        await expect.poll(() => readOpenGardenBoxBlockId(page)).toBe(gardenBox);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14c a double-click turns a gate and a hold opens its options, both without opening it', async ({
+        mount,
+        page,
+    }) => {
+        const { backend, errors } = await mountFenceGateFixture(page, mount);
+        const point = await getBlockScreenPosition(page, fenceGate);
+        await mouseHoldUntilLifted(page, point, fenceGate);
+        await page.mouse.up();
+        await expect.poll(() => readMode(page)).toBe('menu');
+        await page.waitForTimeout(clickSettleMs);
+        expect(backend.writes).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect.poll(() => readMode(page)).toBeNull();
+        await page.waitForTimeout(clickSettleMs);
+
+        await doubleClickWithMouse(page, point);
+        await expect.poll(() => backend.writes.length).toBe(1);
+        await page.waitForTimeout(clickSettleMs);
+        expect(backend.writes).toMatchObject([
+            { method: 'PUT', path: fenceGatePath, body: { rotation: 1 } },
+        ]);
         expect(errors).toEqual([]);
     });
 
@@ -1332,24 +1427,7 @@ test.describe('mouse', () => {
         mount,
         page,
     }) => {
-        const errors = collectPageErrors(page);
-        const gate = 'fence-gate';
-        const gateCell = { x: -1, z: 1 };
-        const stacks = createBlockOptionsFixtureStacks();
-        stacks
-            .find(
-                (stack) =>
-                    stack.position.x === gateCell.x &&
-                    stack.position.z === gateCell.z,
-            )
-            ?.blocks.push({ id: gate, name: 'FenceGate', rotation: 0 });
-        const backend = await installBlockOptionsBackend(page, {
-            garden: createBlockOptionsFixtureGarden({ stacks }),
-        });
-        await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
-        await mount(<BlockOptionsFixture viewport="desktop" stacks={stacks} />);
-        await waitForBlockOptionsFixture(page, { blockId: gate });
-        await installGestureSpy(page);
+        const { backend, errors } = await mountFenceGateFixture(page, mount);
 
         const started = await page.evaluate(
             (id) => window.__blockOptionsProbe?.startBlockExpand(id) ?? null,
@@ -1362,7 +1440,7 @@ test.describe('mouse', () => {
             return editing?.mode === 'expand' ? editing.corner : null;
         });
 
-        const point = await getBlockScreenPosition(page, gate, 'center');
+        const point = await getBlockScreenPosition(page, fenceGate);
         await page.mouse.move(point.x, point.y, { steps: 4 });
         await page.mouse.click(point.x, point.y);
         await expect
@@ -1391,12 +1469,7 @@ test.describe('mouse', () => {
             .poll(() =>
                 backend.writes.map((write) => [write.method, write.path]),
             )
-            .toEqual([
-                [
-                    'PUT',
-                    `/api/gardens/${blockOptionsFixtureGardenId}/blocks/${gate}`,
-                ],
-            ]);
+            .toEqual([['PUT', fenceGatePath]]);
         expect(errors).toEqual([]);
     });
 });
@@ -1442,6 +1515,41 @@ test.describe('touch', () => {
         await page.waitForTimeout(700);
         expect(await readMode(page)).toBe('menu');
         expect(backend.writes).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14d a finger that shakes a little still opens a gate; a pan does not', async ({
+        mount,
+        page,
+    }) => {
+        const { backend, errors } = await mountFenceGateFixture(page, mount);
+        const touch = await createBlockOptionsTouch(page);
+        try {
+            const from = await getBlockScreenPosition(page, fenceGate);
+            // Sent together, so a slow frame cannot turn the pan into a hold.
+            await Promise.all([
+                touch.start(from),
+                touch.move({ x: from.x + 60, y: from.y }),
+                touch.end(),
+            ]);
+            await page.waitForTimeout(clickSettleMs);
+            expect(backend.writes).toEqual([]);
+
+            // Further than a mouse may move, within a finger's limit.
+            const point = await getBlockScreenPosition(page, fenceGate);
+            await Promise.all([
+                touch.start(point),
+                touch.move({ x: point.x + 10, y: point.y }),
+                touch.end(),
+            ]);
+        } finally {
+            await touch.detach();
+        }
+        await expect
+            .poll(() => backend.writes)
+            .toMatchObject([
+                { method: 'PUT', path: fenceGatePath, body: { variant: 1 } },
+            ]);
         expect(errors).toEqual([]);
     });
 
