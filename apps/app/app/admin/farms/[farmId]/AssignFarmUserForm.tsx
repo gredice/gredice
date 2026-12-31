@@ -1,13 +1,13 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
 import { useActionState, useEffect, useMemo, useState } from 'react';
-import { useFormStatus } from 'react-dom';
 import {
     UserPickerField,
     type UserPickerOption,
 } from '../../../../components/shared/fields/UserPickerField';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../../components/shared/UnsavedChangesGuard';
 import { assignFarmUserAction } from '../../../(actions)/farmActions';
 
 type AssignFarmUserFormProps = {
@@ -15,17 +15,6 @@ type AssignFarmUserFormProps = {
     users: UserPickerOption[];
     assignedUserIds: string[];
 };
-
-function SubmitButton({ disabled }: { disabled: boolean }) {
-    const { pending } = useFormStatus();
-    const isDisabled = pending || disabled;
-
-    return (
-        <Button type="submit" disabled={isDisabled}>
-            {pending ? 'Dodavanje…' : 'Dodaj korisnika'}
-        </Button>
-    );
-}
 
 export function AssignFarmUserForm({
     farmId,
@@ -59,6 +48,7 @@ export function AssignFarmUserForm({
 
     return (
         <form action={formAction} className="space-y-2">
+            <UnsavedChangesGuard failed={state?.success === false} />
             <Stack spacing={2}>
                 <UserPickerField
                     users={availableUsers}
@@ -67,7 +57,12 @@ export function AssignFarmUserForm({
                 />
                 <input type="hidden" name="farmId" value={farmId} />
                 <input type="hidden" name="userId" value={selectedUser} />
-                <SubmitButton disabled={!selectedUser} />
+                <SubmitButton
+                    disabled={!selectedUser}
+                    pendingLabel="Dodavanje…"
+                >
+                    Dodaj korisnika
+                </SubmitButton>
                 {state && (
                     <p
                         className={`text-sm ${

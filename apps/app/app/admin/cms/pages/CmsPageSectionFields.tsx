@@ -7,7 +7,6 @@ import { Add, Delete } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { useEffect, useRef } from 'react';
 import type {
     CmsPageCtaData,
     CmsPageEditableSection,
@@ -15,6 +14,7 @@ import type {
     CmsPageSectionData,
 } from './CmsPageFormTypes';
 import { CmsPageMarkdownEditor } from './CmsPageMarkdownEditor';
+import { isRecord } from './cmsPageSectionItemIds';
 
 type CmsPageSectionFieldsProps = {
     section?: CmsPageEditableSection;
@@ -52,76 +52,35 @@ function booleanValue(value: unknown) {
     return typeof value === 'boolean' ? value : false;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return Boolean(value) && typeof value === 'object';
-}
-
-function normalizeCtaValues(value: unknown): {
-    items: CmsPageCtaEditorData[];
-    changed: boolean;
-} {
+function ctaValues(value: unknown): CmsPageCtaEditorData[] {
     if (!Array.isArray(value)) {
-        return { items: [], changed: false };
+        return [];
     }
 
-    let changed = false;
-    const items = value.filter(isRecord).map((item) => {
-        const id = textValue(item.id);
-
-        if (!id) {
-            changed = true;
-        }
-
-        return {
-            id: id || createEditorId(),
-            label: textValue(item.label),
-            href: textValue(item.href),
-            iconName: textValue(item.iconName),
-            secondary: booleanValue(item.secondary),
-        };
-    });
-
-    return { items, changed };
+    return value.filter(isRecord).map((item) => ({
+        id: textValue(item.id),
+        label: textValue(item.label),
+        href: textValue(item.href),
+        iconName: textValue(item.iconName),
+        secondary: booleanValue(item.secondary),
+    }));
 }
 
-function ctaValues(value: unknown) {
-    return normalizeCtaValues(value).items;
-}
-
-function normalizeFeatureValues(value: unknown): {
-    items: CmsPageFeatureEditorData[];
-    changed: boolean;
-} {
+function featureValues(value: unknown): CmsPageFeatureEditorData[] {
     if (!Array.isArray(value)) {
-        return { items: [], changed: false };
+        return [];
     }
 
-    let changed = false;
-    const items = value.filter(isRecord).map((item) => {
-        const id = textValue(item.id);
-        const ctas = normalizeCtaValues(item.ctas);
-
-        if (!id || ctas.changed) {
-            changed = true;
-        }
-
-        return {
-            id: id || createEditorId(),
-            tagline: textValue(item.tagline),
-            header: textValue(item.header),
-            description: textValue(item.description),
-            assetUrl: textValue(item.assetUrl),
-            assetDarkUrl: textValue(item.assetDarkUrl),
-            assetAlt: textValue(item.assetAlt),
-            ctas: ctas.items,
-        };
-    });
-
-    return { items, changed };
-}
-
-function featureValues(value: unknown) {
-    return normalizeFeatureValues(value).items;
+    return value.filter(isRecord).map((item) => ({
+        id: textValue(item.id),
+        tagline: textValue(item.tagline),
+        header: textValue(item.header),
+        description: textValue(item.description),
+        assetUrl: textValue(item.assetUrl),
+        assetDarkUrl: textValue(item.assetDarkUrl),
+        assetAlt: textValue(item.assetAlt),
+        ctas: ctaValues(item.ctas),
+    }));
 }
 
 function replaceAt<T>(items: T[], index: number, value: T) {
@@ -138,53 +97,6 @@ export function CmsPageSectionFields({
     fieldErrors,
     onChange,
 }: CmsPageSectionFieldsProps) {
-    const sectionId = section?.id;
-    const sectionData = section?.data;
-    const normalizedSectionData = useRef<WeakSet<CmsPageSectionData>>(
-        new WeakSet(),
-    );
-
-    useEffect(() => {
-        if (
-            !sectionId ||
-            !sectionData ||
-            normalizedSectionData.current.has(sectionData)
-        ) {
-            return;
-        }
-
-        let changed = false;
-        const nextData: CmsPageSectionData = { ...sectionData };
-
-        for (const field of fields) {
-            if (field.type === 'cta-list') {
-                const ctas = normalizeCtaValues(sectionData[field.key]);
-
-                if (ctas.changed) {
-                    changed = true;
-                    nextData[field.key] = ctas.items;
-                }
-            }
-
-            if (field.type === 'feature-list') {
-                const features = normalizeFeatureValues(sectionData[field.key]);
-
-                if (features.changed) {
-                    changed = true;
-                    nextData[field.key] = features.items;
-                }
-            }
-        }
-
-        if (changed) {
-            normalizedSectionData.current.add(nextData);
-            onChange(sectionId, nextData);
-            return;
-        }
-
-        normalizedSectionData.current.add(sectionData);
-    }, [fields, onChange, sectionData, sectionId]);
-
     if (!section) {
         return (
             <Typography level="body3" secondary>

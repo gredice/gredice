@@ -2,14 +2,19 @@ import type { OperationTaskAdminValues } from '@gredice/storage/operationTaskAdm
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { OperationTaskAdminEditModal } from '../app/admin/operations/OperationTaskAdminEditModal';
 
+const date = '2026-09-29T08:15:30.123Z';
+
 export function OperationTaskAdminEditHarness({
     status = 'completed',
     version = 42,
+    hasCustomer = true,
+    scheduledDate = date,
 }: {
     status?: OperationTaskAdminValues['status'];
     version?: number;
+    hasCustomer?: boolean;
+    scheduledDate?: string;
 }) {
-    const date = '2026-09-29T08:15:30.123Z';
     return (
         <AppRouterContext.Provider
             value={{
@@ -28,6 +33,7 @@ export function OperationTaskAdminEditHarness({
             <OperationTaskAdminEditModal
                 operationId={5479}
                 taskVersionEventId={version}
+                hasCustomer={hasCustomer}
                 initialValues={{
                     entityId: 169,
                     status,
@@ -36,7 +42,7 @@ export function OperationTaskAdminEditHarness({
                     timestamp: date,
                     createdAt: date,
                     assignedAt: date,
-                    scheduledDate: date,
+                    scheduledDate,
                     scheduledAt: date,
                     completedAt: ['completed', 'pendingVerification'].includes(
                         status,

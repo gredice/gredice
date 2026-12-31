@@ -12,6 +12,7 @@ import {
 } from '../../scripts/app-registry.ts';
 import { blobGuardLaunchArgs } from '../../scripts/blob-test-fixtures.mjs';
 import { componentViteConfig } from '../../scripts/playwright-ct-vite.mjs';
+import { serverModuleMock } from './playwright/serverModuleMocks.ts';
 
 const app = getAppByName('app');
 const reporter: PlaywrightTestConfig['reporter'] = [
@@ -45,6 +46,15 @@ export const config: PlaywrightTestConfig = {
                     name: 'selected-planting-status-actions',
                     enforce: 'pre',
                     resolveId(source, importer) {
+                        const mock = serverModuleMock(source, importer);
+                        if (mock) {
+                            return fileURLToPath(
+                                new URL(
+                                    `./playwright/${mock}`,
+                                    import.meta.url,
+                                ),
+                            );
+                        }
                         if (
                             importer?.includes('/app/admin/settings/') &&
                             (source.endsWith(
@@ -65,7 +75,6 @@ export const config: PlaywrightTestConfig = {
                             (source === './actions' ||
                                 source === './preview') &&
                             [
-                                '/SurveyDefinitionForm.tsx',
                                 '/SurveySendPanel.tsx',
                                 '/DeliveryGroupReviewModal.tsx',
                                 '/NotificationComposerClient.tsx',

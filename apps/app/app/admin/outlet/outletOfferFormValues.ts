@@ -1,4 +1,5 @@
 import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
+import { parseInstant } from '../../../lib/utils/formValues';
 
 export type OutletOfferFormInitialValues = {
     plantSortId?: string;
@@ -9,6 +10,7 @@ export type OutletOfferFormInitialValues = {
     quantity: number;
     initialPlantStatus: string;
     sowingDate: string;
+    /** Exact moments (ISO with a zone). */
     startAt: string;
     endAt: string;
 };
@@ -93,9 +95,9 @@ function durationText(totalHours: number) {
     return parts.join(' i ');
 }
 
-export function formatEndAtOffset(endAtValue: string, now = new Date()) {
-    const endAt = new Date(endAtValue);
-    if (!endAtValue || Number.isNaN(endAt.getTime())) {
+export function formatEndAtOffset(endAtValue: string | null, now = new Date()) {
+    const endAt = parseInstant(endAtValue);
+    if (!endAt) {
         return 'Unesite kraj ponude.';
     }
 

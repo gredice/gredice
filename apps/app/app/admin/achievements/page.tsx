@@ -4,7 +4,6 @@ import {
 } from '@gredice/js/achievements';
 import { getAchievements } from '@gredice/storage';
 import { AchievementAward } from '@gredice/ui/AchievementAwards';
-import { Button } from '@gredice/ui/Button';
 import {
     Card,
     CardContent,
@@ -20,6 +19,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { auth } from '../../../lib/auth/auth';
 import { KnownPages } from '../../../src/KnownPages';
 import {
@@ -260,7 +260,9 @@ export default async function AchievementsPage({
                                                     </Typography>
                                                 </div>
                                                 {achievement.status ===
-                                                'pending' ? (
+                                                    'pending' ||
+                                                achievement.status ===
+                                                    'denied' ? (
                                                     <Row
                                                         spacing={2}
                                                         className="flex-wrap lg:justify-end"
@@ -271,28 +273,31 @@ export default async function AchievementsPage({
                                                                 achievement.id,
                                                             )}
                                                         >
-                                                            <Button
-                                                                type="submit"
+                                                            <SubmitButton
                                                                 size="sm"
                                                                 variant="solid"
+                                                                pendingLabel="Odobravanje…"
                                                             >
                                                                 Odobri
-                                                            </Button>
+                                                            </SubmitButton>
                                                         </form>
-                                                        <form
-                                                            action={denyAchievementAction.bind(
-                                                                null,
-                                                                achievement.id,
-                                                            )}
-                                                        >
-                                                            <Button
-                                                                type="submit"
-                                                                size="sm"
-                                                                variant="outlined"
+                                                        {achievement.status ===
+                                                        'pending' ? (
+                                                            <form
+                                                                action={denyAchievementAction.bind(
+                                                                    null,
+                                                                    achievement.id,
+                                                                )}
                                                             >
-                                                                Odbij
-                                                            </Button>
-                                                        </form>
+                                                                <SubmitButton
+                                                                    size="sm"
+                                                                    variant="outlined"
+                                                                    pendingLabel="Odbijanje…"
+                                                                >
+                                                                    Odbij
+                                                                </SubmitButton>
+                                                            </form>
+                                                        ) : null}
                                                     </Row>
                                                 ) : (
                                                     <Typography

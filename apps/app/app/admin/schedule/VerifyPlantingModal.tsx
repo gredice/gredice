@@ -77,6 +77,7 @@ export function VerifyPlantingModal({
                     Jeste li sigurni da želite verificirati sijanje:{' '}
                     <strong>{label}</strong>?
                 </Typography>
+                <Typography>Kupac će dobiti obavijest.</Typography>
                 <Row spacing={2} justifyContent="end">
                     <Button
                         variant="outlined"

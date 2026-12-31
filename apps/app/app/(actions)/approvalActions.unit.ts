@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { imageObservablePlantFieldStatuses } from '@gredice/js/plants';
 import type { ApprovalRequest } from '@gredice/storage';
+import { approvalNotice } from '../admin/approvals/approvalNotice.ts';
 
 const { StalePlantStatusApprovalRequestError } = await import(
     '@gredice/storage'
@@ -87,6 +89,7 @@ test.beforeEach(() => {
     approvalError = undefined;
     authError = undefined;
     notificationError = undefined;
+    request.target.requestedStatus = 'sprouted';
 });
 
 test('returns a serializable stale conflict and revalidates queues without notifications', async () => {
@@ -144,4 +147,29 @@ test('post-approval notification errors are outside the stale-conflict boundary'
         notificationError,
     );
     assert.deepEqual(calls, ['auth', 'approve', 'notify']);
+});
+
+test('the queue announces a message exactly when approving a plant status sends one', async () => {
+    for (const requestedStatus of imageObservablePlantFieldStatuses) {
+        calls.length = 0;
+        request.target.requestedStatus = requestedStatus;
+        await approveApprovalRequestAction(request.id);
+        const notice = approvalNotice({
+            id: 'approval:test',
+            kind: 'plantStatusRequest',
+            requestId: request.id,
+            requestedBy: request.requestedBy,
+            requestedStatus,
+            title: '',
+            description: '',
+            receivedAt: request.requestedAt,
+            accountId: request.target.accountId,
+        });
+        assert.equal(
+            notice !== null,
+            // Storage sends the message about „notSprouted” itself.
+            calls.includes('notify') || requestedStatus === 'notSprouted',
+            requestedStatus,
+        );
+    }
 });

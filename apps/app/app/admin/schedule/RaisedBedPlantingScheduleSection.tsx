@@ -57,6 +57,8 @@ interface RaisedBedPlantingScheduleSectionProps {
     timeZone: string;
     physicalId: string;
     firstBedId: number;
+    /** A bed of a deleted account stays in the schedule without a customer. */
+    notifiesCustomer: boolean;
     scheduledFields: ReturnType<typeof scheduleBedFields>;
     scheduledSelectedPlantings: (AdminSelectedPlantingScheduleItem & {
         coverUrl?: string;
@@ -110,6 +112,7 @@ export function RaisedBedPlantingScheduleSection({
     timeZone,
     physicalId,
     firstBedId,
+    notifiesCustomer,
     scheduledFields,
     scheduledSelectedPlantings: selectedPlantingTasks,
     assignableFarmUsersByRaisedBedFieldId,
@@ -216,6 +219,7 @@ export function RaisedBedPlantingScheduleSection({
                           raisedBedId: field.raisedBedId,
                           positionIndex: field.positionIndex,
                           label: `${field.positionIndex + 1}`,
+                          notifiesCustomer,
                           ...taskIdentity,
                       },
                   ]
@@ -725,6 +729,7 @@ export function RaisedBedPlantingScheduleSection({
                                                 ...taskIdentity,
                                             }}
                                             fieldLabel={fieldLabel}
+                                            notifiesCustomer={notifiesCustomer}
                                             onSubmit={(formData) =>
                                                 runOptimisticAction({
                                                     fieldPatches: [

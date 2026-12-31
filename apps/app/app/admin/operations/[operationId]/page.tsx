@@ -44,6 +44,7 @@ import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { RelatedKnowledge } from '../../../../components/admin/RelatedKnowledge';
+import { OperationCancelButton } from '../../../../components/operations/OperationCancelButton';
 import type { EntityStandardized } from '../../../../lib/@types/EntityStandardized';
 import { auth } from '../../../../lib/auth/auth';
 import { listHref } from '../../../../lib/utils/listQuery';
@@ -749,6 +750,9 @@ export default async function OperationDetailsPage({
                                         operation.taskVersionEventId
                                     }
                                     label={operationTitle}
+                                    notifiesCustomer={Boolean(
+                                        operation.accountId,
+                                    )}
                                 />
                             )}
                             <EntityDetailsPropertiesToggle />
@@ -795,6 +799,24 @@ export default async function OperationDetailsPage({
                                                         }
                                                         assignableUsers={
                                                             assignableUsers
+                                                        }
+                                                        hasCustomer={Boolean(
+                                                            operation.accountId,
+                                                        )}
+                                                    />
+                                                    <OperationCancelButton
+                                                        operation={{
+                                                            id: operation.id,
+                                                            accountId:
+                                                                operation.accountId,
+                                                            entityId:
+                                                                operation.entityId,
+                                                            taskVersionEventId:
+                                                                operation.taskVersionEventId,
+                                                            status: operation.status,
+                                                        }}
+                                                        operationLabel={
+                                                            operationTitle
                                                         }
                                                     />
                                                 </Row>

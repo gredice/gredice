@@ -49,12 +49,17 @@ export async function fiscalizeReceiptAction(receiptId: number) {
     if (result.status === 'skipped') {
         throw new Error(result.message);
     }
+    revalidatePath(KnownPages.Receipt(receiptId));
+
     if (result.status === 'failed') {
         console.warn('Receipt fiscalization failed', {
             reason: result.reason,
             receiptId,
         });
+        return {
+            success: false,
+            message: 'Račun nije fiskaliziran. Razlog piše pod „CIS poruka”.',
+        };
     }
-
-    revalidatePath(KnownPages.Receipt(receiptId));
+    return { success: true };
 }

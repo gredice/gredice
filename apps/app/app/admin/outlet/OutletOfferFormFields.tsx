@@ -3,6 +3,7 @@
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { useEffect, useMemo, useState } from 'react';
+import { DateTimeField } from '../../../components/shared/fields/DateTimeField';
 import { formatPrice } from './format';
 import {
     formatEndAtOffset,
@@ -13,6 +14,8 @@ import {
 type OutletOfferFormFieldsProps = {
     initialValues: OutletOfferFormInitialValues;
     plantSortItems: OutletOfferPlantSortItem[];
+    /** The server's clock, so the first render is the same in the browser. */
+    renderedAt: Date;
 };
 
 const initialPlantStatusOptions = [
@@ -31,6 +34,7 @@ const offerStatusOptions = [
 export function OutletOfferFormFields({
     initialValues,
     plantSortItems,
+    renderedAt,
 }: OutletOfferFormFieldsProps) {
     const comparePriceByPlantSortId = useMemo(
         () =>
@@ -54,8 +58,8 @@ export function OutletOfferFormFields({
     const [lastAutoComparePrice, setLastAutoComparePrice] = useState(
         initialAutoComparePrice,
     );
-    const [endAt, setEndAt] = useState(initialValues.endAt);
-    const [now, setNow] = useState(() => new Date());
+    const [endAt, setEndAt] = useState<string | null>(initialValues.endAt);
+    const [now, setNow] = useState(renderedAt);
     const selectedSortComparePrice =
         comparePriceByPlantSortId.get(selectedPlantSortId) ?? '';
     const comparePriceHelperText =
@@ -66,9 +70,9 @@ export function OutletOfferFormFields({
               : 'Opcionalno za prikaz popusta.';
 
     useEffect(() => {
-        const intervalId = window.setInterval(() => {
-            setNow(new Date());
-        }, 60 * 1000);
+        const updateNow = () => setNow(new Date());
+        updateNow();
+        const intervalId = window.setInterval(updateNow, 60 * 1000);
 
         return () => window.clearInterval(intervalId);
     }, []);
@@ -165,20 +169,18 @@ export function OutletOfferFormFields({
                 required
                 fullWidth
             />
-            <Input
+            <DateTimeField
                 name="startAt"
                 label="Početak ponude"
-                type="datetime-local"
                 defaultValue={initialValues.startAt}
                 required
                 fullWidth
             />
-            <Input
+            <DateTimeField
                 name="endAt"
                 label="Kraj ponude"
-                type="datetime-local"
-                value={endAt}
-                onChange={(event) => setEndAt(event.target.value)}
+                defaultValue={initialValues.endAt}
+                onValueChange={setEndAt}
                 helperText={formatEndAtOffset(endAt, now)}
                 required
                 fullWidth

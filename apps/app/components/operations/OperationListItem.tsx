@@ -18,6 +18,7 @@ function dateForAction(value: string | null) {
 function operationActionPayload(operation: OperationsListOperationRow) {
     return {
         id: operation.id,
+        accountId: operation.accountId,
         entityId: operation.entityId,
         taskVersionEventId: operation.taskVersionEventId,
         scheduledDate: dateForAction(operation.scheduledDate),
@@ -51,6 +52,7 @@ export function OperationListItem({
                                     operation.taskVersionEventId
                                 }
                                 label={operation.label}
+                                notifiesCustomer={Boolean(operation.accountId)}
                                 trigger={
                                     <IconButton
                                         variant="plain"

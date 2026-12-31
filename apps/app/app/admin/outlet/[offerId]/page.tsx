@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import type { EntityStandardized } from '../../../../lib/@types/EntityStandardized';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
@@ -74,9 +75,14 @@ function StatusActionForm({
 
     return (
         <form action={action}>
-            <Button type="submit" variant="outlined" color={color} size="sm">
+            <SubmitButton
+                pendingLabel="Spremanje…"
+                variant="outlined"
+                color={color}
+                size="sm"
+            >
                 {label}
-            </Button>
+            </SubmitButton>
         </form>
     );
 }
@@ -86,14 +92,14 @@ function DuplicateOutletOfferForm({ offerId }: { offerId: number }) {
 
     return (
         <form action={action}>
-            <Button
-                type="submit"
+            <SubmitButton
+                pendingLabel="Dupliciranje…"
                 variant="outlined"
                 color="neutral"
                 startDecorator={<Duplicate className="size-4" />}
             >
                 Dupliciraj
-            </Button>
+            </SubmitButton>
         </form>
     );
 }
@@ -135,7 +141,6 @@ export default async function OutletOfferPage({
                         items={[
                             {
                                 label: <AdminBreadcrumbLevelSelector />,
-                                href: KnownPages.Outlet,
                             },
                             { label: `Outlet ponuda ${offer.id}` },
                         ]}

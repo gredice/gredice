@@ -6,7 +6,6 @@ import {
     type AutomationGraph,
     type AutomationJsonObject,
     type AutomationModuleKind,
-    automationDefinitionStatusValues,
     automationModuleKeys,
     createAutomationDefinition,
     createAutomationRun,
@@ -25,16 +24,25 @@ import {
 } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../../lib/auth/auth';
+import { parseInstant } from '../../../lib/utils/formValues';
 import { KnownPages } from '../../../src/KnownPages';
+import {
+    outdatedEditorMessage,
+    saveConflictMessage,
+} from '../cms/saveConflictMessage';
 
 export type AutomationSaveResult =
     | {
           ok: true;
           automationId: number;
+          /** The version this save wrote, for the next save of the same tab. */
+          updatedAt: string;
       }
     | {
           ok: false;
           errors: string[];
+          /** Somebody else changed it first, so nothing was written. */
+          conflict?: true;
       };
 
 export type AutomationRunActionResult =
@@ -48,12 +56,16 @@ export type AutomationRunActionResult =
           errors: string[];
       };
 
+/** Without the status, which only `updateAutomationStatusAction` changes. */
 export type SaveAutomationDefinitionPayload = {
     id?: number;
+    /** The version of the automation in this tab. Every save with `id` needs it. */
+    updatedAt?: string | null;
+    /** The status of the automation in this tab. Compared, but never saved. */
+    expectedStatus?: AutomationDefinitionStatus;
     key: string;
     name: string;
     description?: string | null;
-    status: AutomationDefinitionStatus;
     maxConcurrentRuns: number;
     graph: AutomationGraph;
 };
@@ -68,13 +80,6 @@ export type RunAutomationTestPayload = {
 
 function isRecord(value: unknown): value is AutomationJsonObject {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function normalizeStatus(status: unknown): AutomationDefinitionStatus | null {
-    return (
-        automationDefinitionStatusValues.find((value) => value === status) ??
-        null
-    );
 }
 
 function normalizeModuleKind(kind: unknown): AutomationModuleKind | null {
@@ -314,11 +319,31 @@ function localizeAutomationValidationErrors(errors: string[]) {
     return errors.map(localizeAutomationValidationError);
 }
 
+/** For an update that wrote nothing. */
+async function unsavedAutomationResult(
+    automationId: number,
+): Promise<AutomationSaveResult> {
+    return (await getAutomationDefinitionById(automationId))
+        ? {
+              ok: false,
+              errors: [saveConflictMessage('automation')],
+              conflict: true,
+          }
+        : {
+              ok: false,
+              errors: ['Definicija automatizacije nije pronađena.'],
+          };
+}
+
 export async function saveAutomationDefinitionAction(
     payload: SaveAutomationDefinitionPayload,
 ): Promise<AutomationSaveResult> {
     const { userId } = await auth(['admin']);
-    const status = normalizeStatus(payload.status);
+    const expectedUpdatedAt = parseInstant(payload.updatedAt);
+    if (payload.id && !expectedUpdatedAt) {
+        return { ok: false, errors: [outdatedEditorMessage('automation')] };
+    }
+
     const errors: string[] = [];
     const graph = normalizeGraph(payload.graph);
     const key = payload.key.trim() || slugify(payload.name);
@@ -333,9 +358,6 @@ export async function saveAutomationDefinitionAction(
     if (!name) {
         errors.push('Naziv automatizacije je obavezan.');
     }
-    if (!status) {
-        errors.push('Status automatizacije nije valjan.');
-    }
     if (!maxConcurrentRuns) {
         errors.push(
             `Paralelna izvođenja moraju biti između 1 i ${maxAutomationMaxConcurrentRuns}.`,
@@ -347,7 +369,7 @@ export async function saveAutomationDefinitionAction(
         errors.push(...localizeAutomationValidationErrors(validation.errors));
     }
 
-    if (errors.length > 0 || !status || !maxConcurrentRuns) {
+    if (errors.length > 0 || !maxConcurrentRuns) {
         return { ok: false, errors };
     }
 
@@ -366,20 +388,29 @@ export async function saveAutomationDefinitionAction(
         key,
         name,
         description: payload.description?.trim() || null,
-        status,
         maxConcurrentRuns,
         graph,
         updatedByUserId: userId,
     };
 
-    let definition: Awaited<ReturnType<typeof updateAutomationDefinition>>;
+    let definition: Awaited<ReturnType<typeof createAutomationDefinition>>;
     try {
-        definition = payload.id
-            ? await updateAutomationDefinition(payload.id, input)
-            : await createAutomationDefinition({
-                  ...input,
-                  createdByUserId: userId,
-              });
+        if (payload.id && expectedUpdatedAt) {
+            const updated = await updateAutomationDefinition(payload.id, {
+                ...input,
+                expectedStatus: payload.expectedStatus,
+                expectedUpdatedAt,
+            });
+            if (!updated) {
+                return await unsavedAutomationResult(payload.id);
+            }
+            definition = updated;
+        } else {
+            definition = await createAutomationDefinition({
+                ...input,
+                createdByUserId: userId,
+            });
+        }
     } catch (error) {
         if (isAutomationKeyUniqueConstraintError(error)) {
             return {
@@ -391,22 +422,25 @@ export async function saveAutomationDefinitionAction(
         throw error;
     }
 
-    if (!definition) {
-        return {
-            ok: false,
-            errors: ['Definicija automatizacije nije pronađena.'],
-        };
-    }
-
     revalidateAutomationPages(definition.id);
-    return { ok: true, automationId: definition.id };
+    return {
+        ok: true,
+        automationId: definition.id,
+        updatedAt: definition.updatedAt.toISOString(),
+    };
 }
 
 export async function updateAutomationStatusAction(
     automationId: number,
     status: AutomationDefinitionStatus,
+    updatedAt: string | null,
 ): Promise<AutomationSaveResult> {
     const { userId } = await auth(['admin']);
+    const expectedUpdatedAt = parseInstant(updatedAt);
+    if (!expectedUpdatedAt) {
+        return { ok: false, errors: [outdatedEditorMessage('automation')] };
+    }
+
     const definition = await getAutomationDefinitionById(automationId);
     if (!definition) {
         return {
@@ -428,17 +462,19 @@ export async function updateAutomationStatusAction(
     const updated = await updateAutomationDefinition(automationId, {
         status,
         updatedByUserId: userId,
+        expectedUpdatedAt,
     });
 
     if (!updated) {
-        return {
-            ok: false,
-            errors: ['Definicija automatizacije nije pronađena.'],
-        };
+        return unsavedAutomationResult(automationId);
     }
 
     revalidateAutomationPages(automationId);
-    return { ok: true, automationId };
+    return {
+        ok: true,
+        automationId,
+        updatedAt: updated.updatedAt.toISOString(),
+    };
 }
 
 export async function runAutomationTestAction(

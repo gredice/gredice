@@ -7,6 +7,7 @@ import { Input } from '@gredice/ui/Input';
 import { Row } from '@gredice/ui/Row';
 import { Typography } from '@gredice/ui/Typography';
 import { useState, useTransition } from 'react';
+import { ConfirmActionButton } from '../../../../components/shared/ConfirmActionButton';
 import {
     deleteOperationPriceAction,
     setOperationPriceAction,
@@ -48,6 +49,7 @@ function formatDurationMinutes(durationMinutes: number) {
 
 export function PriceRow({
     farmId,
+    farmName,
     entityTypeName,
     entityId,
     label,
@@ -58,8 +60,10 @@ export function PriceRow({
     userFacingPriceNote,
     isInternalOperation = false,
     currentPrice,
+    fallbackPrice,
 }: {
     farmId: number;
+    farmName: string;
     entityTypeName: string;
     entityId?: number | null;
     label: string;
@@ -70,6 +74,8 @@ export function PriceRow({
     userFacingPriceNote?: string;
     isInternalOperation?: boolean;
     currentPrice?: CurrentPrice;
+    /** The farm's price for every task, used when this task has none. */
+    fallbackPrice?: CurrentPrice;
 }) {
     const [value, setValue] = useState(currentPrice?.pricePerUnit ?? '');
     const [isPending, startTransition] = useTransition();
@@ -111,13 +117,9 @@ export function PriceRow({
         });
     };
 
-    const handleDelete = () => {
-        if (!currentPrice) return;
-        startTransition(async () => {
-            await deleteOperationPriceAction(currentPrice.id);
-            setValue('');
-        });
-    };
+    const afterRemoval = fallbackPrice
+        ? `Nakon toga vrijedi opća cijena farme za radnje, ${formatPrice(Number(fallbackPrice.pricePerUnit))}.`
+        : 'Bez cijene se ova radnja ne računa u stanje farmera, ni za obavljene radnje koje još nisu isplaćene.';
 
     return (
         <Row
@@ -257,14 +259,22 @@ export function PriceRow({
                     Spremi
                 </Button>
                 {currentPrice && (
-                    <Button
+                    <ConfirmActionButton
                         size="sm"
                         variant="outlined"
                         disabled={isPending}
-                        onClick={handleDelete}
+                        action={async () => {
+                            await deleteOperationPriceAction(currentPrice.id);
+                            setValue('');
+                        }}
+                        dialogTitle="Uklanjanje cijene"
+                        question={`Ukloniti cijenu za „${label}”?`}
+                        explanation={`Uklanja se cijena od ${formatPrice(Number(currentPrice.pricePerUnit))} za farmu „${farmName}”. ${afterRemoval} Cijenu možeš kasnije ponovno upisati.`}
+                        confirmLabel="Ukloni cijenu"
+                        errorMessage="Cijena nije uklonjena. Pokušaj ponovno."
                     >
                         Ukloni
-                    </Button>
+                    </ConfirmActionButton>
                 )}
             </Row>
         </Row>

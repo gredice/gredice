@@ -12,6 +12,7 @@ interface CancelRaisedBedFieldModalProps {
         expectedPlantSortId: number;
     };
     fieldLabel: string;
+    notifiesCustomer: boolean;
     trigger: React.ReactElement;
     onSubmit?: (formData: FormData) => unknown | Promise<unknown>;
 }
@@ -19,6 +20,7 @@ interface CancelRaisedBedFieldModalProps {
 export function CancelRaisedBedFieldModal({
     field,
     fieldLabel,
+    notifiesCustomer,
     trigger,
     onSubmit,
 }: CancelRaisedBedFieldModalProps) {
@@ -56,7 +58,11 @@ export function CancelRaisedBedFieldModal({
                     />
                 </>
             }
-            description="Sijanje će biti otkazano i korisnik će biti obaviješten o otkazivanju. Ako je sijanje plaćeno suncokretima, oni će biti refundirani."
+            description={
+                notifiesCustomer
+                    ? 'Kupac dobiva natrag plaćeni iznos u suncokretima, i kad je platio eurima. Vraća se najviše jednom po sadnji. Za biljku iz zalihe nema povrata. Kupac će dobiti obavijest s razlogom otkazivanja. To se ne može poništiti.'
+                    : 'Sijanje će biti otkazano. To se ne može poništiti.'
+            }
             confirmLabel="Otkaži sijanje"
         />
     );

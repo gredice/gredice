@@ -16,13 +16,18 @@ export const outletReservationStatusLabels = {
     converted: 'Plaćeno',
 } satisfies Record<OutletOfferReservationStatus, string>;
 
+// The server may run in another time zone.
+const timeZone = 'Europe/Zagreb';
+
 const dateTimeFormatter = new Intl.DateTimeFormat('hr-HR', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone,
 });
 
 const dateFormatter = new Intl.DateTimeFormat('hr-HR', {
     dateStyle: 'medium',
+    timeZone,
 });
 
 const currencyFormatter = new Intl.NumberFormat('hr-HR', {
@@ -44,10 +49,6 @@ export function formatPrice(cents: number | null | undefined) {
     }
 
     return currencyFormatter.format(cents / 100);
-}
-
-export function formatDateTimeInputValue(date: Date) {
-    return date.toISOString().slice(0, 16);
 }
 
 export function formatDateInputValue(date: Date) {

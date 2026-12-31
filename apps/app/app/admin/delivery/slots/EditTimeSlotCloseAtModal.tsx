@@ -9,26 +9,13 @@ import { Modal } from '@gredice/ui/Modal';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { useActionState, useEffect, useState } from 'react';
+import { toDateTimeLocalValue } from '../../../../components/shared/fields/dateTimeLocal';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { updateTimeSlotCloseAtAction } from './actions';
 
 type EditTimeSlotCloseAtModalProps = {
     slot: SelectTimeSlot;
 };
-
-function formatDateTimeLocalValue(value: Date | string | null | undefined) {
-    if (!value) {
-        return '';
-    }
-
-    const date = typeof value === 'string' ? new Date(value) : value;
-    if (Number.isNaN(date.getTime())) {
-        return '';
-    }
-
-    const pad = (part: number) => String(part).padStart(2, '0');
-
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export function EditTimeSlotCloseAtModal({
     slot,
@@ -40,7 +27,7 @@ export function EditTimeSlotCloseAtModal({
     const [open, setOpen] = useState(false);
     const [timeZone, setTimeZone] = useState('Europe/Zagreb');
     const [closesAt, setClosesAt] = useState(
-        formatDateTimeLocalValue(slot.closesAt),
+        toDateTimeLocalValue(slot.closesAt),
     );
 
     useEffect(() => {
@@ -48,7 +35,7 @@ export function EditTimeSlotCloseAtModal({
     }, []);
 
     useEffect(() => {
-        setClosesAt(formatDateTimeLocalValue(slot.closesAt));
+        setClosesAt(toDateTimeLocalValue(slot.closesAt));
     }, [slot.closesAt]);
 
     return (
@@ -91,9 +78,9 @@ export function EditTimeSlotCloseAtModal({
                         >
                             Koristi zadano
                         </Button>
-                        <Button type="submit" disabled={pending}>
-                            {pending ? 'Spremanje...' : 'Spremi'}
-                        </Button>
+                        <SubmitButton pendingLabel="Spremanje…">
+                            Spremi
+                        </SubmitButton>
                     </Row>
 
                     {state?.message && (

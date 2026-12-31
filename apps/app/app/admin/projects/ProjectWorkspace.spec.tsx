@@ -154,6 +154,145 @@ test('handles drag and accessible status controls and keeps rejected edits on sc
     await expect(modal.getByLabel('Naziv')).toHaveValue('Dopuna');
 });
 
+for (const [screen, width, height] of [
+    ['a computer', 1280, 720],
+    ['a phone', 360, 740],
+] as const) {
+    test(`closing a changed task on ${screen} asks first, and staying keeps the text`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width, height });
+        const saves: KnowledgeSave[] = [];
+        await mount(
+            <ProjectWorkspace
+                {...props}
+                save={async (input) => {
+                    saves.push(input);
+                    return props.save(input);
+                }}
+            />,
+        );
+        await page.getByRole('button', { name: 'Uredi · Vrećice' }).click();
+        const modal = page.getByRole('dialog', { name: 'Uredi zadatak' });
+        const question = page.getByRole('alertdialog', {
+            name: 'Odbaciti nespremljene promjene?',
+        });
+        const name = modal.getByLabel('Naziv');
+        await name.fill('Vrećice za dostavu');
+
+        const waysToClose = [
+            () => page.mouse.click(width / 2, 5),
+            () => page.keyboard.press('Escape'),
+            () => modal.getByRole('button', { name: 'Odustani' }).click(),
+        ];
+        for (const close of waysToClose) {
+            await close();
+            await question.getByRole('button', { name: 'Odustani' }).click();
+            await expect(question).toHaveCount(0);
+            await expect(name).toHaveValue('Vrećice za dostavu');
+        }
+
+        await page.keyboard.press('Escape');
+        await question
+            .getByRole('button', { name: 'Odbaci', exact: true })
+            .click();
+        await expect(modal).toHaveCount(0);
+        expect(saves).toEqual([]);
+
+        await page.getByRole('button', { name: 'Uredi · Vrećice' }).click();
+        await expect(name).toHaveValue('Vrećice');
+    });
+
+    test(`an untouched task on ${screen} closes at once`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width, height });
+        await mount(<ProjectWorkspace {...props} />);
+        const modal = page.getByRole('dialog', { name: 'Uredi zadatak' });
+        const waysToClose = [
+            () => page.mouse.click(width / 2, 5),
+            () => page.keyboard.press('Escape'),
+            () => modal.getByRole('button', { name: 'Odustani' }).click(),
+        ];
+        for (const close of waysToClose) {
+            await page.getByRole('button', { name: 'Uredi · Vrećice' }).click();
+            await modal.getByLabel('Naziv').click();
+            await close();
+            await expect(modal).toHaveCount(0);
+            await expect(page.getByRole('alertdialog')).toHaveCount(0);
+        }
+    });
+}
+
+test('a picked value counts as a change, searching for one does not', async ({
+    mount,
+    page,
+}) => {
+    const others = Array.from({ length: 6 }, (_, index) => ({
+        ...sample,
+        id: `other-${index}`,
+        title: `Zadatak ${index}`,
+    }));
+    await mount(
+        <ProjectWorkspace {...props} items={[...props.items, ...others]} />,
+    );
+    const modal = page.getByRole('dialog', { name: 'Uredi zadatak' });
+    const question = page.getByRole('alertdialog', {
+        name: 'Odbaciti nespremljene promjene?',
+    });
+    const parent = modal.getByRole('combobox', { name: 'Nadređeni zadatak' });
+
+    await page.getByRole('button', { name: 'Uredi · Ponuda' }).click();
+    await parent.click();
+    await page.getByPlaceholder('Pretraži opcije...').fill('3');
+    await expect(page.getByRole('option')).toHaveCount(1);
+    // The first Escape empties the search, the second closes the list.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await modal.getByRole('button', { name: 'Zatvori' }).click();
+    await expect(modal).toHaveCount(0);
+
+    for (const [label, option] of [
+        ['Nadređeni zadatak', 'Zadatak 3'],
+        ['Status', 'Ideja'],
+        ['Prioritet', 'Visok'],
+    ]) {
+        await page.getByRole('button', { name: 'Uredi · Ponuda' }).click();
+        await modal.getByRole('combobox', { name: label }).click();
+        await page.getByRole('option', { name: option }).click();
+        await modal.getByRole('button', { name: 'Zatvori' }).click();
+        await question
+            .getByRole('button', { name: 'Odbaci', exact: true })
+            .click();
+        await expect(modal).toHaveCount(0);
+    }
+});
+
+test('a link inside a changed task asks before the page is left', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ProjectWorkspace {...props} />);
+    const location = page.url();
+    const questions: string[] = [];
+    page.on('dialog', async (dialog) => {
+        questions.push(dialog.message());
+        await dialog.dismiss();
+    });
+    await page.getByRole('button', { name: 'Uredi · Vrećice' }).click();
+    const modal = page.getByRole('dialog', { name: 'Uredi zadatak' });
+    await modal.getByLabel('Opis (Markdown)').fill('Provjeriti do petka');
+    await modal.getByRole('link', { name: 'Dokumentacija i privitci' }).click();
+    expect(questions).toHaveLength(1);
+    expect(page.url()).toBe(location);
+    await expect(modal.getByLabel('Opis (Markdown)')).toHaveValue(
+        'Provjeriti do petka',
+    );
+});
+
 test('read-only sections offer no mutations and keep their board usable on phones', async ({
     mount,
     page,

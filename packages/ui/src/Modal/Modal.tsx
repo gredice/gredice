@@ -28,6 +28,8 @@ export type ModalProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
     dismissible?: boolean;
     /** Keep the modal open while an adjacent control receives a press or focus. */
     disablePointerDismissal?: boolean;
+    /** Keep the content, with what was typed into it, while it is closed. */
+    keepMounted?: boolean;
     overlayClassName?: string;
     /**
      * The element to focus when the modal opens, passed to the Base UI
@@ -53,6 +55,7 @@ export function Modal({
     dismissible = true,
     disablePointerDismissal,
     hideClose,
+    keepMounted,
     modal,
     mobileOverride,
     disableMobile,
@@ -76,6 +79,7 @@ export function Modal({
                 description={description}
                 disablePointerDismissal={disablePointerDismissal}
                 dismissible={dismissible}
+                keepMounted={keepMounted}
                 modal={modal}
                 onOpenChange={onOpenChange}
                 overlayClassName={overlayClassName}
@@ -96,6 +100,7 @@ export function Modal({
             disablePointerDismissal={disablePointerDismissal}
             dismissible={dismissible}
             hideClose={hideClose}
+            keepMounted={keepMounted}
             modal={modal}
             onOpenChange={onOpenChange}
             overlayClassName={overlayClassName}
@@ -117,6 +122,7 @@ function DesktopModal({
     disablePointerDismissal,
     hideClose,
     initialFocus,
+    keepMounted,
     modal,
     onOpenChange,
     overlayClassName,
@@ -152,7 +158,7 @@ function DesktopModal({
                     {triggerRender ? undefined : trigger}
                 </DialogPrimitive.Trigger>
             ) : null}
-            <DialogPrimitive.Portal>
+            <DialogPrimitive.Portal keepMounted={keepMounted}>
                 <DialogPrimitive.Backdrop
                     data-modal-backdrop="desktop"
                     className={cx(
@@ -204,6 +210,7 @@ function MobileModal({
     dismissible = true,
     disablePointerDismissal,
     initialFocus,
+    keepMounted,
     modal,
     onOpenChange,
     overlayClassName,
@@ -241,7 +248,7 @@ function MobileModal({
                 </DrawerPrimitive.Trigger>
             ) : null}
             <DrawerPrimitive.VirtualKeyboardProvider>
-                <DrawerPrimitive.Portal>
+                <DrawerPrimitive.Portal keepMounted={keepMounted}>
                     <DrawerPrimitive.Backdrop
                         data-modal-backdrop="mobile"
                         className={cx(

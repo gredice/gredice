@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { AdminPageTitle } from '../../../../components/admin/navigation';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
+import { formatActivityDateTime } from './formatActivityDateTime';
 
 const actionLabels: Record<string, string> = {
     created: 'Kreirano',
@@ -24,13 +25,6 @@ function formatAction(action: string): string {
 
 function isDeleteAction(action: string): boolean {
     return (action.split('.').at(-1) ?? action) === 'deleted';
-}
-
-function formatDateTime(value: Date): string {
-    return new Intl.DateTimeFormat('hr-HR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    }).format(value);
 }
 
 export default async function DirectoryActivityPage() {
@@ -65,7 +59,9 @@ export default async function DirectoryActivityPage() {
                                             level="body3"
                                             className="text-muted-foreground"
                                         >
-                                            {formatDateTime(revision.createdAt)}{' '}
+                                            {formatActivityDateTime(
+                                                revision.createdAt,
+                                            )}{' '}
                                             •{' '}
                                             {revision.actorName ??
                                                 'Nepoznat korisnik'}

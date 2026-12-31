@@ -2,6 +2,8 @@
 
 import {
     getImageObservablePlantStatusTargets,
+    type NotSproutedPlanting,
+    notSproutedConsequences,
     plantFieldStatusLabel,
 } from '@gredice/js/plants';
 import type {
@@ -23,12 +25,14 @@ import {
 } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Modal } from '@gredice/ui/Modal';
+import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { Row } from '@gredice/ui/Row';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
 import { useMemo, useRef, useState } from 'react';
+import { NotSproutedConsequences } from '../../../components/raised-beds/NotSproutedConsequences';
 import {
     assignSelectedPlantingTaskAction,
     blockSelectedPlantingTaskAction,
@@ -429,6 +433,7 @@ function SelectedPlantingVerifyModal({
                 <Typography>
                     Potvrditi predano sijanje: <strong>{item.label}</strong>?
                 </Typography>
+                <Typography>Kupac će dobiti obavijest.</Typography>
                 {errorMessage ? (
                     <Typography className="text-red-600" level="body2">
                         {errorMessage}
@@ -470,6 +475,8 @@ export function SelectedPlantingScheduleTaskRow({
     timeZone: string;
 }) {
     const runSelectedAction = useSelectedPlantingScheduleAction(item.identity);
+    const [asksNotSprouted, setAsksNotSprouted] = useState(false);
+    const [statusFailed, setStatusFailed] = useState(false);
     const completed = item.status === 'completed';
     const pendingVerification = item.status === 'pendingVerification';
     const blocked = item.status === 'blocked';
@@ -489,6 +496,31 @@ export function SelectedPlantingScheduleTaskRow({
         runSelectedAction((identity) =>
             completeSelectedPlantingTaskAction(identity, crypto.randomUUID()),
         ).then(() => undefined);
+
+    const changeStatus = async (status: MutableLifecycleStatus) => {
+        setStatusFailed(false);
+        try {
+            await runSelectedAction((identity) =>
+                updateSelectedPlantingLifecycleStatusAction(
+                    identity,
+                    status,
+                    crypto.randomUUID(),
+                ),
+            );
+        } catch (error) {
+            console.error('Error updating selected planting status:', error);
+            setStatusFailed(true);
+        }
+    };
+
+    // The change takes effect now, because this list sends no date.
+    const now = new Date();
+    const notSproutedPlanting: NotSproutedPlanting = {
+        sowedAt: item.completion?.completedAt,
+        plantStatus: item.lifecycleStatus,
+        statusChanges: item.statusChanges,
+        purchase: item.purchase,
+    };
 
     return (
         <div
@@ -657,7 +689,7 @@ export function SelectedPlantingScheduleTaskRow({
                         ) : null}
                         <CancelRequestModal
                             confirmLabel="Otkaži sijanje"
-                            description="Otkazuje se jedno sijanje koje obuhvaća sva navedena polja."
+                            description="Otkazuje se jedno sijanje koje obuhvaća sva navedena polja. Kupac dobiva natrag plaćeni iznos u suncokretima, i kad je platio eurima. Za biljku iz zalihe nema povrata. Kupac neće dobiti obavijest. To se ne može poništiti."
                             hiddenFields={null}
                             label={item.label}
                             onSubmit={async (formData) => {
@@ -724,19 +756,44 @@ export function SelectedPlantingScheduleTaskRow({
                             if (!isMutableLifecycleStatus(status)) {
                                 return;
                             }
-                            await runSelectedAction((identity) =>
-                                updateSelectedPlantingLifecycleStatusAction(
-                                    identity,
-                                    status,
-                                    crypto.randomUUID(),
-                                ),
-                            );
+                            if (status === 'notSprouted') {
+                                setAsksNotSprouted(true);
+                                return;
+                            }
+                            await changeStatus(status);
                         }}
                         value={item.lifecycleStatus}
                         variant="outlined"
                     />
                 </div>
             ) : null}
+            {statusFailed ? (
+                <Typography
+                    className="mx-1 mt-2 text-red-600"
+                    level="body2"
+                    role="alert"
+                >
+                    Stanje biljke nije spremljeno. Osvježi stranicu i pokušaj
+                    ponovno.
+                </Typography>
+            ) : null}
+            <ModalConfirm
+                confirmLabel="Promijeni stanje"
+                description={notSproutedConsequences(
+                    notSproutedPlanting,
+                    now,
+                ).join(' ')}
+                header={`Promijeniti stanje biljke „${item.plantName}” u „Nije proklijala”?`}
+                onConfirm={() => changeStatus('notSprouted')}
+                onOpenChange={setAsksNotSprouted}
+                open={asksNotSprouted}
+                title="Promjena stanja biljke"
+            >
+                <NotSproutedConsequences
+                    changedAt={now}
+                    planting={notSproutedPlanting}
+                />
+            </ModalConfirm>
         </div>
     );
 }

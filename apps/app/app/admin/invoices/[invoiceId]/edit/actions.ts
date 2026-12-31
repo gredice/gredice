@@ -1,12 +1,17 @@
 'use server';
 
-import { updateInvoice } from '@gredice/storage';
+import type { InvoiceLine } from '@gredice/js/invoices';
+import { updateInvoiceWithItems } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
-import { auth } from '../../../../../lib/auth/auth';
+import { adminRefusal } from '../../../../../lib/auth/adminRefusal';
+import { parseInstant } from '../../../../../lib/utils/formValues';
 import { KnownPages } from '../../../../../src/KnownPages';
+import { offerErrorDetails } from '../../shared/offerErrorDetails';
 
 interface UpdateInvoiceData {
     id: number;
+    /** The version the form was opened with. */
+    updatedAt: string;
     currency: string;
     status: string;
     billToName: string;
@@ -20,54 +25,77 @@ interface UpdateInvoiceData {
     terms: string;
     issueDate: string;
     dueDate: string;
-    subtotal: string;
-    taxAmount: string;
-    totalAmount: string;
     vatEnabled: boolean;
-    items: Array<{
-        id?: number;
-        description: string;
-        quantity: number;
-        unitPrice: number;
-        totalPrice: number;
-        sku?: string | null;
-        unit?: string | null;
-        taxRate?: number | null;
-    }>;
+    items: Array<InvoiceLine & { id?: number }>;
+}
+
+// The update skips `undefined`, so only `null` empties a saved value.
+function optionalText(value: string) {
+    return value.trim() || null;
 }
 
 export async function updateInvoiceAction(data: UpdateInvoiceData) {
+    const refusal = await adminRefusal();
+    if (refusal) {
+        return { success: false, error: refusal };
+    }
+
+    const expectedUpdatedAt = parseInstant(data.updatedAt);
+    if (!expectedUpdatedAt) {
+        return {
+            success: false,
+            error: 'Stranica je zastarjela. Osvježi je i pokušaj ponovno.',
+        };
+    }
+    const billToEmail = data.billToEmail.trim();
+    if (!billToEmail) {
+        return { success: false, error: 'Upiši email kupca.' };
+    }
+    const issueDate = new Date(data.issueDate);
+    const dueDate = new Date(data.dueDate);
+    if (Number.isNaN(issueDate.getTime()) || Number.isNaN(dueDate.getTime())) {
+        return {
+            success: false,
+            error: 'Upiši datum izdavanja i datum dospijeća.',
+        };
+    }
+
     try {
-        await auth(['admin']);
-
-        await updateInvoice({
-            id: data.id,
-            currency: data.currency,
-            status: data.status,
-            billToName: data.billToName,
-            billToEmail: data.billToEmail || undefined,
-            billToAddress: data.billToAddress || undefined,
-            billToCity: data.billToCity || undefined,
-            billToState: data.billToState || undefined,
-            billToZip: data.billToZip || undefined,
-            billToCountry: data.billToCountry || undefined,
-            notes: data.notes || undefined,
-            terms: data.terms || undefined,
-            issueDate: new Date(data.issueDate),
-            dueDate: new Date(data.dueDate),
-            subtotal: data.subtotal,
-            taxAmount: data.taxAmount,
-            totalAmount: data.totalAmount,
-        });
-
-        // Update invoice items separately (this would need additional logic)
-        // For now, we'll handle items in a simplified way
+        const result = await updateInvoiceWithItems(
+            {
+                id: data.id,
+                currency: data.currency,
+                status: data.status,
+                billToName: optionalText(data.billToName),
+                billToEmail,
+                billToAddress: optionalText(data.billToAddress),
+                billToCity: optionalText(data.billToCity),
+                billToState: optionalText(data.billToState),
+                billToZip: optionalText(data.billToZip),
+                billToCountry: optionalText(data.billToCountry),
+                notes: optionalText(data.notes),
+                terms: optionalText(data.terms),
+                issueDate,
+                dueDate,
+            },
+            data.items,
+            { expectedUpdatedAt, vatEnabled: data.vatEnabled },
+        );
+        if (result.status === 'refused') {
+            return { success: false, error: result.message };
+        }
 
         revalidatePath(KnownPages.Invoice(data.id));
         revalidatePath(KnownPages.Invoices);
         return { success: true };
     } catch (error) {
-        console.error('Error updating invoice:', error);
-        return { success: false, error: 'Internal server error' };
+        console.error('Offer update failed', {
+            invoiceId: data.id,
+            error: offerErrorDetails(error),
+        });
+        return {
+            success: false,
+            error: 'Došlo je do pogreške. Pokušaj ponovno.',
+        };
     }
 }

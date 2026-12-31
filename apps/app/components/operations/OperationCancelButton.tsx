@@ -8,6 +8,7 @@ import { canCancelOperationTask } from '../../app/admin/schedule/scheduleShared'
 interface OperationCancelButtonProps {
     operation: {
         id: number;
+        accountId?: string | null;
         entityId: number;
         taskVersionEventId: number;
         scheduledDate?: Date;

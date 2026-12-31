@@ -50,6 +50,7 @@ type OperationsListRowBase = {
 
 export type OperationsListOperationRow = OperationsListRowBase & {
     kind: 'operation';
+    accountId: string | null;
     entityId: number;
     entityTypeName: string;
     taskVersionEventId: number;

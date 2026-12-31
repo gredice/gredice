@@ -1,4 +1,8 @@
+import { timeZoneDayKey } from '@gredice/js/dates';
 import type { OutletOffer } from './outletData';
+
+// The server runs in another time zone.
+const timeZone = 'Europe/Zagreb';
 
 export const currencyFormatter = new Intl.NumberFormat('hr-HR', {
     style: 'currency',
@@ -8,17 +12,20 @@ export const currencyFormatter = new Intl.NumberFormat('hr-HR', {
 export const compactDateFormatter = new Intl.DateTimeFormat('hr-HR', {
     day: 'numeric',
     month: 'short',
+    timeZone,
 });
 
 export const longDateFormatter = new Intl.DateTimeFormat('hr-HR', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone,
 });
 
 export const longDateWithoutYearFormatter = new Intl.DateTimeFormat('hr-HR', {
     day: 'numeric',
     month: 'long',
+    timeZone,
 });
 
 export const offerEndFormatter = new Intl.DateTimeFormat('hr-HR', {
@@ -26,6 +33,7 @@ export const offerEndFormatter = new Intl.DateTimeFormat('hr-HR', {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
 });
 
 export function outletDiscountPercentage(offer: OutletOffer) {
@@ -57,8 +65,17 @@ export function outletRemainingLabel(offer: OutletOffer) {
         : `Preostalo ${offer.remainingQuantity}`;
 }
 
+function zagrebYear(date: Date) {
+    return timeZoneDayKey(date, timeZone).slice(0, 4);
+}
+
 export function formatOutletSowingDate(date: Date, currentDate = new Date()) {
-    return date.getFullYear() === currentDate.getFullYear()
+    return zagrebYear(date) === zagrebYear(currentDate)
         ? longDateWithoutYearFormatter.format(date)
         : longDateFormatter.format(date);
+}
+
+/** The day the offer ends, as search engines read it. */
+export function outletPriceValidUntil({ endAt }: Pick<OutletOffer, 'endAt'>) {
+    return timeZoneDayKey(endAt, timeZone);
 }

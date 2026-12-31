@@ -121,6 +121,7 @@ export async function getScheduleDayOperationsSection({
                     expectedEntityId: operation.entityId,
                     expectedTaskVersionEventId: operation.taskVersionEventId,
                     physicalId,
+                    notifiesCustomer: Boolean(operation.accountId),
                 },
             ];
         })
@@ -184,6 +185,7 @@ export async function getScheduleDayOperationsSection({
             entityId: operation.entityId,
             taskVersionEventId: operation.taskVersionEventId,
             label: operation.entityId.toString(),
+            notifiesCustomer: Boolean(operation.accountId),
         }));
 
     return {

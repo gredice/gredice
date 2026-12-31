@@ -23,18 +23,19 @@ import {
     getInventorySelectOptions,
     parseSelectOptionsInput,
 } from '../../lib/inventoryFieldTypes';
+import { formOptionalText, formText } from '../../lib/utils/formValues';
 import { KnownPages } from '../../src/KnownPages';
+import {
+    inventoryFieldText,
+    parseInventoryFieldValue,
+} from '../admin/inventory/inventoryItemFields';
 
 const noEntityValue = 'none';
 const noAttributeValue = 'none';
 
-function parseQuantity(raw: string | null): number {
-    if (!raw) return 1;
-    const parsed = Number.parseInt(raw, 10);
-    if (!Number.isFinite(parsed) || parsed < 1) {
-        return 1;
-    }
-    return parsed;
+function parseQuantity(text: string, minimum: number, fallback: number) {
+    const quantity = Number.parseInt(text, 10);
+    return quantity >= minimum ? quantity : fallback;
 }
 
 function parseQuickActionQuantity(raw: string | null): number | null {
@@ -56,19 +57,27 @@ function parseLowCountThreshold(raw: string | null): number | null {
     return parsed;
 }
 
+function parseSerialNumber(formData: FormData, trackingType: string) {
+    // A list that counts pieces does not show this field, so keep what is saved.
+    if (!formData.has('serialNumber')) return undefined;
+    const serialNumber = formOptionalText(formData, 'serialNumber');
+    return trackingType === 'serialNumber' || serialNumber === null
+        ? serialNumber
+        : undefined;
+}
+
 function getItemStateFromAdditionalFields(
     additionalFields: Record<string, unknown> | null | undefined,
     statusAttributeName: string | null | undefined,
 ): string | null {
     if (!statusAttributeName) return null;
-    const state = additionalFields?.[statusAttributeName];
-    if (typeof state !== 'string' || state.length === 0) return null;
-    return state;
+    return inventoryFieldText(additionalFields?.[statusAttributeName]) || null;
 }
 
 async function collectAdditionalFields(
     inventoryConfigId: number,
     formData: FormData,
+    savedFields: Record<string, unknown> | null = null,
 ): Promise<Record<string, unknown> | null> {
     const fieldDefinitions =
         await getInventoryItemFieldDefinitions(inventoryConfigId);
@@ -79,30 +88,23 @@ async function collectAdditionalFields(
         if (!key.startsWith('field_')) continue;
         const fieldName = key.slice('field_'.length);
         const def = fieldDefMap.get(fieldName);
-        const rawValue = value as string;
 
         // Skip fields that don't match any configured field definition
-        if (!def) continue;
-        const fieldType = getInventoryFieldType(def.dataType);
-        if (fieldType === 'number') {
-            const num = Number(rawValue);
-            entries[fieldName] = Number.isFinite(num) ? num : rawValue;
-        } else if (fieldType === 'boolean') {
-            entries[fieldName] = rawValue === 'true';
-        } else if (fieldType === 'select') {
-            const options = getInventorySelectOptions(def.dataType);
-            const isKnownOption = options.some(
-                (option) => option.value === rawValue,
-            );
-            if (!isKnownOption) {
-                throw new Error(
-                    `Unknown value for select field "${fieldName}".`,
-                );
-            }
-            entries[fieldName] = rawValue;
-        } else {
-            entries[fieldName] = rawValue;
+        if (!def || typeof value !== 'string') continue;
+        const fieldValue = parseInventoryFieldValue(def.dataType, value);
+        const wasEmpty = !inventoryFieldText(savedFields?.[fieldName]);
+        // An emptied field stays in as null, or its old value would come back.
+        if (fieldValue === null && wasEmpty) continue;
+        if (
+            fieldValue !== null &&
+            getInventoryFieldType(def.dataType) === 'select' &&
+            !getInventorySelectOptions(def.dataType).some(
+                (option) => option.value === fieldValue,
+            )
+        ) {
+            throw new Error(`Unknown value for select field "${fieldName}".`);
         }
+        entries[fieldName] = fieldValue;
     }
     return Object.keys(entries).length > 0 ? entries : null;
 }
@@ -141,8 +143,7 @@ export async function updateInventoryConfigAction(
         statusAttributeNameRaw && statusAttributeNameRaw !== noAttributeValue
             ? statusAttributeNameRaw
             : null;
-    const emptyStatusValue =
-        (formData.get('emptyStatusValue') as string) || null;
+    const emptyStatusValue = formOptionalText(formData, 'emptyStatusValue');
     const amountAttributeNameRaw = formData.get('amountAttributeName') as
         | string
         | null;
@@ -158,10 +159,10 @@ export async function updateInventoryConfigAction(
         id,
         label,
         defaultTrackingType,
-        statusAttributeName: statusAttributeName || undefined,
-        emptyStatusValue: emptyStatusValue || undefined,
-        amountAttributeName: amountAttributeName || undefined,
-        lowCountThreshold: lowCountThreshold ?? undefined,
+        statusAttributeName,
+        emptyStatusValue,
+        amountAttributeName,
+        lowCountThreshold,
     });
 
     revalidatePath(KnownPages.InventoryConfig(id));
@@ -242,11 +243,11 @@ export async function createInventoryItemAction(
     const entityId =
         entityIdRaw && entityIdRaw !== noEntityValue
             ? parseInt(entityIdRaw, 10)
-            : undefined;
+            : null;
     const trackingType = (formData.get('trackingType') as string) || 'pieces';
-    const serialNumber = (formData.get('serialNumber') as string) || null;
-    const quantity = parseQuantity(formData.get('quantity') as string);
-    const notes = (formData.get('notes') as string) || null;
+    const serialNumber = parseSerialNumber(formData, trackingType);
+    const quantity = parseQuantity(formText(formData, 'quantity'), 1, 1);
+    const notes = formOptionalText(formData, 'notes');
     const lowCountThreshold = parseLowCountThreshold(
         formData.get('lowCountThreshold') as string | null,
     );
@@ -260,13 +261,10 @@ export async function createInventoryItemAction(
         inventoryConfigId,
         entityId,
         trackingType,
-        serialNumber:
-            trackingType === 'serialNumber'
-                ? (serialNumber ?? undefined)
-                : undefined,
+        serialNumber,
         quantity,
-        notes: notes || undefined,
-        lowCountThreshold: lowCountThreshold ?? undefined,
+        notes,
+        lowCountThreshold,
         additionalFields,
     });
     const createdItem = await getInventoryItem(createdItemId);
@@ -284,7 +282,7 @@ export async function createInventoryItemAction(
         newQuantity: quantity,
         previousState: null,
         newState,
-        notes: notes || null,
+        notes,
     });
 
     revalidatePath(KnownPages.InventoryConfig(inventoryConfigId));
@@ -312,11 +310,15 @@ export async function updateInventoryItemAction(
     const entityId =
         entityIdRaw && entityIdRaw !== noEntityValue
             ? parseInt(entityIdRaw, 10)
-            : undefined;
+            : null;
     const trackingType = (formData.get('trackingType') as string) || 'pieces';
-    const serialNumber = (formData.get('serialNumber') as string) || null;
-    const quantity = parseQuantity(formData.get('quantity') as string);
-    const notes = (formData.get('notes') as string) || null;
+    const serialNumber = parseSerialNumber(formData, trackingType);
+    const quantity = parseQuantity(
+        formText(formData, 'quantity'),
+        0,
+        existingItem.quantity,
+    );
+    const notes = formOptionalText(formData, 'notes');
     const lowCountThreshold = parseLowCountThreshold(
         formData.get('lowCountThreshold') as string | null,
     );
@@ -324,6 +326,7 @@ export async function updateInventoryItemAction(
     const additionalFields = await collectAdditionalFields(
         inventoryConfigId,
         formData,
+        existingItem.additionalFields,
     );
     const nextAdditionalFields = additionalFields
         ? {
@@ -336,13 +339,10 @@ export async function updateInventoryItemAction(
         id: itemId,
         entityId,
         trackingType,
-        serialNumber:
-            trackingType === 'serialNumber'
-                ? (serialNumber ?? undefined)
-                : undefined,
+        serialNumber,
         quantity,
-        notes: notes || undefined,
-        lowCountThreshold: lowCountThreshold ?? undefined,
+        notes,
+        lowCountThreshold,
         additionalFields: nextAdditionalFields,
     });
 
@@ -361,7 +361,7 @@ export async function updateInventoryItemAction(
         newQuantity: quantity,
         previousState: oldState,
         newState: nextState,
-        notes: notes || null,
+        notes,
     });
 
     revalidatePath(KnownPages.InventoryConfig(inventoryConfigId));
@@ -437,7 +437,11 @@ export async function quickAdjustInventoryItemAction(
     ) {
         throw new Error('Unknown status value.');
     }
-    const nextState = nextStateRaw.length > 0 ? nextStateRaw : null;
+    const nextStatus = parseInventoryFieldValue(
+        statusFieldDefinition?.dataType ?? 'text',
+        nextStateRaw,
+    );
+    const nextState = inventoryFieldText(nextStatus) || null;
     const previousState = getItemStateFromAdditionalFields(
         existingItem.additionalFields,
         statusFieldName,
@@ -451,7 +455,11 @@ export async function quickAdjustInventoryItemAction(
 
     const quantityChanged =
         nextQuantity !== null && nextQuantity !== existingItem.quantity;
-    const stateChanged = statusFieldName ? nextState !== previousState : false;
+    // A form without the status field says nothing about the status.
+    const stateChanged =
+        statusFieldName !== null &&
+        formData.has('state') &&
+        nextState !== previousState;
     const hasEventNotes = eventNotes !== null;
 
     if (!quantityChanged && !stateChanged && !hasEventNotes) {
@@ -469,7 +477,7 @@ export async function quickAdjustInventoryItemAction(
             {};
         updates.additionalFields = {
             ...previousAdditionalFields,
-            [statusFieldName]: nextState,
+            [statusFieldName]: nextStatus,
         };
     }
 
@@ -483,7 +491,7 @@ export async function quickAdjustInventoryItemAction(
         previousQuantity: existingItem.quantity,
         newQuantity: nextQuantity ?? existingItem.quantity,
         previousState,
-        newState: statusFieldName ? nextState : previousState,
+        newState: stateChanged ? nextState : previousState,
         notes: eventNotes,
     });
 

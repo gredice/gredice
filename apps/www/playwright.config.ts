@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import {
     defineConfig,
     devices,
@@ -49,6 +50,24 @@ export const config: PlaywrightTestConfig = {
             resolve: {
                 dedupe: ['nuqs', 'react', 'react-dom'],
             },
+            plugins: [
+                ...componentViteConfig.plugins,
+                {
+                    name: 'newsletter-action',
+                    enforce: 'pre',
+                    resolveId(source, importer) {
+                        return source === './actions' &&
+                            importer?.endsWith('/app/NewsletterSignUp.tsx')
+                            ? fileURLToPath(
+                                  new URL(
+                                      './playwright/newsletterActionMock.ts',
+                                      import.meta.url,
+                                  ),
+                              )
+                            : undefined;
+                    },
+                },
+            ],
         },
     },
     projects: [

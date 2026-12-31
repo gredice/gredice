@@ -178,6 +178,45 @@ function InitialFocusModal(args: ComponentProps<typeof Modal>) {
     );
 }
 
+export const KeepsContent: Story = {
+    parameters: {
+        docs: {
+            description: {
+                story: 'With `keepMounted` the content stays in the page while the modal is closed, so typed text and a late answer to a save are still there when it opens again. Left out, every opening starts anew.',
+            },
+        },
+    },
+    args: {
+        title: 'Bilješka',
+        description: 'Upisani tekst ostaje i kad se modal zatvori.',
+        keepMounted: true,
+    },
+    render: (args) => (
+        <Modal {...args} trigger={<Button>Otvori bilješku</Button>}>
+            <Input fullWidth label="Bilješka" />
+        </Modal>
+    ),
+    play: async ({ canvasElement }) => {
+        const trigger = await within(canvasElement).findByRole('button', {
+            name: 'Otvori bilješku',
+        });
+        const body = within(document.body);
+        await userEvent.click(trigger);
+        await userEvent.type(
+            await body.findByRole('textbox', { name: 'Bilješka' }),
+            'Polica 3',
+        );
+        await userEvent.keyboard('{Escape}');
+        await waitFor(async () => {
+            await expect(body.queryByRole('dialog')).toBeNull();
+        });
+        await userEvent.click(trigger);
+        await expect(
+            await body.findByRole('textbox', { name: 'Bilješka' }),
+        ).toHaveValue('Polica 3');
+    },
+};
+
 export const LongContent: Story = {
     args: {
         title: 'Dugacki modal',

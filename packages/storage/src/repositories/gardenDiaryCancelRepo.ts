@@ -18,6 +18,10 @@ import { createNotification } from './notificationsRepo';
 import { getOperationsByIds } from './operationsRepo';
 import { getRaisedBedFieldsWithEvents } from './raisedBedFieldsRepo';
 import {
+    wasOperationRefunded,
+    wasPlantCycleRefunded,
+} from './refundCreditsRepo';
+import {
     type ScheduleTaskTransaction,
     withOperationScheduleTaskTransaction,
     withPlantingScheduleTaskTransaction,
@@ -326,7 +330,8 @@ async function cancelOperationTaskAtomically(
     dependencies?: Partial<GardenDiaryCancelDependencies>,
 ) {
     const effects = cancelDependencies(dependencies);
-    const refundAmount = normalizeRefundAmount(input.refundAmount);
+    const requestedRefundAmount = normalizeRefundAmount(input.refundAmount);
+    const refundReason = `refund:operation:${input.operationId.toString()}`;
 
     return withOperationScheduleTaskTransaction(
         input.operationId,
@@ -376,6 +381,16 @@ async function cancelOperationTaskAtomically(
             }
             await validateCurrent?.(currentOperation, transaction);
 
+            const refundAmount =
+                requestedRefundAmount > 0 &&
+                currentOperation.accountId &&
+                (await wasOperationRefunded(
+                    transaction,
+                    currentOperation.accountId,
+                    input.operationId,
+                ))
+                    ? 0
+                    : requestedRefundAmount;
             const cancellationEvent = await createEvent(
                 knownEvents.operations.canceledV1(
                     input.operationId.toString(),
@@ -403,7 +418,7 @@ async function cancelOperationTaskAtomically(
                 await effects.earnSunflowers(
                     currentOperation.accountId,
                     refundAmount,
-                    `refund:operation:${input.operationId.toString()}`,
+                    refundReason,
                     transaction,
                 );
             }
@@ -573,8 +588,15 @@ async function cancelPlantingTaskAtomically(
             );
 
             const refundAccountId = currentRaisedBed.accountId;
+            const refundReason = `refund:raisedBedField:${input.raisedBedId.toString()}:${input.positionIndex.toString()}:${input.expectedPlantCycleEventId.toString()}`;
             const refundAmount =
-                input.refundEnabled && refundAccountId
+                input.refundEnabled &&
+                refundAccountId &&
+                !(await wasPlantCycleRefunded(
+                    transaction,
+                    refundAccountId,
+                    input.expectedPlantCycleEventId,
+                ))
                     ? await getRaisedBedFieldSunflowerRefundAmount({
                           accountId: refundAccountId,
                           db: transaction,
@@ -610,7 +632,7 @@ async function cancelPlantingTaskAtomically(
                 await effects.earnSunflowers(
                     refundAccountId,
                     refundAmount,
-                    `refund:raisedBedField:${input.raisedBedId.toString()}:${input.positionIndex.toString()}:${input.expectedPlantCycleEventId.toString()}`,
+                    refundReason,
                     transaction,
                 );
             }

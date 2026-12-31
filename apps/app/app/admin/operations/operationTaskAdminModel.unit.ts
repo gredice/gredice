@@ -3,9 +3,13 @@ import test from 'node:test';
 import { operationTaskAdminSchema } from '@gredice/storage/operationTaskAdministration';
 import { operationDefinitionPricing } from './operationDefinitionPricing';
 import {
+    operationTaskDateFromInput,
     operationTaskDateInputValue,
     operationTaskWithStatus,
 } from './operationTaskAdminModel';
+
+// Only in a zone away from UTC do a day and its midnight differ.
+process.env.TZ = 'Europe/Zagreb';
 
 const date = '2026-09-29T08:15:30.123Z';
 const task = operationTaskAdminSchema.parse({
@@ -66,10 +70,46 @@ test('completion and verification prefill dates but retain explicitly chosen dat
 });
 
 test('date display converts to local wall time without truncating seconds', () => {
-    const parsed = new Date(operationTaskDateInputValue(date));
-    assert.equal(parsed.toISOString(), '2026-09-29T08:15:30.000Z');
-    assert.equal(operationTaskDateInputValue(null), '');
+    for (const name of ['completedAt', 'scheduledDate'] as const) {
+        const text = operationTaskDateInputValue(name, date);
+        assert.equal(new Date(text).toISOString(), '2026-09-29T08:15:30.000Z');
+        assert.equal(
+            operationTaskDateFromInput(name, text),
+            '2026-09-29T08:15:30.000Z',
+        );
+        assert.equal(operationTaskDateInputValue(name, null), '');
+        assert.equal(operationTaskDateFromInput(name, ''), null);
+    }
 });
+
+for (const day of ['2026-01-01', '2026-03-29', '2026-07-15', '2026-10-25']) {
+    test(`00:00 on ${day} plans the task for that day`, () => {
+        // What every other task planned without a time has.
+        const planned = `${day}T00:00:00.000Z`;
+
+        assert.equal(
+            operationTaskDateInputValue('scheduledDate', planned),
+            `${day}T00:00:00`,
+        );
+        assert.equal(
+            new Date(
+                operationTaskDateInputValue('completedAt', planned),
+            ).toISOString(),
+            planned,
+        );
+        for (const text of [`${day}T00:00`, `${day}T00:00:00`]) {
+            assert.equal(
+                operationTaskDateFromInput('scheduledDate', text),
+                planned,
+            );
+            // Any other date is the exact moment on the admin's clock.
+            assert.equal(
+                operationTaskDateFromInput('completedAt', text),
+                new Date(text).toISOString(),
+            );
+        }
+    });
+}
 
 test('definition pricing prefers the operation override and handles zero and missing prices', () => {
     const basePrice = {

@@ -18,6 +18,7 @@ const packageJobs = {
     'packages/email': 'packages_email',
     'packages/game': 'packages_game',
     'packages/js': 'packages_game',
+    'packages/notifications': 'packages_game',
 };
 
 function jobFor(workspace) {

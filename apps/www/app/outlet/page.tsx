@@ -11,7 +11,7 @@ import { KnownPages } from '../../src/KnownPages';
 import { OutletBrandMark } from './OutletBrandMark';
 import { OutletOfferCard } from './OutletOfferCard';
 import { getOutletOffers, outletOfferImage } from './outletData';
-import { currencyFormatter } from './outletPresentation';
+import { currencyFormatter, outletPriceValidUntil } from './outletPresentation';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +47,7 @@ function outletStructuredData(
                     '@type': 'Offer',
                     price: offer.outletPrice.toFixed(2),
                     priceCurrency: 'EUR',
-                    priceValidUntil: offer.endAt.slice(0, 10),
+                    priceValidUntil: outletPriceValidUntil(offer),
                     availability:
                         offer.remainingQuantity > 0
                             ? 'https://schema.org/InStock'
