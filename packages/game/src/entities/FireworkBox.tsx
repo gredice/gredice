@@ -50,6 +50,9 @@ export function getFuseFlicker(seconds: number) {
     );
 }
 
+/** Above the deepest snow, which lies about 0.1 high on grass and sand. */
+const groundGlowHeight = 0.13;
+
 /**
  * The light of a firing box at night, painted: a glow over the tubes and a
  * warm pool on the ground. A real lamp would change the number of lights,
@@ -80,7 +83,7 @@ function PaintedNightLight({ height }: { height: number }) {
                 <spriteMaterial {...material} opacity={night * 0.5} />
             </sprite>
             <mesh
-                position={[0, 0.02, 0]}
+                position={[0, groundGlowHeight, 0]}
                 raycast={() => {}}
                 renderOrder={2}
                 rotation-x={-Math.PI / 2}
