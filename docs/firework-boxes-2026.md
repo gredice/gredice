@@ -4,7 +4,7 @@
 
 Seven boxes a player can buy, place and light with a tap. Together they hold every effect of the New Year show, so a later show can be built from them.
 
-| Box | Block name | What comes out | Proposed price in sunflowers |
+| Box | Block name | What comes out | Price in sunflowers |
 | --- | --- | --- | ---: |
 | Vatromet Božur | `FireworkBoxPeony` | Peony, chrysanthemum, strobe | 100 |
 | Vatromet Vrba | `FireworkBoxWillow` | Willow, palm | 100 |
@@ -14,7 +14,7 @@ Seven boxes a player can buy, place and light with a tap. Together they hold eve
 | Vatromet Fontana | `FireworkBoxFountain` | Fountain, mine, comet | 80 |
 | Vatromet Finale | `FireworkBoxFinale` | Kamuro, the number of the new year | 160 |
 
-All seven cost 740. The winter decorations cost 10–140.
+All seven cost 740. The winter decorations cost 10–140. The owner approved these prices on 31 December 2026.
 
 The effects are listed in `packages/game/src/fireworkBoxes/fireworkBoxes.ts`. Names, texts, sizes and prices are in `packages/js/src/fireworkBoxes`. A test keeps the two lists equal.
 
@@ -45,7 +45,7 @@ Without a name it rebuilds all seven. Then export with `pnpm generate:models-typ
 
 Each step in production needs the owner's approval first. The commands need the same environment as the [winter release](./winter-release-2026.md#publishing).
 
-1. Agree on the prices above. Change them in `packages/js/src/fireworkBoxes`.
+1. Done: the prices above are approved. They are set in `packages/js/src/fireworkBoxes`.
 2. Merge the show, then the change that draws the fireworks, then this one. A box on sale before that would open and show nothing.
 3. Deploy Garden and the website, so the models, covers and 2D images are live. The publish command checks them.
 4. In `packages/storage`, look at the draft rows, then create them:

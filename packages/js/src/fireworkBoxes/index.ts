@@ -1,4 +1,4 @@
-// Proposed catalogue rows. A box is on sale once its published directory row
+// Catalogue rows. A box is on sale once its published directory row
 // has a price; until then only the local sandbox offers it. What each box
 // launches is defined in `packages/game/src/fireworkBoxes/fireworkBoxes.ts`.
 function fireworkBoxItem<Name extends `FireworkBox${string}`>(
