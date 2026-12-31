@@ -38,7 +38,7 @@ export const fireworkBoxCollection = [
         'Vatromet Božur',
         100,
         0.92,
-        'Crvena kutija okruglih rasprsnuća, s buketom zvjezdica na poklopcu.',
+        'Crvena kutija s buketom zvjezdica, za velike okrugle cvjetove na nebu.',
         'Iz crvene kutije izlaze božuri, krizanteme s dugim repovima i zvjezdice koje trepere.',
     ),
     fireworkBoxItem(

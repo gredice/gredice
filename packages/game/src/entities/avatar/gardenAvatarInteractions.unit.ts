@@ -80,7 +80,7 @@ describe('garden avatar world interactions', () => {
         );
     });
 
-    it('offers every firework box to the interact key', () => {
+    it('lets the gardener aim at every firework box', () => {
         const targets = getGardenAvatarBlockInteractionTargets({
             blockData: getLocalSandboxBlockData(),
             stacks: fireworkBoxes.map(({ name }, x) => stack(x, 0, name)),

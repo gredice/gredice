@@ -22,7 +22,7 @@ The effects are listed in `packages/game/src/fireworkBoxes/fireworkBoxes.ts`. Na
 
 - **Lighting is free and can be repeated.** A box stays in the garden. It can be lit again when its fireworks are out. Nothing is saved, so other players do not see it.
 - **Where a tap works**: the player's own garden and the sandbox (`canLightFireworkBoxes`). On covers, in previews and in a visited public garden a box is a decoration, because nothing there would put it out again.
-- **Gestures**: a tap lights the box, a double tap turns it, a hold opens its options and a drag moves it. While Expand is open, a tap sets the corner. The gardener can light a box with the interact key, as with the beach ball and the benches.
+- **Gestures**: a tap lights the box, a double tap turns it, a hold opens its options and a drag moves it. While Expand is open, a tap sets the corner. On a walk, the player aims the gardener at a box and clicks or taps, as with the beach ball and the benches. Like those, a box has no keyboard shortcut.
 - **A lit box** has an open lid, glowing tubes and a flickering spark on its fuse. At night it lights the ground around it. With reduced motion the lid is open at once and nothing flickers.
 - **In the shop**: **Zima → Vatromet**, the first group, from December to February. In the other months **Dekoracija → Vatromet**.
 - **The year** that the Finale box writes comes from the New Year show (`shape:year`). Update it there before the boxes are sold for another New Year.
