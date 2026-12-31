@@ -81,7 +81,7 @@ const webAssetStatement = webAssetStatements.find(
 assert.match(appBuild, /applicationId 'com\.gredice\.dostava'/);
 assert.match(appBuild, /minSdk 28/);
 assert.match(appBuild, /targetSdk 36/);
-assert.match(appBuild, /def carLibraryVersion = '1\.7\.0'/);
+assert.match(appBuild, /def carLibraryVersion = '1\.8\.0'/);
 assert.ok(appBuild.includes("androidx.car.app:app:$carLibraryVersion"));
 assert.ok(appBuild.includes("androidx.car.app:app-projected:$carLibraryVersion"));
 const telemetry = read(
