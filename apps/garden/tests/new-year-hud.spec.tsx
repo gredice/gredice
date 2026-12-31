@@ -282,7 +282,7 @@ test('the flag offers a rehearsal that is never recorded', async ({
     const { requests } = await routeNewYearApi(page);
     await mount(<NewYearHudFixture flag />);
     const dialog = await openStartDialog(page, rehearsalName);
-    await expect(dialog.getByText(/Ovo je proba/u)).toBeVisible();
+    await expect(dialog.getByText(/Proba, možeš je ponoviti/u)).toBeVisible();
     await expect(dialog.getByText(/samo jednom/u)).toHaveCount(0);
 
     await dialog.getByRole('button', { name: 'Pokreni vatromet' }).click();
@@ -292,8 +292,15 @@ test('the flag offers a rehearsal that is never recorded', async ({
     await expect(recap).toBeVisible();
     await settleMotion(recap);
     await page.keyboard.press('Escape');
-    // It can be started again.
-    await expect(entry(page, rehearsalName)).toBeVisible();
+    // It can be started again, and the recap opens without another show.
+    const reopened = await openStartDialog(page, rehearsalName);
+    await reopened.getByRole('button', { name: 'Otvori svoju 2026.' }).click();
+    await expect
+        .poll(() =>
+            page.evaluate(() => window.newYearShow?.getState().recapOpen),
+        )
+        .toBe(true);
+    expect(await readStage(page)).toBe('idle');
     expect(new Set(requests)).not.toContain(startRequest);
 });
 
@@ -316,7 +323,7 @@ test('claims the show once, plays it and then opens the recap', async ({
     await mount(<NewYearHudFixture />);
     const dialog = await openStartDialog(page);
     await expect(
-        dialog.getByText('Vatromet možeš pokrenuti samo jednom.'),
+        dialog.getByText('Pokreće se samo jednom. Ima bljeskova.'),
     ).toBeVisible();
     // The invitation was answered and does not come back.
     await expect(page.getByText(/Sretna nova godina/u)).toHaveCount(0);
@@ -459,6 +466,29 @@ test('gives a show back that a reload cut short, and no other', async ({
     await mounted.unmount();
     await mount(<NewYearHudFixture />);
     await expect(entry(page, recapName)).toBeVisible();
+});
+
+test('opens the recap on every later visit once the show is used up', async ({
+    mount,
+    page,
+}) => {
+    // Almost at the end of the third night.
+    await page.clock.install({ time: new Date('2027-01-03T18:30:00.000Z') });
+    const { requests } = await routeNewYearApi(page, {
+        startedAt: opened.toISOString(),
+    });
+    await mount(<NewYearHudFixture />);
+    await expect(entry(page, entryName)).toHaveCount(0);
+    for (let visit = 0; visit < 2; visit++) {
+        await entry(page, recapName).click();
+        const recap = page.getByRole('dialog');
+        await expect(recap).toBeVisible();
+        await settleMotion(recap);
+        expect(await readStage(page)).toBe('idle');
+        await page.keyboard.press('Escape');
+        await expect(recap).toHaveCount(0);
+    }
+    expect(requests).not.toContain(startRequest);
 });
 
 test('offers the recap when the show was started on another device', async ({

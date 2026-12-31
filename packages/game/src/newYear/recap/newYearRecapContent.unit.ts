@@ -137,7 +137,7 @@ test('nothing at all still makes a short, warm recap', () => {
         assert.match(content.closing.wish, /još plodniju novu godinu!/u);
         assert.equal(
             content.share.text,
-            'Moja 2026. u Gredicama. Neka ti 2027. bude još plodnija!',
+            'Moja 2026. u Gredicama. Sretnu i plodnu 2027. godinu!',
         );
         assertNothingRevealed(content, 'nothing');
     }
@@ -353,7 +353,7 @@ test('the shared text names the best three and links to Gredice', () => {
     const { share } = createNewYearRecapContent(sampleNewYearRecap, { now });
     assert.equal(
         share.text,
-        'Moja 2026. u Gredicama: 48 posađenih biljaka, 14 berbi i 84 zalijevanja. Neka ti 2027. bude još plodnija!',
+        'Moja 2026. u Gredicama: 48 posađenih biljaka, 14 berbi i 84 zalijevanja. Sretnu i plodnu 2027. godinu!',
     );
     assert.equal(share.url, 'https://www.gredice.com');
     assert.equal(
