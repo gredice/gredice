@@ -3,11 +3,11 @@ import {
     type BufferGeometry,
     Float32BufferAttribute,
     type InterleavedBufferAttribute,
-    type TypedArrayConstructor,
     Uint16BufferAttribute,
     Uint32BufferAttribute,
     Vector3,
 } from 'three';
+import { allocateLike } from './compiler/meshBuffers';
 
 export const WEATHER_SURFACE_GEOMETRY_BRAND =
     'gredice.weather-surface-geometry.v1' as const;
@@ -226,8 +226,8 @@ function expandAttribute(
     overrides?: (vertex: SkirtVertex, component: number) => number,
 ) {
     const flattened = attribute.clone();
-    const AttributeArray = flattened.array.constructor as TypedArrayConstructor;
-    const expandedArray = new AttributeArray(
+    const expandedArray = allocateLike(
+        flattened.array,
         (flattened.count + skirtVertices.length) * flattened.itemSize,
     );
     expandedArray.set(flattened.array);

@@ -60,11 +60,11 @@ function update(id: number, patch: Partial<SelectSocialPost>) {
 }
 
 mock.module('next/server', {
-    namedExports: { after: (task: () => Promise<void>) => workers.push(task) },
+    exports: { after: (task: () => Promise<void>) => workers.push(task) },
 });
-mock.module('next/cache', { namedExports: { revalidatePath() {} } });
+mock.module('next/cache', { exports: { revalidatePath() {} } });
 mock.module('../../lib/auth/auth.ts', {
-    namedExports: {
+    exports: {
         auth: async (roles: string[]) => {
             assert.deepEqual(roles, ['admin']);
             if (!allowed) throw new Error('Forbidden');
@@ -76,7 +76,7 @@ mock.module('../../lib/auth/auth.ts', {
     },
 });
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         withDueWorkCommitSignals: (run: () => Promise<unknown>) => run(),
         changeSocialPostSchedule() {},
         redisCacheKeyForEnvironment() {},
@@ -177,7 +177,7 @@ mock.module('@gredice/storage', {
 
 const providers = await import('../../src/social/providers/index.ts');
 mock.module('../../src/social/providers/index.ts', {
-    namedExports: {
+    exports: {
         ...providers,
         createSocialProviderAdapter: () => ({
             validateConfig: () => null,

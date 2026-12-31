@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "2d02284e1ffc480764d90787348bd2ebd43a5f117e2833063bedc1c941a562f7"
+      "sha256": "ee50c4e2981b26200444578cc776b7c3e856eb0e9ca36a06af4df4a75ef9c9fa"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "f3632b6338b387502d90168336c3a7780ff5b0362f0ba0158f171498418096ef"
+      "sha256": "f31d58d9bb7b6d6cb469d56ffda7d37b321660f4f4958cf2be5becff813ab139"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
+      "sha256": "8ebad1ed3d6b7a90dd272e435af4bb6d8b9ec64c45da56dc5c3a522454c77518"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -354,7 +354,7 @@
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
-      "sha256": "017af1924235e10a4194f9e9ffa7380ed5e24da1ee88d5743247aacd5e1e083e"
+      "sha256": "2044271be456ab0fd2da2f0cc3efdb82bfeb93b803a05b736f893b98349a3b6a"
     },
     {
       "path": "packages/game/src/entities/FallenLog.tsx",
@@ -454,7 +454,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "8161af2a01b08ea88efe4cf00e5f5e06f6995d238a7e48d599853b5ca640c2e4"
+      "sha256": "d13907b86ee8ec3cbe65beba6428434800e98ed78bf757b1bb48d86071307644"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -466,7 +466,7 @@
     },
     {
       "path": "packages/js/src/sandboxBlocks/index.ts",
-      "sha256": "db4ef67a639a12f523a740c4e2bbe9f2bc5bb17fa4c8bb5340a13027cba6a0fb"
+      "sha256": "cdfcef1224ffbcff6eae2c7d7c27ba2cc9083acf7e5a12d0645608381e204932"
     },
     {
       "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -522,7 +522,7 @@
     },
     {
       "path": "packages/game/src/snow/snowPresets.ts",
-      "sha256": "df68b2ffe0a4fd80b3e4484760fa61cf2a79a557522370d0e09da5b26eec13d9"
+      "sha256": "c2952bd1079c9d646c02a8500c3bc4c62eb5f3043f27526643afc6b938ff59ce"
     },
     {
       "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -646,7 +646,7 @@
     },
     {
       "path": "packages/game/src/scene/skyRimShaderChunk.ts",
-      "sha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663"
+      "sha256": "7115de9b5b77769582db6214e5dc51149fdb3772f3521f0a7eb1f6b7d0298f61"
     },
     {
       "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",

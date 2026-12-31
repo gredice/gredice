@@ -22,6 +22,7 @@ export const knownEventTypes = {
     users: {
         create: 'user.create',
         birthdayReward: 'user.birthdayReward',
+        newYearFireworksStarted: 'user.newYearFireworksStarted',
     },
     gardens: {
         create: 'garden.create',

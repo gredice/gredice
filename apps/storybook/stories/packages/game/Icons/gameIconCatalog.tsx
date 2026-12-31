@@ -4,6 +4,7 @@ import { BackpackIcon } from '@gredice/ui/BackpackIcon';
 import {
     GameBellIcon,
     GameBirthdayIcon,
+    GameFireworksIcon,
     GamePlantStatusIcon,
     GameRefundIcon,
     GameRaisedBedIcon as RaisedBedIcon,
@@ -208,6 +209,18 @@ export const gameIconCatalog: GameIconEntry[] = [
             'packages/game/src/modals/advent/AdventCalendarFlow.tsx',
         ],
         preview: <GameBellIcon className="size-12" aria-hidden />,
+    },
+    {
+        name: 'GameFireworksIcon',
+        group: 'New Year',
+        description:
+            'Toy rocket on the New Year fireworks HUD button and in their start dialog.',
+        sources: [
+            'packages/ui/src/GameIcons/GameFireworksIcon.tsx',
+            'packages/game/src/newYear/hud/NewYearHud.tsx',
+            'packages/game/src/newYear/hud/NewYearStartDialog.tsx',
+        ],
+        preview: <GameFireworksIcon className="size-12" aria-hidden />,
     },
     ...sunflowerVisualPackages.map((pkg) => ({
         name: `Sunflower package · ${pkg.name}`,

@@ -47,14 +47,9 @@ export function PlantHealthIssueDirectory({
     /** Trigger for suggesting a missing record: last grid cell, or under the empty state. */
     suggestion?: ReactNode;
 }) {
-    const filteredIssues = issues
-        .filter((issue) => issueMatchesSearch(issue, search))
-        .sort((left, right) =>
-            plantHealthIssueTitle(left).localeCompare(
-                plantHealthIssueTitle(right),
-                'hr',
-            ),
-        );
+    const filteredIssues = issues.filter((issue) =>
+        issueMatchesSearch(issue, search),
+    );
 
     if (filteredIssues.length === 0) {
         return (
@@ -98,10 +93,7 @@ export function PlantHealthIssueDirectory({
                             title,
                             shortDescription:
                                 plantHealthIssueShortDescription(issue),
-                            affectedPlantNames:
-                                issue.relationships?.affectedPlants?.map(
-                                    (plant) => plant.name,
-                                ),
+                            affectedPlants: issue.relationships?.affectedPlants,
                             operationCount: plantHealthOperationCount(
                                 issue.operations,
                             ),

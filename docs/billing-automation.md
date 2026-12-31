@@ -59,6 +59,17 @@ green.
 - Billing email: `commerce-billing-documents` log uses
   `metadata.billingDeliveryKey = billing-documents:invoice:{invoiceId}`.
 
+## Numbering
+
+Offers are numbered `PON-<year>-0001`, receipts `<year>-1`. Both start again
+every year. The next number is the highest of that year plus one.
+
+- The year is the calendar year in Zagreb when the document is made, also for a
+  payment from the year before.
+- Deleted offers and receipts keep their numbers. A deleted receipt is stored
+  as `<year>-<number>-deleted-<time>`.
+- Offers with a number in another form are skipped.
+
 ## Happy Path
 
 1. Stripe checkout completes.

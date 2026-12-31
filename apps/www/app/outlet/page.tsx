@@ -1,10 +1,10 @@
 import { Container } from '@gredice/ui/Container';
 import { GameSeedlingIcon } from '@gredice/ui/GameIcons';
 import { Discount, Timer } from '@gredice/ui/icons';
-import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { ShoppingBasketVisual } from '../../components/ShoppingBasketVisual';
+import { CtaBand } from '../../components/shared/CtaBand';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
@@ -197,31 +197,19 @@ export default async function OutletPage() {
                         </div>
                     </section>
                 ) : (
-                    <div className="rounded-2xl border border-tertiary border-b-4 bg-card p-6 sm:p-8">
-                        <Stack spacing={4} className="max-w-2xl">
-                            <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <GameSeedlingIcon
-                                    aria-hidden
-                                    className="size-8 shrink-0"
-                                />
-                            </div>
-                            <Typography level="h3" component="h2">
-                                Trenutno nema aktivnih outlet ponuda
-                            </Typography>
-                            <Typography level="body2" secondary>
-                                Kad u stakleniku ostane dostupnih presadnica,
-                                prikazat ćemo ih ovdje s rokom ponude i
-                                preostalom količinom.
-                            </Typography>
-                            <NavigatingButton
-                                href={KnownPages.Plants}
-                                variant="outlined"
-                                className="w-fit"
-                            >
-                                Pregledaj biljke
-                            </NavigatingButton>
-                        </Stack>
-                    </div>
+                    <CtaBand
+                        id="outlet-empty"
+                        title="Trenutno nema aktivnih outlet ponuda"
+                        description="Kad u stakleniku ostane dostupnih presadnica, ovdje ćeš vidjeti količinu i rok ponude. U međuvremenu provjeri koje biljke možeš posaditi ove sezone."
+                        primaryAction={{
+                            href: KnownPages.Plants,
+                            label: 'Pregledaj biljke',
+                        }}
+                        secondaryAction={{
+                            href: KnownPages.SowingCalendar,
+                            label: 'Kalendar sjetve',
+                        }}
+                    />
                 )}
             </Stack>
         </Container>

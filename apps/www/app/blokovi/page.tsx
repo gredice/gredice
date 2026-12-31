@@ -1,12 +1,22 @@
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { orderBy } from '@gredice/js/arrays';
+import { Button } from '@gredice/ui/Button';
+import {
+    GameBlocksIcon,
+    GamePawIcon,
+    GameSeedlingIcon,
+} from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { DirectoryHeader } from '../../components/shared/DirectoryHeader';
 import { PageFilterInputNoSSR } from '../../components/shared/PageFilterInputNoSSR';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { getBlocksData } from '../../lib/blocks/getBlocksData';
+import { compareCatalogueLabels } from '../../lib/catalogueOrder';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { compareCataloguePlantNames } from '../biljke/plantCatalogue';
 import { BlockPlantGalleries } from './BlockPlantGalleries';
 
 const pageCategory = '3D vrt';
@@ -25,23 +35,60 @@ export default async function BlocksPage() {
         getPlantsData(),
     ]);
     return (
-        <Stack>
-            <PageHeader
-                padded
+        <Stack spacing={6} className="pb-12">
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: 'Blokovi' },
+                ]}
+            />
+            <DirectoryHeader
+                visual={<GameBlocksIcon aria-hidden className="size-full" />}
                 tagline={pageCategory}
                 header="Blokovi"
-                subHeader="Pregledaj sve blokove koje možeš koristiti u svom vrtu."
+                subHeader="Odaberi ukrase za svoj vrt, upoznaj ljubimce i pogledaj kako rastu biljke u 3D prikazu."
             >
-                <Suspense>
-                    <PageFilterInputNoSSR
-                        searchParamName="pretraga"
-                        fieldName="block-search"
-                        className="lg:flex items-start justify-end"
-                    />
-                </Suspense>
-            </PageHeader>
+                <div className="grid gap-3">
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            size="sm"
+                            variant="outlined"
+                            href={KnownPages.BlockPlants}
+                            startDecorator={
+                                <GameSeedlingIcon
+                                    aria-hidden
+                                    className="size-5"
+                                />
+                            }
+                        >
+                            Biljke u 3D
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outlined"
+                            href={KnownPages.BlockPets}
+                            startDecorator={
+                                <GamePawIcon aria-hidden className="size-5" />
+                            }
+                        >
+                            Ljubimci
+                        </Button>
+                    </div>
+                    <Suspense>
+                        <PageFilterInputNoSSR
+                            searchParamName="pretraga"
+                            placeholder="Pretraži vrt..."
+                            fieldName="block-search"
+                            className="w-full [&>div]:bg-card"
+                        />
+                    </Suspense>
+                </div>
+            </DirectoryHeader>
             <Suspense>
-                <BlockPlantGalleries blocks={blocks} plants={plants} />
+                <BlockPlantGalleries
+                    blocks={orderBy(blocks, compareCatalogueLabels)}
+                    plants={orderBy(plants, compareCataloguePlantNames)}
+                />
             </Suspense>
         </Stack>
     );

@@ -5,6 +5,7 @@ import {
     createBlobFixtureFetch,
     isBlobHostname,
     isCiEmojiUrl,
+    isCiLocalAsset,
 } from './blob-test-fixtures.mjs';
 
 // Only the GitHub Actions build/test step enables this preload. Production
@@ -40,15 +41,12 @@ if (process.env.GREDICE_CI_BLOB_FIXTURES === '1' || isolated) {
                     ? input.url
                     : String(input),
             );
-            const localAsset =
-                ['www.gredice.com', 'vrt.gredice.com'].includes(url.hostname) &&
-                url.pathname.startsWith('/assets/');
             if (
                 !isBlobHostname(url.hostname) &&
                 url.hostname !== 'cdn.gredice.com' &&
                 !isLoopback(url.hostname) &&
                 !isCiEmojiUrl(url.href) &&
-                !localAsset
+                !isCiLocalAsset(url)
             ) {
                 return Promise.reject(blockedError(url.hostname));
             }

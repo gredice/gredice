@@ -258,6 +258,11 @@ function makeApp(overrides: Partial<Dependencies> = {}, isTemporary = false) {
             getAdventCampaignProgress: async () =>
                 assert.fail('Unexpected receipt read'),
             openAdventCampaignDay: async () => assert.fail('Unexpected grant'),
+            getNewYearFireworksStartedAt: async () =>
+                assert.fail('Unexpected New Year read'),
+            getNewYearRecap: async () => assert.fail('Unexpected recap read'),
+            startNewYearFireworks: async () =>
+                assert.fail('Unexpected New Year start'),
             authValidator: () => async (context, next) => {
                 context.set('authContext', {
                     accountId,

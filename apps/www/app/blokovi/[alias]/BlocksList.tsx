@@ -1,9 +1,6 @@
 'use client';
 
 import type { BlockData } from '@gredice/client';
-import { orderBy } from '@gredice/js/arrays';
-import { decodeRouteParam } from '@gredice/js/uri';
-import { useParams } from 'next/navigation';
 import { ListCollapsable } from '../../../components/shared/ListCollapsable';
 import { PublicBlockImage as BlockImage } from '../../../components/shared/PublicBlockImage';
 import { getBlockRouteAlias } from '../../../lib/blocks/blockRoute';
@@ -11,17 +8,12 @@ import { KnownPages } from '../../../src/KnownPages';
 
 export function BlocksList({
     blockData,
+    selectedLabel,
 }: {
     blockData: BlockData[] | undefined;
+    selectedLabel: string;
 }) {
-    const { alias: aliasUnescaped } = useParams<{ alias: string }>();
-    const alias = decodeRouteParam(aliasUnescaped);
-
-    const entitiesArray = orderBy(blockData ?? [], (a, b) =>
-        a.information.label.localeCompare(b.information.label),
-    );
-
-    const items = entitiesArray.map((entity) => ({
+    const items = (blockData ?? []).map((entity) => ({
         value: entity.information.label,
         label: entity.information.label,
         href: KnownPages.Block(getBlockRouteAlias(entity)),
@@ -35,5 +27,5 @@ export function BlocksList({
         ),
     }));
 
-    return <ListCollapsable value={alias} items={items} />;
+    return <ListCollapsable value={selectedLabel} items={items} />;
 }

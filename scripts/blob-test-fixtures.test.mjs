@@ -202,6 +202,9 @@ test('isolated CI allows loopback and blocks infrastructure hosts and literal IP
             await assert.rejects(fetch(origin + '/redirect'), error => /CI blocked/.test(error.cause?.message));
             const image = await fetch('https://www.gredice.com/assets/plants/placeholder.png');
             assert.equal(image.headers.get('content-type'), 'image/png');
+            const fallback = await fetch('https://www.gredice.com/seo-fallback.png');
+            assert.equal(fallback.headers.get('content-type'), 'image/png');
+            await assert.rejects(fetch('https://www.gredice.com/other.png'), /CI blocked/);
             const emoji = await fetch('https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f33b.svg');
             assert.match(await emoji.text(), /<svg/);
             await assert.rejects(fetch('https://cdn.jsdelivr.net/other.js'), /CI blocked/);

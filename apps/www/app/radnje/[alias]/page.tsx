@@ -8,7 +8,6 @@ import { GameReceiptIcon } from '@gredice/ui/GameIcons';
 import { Markdown } from '@gredice/ui/Markdown';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { OperationImage } from '@gredice/ui/OperationImage';
-import { PageHeader } from '@gredice/ui/PageHeader';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -20,6 +19,7 @@ import { DirectoryContributors } from '../../../components/community-edits/Direc
 import { PageContributors } from '../../../components/community-edits/PageContributors';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import { RelatedFaq } from '../../../components/faq/RelatedFaq';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { serviceProvider } from '../../../components/shared/seo/publicServices';
@@ -100,7 +100,7 @@ export default async function OperationPage(
     };
 
     const content = (
-        <div className="operation-page py-8">
+        <div className="operation-page pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -136,10 +136,10 @@ export default async function OperationPage(
                         { label: operation.information.label },
                     ]}
                 />
-                <PageHeader
+                <DirectoryHeader
                     visual={
                         <span
-                            className="public-content-card-view-transition inline-flex size-48 items-center justify-center overflow-hidden"
+                            className="public-content-card-view-transition inline-flex size-full"
                             style={{
                                 viewTransitionName:
                                     getOperationImageViewTransitionName(
@@ -151,42 +151,42 @@ export default async function OperationPage(
                                 variant="game"
                                 operation={operation}
                                 size={192}
+                                className="size-full!"
                             />
                         </span>
                     }
                     tagline={pageCategory}
                     header={operation.information.label}
                     subHeader={operation.information.shortDescription}
-                    headerChildren={
-                        operation.attributes.internal !== true &&
-                        isGardenOperationApplication(
-                            operation.attributes.application,
-                        ) ? (
-                            <NavigatingButton
-                                href={gardenActionUrl(KnownPages.GardenApp, {
-                                    type: 'operation',
-                                    operationId: operation.id,
-                                })}
-                                color="brand"
-                            >
-                                Moj vrt
-                            </NavigatingButton>
-                        ) : undefined
-                    }
                 >
-                    <Stack>
-                        <Typography level="h5" component="h2" gutterBottom>
+                    {operation.attributes.internal !== true &&
+                    isGardenOperationApplication(
+                        operation.attributes.application,
+                    ) ? (
+                        <NavigatingButton
+                            href={gardenActionUrl(KnownPages.GardenApp, {
+                                type: 'operation',
+                                operationId: operation.id,
+                            })}
+                            color="brand"
+                            className="w-full"
+                        >
+                            Moj vrt
+                        </NavigatingButton>
+                    ) : undefined}
+                </DirectoryHeader>
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10">
+                    <Stack spacing={3}>
+                        <Typography level="h2" className="text-2xl">
                             Informacije
                         </Typography>
                         <Stack spacing={2}>
-                            <div className="grid grid-cols-2 gap-2">
-                                <PriceAttributeCard
-                                    icon={<GameReceiptIcon aria-hidden />}
-                                    header="Cijena"
-                                    currentPrice={operation.prices.perOperation}
-                                    availability={priceAvailability}
-                                />
-                            </div>
+                            <PriceAttributeCard
+                                icon={<GameReceiptIcon aria-hidden />}
+                                header="Cijena"
+                                currentPrice={operation.prices.perOperation}
+                                availability={priceAvailability}
+                            />
                             <SectionContributionBar
                                 feedback={{
                                     topic: 'www/operations/information',
@@ -216,7 +216,9 @@ export default async function OperationPage(
                                 </Typography>
                             )}
                         </Stack>
-                        <Typography level="h5" component="h2" gutterBottom>
+                    </Stack>
+                    <Stack spacing={3}>
+                        <Typography level="h2" className="text-2xl">
                             Svojstva
                         </Typography>
                         <Stack spacing={2}>
@@ -236,48 +238,55 @@ export default async function OperationPage(
                             />
                         </Stack>
                     </Stack>
-                </PageHeader>
-                <Stack spacing={3} className="max-w-xl">
-                    <Markdown size="md">
-                        {operation.information.description ||
-                            'Nema opisa za ovu radnju.'}
-                    </Markdown>
-                    <SectionContributionBar
-                        feedback={{
-                            topic: 'www/operations/description',
-                            data: feedbackData,
-                        }}
-                        edit={{
-                            ...editTarget,
-                            sectionKey: 'description',
-                            sectionLabel: 'Opis',
-                        }}
-                    />
-                </Stack>
-                <Stack spacing={3} className="max-w-xl">
+                </div>
+                <div className="grid grid-cols-1 items-start gap-6 border-t pt-8 lg:grid-cols-2 lg:gap-10">
+                    <Stack spacing={3} className="min-w-0">
+                        <Typography level="h2" className="text-2xl">
+                            Opis
+                        </Typography>
+                        <Markdown size="md">
+                            {operation.information.description ||
+                                'Nema opisa za ovu radnju.'}
+                        </Markdown>
+                        <SectionContributionBar
+                            feedback={{
+                                topic: 'www/operations/description',
+                                data: feedbackData,
+                            }}
+                            edit={{
+                                ...editTarget,
+                                sectionKey: 'description',
+                                sectionLabel: 'Opis',
+                            }}
+                        />
+                    </Stack>
+                    <Stack spacing={3} className="min-w-0">
+                        <Typography level="h2" className="text-2xl">
+                            Postupak
+                        </Typography>
+                        <Markdown size="md">
+                            {operation.information.instructions ||
+                                'Nema postupka za ovu radnju.'}
+                        </Markdown>
+                        <SectionContributionBar
+                            feedback={{
+                                topic: 'www/operations/instructions',
+                                data: feedbackData,
+                            }}
+                            edit={{
+                                ...editTarget,
+                                sectionKey: 'instructions',
+                                sectionLabel: 'Postupak',
+                            }}
+                        />
+                    </Stack>
+                </div>
+                <div>
                     <Typography level="h2" className="text-2xl">
-                        Postupak
+                        Dostupno za
                     </Typography>
-                    <Markdown size="md">
-                        {operation.information.instructions ||
-                            'Nema postupka za ovu radnju.'}
-                    </Markdown>
-                    <SectionContributionBar
-                        feedback={{
-                            topic: 'www/operations/instructions',
-                            data: feedbackData,
-                        }}
-                        edit={{
-                            ...editTarget,
-                            sectionKey: 'instructions',
-                            sectionLabel: 'Postupak',
-                        }}
-                    />
-                </Stack>
-                <Typography level="h2" className="text-2xl">
-                    Dostupno za
-                </Typography>
-                <OperationApplicationsList operationId={operation.id} />
+                    <OperationApplicationsList operationId={operation.id} />
+                </div>
                 <RelatedFaq placement="operations" />
                 <PageContributors edit={editTarget} />
                 <Row spacing={4}>

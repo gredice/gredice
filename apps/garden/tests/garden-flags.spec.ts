@@ -14,6 +14,7 @@ const gardenFlagKeys = [
     'enableAdventCalendarDateSimulation',
     'enableSuncokretDebug',
     'enableGardenAvatar',
+    'enableNewYearFireworks',
     'enableGardenWebGpu',
     'enableGardenStaticCacheEverywhere',
     'enableGardenMeadow',
@@ -62,6 +63,7 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
         'enableAdventCalendarRedesignFlag',
         'enableAdventCalendarDateSimulationFlag',
         'enableGardenAvatarFlag',
+        'enableNewYearFireworksFlag',
         'enableGardenWebGpuFlag',
         'enableGardenStaticCacheEverywhereFlag',
         'enableGardenMeadowFlag',
@@ -106,6 +108,7 @@ test('the Garden override page requires an administrator session', async ({
     const html = await response.text();
     expect(html).toContain('Prijavi se s administratorskim računom');
     expect(html).not.toContain('name="enableDebugHud"');
+    expect(html).not.toContain('name="enableNewYearFireworks"');
     expect(html).not.toContain('name="enableGardenWebGpu"');
     expect(html).not.toContain('name="enableGardenStaticCacheEverywhere"');
     expect(html).not.toContain('name="enableGardenMeadow"');

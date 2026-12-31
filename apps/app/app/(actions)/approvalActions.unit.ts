@@ -33,7 +33,7 @@ const request: ApprovalRequest = {
 };
 
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         StalePlantStatusApprovalRequestError,
         approvePlantStatusApprovalRequest: async (input: unknown) => {
             calls.push('approve');
@@ -59,10 +59,10 @@ mock.module('@gredice/storage', {
     },
 });
 mock.module('next/cache', {
-    namedExports: { revalidatePath: (path: string) => calls.push(path) },
+    exports: { revalidatePath: (path: string) => calls.push(path) },
 });
 mock.module('../../lib/auth/auth.ts', {
-    namedExports: {
+    exports: {
         auth: async (roles: unknown) => {
             calls.push('auth');
             assert.deepEqual(roles, ['admin']);
@@ -72,13 +72,13 @@ mock.module('../../lib/auth/auth.ts', {
     },
 });
 mock.module('./operationActions.ts', {
-    namedExports: { completeOperation: async () => {} },
+    exports: { completeOperation: async () => {} },
 });
 mock.module('./raisedBedFieldsActions.ts', {
-    namedExports: { verifyRaisedBedPlantingAction: async () => {} },
+    exports: { verifyRaisedBedPlantingAction: async () => {} },
 });
 mock.module('./selectedRaisedBedPlantingActions.ts', {
-    namedExports: { verifySelectedPlantingTaskAction: async () => {} },
+    exports: { verifySelectedPlantingTaskAction: async () => {} },
 });
 
 const { approveApprovalRequestAction } = await import('./approvalActions.ts');

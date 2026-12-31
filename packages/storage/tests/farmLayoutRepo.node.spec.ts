@@ -88,8 +88,7 @@ test('default dirt, coconut cover and fences follow all 24 positions, including 
     for (let x = -5; x <= 5; x++)
         assert.ok(fences.delete(farmCellKey({ x, y: 4 })));
     for (let y = minY; y < 4; y++)
-        for (const x of [-5, 5])
-            assert.ok(fences.delete(farmCellKey({ x, y })));
+        assert.ok(fences.delete(farmCellKey({ x: -5, y })));
     assert.equal(fences.size, 0);
     assert.ok(isFarmPlacementValid(layout, layout));
     assert.deepEqual(
@@ -105,6 +104,9 @@ test('growing the plot extends the fence and preserves removed items and painted
     layout.surroundings = layout.surroundings.filter(
         (p) => p.x !== 0 || p.y !== 4,
     );
+    // A manually placed fence by the well should stay put without growing.
+    const { maxX, minY, maxY } = farmBounds(layout);
+    layout.surroundings.push({ name: 'Fence', x: maxX, y: minY, rotation: 0 });
     layout.terrain = layout.terrain?.filter((t) => t.x !== 1 || t.y !== 0);
     layout.terrain?.push({ x: -2, y: -4, name: 'Block_Gravel' });
     const scene = resolveFarmLayout(
@@ -115,6 +117,12 @@ test('growing the plot extends the fence and preserves removed items and painted
     const next = scene.layout;
     assert.ok(isFarmPlacementValid(next, next));
     assert.ok(!next.surroundings.some((p) => p.x === 0 && p.y === 4));
+    assert.deepEqual(
+        next.surroundings
+            .filter((p) => p.name === 'Fence' && p.x === maxX && p.y < maxY)
+            .map((p) => p.y),
+        [minY],
+    );
     assert.ok(
         next.surroundings.some(
             (p) => p.x === -5 && p.y === -8 && p.name === 'Fence',

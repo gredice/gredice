@@ -22,11 +22,11 @@
         "test": "node --test tests/*.test.mjs"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.9",
-        "electron": "45.6.0",
+        "@biomejs/biome": "2.6.12",
+        "electron": "45.8.2",
         "electron-builder": "26.18.0",
-        "plist": "6.0.0",
-        "rimraf": "6.1.4"
+        "plist": "6.0.2",
+        "rimraf": "6.1.6"
     },
     "engines": {
         "node": "26.x"

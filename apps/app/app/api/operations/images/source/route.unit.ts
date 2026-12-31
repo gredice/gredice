@@ -4,7 +4,7 @@ import { mock, test } from 'node:test';
 const photo = 'https://cdn.gredice.com/operations/5089/photo.jpg';
 let signedIn = true;
 mock.module('../../../../../lib/auth/auth.ts', {
-    namedExports: {
+    exports: {
         withAuth: (roles: string[], handler: () => Promise<Response>) => {
             assert.deepEqual(roles, ['admin']);
             return signedIn ? handler() : new Response(null, { status: 401 });
@@ -12,7 +12,7 @@ mock.module('../../../../../lib/auth/auth.ts', {
     },
 });
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         getOperationById: async (id: number) => ({
             imageUrls: id === 5089 ? [photo] : [],
         }),
