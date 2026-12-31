@@ -28,7 +28,7 @@
         "flags": "4.6.1",
         "next": "16.5.0",
         "pg": "8.23.1",
-        "posthog-js": "1.456.7",
+        "posthog-js": "1.467.18",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "server-only": "0.0.1"
