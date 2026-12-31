@@ -7,6 +7,6 @@ export default defineConfig({
     projects: config.projects?.filter((project) => project.name === 'chromium'),
     testMatch: '**/*.spec.tsx',
     webServer: undefined,
-    workers: 1,
+    workers: config.workers ?? 1,
     reporter: 'dot',
 });

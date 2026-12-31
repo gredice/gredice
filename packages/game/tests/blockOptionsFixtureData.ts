@@ -3,6 +3,7 @@ import type {
     BlockEditingState,
     HudObstacleRect,
 } from '../src/blockOptions/blockEditingState';
+import type { FireworkBoxLaunch } from '../src/fireworkBoxes/fireworkBoxLaunchStore';
 import type { CurrentGarden } from '../src/hooks/useCurrentGarden';
 import { withInternalSceneBlockData } from '../src/internalSceneBlockData';
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
@@ -385,6 +386,10 @@ export type BlockOptionsProbeApi = BlockOptionsProbeSnapshot & {
         geometries: number;
         textures: number;
     };
+    /** The firework boxes firing in the scene, oldest first. */
+    fireworkBoxLaunches: () => readonly FireworkBoxLaunch[];
+    /** Puts a box out, as the fireworks scene does after the last ember. */
+    finishFireworkBox: (blockId: string) => void;
     /** Asks the scene for a frame, as any scene change does. */
     requestRender: () => void;
     /**

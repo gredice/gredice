@@ -301,7 +301,7 @@ for the dead variants.
 
 - `/debug/profile/game?mode=baseline&date=2026-12-31&controls=1&hud=1&legend=0&zoom=100&newYear=1`
 
-This offers the show without an account or the API. `newYearAt=125` starts it
+This offers the show without an account or the API. `newYearAt=65` starts it
 at that second, `fixedTimeSeconds=0` holds it there for a picture and `sound=1`
 turns the sound on. The [guide](./docs/new-year-fireworks.md) has the timeline
 and the test on production.
@@ -570,7 +570,13 @@ Turbo build/test results are cached remotely through Vercel for the `gredice` te
 Next.js 16.3 enables the Turbopack filesystem cache for development and
 production builds by default. Vercel persists `.next/cache` automatically,
 while the reusable GitHub Actions workflow persists it only when the caller
-sets `nextBuildCache: true`.
+sets `nextBuildCache: true`. Admin PRs run two jobs in parallel, each
+with two Chromium workers. The component job runs `*.spec.tsx` without a Next.js
+build or database. The other job builds Admin and runs unit tests and the
+remaining Playwright tests. On affected pushes to `main`, Admin builds to seed a missing
+cache for other PRs. The cache prefers an exact lockfile match and falls back
+to the same app, OS, architecture, Node version, Next.js version and Next.js
+config. Turbopack revalidates the inputs on each build.
 
 ### Public page revalidation
 

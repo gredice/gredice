@@ -5283,6 +5283,97 @@
             "objects": [
                 "WinterSledTrack_Angle_Matte"
             ]
+        },
+        {
+            "name": "FireworkBoxPeony",
+            "source": "FireworkBoxPeony.blend",
+            "output": "FireworkBoxPeony.glb",
+            "version": "0caaf1729707",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxPeony_Body",
+                "FireworkBoxPeony_Lid",
+                "FireworkBoxPeony_Glow",
+                "FireworkBoxPeony_Spark"
+            ]
+        },
+        {
+            "name": "FireworkBoxWillow",
+            "source": "FireworkBoxWillow.blend",
+            "output": "FireworkBoxWillow.glb",
+            "version": "3d55006afa5d",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxWillow_Body",
+                "FireworkBoxWillow_Lid",
+                "FireworkBoxWillow_Glow",
+                "FireworkBoxWillow_Spark"
+            ]
+        },
+        {
+            "name": "FireworkBoxRing",
+            "source": "FireworkBoxRing.blend",
+            "output": "FireworkBoxRing.glb",
+            "version": "b4a368af136a",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxRing_Body",
+                "FireworkBoxRing_Lid",
+                "FireworkBoxRing_Glow",
+                "FireworkBoxRing_Spark"
+            ]
+        },
+        {
+            "name": "FireworkBoxCrackle",
+            "source": "FireworkBoxCrackle.blend",
+            "output": "FireworkBoxCrackle.glb",
+            "version": "38e11f6f465c",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxCrackle_Body",
+                "FireworkBoxCrackle_Lid",
+                "FireworkBoxCrackle_Glow",
+                "FireworkBoxCrackle_Spark"
+            ]
+        },
+        {
+            "name": "FireworkBoxGarden",
+            "source": "FireworkBoxGarden.blend",
+            "output": "FireworkBoxGarden.glb",
+            "version": "0f060b45a8ad",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxGarden_Body",
+                "FireworkBoxGarden_Lid",
+                "FireworkBoxGarden_Glow",
+                "FireworkBoxGarden_Spark"
+            ]
+        },
+        {
+            "name": "FireworkBoxFountain",
+            "source": "FireworkBoxFountain.blend",
+            "output": "FireworkBoxFountain.glb",
+            "version": "9aaea44e0ad1",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxFountain_Body",
+                "FireworkBoxFountain_Lid",
+                "FireworkBoxFountain_Glow",
+                "FireworkBoxFountain_Spark"
+            ]
+        },
+        {
+            "name": "FireworkBoxFinale",
+            "source": "FireworkBoxFinale.blend",
+            "output": "FireworkBoxFinale.glb",
+            "version": "2c2011bd70ab",
+            "preload": "lazy",
+            "objects": [
+                "FireworkBoxFinale_Body",
+                "FireworkBoxFinale_Lid",
+                "FireworkBoxFinale_Glow",
+                "FireworkBoxFinale_Spark"
+            ]
         }
     ]
 }

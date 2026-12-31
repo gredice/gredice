@@ -41,10 +41,10 @@ export type FireworkShell = {
     seed: number;
 };
 
-/** The show runs two minutes, its last embers included. */
-export const fireworkShowSeconds = 120;
+/** The show runs one minute, its last embers included. */
+export const fireworkShowSeconds = 60;
 /** When the finale's big shell opens. */
-export const fireworkFinaleAt = 111.5;
+export const fireworkFinaleAt = 51.5;
 
 const palette = {
     red: '#ff2d20',
@@ -111,15 +111,17 @@ const fireworkLifeSeconds: Record<FireworkKind, number> = {
 };
 
 /**
- * Writes the two-minute show. It is the same every time, so everyone sees
+ * Writes the one-minute show. It is the same every time, so everyone sees
  * one show and a test can check its shape:
  *
- *   0 – 16   opening: single shells, one after another
- *  16 – 38   colour: rings, palms and trails in pairs
- *  38 – 60   from the bed: heart, carrot, tomato, leaf and sunflower
- *  60 – 78   gold: willows over fountains, quiet and slow
- *  78 – 98   tempo: fans of comets, mines, crossettes and crackle
- *  98 – 120  finale: barrages, one held breath, the big shell and 2027
+ *   0 – 8    opening: single shells, one after another
+ *   8 – 16   colour: rings, palms and crackle, also behind the viewer
+ *  16 – 29   from the bed: heart, carrot, tomato, leaf and sunflower
+ *  29 – 33   gold: willows over fountains
+ *  33 – 38   tempo: a fan of comets, mines, crossettes and crackle
+ *  38 – 60   finale: barrages, one held breath, the big shell and 2027
+ *
+ * The firework boxes look like the first shell of each kind here.
  */
 export function createFireworkShow(): FireworkShell[] {
     const shells: FireworkShell[] = [];
@@ -148,104 +150,66 @@ export function createFireworkShow(): FireworkShell[] {
 
     // Opening
     add('peony', 1.6, 0, 28, { colors: [gold, cream], size: 19.5 });
-    add('comet', 3.4, -16, 0, { colors: [gold, cream] });
-    add('comet', 3.7, 16, 0, { colors: [gold, cream] });
-    add('peony', 5.2, -17, 27, { colors: [red, gold] });
-    add('peony', 6.6, 16, 29, { colors: [sky, white] });
-    add('chrysanthemum', 8.6, 2, 31, { colors: [green, gold] });
-    add('peony', 10.4, -48, 27, { colors: [violet, pink] });
-    add('peony', 10.9, 47, 28, { colors: [mint, sky] });
-    add('chrysanthemum', 12.6, -10, 30, { colors: [pink, white] });
-    add('saturn', 14.4, 13, 28, { colors: [orange, sky] });
+    add('comet', 3, -16, 0, { colors: [gold, cream] });
+    add('comet', 3.3, 16, 0, { colors: [gold, cream] });
+    add('peony', 4.2, -17, 27, { colors: [red, gold] });
+    add('peony', 5.4, 16, 29, { colors: [sky, white] });
+    add('chrysanthemum', 6.8, 2, 31, { colors: [green, gold] });
 
     // Colour
-    add('ring', 17, -15, 27, { colors: [mint, mint] });
-    add('ring', 17.4, 15, 27, { colors: [pink, pink] });
-    add('saturn', 19.2, 0, 31, { colors: [violet, gold] });
-    add('palm', 21.4, -19, 28, { colors: [gold, orange] });
-    add('palm', 22, 19, 28, { colors: [gold, orange] });
-    add('chrysanthemum', 24, 0, 29, { colors: [sky, white], size: 22.5 });
-    add('peony', 25.6, -34, 26, { colors: [red, orange] });
-    add('peony', 26, 34, 26, { colors: [red, orange] });
-    add('ring', 27.4, -7, 32, { colors: [gold, gold], size: 13.5 });
-    add('ring', 27.7, 7, 32, { colors: [green, green], size: 13.5 });
-    add('crackle', 29.4, 0, 27, { colors: [orange, cream], size: 19.5 });
-    add('peony', 31.2, 172, 29, { colors: [pink, gold], size: 21 });
-    add('peony', 31.8, -118, 28, { colors: [sky, mint], size: 21 });
-    add('peony', 32.4, 116, 28, { colors: [green, cream], size: 21 });
-    add('saturn', 33.4, -14, 30, { colors: [pink, violet] });
-    add('chrysanthemum', 34.8, 14, 30, { colors: [red, gold] });
-    add('palm', 36.6, 0, 30, { colors: [mint, white], size: 24 });
+    add('ring', 8.4, -15, 27, { colors: [mint, mint] });
+    add('ring', 8.8, 15, 27, { colors: [pink, pink] });
+    add('saturn', 10, 0, 31, { colors: [orange, sky] });
+    add('palm', 11.6, -19, 28, { colors: [gold, orange] });
+    add('palm', 12.2, 19, 28, { colors: [gold, orange] });
+    add('peony', 12.8, 172, 29, { colors: [pink, gold], size: 21 });
+    add('peony', 13.3, -118, 28, { colors: [sky, mint], size: 21 });
+    add('peony', 13.8, 116, 28, { colors: [green, cream], size: 21 });
+    add('crackle', 14.2, 0, 27, { colors: [orange, cream], size: 19.5 });
 
-    // From the bed
-    add('shape', 39.6, 0, 28, { shape: 'heart', size: 18 });
-    add('mine', 42.2, -20, 0, { colors: [green, gold] });
-    add('mine', 42.2, 20, 0, { colors: [green, gold] });
-    add('shape', 43.8, -14, 28, { shape: 'carrot' });
-    add('shape', 45.8, 14, 28, { shape: 'tomato', size: 15 });
-    add('peony', 48.2, -40, 27, { colors: [red, green] });
-    add('peony', 48.7, 40, 27, { colors: [orange, green] });
-    add('shape', 50.2, 0, 30, { shape: 'leaf', size: 19 });
-    add('ring', 52.6, -20, 26, { colors: [green, green], size: 13.5 });
-    add('ring', 52.9, 20, 26, { colors: [gold, gold], size: 13.5 });
-    add('shape', 55, 0, 29, { shape: 'sunflower', size: 22.5 });
-    add('strobe', 57.4, -22, 31, { colors: [cream, white] });
-    add('strobe', 58, 22, 31, { colors: [cream, white] });
+    // From the bed: carrot and tomato side by side, the others alone
+    add('shape', 16.8, 0, 28, { shape: 'heart', size: 18 });
+    add('mine', 18.8, -20, 0, { colors: [green, gold] });
+    add('mine', 18.8, 20, 0, { colors: [green, gold] });
+    add('shape', 20.2, -14, 28, { shape: 'carrot' });
+    add('shape', 21.6, 14, 28, { shape: 'tomato', size: 15 });
+    add('shape', 24.4, 0, 30, { shape: 'leaf', size: 19 });
+    add('shape', 27.4, 0, 29, { shape: 'sunflower', size: 22.5 });
 
-    // Gold
+    // Gold: the fountains burn down before the comets, whose sparks would
+    // flicker too much together with theirs
     for (const [index, azimuth] of [-26, -9, 9, 26].entries()) {
-        add('fountain', 60.4 + index * 0.35, azimuth, 0, {
+        add('fountain', 26.4 + index * 0.3, azimuth, 0, {
             colors: [orange, gold],
         });
     }
-    add('willow', 62.4, 0, 32, { colors: [gold, orange], size: 25.5 });
-    add('willow', 65.6, -18, 30, { colors: [gold, cream] });
-    add('willow', 66.6, 18, 30, { colors: [gold, cream] });
-    for (const [index, azimuth] of [-18, 0, 18].entries()) {
-        add('fountain', 68.4 + index * 0.4, azimuth, 0, {
-            colors: [sky, mint],
-        });
-    }
-    add('willow', 70.2, 0, 30, { colors: [mint, white], size: 24 });
-    add('willow', 71.6, -70, 30, { colors: [gold, orange], size: 24 });
-    add('willow', 72.2, 70, 30, { colors: [gold, orange], size: 24 });
-    add('strobe', 74, 0, 32, { colors: [white, cream], size: 24 });
-    add('willow', 75.6, -12, 28, { colors: [pink, gold] });
-    add('willow', 76.4, 12, 28, { colors: [violet, gold] });
+    add('strobe', 29.8, -24, 31, { colors: [cream, white] });
+    add('strobe', 30.3, 24, 31, { colors: [cream, white] });
+    add('willow', 31, 0, 32, { colors: [gold, orange], size: 25.5 });
+    add('willow', 32.2, -18, 30, { colors: [gold, cream] });
+    add('willow', 32.9, 18, 30, { colors: [gold, cream] });
 
     // Tempo
     const fan = [-28, -20, -12, -4, 4, 12, 20, 28];
     const fanColors = [red, orange, gold, green, mint, sky, violet, pink];
     for (const [index, azimuth] of fan.entries()) {
-        const color = fanColors[index] ?? gold;
-        add('comet', 78.6 + index * 0.17, azimuth, 0, {
-            colors: [color, white],
-        });
-        add('comet', 81 + index * 0.17, -azimuth, 0, {
-            colors: [color, white],
+        add('comet', 33.9 + index * 0.17, azimuth, 0, {
+            colors: [fanColors[index] ?? gold, white],
         });
     }
-    add('crossette', 80.4, 0, 30, { colors: [gold, sky] });
-    add('crossette', 83, -15, 28, { colors: [mint, pink] });
-    add('crossette', 83.7, 15, 28, { colors: [pink, mint] });
-    add('crackle', 85.4, 0, 31, { colors: [red, gold], size: 21 });
-    for (const [index, azimuth] of [-24, 24, -12, 12, 0].entries()) {
-        add('mine', 87 + index * 0.45, azimuth, 0, {
-            colors: [fanColors[index * 2 - 1] ?? sky, gold],
+    add('crossette', 35.1, 0, 30, { colors: [gold, sky] });
+    for (const [index, azimuth] of [-24, 24, 0].entries()) {
+        add('mine', 35.6 + index * 0.4, azimuth, 0, {
+            colors: [fanColors[index * 2 + 1] ?? sky, gold],
         });
     }
-    add('saturn', 89.6, -17, 30, { colors: [sky, gold] });
-    add('saturn', 90.1, 17, 30, { colors: [gold, sky] });
-    add('palm', 91.6, 0, 31, { colors: [red, gold], size: 24 });
-    add('peony', 92.6, -52, 28, { colors: [mint, violet], size: 21 });
-    add('peony', 93, 52, 28, { colors: [violet, mint], size: 21 });
-    add('crackle', 94.2, -13, 28, { colors: [gold, white] });
-    add('crackle', 94.9, 13, 28, { colors: [gold, white] });
-    add('crossette', 96.2, 0, 31, { colors: [orange, green], size: 21 });
+    add('crossette', 36.6, -15, 28, { colors: [mint, pink] });
+    add('crossette', 37.1, 15, 28, { colors: [pink, mint] });
+    add('crackle', 37.8, 0, 31, { colors: [sky, white], size: 21 });
 
     // Finale: barrages that come faster and faster
     const barrageKinds = ['peony', 'ring', 'chrysanthemum', 'saturn'] as const;
-    let at = 98.4;
+    let at = 38.4;
     for (let index = 0; index < 22; index += 1) {
         const side = index % 2 === 0 ? -1 : 1;
         add(
@@ -265,7 +229,7 @@ export function createFireworkShow(): FireworkShell[] {
         at += Math.max(0.46, 0.62 - index * 0.016);
     }
     for (const [index, azimuth] of fan.entries()) {
-        add('comet', 106.4 + index * 0.06, azimuth, 0, {
+        add('comet', 46.4 + index * 0.06, azimuth, 0, {
             colors: [gold, white],
         });
     }

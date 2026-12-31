@@ -1,10 +1,10 @@
 terraform {
-  required_version = "~> 1.17.0"
+  required_version = "1.17.3"
 
   required_providers {
     posthog = {
       source  = "posthog/posthog"
-      version = "1.1.10"
+      version = "1.1.13"
     }
   }
 

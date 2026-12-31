@@ -25,7 +25,7 @@ export const config: PlaywrightTestConfig = {
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    workers: process.env.CI ? 2 : undefined,
     reporter,
     use: {
         launchOptions: { args: blobGuardLaunchArgs() },
@@ -40,7 +40,36 @@ export const config: PlaywrightTestConfig = {
             // Playwright CT 1.62 bundles Vite 8, whose CJS interop turns default imports
             // of Next's CJS entry points (e.g. next/image) into module objects.
             legacy: { inconsistentCjsInterop: true },
+            build: {
+                rolldownOptions: {
+                    onLog(level, log, forward) {
+                        // This bundle only runs in Chromium. Next handles these
+                        // directives separately in the production build.
+                        if (
+                            level === 'warn' &&
+                            log.code === 'MODULE_LEVEL_DIRECTIVE' &&
+                            /directive "(use client|use turbopack: no side effects)"/.test(
+                                log.message,
+                            )
+                        ) {
+                            return;
+                        }
+                        forward(level, log);
+                    },
+                },
+            },
             plugins: [
+                {
+                    name: 'playwright-ct-css-sourcemaps',
+                    config(config) {
+                        // Playwright CT 1.62 still supplies Vite's old CSS option.
+                        if (config.css?.devSourcemap !== undefined) {
+                            const css = config.css.devSourcemap;
+                            delete config.css.devSourcemap;
+                            return { dev: { sourcemap: { css } } };
+                        }
+                    },
+                },
                 {
                     name: 'selected-planting-status-actions',
                     enforce: 'pre',

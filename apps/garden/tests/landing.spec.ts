@@ -1,3 +1,4 @@
+import { fireworkBoxNames } from '@gredice/js/fireworkBoxes';
 import { winterCollectionNames } from '@gredice/js/winterCollection';
 import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { encryptOverrides } from 'flags';
@@ -1273,6 +1274,29 @@ test('2D overview loads every winter piece at all four rotations', async ({
         pieces,
         new Set(['WinterWheelbarrow']),
     );
+    expect(failures).toEqual([]);
+});
+
+test('2D overview loads every firework box at all four rotations', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    const failures = collectRuntimeFailures(page);
+    const pieces = fireworkBoxNames.map((name, index) => ({
+        id: `firework-box-${index}`,
+        name,
+        rotation: index % 4,
+    }));
+    const stacks: Record<number, Record<number, OverviewPiece[]>> = {};
+    for (const [index, piece] of pieces.entries()) {
+        stacks[index - 3] = {
+            0: [
+                { id: `grass-${index}`, name: 'Block_Grass', rotation: 0 },
+                piece,
+            ],
+        };
+    }
+    await expectOverviewPieces(page, stacks, pieces, new Set());
     expect(failures).toEqual([]);
 });
 
