@@ -65,6 +65,8 @@ import {
 import { Slugs } from './entities/slugs/Slugs';
 import { Squirrels } from './entities/squirrels/Squirrels';
 import { WinterVisitors } from './entities/WinterVisitors';
+import { FireworkBoxLaunches } from './fireworkBoxes/FireworkBoxLaunches';
+import type { FireworkDebugRequest } from './fireworkBoxes/fireworkBoxDebug';
 import type { GameFeatureFlags } from './GameFlagsContext';
 import { GameHudDynamic } from './GameHudDynamic';
 import { useGameLoading } from './GameLoadingContext';
@@ -182,6 +184,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     noWeather?: boolean;
     /** Debug weather switches (style, hidden layers, reduced motion). */
     weatherDebug?: WeatherDebugOptions;
+    /** Debug: fire a firework box or one effect without a box. */
+    debugFireworks?: FireworkDebugRequest;
     noSound?: boolean;
     mockGarden?: boolean;
     mockGardenProfile?: MockGardenProfile;
@@ -456,6 +460,7 @@ const GameSceneContent = memo(function GameSceneContent({
     noControls,
     noWeather,
     weatherDebug,
+    debugFireworks,
     noBackground,
     noSound,
     hideHud,
@@ -1019,6 +1024,13 @@ const GameSceneContent = memo(function GameSceneContent({
                         <BlockInteractionRegistryProvider>
                             <PlacementGrid />
                             <CosmeticLeafRaking noSound={noSound} />
+                            <FireworkBoxLaunches
+                                debug={debugFireworks}
+                                gardenId={garden?.id}
+                                noSound={noSound}
+                                quality={qualityProfile}
+                                weatherDebug={weatherDebug}
+                            />
                             {!hideHud ? <HudPlacementDragPreview /> : null}
                             {!hideHud ? (
                                 <PendingHudPlacementPreview

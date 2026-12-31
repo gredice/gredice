@@ -25,6 +25,8 @@ import { avatarStrideLength } from '../../audio/footstepState';
 import { useAvatarFootsteps } from '../../audio/useAvatarFootsteps';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
 import type { GameAssetName } from '../../data/models';
+import { getFireworkBox } from '../../fireworkBoxes/fireworkBoxes';
+import { lightFireworkBox } from '../../fireworkBoxes/lightFireworkBox';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { useNewYearShowActive } from '../../newYear/newYearShowStore';
@@ -1061,6 +1063,17 @@ function WornGardenAvatar({
                     targetId: blockTarget.block.id,
                 });
                 return 'handled';
+            }
+
+            if (getFireworkBox(blockTarget.block.name)) {
+                return lightFireworkBox({
+                    block: blockTarget.block,
+                    gameStore: gameStateStore,
+                    stackHeight: blockTarget.stackHeight,
+                    stackPosition: blockTarget.stack.position,
+                })
+                    ? 'handled'
+                    : 'ignored';
             }
 
             if (getGardenAvatarSeatPose(blockTarget)) {
