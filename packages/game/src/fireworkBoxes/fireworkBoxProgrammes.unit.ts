@@ -7,7 +7,12 @@ import {
     getFireworkProgrammeSeconds,
 } from '../fireworks/fireworkProgramme';
 import { getFireworkQuality } from '../fireworks/fireworkQuality';
-import { createFireworkStage } from '../fireworks/fireworkStage';
+import {
+    type FireworkBurst,
+    getFireworkBursts,
+    shiftFireworkBursts,
+} from '../fireworks/fireworkSpacing';
+import { createFireworkStage, type FireworkRun } from '../fireworks/fireworkStage';
 import { gameQualityProfiles } from '../scene/gameQuality';
 import { type FireworkBoxName, fireworkBoxes } from './fireworkBoxes';
 import { fireworkBoxProgrammes } from './fireworkBoxProgrammes';
@@ -104,6 +109,86 @@ describe('the programme of a firework box', () => {
             );
         }
     });
+});
+
+/** Lights random boxes for a minute, and each again as soon as it can be. */
+function lightQuickly(seed: number, pick?: FireworkBoxName) {
+    let random = seed;
+    function next(count: number) {
+        random = (random * 16_807) % 2_147_483_647;
+        return random % count;
+    }
+    const stage = createFireworkStage({
+        calm: false,
+        capacity: 20_000,
+        density: 0.1,
+        limit: 4,
+        sound: null,
+    });
+    const frame = 1 / 30;
+    const blocks = Array.from({ length: 7 }, () => ({ free: true, tap: 0 }));
+    const lit = new Map<FireworkRun['id'], FireworkBoxName>();
+    const bursts: FireworkBurst[] = [];
+    let id = 0;
+    for (let now = 0; now < 60 || !stage.isEmpty(); now += frame) {
+        for (const block of blocks) {
+            if (!block.free || now < block.tap || now >= 60) continue;
+            const box = pick ?? fireworkBoxes[next(7)].name;
+            id += 1;
+            block.free = false;
+            lit.set(id, box);
+            stage.add({
+                id,
+                onEnd: () => {
+                    block.free = true;
+                    block.tap = now + next(100) / 50;
+                },
+                points: { box: { x: 0, y: 0, z: 0 } },
+                programme: fireworkBoxProgrammes[box],
+                seed: id,
+            });
+        }
+        stage.update({ camera, delta: frame, look: 'glow' });
+        for (const [run, seconds] of stage.readProgress()) {
+            const box = lit.get(run);
+            if (!box) continue;
+            lit.delete(run);
+            bursts.push(
+                ...shiftFireworkBursts(
+                    getFireworkBursts(fireworkBoxProgrammes[box]),
+                    seconds - now,
+                ),
+            );
+        }
+    }
+    stage.dispose();
+    return { bursts, left: lit.size, runs: id };
+}
+
+describe('boxes lit quickly and again and again', () => {
+    const cases: [string, number, FireworkBoxName?][] = [
+        ['any boxes', 5],
+        ['any boxes in another order', 77],
+        ['only finales', 9, 'FireworkBoxFinale'],
+        ['only fountains', 21, 'FireworkBoxFountain'],
+    ];
+    for (const [name, seed, box] of cases) {
+        it(`never crowd the sky: ${name}`, () => {
+            const { bursts, left, runs } = lightQuickly(seed, box);
+            assert.ok(runs > 7, `only ${runs} were lit`);
+            assert.equal(left, 0);
+            for (const { at } of bursts) {
+                const opening = bursts.filter(
+                    (other) => other.at >= at && other.at < at + 1 - 0.001,
+                );
+                const burning = bursts.filter(
+                    (other) => other.at <= at && other.end > at,
+                );
+                assert.ok(opening.length <= 3, `${opening.length} open`);
+                assert.ok(burning.length <= 10, `${burning.length} burn`);
+            }
+        });
+    }
 });
 
 describe('a garden without a lit box', () => {

@@ -9,7 +9,6 @@ import {
     type FireworkKind,
     type FireworkShell,
     type FireworkSoundCue,
-    fireworkLifeSeconds,
     getFireworkSoundCues,
 } from '../newYear/fireworks/fireworkShow';
 import {
@@ -39,8 +38,11 @@ export type FireworkPen = { count: number; target: FireworkQuadTarget };
  * viewer. `fireworkPlay.unit.ts` fails when that changes.
  */
 const engineGroundY = -5;
-/** Straight ahead of the engine's viewer, where a picture stands upright. */
-const engineBurstDistance = 10;
+/**
+ * Straight ahead of the engine's viewer, where a picture stands upright. The
+ * engine shrinks a picture that is too wide for its distance, so it is far.
+ */
+const engineBurstDistance = 100;
 
 /** Less motion: each firework is one still picture that comes and goes. */
 const calmFadeInSeconds = 0.9;
@@ -77,6 +79,9 @@ const lookDepth: Record<FireworkLook, readonly [all: number, pale: number]> = {
     glow: [0.8, 0.9],
     paint: [1.25, 1.8],
 };
+
+/** Green beside the blue of a star that still stands out from a blue sky. */
+const skyGreen = 0.25;
 
 const yAxis = new Vector3(0, 1, 0);
 
@@ -136,6 +141,7 @@ function createShell(
         id,
         kind: cue.kind,
         launchSeconds: cue.climb,
+        lifeSeconds: cue.life,
         power: cue.power,
         seed,
         shape: cue.shape,
@@ -204,7 +210,7 @@ function prepareCue(
         burst,
         climb,
         cue,
-        end: cue.at + fireworkLifeSeconds[cue.kind],
+        end: cue.at + cue.life,
         point,
         stand: null,
         start: climbs ? cue.at - cue.climb : cue.at,
@@ -245,6 +251,7 @@ const trailedKinds: ReadonlySet<FireworkKind> = new Set([
     'chrysanthemum',
     'comet',
     'kamuro',
+    'mine',
     'palm',
     'willow',
 ]);
@@ -327,6 +334,10 @@ function copyQuads({
             r = (r / brightness) ** depth;
             g = (g / brightness) ** depth;
             b = (b / brightness) ** depth;
+            if (look === 'paint' && b > g && g > skyGreen) {
+                r *= skyGreen / g;
+                g = skyGreen;
+            }
             const burning = Math.min(1, brightness * steady) ** 0.6;
             wide = width * burning;
             // Pieces of a trail only get thinner, or gaps would open in it
@@ -381,6 +392,19 @@ export function createFireworkPlay(options: PlayOptions) {
     const cues = programme.cues
         .map((cue, index) => prepareCue(cue, index, options))
         .sort((left, right) => left.cue.at - right.cue.at);
+    if (calm) {
+        // A still burst does not thin out, so it makes way for a picture.
+        for (const { cue: picture } of cues) {
+            if (picture.kind !== 'shape') continue;
+            for (const prepared of cues) {
+                if (prepared.cue.at >= picture.at) continue;
+                prepared.end = Math.min(
+                    prepared.end,
+                    picture.at + calmFadeInSeconds,
+                );
+            }
+        }
+    }
     const extents = cues.map(({ cue }) => {
         const radius = cue.size / showTilesPerTile;
         return isGroundFirework(cue.kind)
@@ -524,7 +548,7 @@ export function createFireworkPlay(options: PlayOptions) {
                 if (!part) continue;
                 const life = end - cue.at;
                 const fade = calm ? getCalmFade(time - cue.at, life) : 1;
-                const moment = calm ? cue.at + life * calmMoment : time;
+                const moment = calm ? cue.at + cue.life * calmMoment : time;
                 const { field, pivotY, pivotZ } = part;
                 const { pixel, scale, stretch } = placePart(
                     part,

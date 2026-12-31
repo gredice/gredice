@@ -2,10 +2,10 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getFireworkQuality } from '../../fireworks/fireworkQuality';
 import { createFireworkSound } from '../../fireworks/fireworkSound';
+import { spreadFireworks } from '../../fireworks/fireworkSpacing';
 import {
     createFireworkStage,
     type FireworkStage,
-    fireworkStaggerSeconds,
 } from '../../fireworks/fireworkStage';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import type { GameQualityProfile } from '../../scene/gameQuality';
@@ -148,15 +148,18 @@ export function FireworkBoxScene({
         const { at = 0, hold = false, play, positions, run } = debug;
         const programme = getFireworkDebugProgramme(play);
         const ids = positions.map((_, index) => `debug:${run}:${index}`);
+        // As far apart as if all were lit at once.
+        const starts = spreadFireworks(programme, positions.length);
         for (const [index, position] of positions.entries()) {
+            const seconds = at - starts[index];
+            if (hold && seconds < 0) continue;
             stage.add({
                 hold,
                 id: ids[index],
                 points: { box: position },
                 programme,
                 seed: index + 1,
-                // As far apart as if all were lit at once.
-                startAt: Math.max(0, at - index * fireworkStaggerSeconds),
+                startAt: seconds < 0 ? undefined : seconds,
             });
         }
         if (!hold) setFiring(true);

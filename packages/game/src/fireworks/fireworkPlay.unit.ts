@@ -79,8 +79,9 @@ function prepare(cue: FireworkCue, { calm = false, density = 1 } = {}) {
             const glows = createPen(32);
             const view = readFireworkView(camera, createFireworkView());
             play.draw({ glows, look, stars, time, view });
-            const { matrices } = stars.target;
+            const { colors, matrices } = stars.target;
             return {
+                colors: colors.slice(0, stars.count * 3),
                 glows: glows.count,
                 matrices: matrices.slice(0, stars.count * 16),
                 places: Array.from({ length: stars.count }, (_, index) =>
@@ -117,7 +118,8 @@ describe('a firework above its launch point', () => {
             const lowest = Math.min(...early.places.map(({ y }) => y));
             assert.ok(lowest < point.y + 0.4, `${lowest} is above the box`);
             if (fromGround) return;
-            const open = getMiddle(look(3.03).places);
+            // The stars light up on their way out of the glow.
+            const open = getMiddle(look(3.14).places);
             assert.ok(Math.abs(open.x - point.x) < 0.25);
             assert.ok(Math.abs(open.z - point.z) < 0.25);
             assert.ok(open.y > point.y + 1);
@@ -197,6 +199,24 @@ describe('a picture', () => {
     }
 });
 
+describe('the size of a picture', () => {
+    for (const effect of fireworkEffects) {
+        const { kind, shape, size } = resolveFireworkCue({ at: 1, effect });
+        if (kind !== 'shape') continue;
+        // The engine shrinks one that is too wide for its distance.
+        it(`is what the programme asks for: ${shape}`, () => {
+            const { look } = prepare({ at: 1, effect });
+            const { places, view } = look(3.2);
+            const sides = places.map((place) => place.dot(view.right));
+            const points = getFireworkShape(shape ?? 'heart').map(({ x }) => x);
+            const wanted = Math.max(...points) - Math.min(...points);
+            const width = Math.max(...sides) - Math.min(...sides);
+            const share = width / ((wanted * size) / 10);
+            assert.ok(share > 0.7 && share < 1.1, `${share} of its width`);
+        });
+    }
+});
+
 describe('someone who walks in the garden', () => {
     it('sees a burst without looking up', () => {
         const camera = createWalker();
@@ -236,6 +256,37 @@ describe('less motion', () => {
     });
 });
 
+describe('less motion around a picture', () => {
+    it('takes away what would stand behind it', () => {
+        const play = createFireworkPlay({
+            calm: true,
+            density: 1,
+            points: { box: point },
+            programme: {
+                cues: [
+                    { at: 1, effect: 'kamuro' },
+                    { at: 3.4, effect: 'shape:year' },
+                ],
+            },
+        });
+        const view = readFireworkView(createOverview(), createFireworkView());
+        function count(time: number) {
+            const stars = createPen();
+            play.draw({
+                glows: createPen(32),
+                look: 'glow',
+                stars,
+                time,
+                view,
+            });
+            return stars.count;
+        }
+        const { look } = prepare({ at: 3.4, effect: 'shape:year' }, { calm: true });
+        assert.ok(count(3.2) > 500);
+        assert.equal(count(5), look(5).places.length);
+    });
+});
+
 describe('the drawing', () => {
     it('never draws more than it has room for', () => {
         const { look } = prepare({ at: 1, effect: 'kamuro' });
@@ -246,6 +297,17 @@ describe('the drawing', () => {
         const { look } = prepare({ at: 1, effect: 'peony' });
         assert.equal(look(1.1).glows, 1);
         assert.equal(look(1.1, undefined, { look: 'paint' }).glows, 0);
+    });
+
+    it('keeps a light blue apart from the sky by day', () => {
+        const { look } = prepare({ at: 1, effect: 'shape:year' });
+        const day = look(3, undefined, { look: 'paint' }).colors;
+        const night = look(3).colors;
+        assert.ok(day.length > 100);
+        for (let star = 0; star < day.length; star += 3) {
+            assert.ok(day[star + 1] < day[star + 2] * 0.3);
+            assert.ok(night[star + 1] > night[star + 2] * 0.6);
+        }
     });
 
     it('draws nothing thinner than a pixel, which would flicker', () => {

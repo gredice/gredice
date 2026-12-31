@@ -406,13 +406,13 @@ export const fireworkBoxProgrammes: Record<FireworkBoxName, FireworkProgramme> =
                     at: 12,
                     effect: 'kamuro',
                     up: 3.3,
-                    scale: 0.85,
+                    scale: 0.8,
                     power: 1,
                     colors: [gold, orange],
                 },
                 {
-                    // As the crown thins out, so the year stands alone.
-                    at: 15,
+                    // The crown's middle has cleared, so the year stands alone.
+                    at: 14.4,
                     effect: 'shape:year',
                     up: 3.3,
                     climb: 0,

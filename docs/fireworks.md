@@ -10,6 +10,7 @@ for a new one.
 | What a show is made of | `fireworks/fireworkProgramme.ts` |
 | Puts an effect on a point in the scene | `fireworks/fireworkPlay.ts`, `fireworkView.ts` |
 | Plays several shows, with a queue and sound | `fireworks/fireworkStage.ts` |
+| Decides when a show may join others | `fireworks/fireworkSpacing.ts` |
 | What each box fires | `fireworkBoxes/fireworkBoxProgrammes.ts` |
 
 The effects are read from the New Year show while the game runs. When the show
@@ -79,11 +80,13 @@ scene: when it renders, how it pauses, and how it finds the sound.
 - **Walking.** For someone on the ground the bursts open further back, low
   enough to see without looking up. Each stays where it opened.
 - **Day and night.** From late dusk to early dawn the stars glow. In between
-  they are drawn as clean, deep spots of colour without a flash. The time,
-  weather and sky of the garden never change.
+  they are drawn as clean, deep spots of colour without a flash. A blue as
+  light as the sky gets deeper. The time, weather and sky of the garden never
+  change.
 - **Several at once.** High quality plays 4 shows, medium 3, a constrained
-  device 2 and low 1. The rest wait in order with a small sparking fuse. Two
-  shows start at least 0.4 seconds apart, and each has fewer stars in company.
+  device 2 and low 1. A show also waits until its bursts fit between those of
+  the others (see "Comfort"). Those that wait keep their order and have a small
+  sparking fuse. Each show has fewer stars in company.
 - **Sound.** All shows share one set of sounds, on the effects channel. Bursts
   that fall together are heard as one.
 - **Rest.** Nothing is loaded before the first show, and nothing is rendered
@@ -96,25 +99,36 @@ scene: when it renders, how it pauses, and how it finds the sound.
   show.
 - Thin trails are never drawn narrower than a pixel. They would sparkle.
 - With reduced motion there are no rockets and no flashes. Each firework is one
-  still picture that fades in and out.
-- The limit is WCAG 2.3.1: no 341 × 256 px window may have 21,800 px or more
+  still picture that fades in and out, and makes way for a `shape`.
+- However fast boxes are lit, and however often, all shows together open at most
+  three bursts in a second, those of two shows at least 0.3 seconds apart, and
+  have at most ten in the air. Comets and fountains do not count: they do not
+  flash. A show that breaks these rules on its own waits until it is alone.
+- The limit is WCAG 2.3.1: no 341 × 256 px window may have 21,824 px or more
   that flash more than three times in a second. Lightning in
   [GAME_ART.md](../GAME_ART.md) also keeps every change of 0.1 under 2% of the
   frame.
 
-Measured at 1280 × 800, zoom 100, every 1/20 second, on 31 December 2026:
+Measured on 31 December 2026 at 1280 × 800, zoom 100, every 1/20 second. The
+boxes were lit through the launch store, and each again as soon as it was out:
 
-| Shown | Pixels that flash more than 3 times a second | Largest change in 0.1 s |
+| Lit | Pixels that flash more than 3 times a second | Largest change in 0.1 s |
 | --- | --- | --- |
-| Finale box at night | 9,993 | 17,953 px, 1.84% of the frame |
-| Four finale boxes at night | 11,697 | 24,055 px, 4.78% of the frame |
-| Four finale boxes by day | 224 | 7,225 px, 1.31% of the frame |
-| Any other box at night | 3,398 or less | 16,557 px, 1.63% of the frame |
+| Four finale boxes at once, night | 40 | 18,259 px, 1.96% of the frame |
+| Six different boxes within 1.5 s, night | 1,934 | 16,999 px, 1.76% of the frame |
+| Five boxes with two finales, night | 554 | 16,831 px, 1.72% of the frame |
+| Four finale boxes at once, day | 117 | 8,396 px, 0.91% of the frame |
+| Four finale boxes at once, night, zoom 230 | 82 | 19,703 px, 2.27% of the frame |
+| Four finale boxes at once, night, 390 × 844 | 39 | 14,753 px |
 
-Four finale boxes at once meet WCAG. They are above the stricter 2% for
-lightning, because four large crowns of stars move at the same time.
+Up close the largest crown is a little over the 2% for lightning.
 
-Measure again when a show has more or larger `kamuro` than the finale box.
+A second box lit within eight seconds of the first waits 0.6 seconds in the
+median case and 5.3 at most. Four finale boxes lit together start 7.7 seconds
+apart.
+
+Measure again when a show has more or larger `kamuro` than the finale box, or
+when the engine draws its trails in another way.
 
 ## Look at it
 

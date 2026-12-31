@@ -3,11 +3,7 @@ import { describe, it } from 'node:test';
 import { OrthographicCamera } from 'three';
 import type { FireworkProgramme } from './fireworkProgramme';
 import { createFireworkSound } from './fireworkSound';
-import {
-    createFireworkStage,
-    type FireworkRun,
-    fireworkStaggerSeconds,
-} from './fireworkStage';
+import { createFireworkStage, type FireworkRun } from './fireworkStage';
 
 const frame = 1 / 60;
 const camera = new OrthographicCamera(-640, 640, 400, -400, 0.01, 10_000);
@@ -86,8 +82,8 @@ describe('the fireworks stage', () => {
         run(1);
         const progress = stage.readProgress();
         const gap = (progress.get(1) ?? 0) - (progress.get(2) ?? 0);
-        assert.ok(gap >= fireworkStaggerSeconds - 0.001);
-        assert.ok(gap < fireworkStaggerSeconds + 0.1);
+        assert.ok(gap >= 0.3 - 0.001);
+        assert.ok(gap < 0.35);
     });
 
     it('sparks on a box that waits', () => {

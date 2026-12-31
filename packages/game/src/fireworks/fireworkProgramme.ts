@@ -6,7 +6,7 @@ import {
     createFireworkShow,
     type FireworkKind,
     type FireworkShell,
-    fireworkLifeSeconds,
+    getFireworkLife,
 } from '../newYear/fireworks/fireworkShow';
 
 /** One effect of the New Year show. A picture names what it draws. */
@@ -47,6 +47,8 @@ export type FireworkProgramme = { cues: readonly FireworkCue[] };
 export type ResolvedFireworkCue = Required<Omit<FireworkCue, 'from'>> &
     Pick<FireworkCue, 'from'> & {
         kind: FireworkKind;
+        /** Seconds from opening until nothing is left. */
+        life: number;
         /** Radius of the full burst in the engine's units. */
         size: number;
         shape: FireworkShapeName | undefined;
@@ -59,33 +61,26 @@ export function isGroundFirework(kind: FireworkKind) {
     return kind === 'comet' || kind === 'mine' || kind === 'fountain';
 }
 
-function isFireworkKind(value: string): value is FireworkKind {
-    return Object.hasOwn(fireworkLifeSeconds, value);
-}
-
-/** Every effect a programme can use, read from the show's own engine. */
-export const fireworkEffects: readonly FireworkEffect[] = [
-    ...Object.keys(fireworkLifeSeconds)
-        .filter(isFireworkKind)
-        .filter((kind) => kind !== 'shape'),
-    ...fireworkShapeNames.map((shape) => `shape:${shape}` as const),
-];
-
 function getShellEffect({ kind, shape }: FireworkShell): FireworkEffect {
     return kind === 'shape' ? `shape:${shape ?? 'heart'}` : kind;
 }
 
-let showShells: Map<FireworkEffect, FireworkShell> | null = null;
+/** How the New Year show first fires each effect, so its tuning is shared. */
+const showShells = new Map<FireworkEffect, FireworkShell>();
+for (const shell of createFireworkShow()) {
+    const effect = getShellEffect(shell);
+    if (!showShells.has(effect)) showShells.set(effect, shell);
+}
 
-/** How the New Year show first fires an effect, so its tuning is shared. */
+/** Every effect a programme can use, read from the show itself. */
+export const fireworkEffects: readonly FireworkEffect[] = [
+    ...new Set([
+        ...showShells.keys(),
+        ...fireworkShapeNames.map((shape) => `shape:${shape}` as const),
+    ]),
+];
+
 function getShowShell(effect: FireworkEffect) {
-    if (!showShells) {
-        showShells = new Map();
-        for (const shell of createFireworkShow()) {
-            const name = getShellEffect(shell);
-            if (!showShells.has(name)) showShells.set(name, shell);
-        }
-    }
     const shell = showShells.get(effect);
     if (!shell) throw new Error(`The New Year show has no ${effect}`);
     return shell;
@@ -103,6 +98,7 @@ export function resolveFireworkCue(cue: FireworkCue): ResolvedFireworkCue {
         from: cue.from,
         kind: shell.kind,
         lean: cue.lean ?? 0,
+        life: getFireworkLife(shell),
         power: cue.power ?? shell.power,
         scale,
         shape: shell.shape,
@@ -118,7 +114,7 @@ export function getFireworkProgrammeSeconds({ cues }: FireworkProgramme) {
         (end, cue) =>
             Math.max(
                 end,
-                cue.at + fireworkLifeSeconds[getShowShell(cue.effect).kind],
+                cue.at + getFireworkLife(getShowShell(cue.effect)),
             ),
         0,
     );

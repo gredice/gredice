@@ -7,6 +7,12 @@ import {
 import type { FireworkProgramme } from './fireworkProgramme';
 import { createFireworkQuads, type FireworkLook } from './fireworkQuads';
 import type { FireworkSoundPlayer } from './fireworkSound';
+import {
+    canJoinFireworks,
+    type FireworkBurst,
+    getFireworkBursts,
+    shiftFireworkBursts,
+} from './fireworkSpacing';
 import { createFireworkView, readFireworkView } from './fireworkView';
 
 export type FireworkRun = {
@@ -24,6 +30,7 @@ export type FireworkRun = {
 };
 
 type ActiveRun = FireworkRun & {
+    bursts: readonly FireworkBurst[];
     nextSound: number;
     /** Null while it waits for its turn. */
     play: FireworkPlay | null;
@@ -36,8 +43,6 @@ type ActiveRun = FireworkRun & {
  * tab, not a slow frame. The fireworks wait for the viewer.
  */
 const longestStepSeconds = 0.5;
-/** Two programmes never open together, or their bursts add up to a flash. */
-export const fireworkStaggerSeconds = 0.4;
 /** Company costs each programme a few stars, for the eyes and the frame. */
 const crowdShare = 0.3;
 /** A box is a small show beside the one in the sky. */
@@ -54,8 +59,9 @@ const fuse: FireworkProgramme = {
 };
 
 /**
- * Plays any number of programmes in one scene with two draws. Those over
- * the limit wait in the order they came, with a lit fuse.
+ * Plays any number of programmes in one scene with two draws. One that is
+ * over the limit, or whose bursts would crowd those in the air, waits in the
+ * order it came, with a lit fuse.
  */
 export function createFireworkStage({
     calm,
@@ -80,11 +86,16 @@ export function createFireworkStage({
     const stars = { count: 0, target: quads.stars.target };
     const glows = { count: 0, target: quads.glows.target };
     let clock = 0;
-    let lastStart = Number.NEGATIVE_INFINITY;
+
+    function fits(run: ActiveRun) {
+        const playing = [...runs.values()].flatMap(({ bursts, play, seconds }) =>
+            play ? shiftFireworkBursts(bursts, seconds) : [],
+        );
+        return playing.length === 0 || canJoinFireworks(run.bursts, playing);
+    }
 
     function start(run: ActiveRun, playing: number) {
         fuses.delete(run.id);
-        lastStart = clock;
         run.play = createFireworkPlay({
             calm,
             density: density / (1 + playing * crowdShare),
@@ -147,6 +158,7 @@ export function createFireworkStage({
             if (runs.has(run.id)) return;
             runs.set(run.id, {
                 ...run,
+                bursts: getFireworkBursts(run.programme),
                 nextSound: 0,
                 play: null,
                 seconds: 0,
@@ -178,13 +190,15 @@ export function createFireworkStage({
             for (const { play } of runs.values()) if (play) playing += 1;
             if (playing === 0) quads.setLook(look);
             const ended: ActiveRun[] = [];
+            // The first in line goes first, or a big one might never start.
+            let queued = false;
             for (const run of runs.values()) {
                 // One that goes on from before has had its turn.
                 const mayStart =
+                    !run.play &&
                     playing < limit &&
-                    (run.startAt !== undefined ||
-                        clock - lastStart >= fireworkStaggerSeconds);
-                if (!run.play && mayStart) {
+                    (run.startAt !== undefined || (!queued && fits(run)));
+                if (mayStart) {
                     start(run, playing);
                     playing += 1;
                 } else if (run.play && !run.hold) {
@@ -192,6 +206,7 @@ export function createFireworkStage({
                 }
                 const { play } = run;
                 if (!play) {
+                    queued = true;
                     run.waited += step;
                     drawFuse(run);
                     continue;

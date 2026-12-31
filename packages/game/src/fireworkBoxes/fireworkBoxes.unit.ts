@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fireworkShapeNames } from '../newYear/fireworks/fireworkShapes';
-import { fireworkLifeSeconds } from '../newYear/fireworks/fireworkShow';
+import { fireworkEffects } from '../fireworks/fireworkProgramme';
 import { fireworkBoxes, getFireworkBox } from './fireworkBoxes';
 import { createFireworkBoxLaunchStore } from './fireworkBoxLaunchStore';
 
 describe('firework boxes', () => {
     it('hold every effect of the New Year show, each in one box', () => {
-        const expected = [
-            ...Object.keys(fireworkLifeSeconds).filter(
-                (kind) => kind !== 'shape',
-            ),
-            ...fireworkShapeNames.map((shape) => `shape:${shape}`),
-        ];
         const effects = fireworkBoxes.flatMap((box) => [...box.effects]);
-        assert.deepEqual([...effects].sort(), expected.sort());
+        assert.deepEqual([...effects].sort(), [...fireworkEffects].sort());
     });
 
     it('are found by their block name', () => {
