@@ -1,4 +1,7 @@
-import { type FireworkProgramme, resolveFireworkCue } from './fireworkProgramme';
+import {
+    type FireworkProgramme,
+    resolveFireworkCue,
+} from './fireworkProgramme';
 
 /** Seconds at which a firework opens and is gone. */
 export type FireworkBurst = Readonly<{ at: number; end: number }>;

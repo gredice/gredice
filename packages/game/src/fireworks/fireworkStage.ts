@@ -88,8 +88,9 @@ export function createFireworkStage({
     let clock = 0;
 
     function fits(run: ActiveRun) {
-        const playing = [...runs.values()].flatMap(({ bursts, play, seconds }) =>
-            play ? shiftFireworkBursts(bursts, seconds) : [],
+        const playing = [...runs.values()].flatMap(
+            ({ bursts, play, seconds }) =>
+                play ? shiftFireworkBursts(bursts, seconds) : [],
         );
         return playing.length === 0 || canJoinFireworks(run.bursts, playing);
     }
@@ -105,8 +106,8 @@ export function createFireworkStage({
         });
         run.seconds = run.startAt ?? 0;
         while (
-            (run.play.soundCues[run.nextSound]?.at ?? Number.POSITIVE_INFINITY) <
-            run.seconds
+            (run.play.soundCues[run.nextSound]?.at ??
+                Number.POSITIVE_INFINITY) < run.seconds
         ) {
             run.nextSound += 1;
         }

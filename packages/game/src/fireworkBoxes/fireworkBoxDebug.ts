@@ -4,11 +4,8 @@ import {
     fireworkEffects,
     getFireworkProgrammeSeconds,
 } from '../fireworks/fireworkProgramme';
+import { type FireworkBoxName, fireworkBoxes } from './fireworkBoxes';
 import { fireworkBoxProgrammes } from './fireworkBoxProgrammes';
-import {
-    type FireworkBoxName,
-    fireworkBoxes,
-} from './fireworkBoxes';
 
 export type FireworkDebugPlay = FireworkBoxName | FireworkEffect;
 

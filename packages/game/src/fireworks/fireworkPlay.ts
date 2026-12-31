@@ -443,7 +443,10 @@ export function createFireworkPlay(options: PlayOptions) {
         sight.right.copy(view.right);
         sight.up.copy(view.up);
         if (view.height > 0) return;
-        sight.back.copy(view.position).sub(axisX.set(x, y, z)).normalize();
+        sight.back
+            .copy(view.position)
+            .sub(axisX.set(x, y, z))
+            .normalize();
         sight.right.crossVectors(view.up, sight.back);
         // Right above the head of the camera there is no side to choose.
         if (sight.right.lengthSq() < 0.001) sight.right.copy(view.right);
@@ -498,9 +501,7 @@ export function createFireworkPlay(options: PlayOptions) {
             if (part.turn === 'upright') {
                 way.set(Math.sin(part.lean), Math.cos(part.lean), 0);
             }
-            turn.multiply(
-                leanTurn.setFromUnitVectors(yAxis, way.normalize()),
-            );
+            turn.multiply(leanTurn.setFromUnitVectors(yAxis, way.normalize()));
             axisX.set(1, 0, 0).applyQuaternion(turn);
             axisY.set(0, 1, 0).applyQuaternion(turn);
             axisZ.set(0, 0, 1).applyQuaternion(turn);

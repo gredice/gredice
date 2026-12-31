@@ -73,7 +73,10 @@ function prepare(cue: FireworkCue, { calm = false, density = 1 } = {}) {
         look(
             time: number,
             camera: Camera = createOverview(),
-            { capacity, look = 'glow' }: { capacity?: number; look?: FireworkLook } = {},
+            {
+                capacity,
+                look = 'glow',
+            }: { capacity?: number; look?: FireworkLook } = {},
         ) {
             const stars = createPen(capacity);
             const glows = createPen(32);
@@ -281,7 +284,10 @@ describe('less motion around a picture', () => {
             });
             return stars.count;
         }
-        const { look } = prepare({ at: 3.4, effect: 'shape:year' }, { calm: true });
+        const { look } = prepare(
+            { at: 3.4, effect: 'shape:year' },
+            { calm: true },
+        );
         assert.ok(count(3.2) > 500);
         assert.equal(count(5), look(5).places.length);
     });
@@ -290,7 +296,10 @@ describe('less motion around a picture', () => {
 describe('the drawing', () => {
     it('never draws more than it has room for', () => {
         const { look } = prepare({ at: 1, effect: 'kamuro' });
-        assert.equal(look(2.5, undefined, { capacity: 100 }).places.length, 100);
+        assert.equal(
+            look(2.5, undefined, { capacity: 100 }).places.length,
+            100,
+        );
     });
 
     it('drops the flash by day, where it would be fog', () => {
@@ -329,9 +338,6 @@ describe('the drawing', () => {
         const cue: FireworkCue = { at: 1, effect: 'crossette' };
         const first = prepare(cue);
         first.look(1.2);
-        assert.deepEqual(
-            first.look(2.4).places,
-            prepare(cue).look(2.4).places,
-        );
+        assert.deepEqual(first.look(2.4).places, prepare(cue).look(2.4).places);
     });
 });

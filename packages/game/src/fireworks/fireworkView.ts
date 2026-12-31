@@ -72,8 +72,7 @@ export function readFireworkView(camera: Camera, view: FireworkView) {
         view.width = 0;
         view.height = 0;
         const fov = camera instanceof PerspectiveCamera ? camera.fov : 50;
-        view.pixel =
-            (2 * Math.tan(MathUtils.degToRad(fov) / 2)) / shownPixels;
+        view.pixel = (2 * Math.tan(MathUtils.degToRad(fov) / 2)) / shownPixels;
     }
     return view;
 }
@@ -116,9 +115,7 @@ export function getFireworkViewScale(
             (point.y - position.y) * up.y +
             (point.z - position.z) * up.z);
     const needed = getHighest(extents, up.y) * scale;
-    return (
-        scale * MathUtils.clamp(above / needed, smallestHeadroomScale, 1)
-    );
+    return scale * MathUtils.clamp(above / needed, smallestHeadroomScale, 1);
 }
 
 function getHighest(extents: readonly FireworkExtent[], upShare: number) {
@@ -140,8 +137,7 @@ export function getFireworkSetback(
 ) {
     if (view.height > 0) return 0;
     const { position } = view;
-    const top =
-        point.y + getHighest(extents, 1) * groundScale - position.y;
+    const top = point.y + getHighest(extents, 1) * groundScale - position.y;
     const away = Math.hypot(point.x - position.x, point.z - position.z);
     return Math.max(0, top / groundTopSlope - away);
 }

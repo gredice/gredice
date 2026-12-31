@@ -41,7 +41,9 @@ describe('firework programmes', () => {
         });
         assert.equal(
             seconds,
-            getFireworkProgrammeSeconds({ cues: [{ at: 1, effect: 'willow' }] }),
+            getFireworkProgrammeSeconds({
+                cues: [{ at: 1, effect: 'willow' }],
+            }),
         );
     });
 });

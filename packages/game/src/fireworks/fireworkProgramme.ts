@@ -112,10 +112,7 @@ export function resolveFireworkCue(cue: FireworkCue): ResolvedFireworkCue {
 export function getFireworkProgrammeSeconds({ cues }: FireworkProgramme) {
     return cues.reduce(
         (end, cue) =>
-            Math.max(
-                end,
-                cue.at + getFireworkLife(getShowShell(cue.effect)),
-            ),
+            Math.max(end, cue.at + getFireworkLife(getShowShell(cue.effect))),
         0,
     );
 }

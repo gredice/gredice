@@ -12,7 +12,10 @@ import {
     getFireworkBursts,
     shiftFireworkBursts,
 } from '../fireworks/fireworkSpacing';
-import { createFireworkStage, type FireworkRun } from '../fireworks/fireworkStage';
+import {
+    createFireworkStage,
+    type FireworkRun,
+} from '../fireworks/fireworkStage';
 import { gameQualityProfiles } from '../scene/gameQuality';
 import { type FireworkBoxName, fireworkBoxes } from './fireworkBoxes';
 import { fireworkBoxProgrammes } from './fireworkBoxProgrammes';
