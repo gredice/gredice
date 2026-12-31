@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "f14c8e0dc459d8f126bcb65f178559954dc39822b81961b2c43d9ebda645135c"
+      "sha256": "ee50c4e2981b26200444578cc776b7c3e856eb0e9ca36a06af4df4a75ef9c9fa"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -646,7 +646,7 @@
     },
     {
       "path": "packages/game/src/scene/skyRimShaderChunk.ts",
-      "sha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663"
+      "sha256": "7115de9b5b77769582db6214e5dc51149fdb3772f3521f0a7eb1f6b7d0298f61"
     },
     {
       "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",

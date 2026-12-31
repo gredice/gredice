@@ -290,6 +290,10 @@ class GardenPreviewLightingModel extends PhysicalLightingModel {
         super();
     }
 
+    override indirectRadiance() {
+        // The garden supplies its own sky rim instead of r188's fill reflections.
+    }
+
     override ambientOcclusion(builder: NodeBuilder) {
         applyGardenDiffuseLighting(
             builder,

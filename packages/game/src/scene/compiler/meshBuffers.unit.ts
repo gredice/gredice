@@ -38,10 +38,7 @@ describe('direct mesh buffers', () => {
     it('preserves half-float values before transforming copied attribute storage', () => {
         const source = new BoxGeometry();
         const original = source.getAttribute('position');
-        const position = new Float16BufferAttribute(
-            new Uint16Array(original.array.length),
-            3,
-        );
+        const position = new Float16BufferAttribute(original.array.length, 3);
         for (let i = 0; i < original.count; i++)
             position.setXYZ(
                 i,
@@ -51,8 +48,15 @@ describe('direct mesh buffers', () => {
             );
         source.setAttribute('position', position);
         source.setAttribute('weatherLocalPosition', position.clone());
+        const packed = packMeshGeometry(source);
+        assert.deepEqual(packed.attributes.position.array, position.array);
+        const joined = concatMeshBuffers([packed, packed]);
+        assert.deepEqual(
+            joined.attributes.position.array.slice(position.array.length),
+            position.array,
+        );
         const packet = compileMeshBuffers(
-            packMeshGeometry(source),
+            packed,
             createChunkMatrices(instances, transform, 1),
         );
         const actual = unpackMeshGeometry(packet);
