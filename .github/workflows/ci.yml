@@ -493,6 +493,11 @@ jobs:
       name: "app"
       path: "apps/app"
       nextBuildCache: true
+      testShardMatrix: >-
+        [
+          {"name":"components","componentOnly":true,"runScript":"test:component","args":"--reporter=list"},
+          {"name":"units and routes","args":"--config=playwright.routes.config.ts"}
+        ]
       # PR caches are private to each merge ref. Seed a shared baseline on main.
       buildOnly: ${{ github.event_name == 'push' }}
 

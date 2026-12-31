@@ -66,7 +66,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.testShardMatrix) }}
+        # A cache seed only needs one build, regardless of the PR test matrix.
+        shard: ${{ fromJSON(inputs.buildOnly && '[{"index":1,"total":1}]' || inputs.testShardMatrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -104,7 +105,7 @@ jobs:
           CI_INSTALL_ALL_WORKSPACES: ${{ inputs.installAllWorkspaces }}
 
       - name: Identify compatible Next.js caches
-        if: inputs.nextBuildCache
+        if: inputs.nextBuildCache && !matrix.shard.componentOnly
         id: next-cache-key
         working-directory: ${{ inputs.path }}
         run: |
@@ -112,7 +113,7 @@ jobs:
           echo "prefix=${{ runner.os }}-${{ runner.arch }}-isolated-nextjs-${{ inputs.name }}-$next_version-${{ hashFiles('.nvmrc', format('{0}/next.config.*', inputs.path)) }}-" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v6.1.0
-        if: inputs.nextBuildCache
+        if: inputs.nextBuildCache && !matrix.shard.componentOnly
         id: next-cache
         name: ✨ Setup Next.js build cache
         with:
@@ -179,14 +180,16 @@ jobs:
           !(github.event_name == 'push' && inputs.nextBuildCache && inputs.buildOnly && steps.next-cache.outputs.cache-hit == 'true') }}
         run: |
           database_args=(--database)
-          if [ "$CI_APP_NAME" = "garden" ] || [ "$CI_BUILD_ONLY" = "true" ]; then database_args=(); fi
+          if [[ "$CI_APP_NAME" == "garden" || "$CI_BUILD_ONLY" == "true" || "$CI_COMPONENT_ONLY" == "true" ]]; then
+            database_args=()
+          fi
           bash scripts/ci-isolated-tests.sh "${database_args[@]}" bash scripts/ci-test-app.sh
         env:
           TEST_ARGS: ${{ matrix.shard.args || (matrix.shard.total != 1 && format('--shard={0}/{1}', matrix.shard.index, matrix.shard.total)) || '' }}
           CI_APP_NAME: ${{ inputs.name }}
           CI_APP_PATH: ${{ inputs.path }}
           CI_PREPARE_SCRIPT: ${{ inputs.testShardPrepareScript }}
-          CI_RUN_SCRIPT: ${{ inputs.testShardRunScript }}
+          CI_RUN_SCRIPT: ${{ matrix.shard.runScript || inputs.testShardRunScript }}
           CI_BUILD_ONLY: ${{ inputs.buildOnly }}
           CI_COMPONENT_ONLY: ${{ matrix.shard.componentOnly || false }}
           CI_UNIT_SCRIPT: ${{ matrix.shard.unitScript }}
