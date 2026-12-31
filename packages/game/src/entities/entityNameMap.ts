@@ -59,6 +59,7 @@ import { FallenLog } from './FallenLog';
 import { Fence } from './Fence';
 import { FenceGate } from './FenceGate';
 import { FireflyJar } from './FireflyJar';
+import { FireworkBox } from './FireworkBox';
 import { FishingBoat } from './FishingBoat';
 import { Goat } from './farmAnimals/FarmAnimals';
 import { GardenBox } from './GardenBox';
@@ -279,6 +280,13 @@ export const entityNameMap = {
     WinterWoodpecker: WinterCollection,
     WinterReindeer: WinterCollection,
     WinterPenguin: WinterCollection,
+    FireworkBoxPeony: FireworkBox,
+    FireworkBoxWillow: FireworkBox,
+    FireworkBoxRing: FireworkBox,
+    FireworkBoxCrackle: FireworkBox,
+    FireworkBoxGarden: FireworkBox,
+    FireworkBoxFountain: FireworkBox,
+    FireworkBoxFinale: FireworkBox,
     WoodlandAcorns: WoodlandArrangement,
     AutumnWreathPost: AutumnEntrance,
     AutumnGarland: AutumnEntrance,

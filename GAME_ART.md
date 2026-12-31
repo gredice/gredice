@@ -479,6 +479,21 @@ are in `adventPineDesign` (`packages/game/src/entities/pineAdventLayout.ts`).
 - Draw calls: the snow, the baubles, the bulbs and the halos are one draw
   each, and the wire and the bauble caps share one.
 
+## Firework boxes
+
+- The seven boxes (`FireworkBox*`, made by
+  `assets/scripts/generate-firework-boxes.py`) are one family: gold trim, a
+  round cream label with a picture on each side and a red-tipped fuse on the
+  front corner. They differ in body colour, body shape and the figure on the
+  lid, which shows the firework that comes out. A new box needs its own
+  silhouette, not only a new colour.
+- `_Body` and `_Lid` always show. The lid's origin is its hinge. `_Glow` (the
+  mouths of the tubes) and `_Spark` (on the fuse) are drawn only while the box
+  fires. The spark may reach past the 0.9×0.9 footprint.
+- Snow lies on the lid and the steps and leaves the labels and the figure
+  clear (`snowPresets.fireworkBox`), because those tell the boxes apart.
+- Prices, texts and rules: [docs/firework-boxes-2026.md](./docs/firework-boxes-2026.md).
+
 ## Colour
 
 - Choose colours by how they look on screen. The scene lights a sunlit top

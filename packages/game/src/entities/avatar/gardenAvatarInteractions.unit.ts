@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Object3D, Ray, Vector3 } from 'three';
+import { fireworkBoxes } from '../../fireworkBoxes/fireworkBoxes';
 import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
 import type { Stack } from '../../types/Stack';
 import {
@@ -76,6 +77,17 @@ describe('garden avatar world interactions', () => {
         assert.deepEqual(
             targets.map((target) => target.block.id),
             ['outlet-plant'],
+        );
+    });
+
+    it('offers every firework box to the interact key', () => {
+        const targets = getGardenAvatarBlockInteractionTargets({
+            blockData: getLocalSandboxBlockData(),
+            stacks: fireworkBoxes.map(({ name }, x) => stack(x, 0, name)),
+        });
+        assert.deepEqual(
+            targets.map((target) => target.block.name),
+            fireworkBoxes.map(({ name }) => name),
         );
     });
 

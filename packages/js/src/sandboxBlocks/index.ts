@@ -7,6 +7,7 @@ import { autumnShrub } from '../autumnShrub';
 import { birdFeeder } from '../birdFeeder';
 import { chestnutRoastingCart } from '../chestnutRoastingCart';
 import { fallenLog } from '../fallenLog';
+import { fireworkBoxNames, getFireworkBoxItem } from '../fireworkBoxes';
 import { gardenBrazier } from '../gardenBrazier';
 import { gardenScarecrow } from '../gardenScarecrow';
 import { gardenTeaTable } from '../gardenTeaTable';
@@ -210,6 +211,7 @@ export const localSandboxBlockNames = [
     'Block_Sand_Reverse_Corner',
     'Block_Snow_Reverse_Corner',
     ...winterCollectionNames,
+    ...fireworkBoxNames,
 ] as const;
 
 export type LocalSandboxBlockName = (typeof localSandboxBlockNames)[number];
@@ -335,6 +337,7 @@ const localSandboxPlacementAttributes: LocalSandboxPlacementAttributes = {
 export function getSandboxDecoration(name: LocalSandboxBlockName) {
     return (
         getWinterItem(name) ??
+        getFireworkBoxItem(name) ??
         getAutumnEntrance(name) ??
         getHedgehogShelter(name) ??
         getHalloweenAccent(name) ??
