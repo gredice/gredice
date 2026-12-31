@@ -17,6 +17,7 @@ import {
     enableGardenSwampDetailsFlag,
     enableGardenTreeDetailsFlag,
     enableGardenWebGpuFlag,
+    enableNewYearFireworksFlag,
     enableSuncokretDebugFlag,
 } from './flags';
 
@@ -28,6 +29,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
     const [
         enableDebugHud,
         enableGardenAvatar,
+        enableNewYearFireworks,
         enableGardenMeadow,
         enableGardenSwampDetails,
         enableGardenSandDetails,
@@ -44,6 +46,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         [
             enableDebugHudFlag,
             enableGardenAvatarFlag,
+            enableNewYearFireworksFlag,
             enableGardenMeadowFlag,
             enableGardenSwampDetailsFlag,
             enableGardenSandDetailsFlag,
@@ -65,6 +68,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
     return {
         enableDebugHudFlag: enableDebugHud || enableAdventEpicTesting,
         enableGardenAvatarFlag: enableGardenAvatar,
+        enableNewYearFireworksFlag: enableNewYearFireworks,
         enableGardenMeadowFlag: enableGardenMeadow,
         enableGardenSwampDetailsFlag: enableGardenSwampDetails,
         enableGardenSandDetailsFlag: enableGardenSandDetails,

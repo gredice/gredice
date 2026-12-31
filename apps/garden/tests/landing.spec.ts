@@ -386,6 +386,13 @@ async function mockGardenApi(
             body = null;
         } else if (pathname.endsWith('/api/occasions/advent/active')) {
             body = { campaign: null };
+        } else if (pathname.endsWith('/api/occasions/new-year')) {
+            // Closed on every real date, so the HUD here never changes.
+            body = {
+                open: false,
+                serverTime: '2026-12-31T12:00:00.000Z',
+                startedAt: null,
+            };
         } else if (pathname.endsWith('/api/accounts/current/sunflowers')) {
             body = { amount: 0, items: [], nextCursor: null };
         } else if (

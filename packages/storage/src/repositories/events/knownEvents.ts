@@ -82,6 +82,7 @@ import type {
     TransactionCreatePayload,
     TransactionUpdatePayload,
     UserBirthdayRewardPayload,
+    UserNewYearFireworksStartedPayload,
 } from './types';
 
 export const knownEvents = {
@@ -176,6 +177,15 @@ export const knownEvents = {
             data: UserBirthdayRewardPayload,
         ) => ({
             type: knownEventTypes.users.birthdayReward,
+            version: 1,
+            aggregateId,
+            data,
+        }),
+        newYearFireworksStartedV1: (
+            aggregateId: string,
+            data: UserNewYearFireworksStartedPayload,
+        ) => ({
+            type: knownEventTypes.users.newYearFireworksStarted,
             version: 1,
             aggregateId,
             data,

@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { usePendingHudPlacementActive } from '../hud/pendingHudPlacement';
+import { useNewYearShowActive } from '../newYear/newYearShowStore';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { isBlockEditingBlockGone } from './blockEditingTarget';
 import { clearBlockExpansionPlanCache } from './expand/useBlockExpansionPlan';
@@ -30,8 +31,8 @@ function isEscapeForDialog(event: KeyboardEvent) {
  *
  * - Pop-up (`menu`): Escape, a pointerdown on the canvas (not swallowed, so
  *   pans, pinches and new holds proceed), the block disappearing, a garden
- *   change, the close-up or avatar view, a pack layout preview, a HUD item
- *   drag or another pickup.
+ *   change, the close-up or avatar view, the New Year fireworks, a pack
+ *   layout preview, a HUD item drag or another pickup.
  * - Expand: the same, except a canvas pointerdown (it sets the corner) and
  *   Escape while the batch is pending.
  * - Remove confirmation: the block disappearing (not while the removal is
@@ -59,6 +60,7 @@ export function useBlockEditingAutoClose() {
     );
     const closeBlockEditing = useGameState((state) => state.closeBlockEditing);
     const pendingPlacementActive = usePendingHudPlacementActive();
+    const newYearShowActive = useNewYearShowActive();
     const interrupted =
         useGameState(
             (state) =>
@@ -67,7 +69,9 @@ export function useBlockEditingAutoClose() {
                 state.packLayoutPreview !== null ||
                 state.hudPlacementDrag !== null ||
                 state.pickupBlock !== null,
-        ) || pendingPlacementActive;
+        ) ||
+        pendingPlacementActive ||
+        newYearShowActive;
     const pickupActive = useGameState((state) => state.pickupBlock !== null);
     const { data: garden } = useCurrentGarden();
     const gardenId = garden === undefined ? undefined : (garden?.id ?? null);

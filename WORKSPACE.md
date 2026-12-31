@@ -297,6 +297,15 @@ profiler, zoom in until crops switch from cards to 3D:
 `/debug/plants?catalog=1` shows every species side by side; add `dead=1`
 for the dead variants.
 
+#### Looking at the New Year fireworks
+
+- `/debug/profile/game?mode=baseline&date=2026-12-31&controls=1&hud=1&legend=0&zoom=100&newYear=1`
+
+This offers the show without an account or the API. `newYearAt=125` starts it
+at that second, `fixedTimeSeconds=0` holds it there for a picture and `sound=1`
+turns the sound on. The [guide](./docs/new-year-fireworks.md) has the timeline
+and the test on production.
+
 #### Garden flags managed in Vercel
 
 Before shipping a Garden flag that uses `vercelAdapter`, register its exact key

@@ -39,6 +39,10 @@ import {
     getPlantIdBySortId,
     mapGardenAchievementCommands,
 } from '../helpers/gardenAchievementEvaluation';
+import {
+    isHarvestOperation,
+    isWateringOperation,
+} from '../helpers/operationActivities';
 import { isCanonicalSelectedPlantingSowedEvent } from '../helpers/selectedPlantingSowedEvent';
 import {
     AccountDeletionInProgressError,
@@ -492,41 +496,6 @@ function parseRaisedBedId(aggregateId: string) {
     const [raisedBedPart] = aggregateId.split('|');
     const raisedBedId = Number.parseInt(raisedBedPart ?? '', 10);
     return Number.isNaN(raisedBedId) ? null : raisedBedId;
-}
-
-function isWateringOperation(entity: EntityStandardized | null | undefined) {
-    if (!entity) return false;
-
-    // Check the main information for watering-related terms
-    const name = entity.information?.name?.toLowerCase();
-
-    if (name?.includes('watter') || name?.includes('water')) {
-        return true;
-    }
-
-    return false;
-}
-
-// TODO: Add an attribute to the operation entity that determines whether the operation is a harvest operation
-// instead of relying on name/label/stage matching
-function isHarvestOperation(entity: EntityStandardized | null | undefined) {
-    if (!entity) return false;
-
-    // Check the main information for harvest-related terms
-    const name = entity.information?.name?.toLowerCase();
-
-    // Check for specific harvest operation names
-    if (
-        name === 'harvestplant' ||
-        name === 'harvestall' ||
-        name === 'harvestmature' ||
-        name === 'harvest50mature' ||
-        name === 'harvest25mature'
-    ) {
-        return true;
-    }
-
-    return false;
 }
 
 async function buildAchievementEvaluation(accountId?: string) {

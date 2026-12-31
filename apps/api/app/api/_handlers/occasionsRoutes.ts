@@ -1,13 +1,26 @@
 import { adventTreeEntityId } from '@gredice/js/adventGiftBoxes';
 import {
+    getNewYearCelebrationPhase,
+    type NewYearCelebrationStatus,
+    newYearCelebration,
+} from '@gredice/js/newYear';
+import {
     AccountDeletionInProgressError,
     AccountNotFoundError,
     AdventCampaignInventoryUnavailableError,
     getAdventCampaignProgress,
+    getNewYearFireworksStartedAt,
+    getNewYearRecap,
     openAdventCampaignDay,
+    startNewYearFireworks,
 } from '@gredice/storage';
 import { z } from 'zod';
+import {
+    impersonationFlagCookieName,
+    impersonationRefreshCookieName,
+} from '../../../lib/auth/sessionConfig';
 import { authSecurity, publicSecurity } from '../../../lib/docs/security';
+import { getCookie } from '../../../lib/http/apiCookies';
 import {
     describeRoute,
     validator as zValidator,
@@ -58,6 +71,19 @@ const registeredAccountRequired = {
     code: 'ADVENT_REGISTERED_ACCOUNT_REQUIRED',
     message: 'Za sudjelovanje je potreban registrirani račun.',
 };
+const newYearNotOpen = {
+    code: 'NEW_YEAR_NOT_OPEN',
+    message: 'Novogodišnji vatromet sada nije dostupan.',
+};
+const newYearImpersonated = {
+    code: 'NEW_YEAR_IMPERSONATED',
+    message: 'Vatromet se ne može pokrenuti dok pregledavaš tuđi profil.',
+};
+const newYearAlreadyStarted = {
+    code: 'NEW_YEAR_ALREADY_STARTED',
+    message: 'Tvoj novogodišnji vatromet već je pokrenut.',
+};
+const startNewYearRequest = z.strictObject({ attemptId: z.uuid() });
 const expectedAccount = z.strictObject({ expectedAccountId: z.uuid() });
 const openDayRequest = expectedAccount.extend({
     day: z.number().int().min(1).max(ADVENT_CAMPAIGN_DAYS),
@@ -68,6 +94,9 @@ const defaults = {
     getEnabledAdventCampaign,
     getAdventCampaignProgress,
     openAdventCampaignDay,
+    getNewYearFireworksStartedAt,
+    getNewYearRecap,
+    startNewYearFireworks,
     now: () => new Date(),
 };
 type OccasionVariables = AuthVariables & {
@@ -345,6 +374,105 @@ export function createOccasionsRoutes(
                     }
                     throw error;
                 }
+            },
+        ),
+        getNewYear: route(
+            '/new-year',
+            describeRoute({
+                description:
+                    'Read whether the New Year fireworks are open and whether the current user has already started them.',
+                security: authSecurity,
+                responses: {
+                    200: { description: 'Celebration status' },
+                },
+            }),
+            privateResponses,
+            dependencies.authValidator(['user', 'admin']),
+            async (context) => {
+                const { userId } = context.get('authContext');
+                const startedAt =
+                    await dependencies.getNewYearFireworksStartedAt({
+                        celebrationId: newYearCelebration.id,
+                        userId,
+                    });
+                const now = dependencies.now();
+                const status: NewYearCelebrationStatus = {
+                    serverTime: now.toISOString(),
+                    open: getNewYearCelebrationPhase(now) === 'open',
+                    startedAt: startedAt?.toISOString() ?? null,
+                };
+                return context.json(status);
+            },
+        ),
+        postNewYearStart: route(
+            '/new-year/start',
+            describeRoute({
+                description:
+                    'Start the New Year fireworks. A user can do this once. Sending the same attemptId again returns the saved start.',
+                security: authSecurity,
+                responses: {
+                    200: { description: 'The fireworks have started' },
+                    403: {
+                        description:
+                            'The celebration is not open or the session is impersonated',
+                    },
+                    409: {
+                        description: 'Another attempt already started them',
+                    },
+                },
+            }),
+            privateResponses,
+            dependencies.authValidator(['user', 'admin']),
+            zValidator('json', startNewYearRequest),
+            async (context) => {
+                // Support must not use up the one show that belongs to a user.
+                if (
+                    getCookie(context, impersonationFlagCookieName) === '1' ||
+                    getCookie(context, impersonationRefreshCookieName)
+                ) {
+                    return context.json(newYearImpersonated, 403);
+                }
+                const now = dependencies.now();
+                if (getNewYearCelebrationPhase(now) !== 'open') {
+                    return context.json(newYearNotOpen, 403);
+                }
+                const { accountId, userId } = context.get('authContext');
+                const { attemptId } = context.req.valid('json');
+                const { startedAt, status } =
+                    await dependencies.startNewYearFireworks({
+                        accountId,
+                        attemptId,
+                        celebrationId: newYearCelebration.id,
+                        now,
+                        userId,
+                    });
+                if (status === 'already-started') {
+                    return context.json(newYearAlreadyStarted, 409);
+                }
+                return context.json({ startedAt: startedAt.toISOString() });
+            },
+        ),
+        getNewYearRecap: route(
+            '/new-year/recap',
+            describeRoute({
+                description:
+                    'Read what the current user and account did in Gredice in the recap year. A number that could not be read is null.',
+                security: authSecurity,
+                responses: {
+                    200: { description: 'Recap of the year' },
+                },
+            }),
+            privateResponses,
+            dependencies.authValidator(['user', 'admin']),
+            async (context) => {
+                const { accountId, userId } = context.get('authContext');
+                return context.json(
+                    await dependencies.getNewYearRecap({
+                        accountId,
+                        userId,
+                        year: newYearCelebration.recapYear,
+                    }),
+                );
             },
         ),
     };
