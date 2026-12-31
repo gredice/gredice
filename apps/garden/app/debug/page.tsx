@@ -5,6 +5,7 @@ import {
     GameGardenIcon,
     GameGiftIcon,
     GameJournalIcon,
+    GameLightningIcon,
     GamePawIcon,
     GameSearchIcon,
     GameSeedlingIcon,
@@ -73,6 +74,12 @@ const tools = [
         icon: <GameGiftIcon />,
         title: 'Nagrade za radnje',
         description: 'Gredice prije i poslije svake radnje.',
+    },
+    {
+        href: '/debug/profile/game?fire=FireworkBoxPeony&controls=1',
+        icon: <GameLightningIcon />,
+        title: 'Vatromet',
+        description: 'Svaka kutija i svaki efekt, od bilo koje sekunde.',
     },
     {
         href: '/debug/profile/game',
