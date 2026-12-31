@@ -30,14 +30,8 @@ function jobFor(workspace) {
 // Playwright shards by test count. A few software-rendered files dominate the
 // runtime, so group them by observed cost and keep a catch-all for new specs.
 const slowFiles = [
-    [
-        'autumn-prop-wind',
-        'autumn-season',
-        'chestnut-steam',
-        'localized-steam',
-        'raised-bed-notification-bubble',
-    ],
-    ['garden-palette-packets', 'magic-snow-cover', 'kestenijada'],
+    ['autumn-prop-wind', 'autumn-season', 'chestnut-steam'],
+    ['garden-palette-packets', 'magic-snow-cover'],
     [
         'hedgehog-lifecycle',
         'rain-ripples',
@@ -45,14 +39,23 @@ const slowFiles = [
         'autumn-photo-prompts',
         'cold-weather',
     ],
+    [
+        'localized-steam',
+        'kestenijada',
+        'raised-bed-notification-bubble',
+        'pumpkin-trail',
+        'rigid-fauna-batches',
+        'distant-bird-flocks',
+        'leaf-steps',
+    ],
 ];
 const filePattern = (files, extension = 'tsx') => `tests/(${files.join('|')})\\.spec\\.${extension}\\b`;
 const componentArgs = '--config=playwright.ci-components.config.ts --project=chromium-webgl';
 const components = [
     ...slowFiles.map((files) => `--grep=${filePattern(files)}`),
     `--grep-invert=${filePattern(slowFiles.flat())}`,
-].map((filter, index) => ({
-    name: `webgl components ${index + 1}/4`,
+].map((filter, index, groups) => ({
+    name: `webgl components ${index + 1}/${groups.length}`,
     args: `${componentArgs} ${filter}`,
     componentOnly: true,
     timeoutMinutes: 30,

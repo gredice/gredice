@@ -20,7 +20,7 @@ test('manual releases, shared CI and uncertain lockfiles run all suites', () => 
     const release = select([], { event: 'workflow_dispatch' });
     assert.equal(release.plugin_package, true);
     assert.equal(release.garden_profile, true);
-    assert.equal(release.garden_matrix.length, 15);
+    assert.equal(release.garden_matrix.length, 16);
     const lintApps = Object.values(workflow.jobs)
         .filter((job) => job.uses?.endsWith('/nextjs_ci_reusable.yml'))
         .map((job) => job.with.name);
@@ -151,7 +151,7 @@ test('every WebGL spec, including new files, belongs to exactly one component gr
     const specs = readdirSync(new URL('../apps/garden/tests/', import.meta.url)).filter((name) =>
         name.endsWith('.spec.tsx'),
     );
-    assert.equal(groups.length, 4);
+    assert.equal(groups.length, 5);
     for (const file of [...specs, 'new-test.spec.tsx']) {
         const matches = groups.filter(({ args }) => {
             const [flag, pattern] = args.split(' ').at(-1).split('=');
