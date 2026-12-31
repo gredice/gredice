@@ -223,6 +223,29 @@ test('holding a firework box opens its options and dragging moves it, unlit', as
     expect(errors).toEqual([]);
 });
 
+test('panning the garden from a firework box leaves it unlit', async ({
+    mount,
+    page,
+}) => {
+    const { backend, errors } = await mountBoxes(page, mount);
+    const readTarget = async () =>
+        (await readBlockOptionsProbe(page))?.camera.target;
+    const target = await readTarget();
+    const point = await getBlockScreenPosition(page, peony.id);
+    // Moving at once, before the hold, pans. The box follows the pointer, so
+    // the release is a click on it.
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x + 60, point.y + 36, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(readTarget).not.toEqual(target);
+    await page.waitForTimeout(tapSettleMs);
+    expect(await readLaunches(page)).toEqual([]);
+    expect(await countGlows(page, peony.name)).toBe(0);
+    expect(backend.writes).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
 test('an Expand corner tap on a firework box leaves it unlit', async ({
     mount,
     page,
@@ -281,6 +304,26 @@ test.describe('on a phone', () => {
             path: test.info().outputPath('firework-box-still.png'),
         });
         expect(backend.writes).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+
+    test('a finger that shakes a little still lights a firework box', async ({
+        mount,
+        page,
+    }) => {
+        const { errors } = await mountBoxes(page, mount, 'phone');
+        const point = await getBlockScreenPosition(page, peony.id);
+        const touch = await createBlockOptionsTouch(page);
+        try {
+            await touch.start(point);
+            await touch.dragTo({ x: point.x + 4, y: point.y + 3 }, 3);
+            await touch.end();
+        } finally {
+            await touch.detach();
+        }
+        await expect
+            .poll(async () => (await readLaunches(page)).length)
+            .toBe(1);
         expect(errors).toEqual([]);
     });
 });

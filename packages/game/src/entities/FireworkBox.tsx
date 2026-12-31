@@ -1,6 +1,7 @@
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import { useCallback, useContext, useRef, useState } from 'react';
 import { AdditiveBlending, type Mesh, type MeshStandardMaterial } from 'three';
+import { getPickupPointerMoveCancelDistance } from '../controls/instancedBlockInteractionCore';
 import { useDeferredSingleClick } from '../controls/useDeferredSingleClick';
 import {
     type FireworkBoxName,
@@ -182,7 +183,7 @@ export function FireworkBox({
     });
 
     // A second tap within the delay turns the box instead of lighting it.
-    const handleClick = useDeferredSingleClick(() => {
+    const lightAfterTap = useDeferredSingleClick(() => {
         lightFireworkBox({
             block,
             gameStore,
@@ -190,6 +191,21 @@ export function FireworkBox({
             stackPosition: stack.position,
         });
     });
+    // A quick drag pans the garden. The box stays under the pointer, so the
+    // release arrives as a click. A browser that does not name the pointer
+    // gets the wider limit of a finger.
+    function handleClick(event: ThreeEvent<MouseEvent>) {
+        const { nativeEvent } = event;
+        const pointerType =
+            nativeEvent instanceof PointerEvent
+                ? nativeEvent.pointerType
+                : 'touch';
+        if (event.delta > getPickupPointerMoveCancelDistance(pointerType)) {
+            event.stopPropagation();
+            return;
+        }
+        lightAfterTap(event);
+    }
     function handlePointerEnter(event: ThreeEvent<PointerEvent>) {
         event.stopPropagation();
         setHovered(true);
