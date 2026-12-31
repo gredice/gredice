@@ -1,0 +1,24 @@
+name: Verify shared Next.js caches
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.head_ref == 'verify/next-cache-6534' && github.event.pull_request.head.repo.full_name == github.repository
+    name: CI - ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, delivery, farm, garden, news, status, www]
+    uses: ./.github/workflows/nextjs_ci_reusable.yml
+    with:
+      name: ${{ matrix.app }}
+      path: apps/${{ matrix.app }}
+      nextBuildCache: true
+      buildOnly: true
