@@ -490,6 +490,10 @@ are in `adventPineDesign` (`packages/game/src/entities/pineAdventLayout.ts`).
 - `_Body` and `_Lid` always show. The lid's origin is its hinge. `_Glow` (the
   mouths of the tubes) and `_Spark` (on the fuse) are drawn only while the box
   fires. The spark may reach past the 0.9×0.9 footprint.
+- At night a firing box paints its light: a glow over the tubes and a warm pool
+  on the ground. Do not give it a lamp. A lamp that comes and goes changes the
+  number of lights, every lit material compiles again, and a phone freezes for
+  a second at the tap.
 - Snow lies on the lid and the steps and leaves the labels and the figure
   clear (`snowPresets.fireworkBox`), because those tell the boxes apart.
 - Prices, texts and rules: [docs/firework-boxes-2026.md](./docs/firework-boxes-2026.md).

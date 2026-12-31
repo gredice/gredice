@@ -1,6 +1,6 @@
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import { useCallback, useContext, useRef, useState } from 'react';
-import type { Mesh, MeshStandardMaterial } from 'three';
+import { AdditiveBlending, type Mesh, type MeshStandardMaterial } from 'three';
 import { useDeferredSingleClick } from '../controls/useDeferredSingleClick';
 import {
     type FireworkBoxName,
@@ -30,8 +30,9 @@ import { useGameState, useGameStateStore } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { EntityPreviewContext } from './helpers/EntityPreviewContext';
-import { GardenNightLight } from './helpers/GardenNightLight';
+import { getGardenLightHaloTexture } from './helpers/gardenLightHalo';
 import { HoverOutline } from './helpers/HoverOutline';
+import { getNightGardenGlowAmount } from './helpers/nightGardenLight';
 import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
@@ -47,13 +48,53 @@ export function getFuseFlicker(seconds: number) {
     );
 }
 
+/**
+ * The light of a firing box at night, painted: a glow over the tubes and a
+ * warm pool on the ground. A real lamp would change the number of lights,
+ * and then every lit material in the garden compiles again. That froze a
+ * phone for a second at the tap.
+ */
+function PaintedNightLight({ height }: { height: number }) {
+    const night = useGameState((state) =>
+        getNightGardenGlowAmount(state.timeOfDay),
+    );
+    if (night <= 0.001) return null;
+    const material = {
+        blending: AdditiveBlending,
+        color: seasonalEmissive.lampWarm,
+        depthWrite: false,
+        fog: false,
+        map: getGardenLightHaloTexture(),
+        transparent: true,
+    };
+    return (
+        <>
+            <sprite
+                position={[0, height, 0]}
+                raycast={() => {}}
+                renderOrder={2}
+                scale={0.9}
+            >
+                <spriteMaterial {...material} opacity={night * 0.5} />
+            </sprite>
+            <mesh
+                position={[0, 0.02, 0]}
+                raycast={() => {}}
+                renderOrder={2}
+                rotation-x={-Math.PI / 2}
+            >
+                <planeGeometry args={[2.4, 2.4]} />
+                <meshBasicMaterial {...material} opacity={night * 0.26} />
+            </mesh>
+        </>
+    );
+}
+
 /** What shows only while the box fires: the mouths of the tubes and the fuse. */
 function FiringGlow({
-    lightKey,
     name,
     nodes,
 }: {
-    lightKey: string;
     name: FireworkBoxName;
     nodes: GLTFResult['nodes'];
 }) {
@@ -97,15 +138,7 @@ function FiringGlow({
                     roughness={seasonalRoles.lampWarm.roughness}
                 />
             </mesh>
-            <GardenNightLight
-                color={seasonalEmissive.lampWarm}
-                distance={1.8}
-                emissivePeakIntensity={0}
-                halo={{ opacity: 0.5, size: 0.7 }}
-                lightIntensity={0.4}
-                lightKey={lightKey}
-                position={[0, fireworkBoxMouthHeights[name] + 0.12, 0]}
-            />
+            <PaintedNightLight height={fireworkBoxMouthHeights[name] + 0.12} />
         </>
     );
 }
@@ -203,13 +236,7 @@ export function FireworkBox({
                         )}
                     </animated.mesh>
                 </group>
-                {firing && (
-                    <FiringGlow
-                        lightKey={`${name}:${block.id}`}
-                        name={name}
-                        nodes={nodes}
-                    />
-                )}
+                {firing && <FiringGlow name={name} nodes={nodes} />}
             </animated.group>
         </HoverOutline>
     );

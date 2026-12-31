@@ -125,6 +125,12 @@ test('a tap lights each firework box once, and again only after it is out', asyn
         );
         await expect.poll(() => countGlows(page, name)).toBe(1);
     }
+    // One more lamp would compile every lit material in the garden again.
+    expect(
+        await page.evaluate(() =>
+            window.__blockOptionsProbe?.countObjects('GardenLight:'),
+        ),
+    ).toBe(0);
     await captureBlockOptionsReview(page, {
         path: test.info().outputPath('firework-boxes-lit.png'),
     });

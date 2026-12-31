@@ -31,7 +31,7 @@ The effects are listed in `packages/game/src/fireworkBoxes/fireworkBoxes.ts`. Na
 
 Run Garden and open `/debug/sandbox`, then **Zima → Vatromet**. Items are free there and stay in the current browser. New covers show in the sandbox once the website is deployed, because the picker loads them from there. Storybook has the boxes by day, at night, in snow and lit under **packages/game/Scene/FireworkBoxes**.
 
-This change opens and lights the box. The fireworks themselves are drawn by a separate change, which reads the launches from `fireworkBoxLaunchStore.ts` and calls `finish` after the last ember.
+A tap opens the box and adds a launch to `fireworkBoxLaunchStore.ts`. `FireworkBoxLaunches` draws the fireworks and calls `finish` after the last ember, which closes the box. The sandbox is silent, as for every other sound of the game. How the fireworks work: [fireworks.md](./fireworks.md).
 
 ## Change a model
 
