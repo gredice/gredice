@@ -351,6 +351,57 @@ async function getObjectScreenPosition(
     return point;
 }
 
+/** Records what the page receives from a finger, with the game's reaction. */
+async function recordTouchEvents(page: Page) {
+    await page.evaluate(() => {
+        const log: string[] = [];
+        Reflect.set(window, '__touchEvents', log);
+        const now = () => Math.round(performance.now());
+        for (const type of [
+            'pointerdown',
+            'pointermove',
+            'pointerup',
+            'pointercancel',
+            'click',
+            'contextmenu',
+        ]) {
+            window.addEventListener(
+                type,
+                (event) => {
+                    if (!(event instanceof MouseEvent)) return;
+                    const kind =
+                        event instanceof PointerEvent
+                            ? `${event.pointerType} ${event.width}x${event.height}`
+                            : 'no pointer';
+                    const target =
+                        event.target instanceof Element
+                            ? event.target.tagName
+                            : 'none';
+                    log.push(
+                        `${type}@${now()} (${event.offsetX.toFixed(1)}, ${event.offsetY.toFixed(1)}) ${kind} detail ${event.detail} on ${target}`,
+                    );
+                },
+                true,
+            );
+        }
+        window.__blockOptionsGestureSpy?.store.subscribe((state, previous) => {
+            if (state.pickupBlock !== previous.pickupBlock)
+                log.push(`pickup ${state.pickupBlock?.id ?? null}@${now()}`);
+            if (state.blockEditing !== previous.blockEditing)
+                log.push(
+                    `editing ${state.blockEditing?.mode ?? null}@${now()}`,
+                );
+        });
+    });
+}
+
+function takeTouchEvents(page: Page) {
+    return page.evaluate(() => {
+        const log: unknown = Reflect.get(window, '__touchEvents');
+        return Array.isArray(log) ? log.splice(0).join('\n  ') : 'no log';
+    });
+}
+
 function readEditing(page: Page) {
     return page.evaluate(() => {
         const editing = window.__blockOptionsProbe?.blockEditing ?? null;
@@ -1757,6 +1808,7 @@ test.describe('touch', () => {
         page,
     }) => {
         const { backend, errors } = await mountFenceGateFixture(page, mount);
+        await recordTouchEvents(page);
         const touch = await createBlockOptionsTouch(page);
         try {
             const from = await getBlockScreenPosition(page, fenceGate);
@@ -1776,14 +1828,38 @@ test.describe('touch', () => {
                 touch.move({ x: point.x + 10, y: point.y }),
                 touch.end(),
             ]);
+            await expect
+                .poll(() => backend.writes)
+                .toMatchObject([
+                    {
+                        method: 'PUT',
+                        path: fenceGatePath,
+                        body: { variant: 1 },
+                    },
+                ]);
+        } catch (error) {
+            // Temporary: this fails on the Linux runners only.
+            console.log('#14d', await takeTouchEvents(page));
+            for (const dx of [0, 4, 8, 10]) {
+                const point = await getBlockScreenPosition(page, fenceGate);
+                const writes = backend.writes.length;
+                await Promise.all([
+                    touch.start(point),
+                    ...(dx
+                        ? [touch.move({ x: point.x + dx, y: point.y })]
+                        : []),
+                    touch.end(),
+                ]);
+                await page.waitForTimeout(2000);
+                console.log(
+                    `#14d again, ${dx} px, ${backend.writes.length - writes} writes`,
+                    await takeTouchEvents(page),
+                );
+            }
+            throw error;
         } finally {
             await touch.detach();
         }
-        await expect
-            .poll(() => backend.writes)
-            .toMatchObject([
-                { method: 'PUT', path: fenceGatePath, body: { variant: 1 } },
-            ]);
         expect(errors).toEqual([]);
     });
 
