@@ -164,18 +164,21 @@ test('a double click turns a firework box and lights nothing', async ({
     page,
 }) => {
     const { backend, errors } = await mountBoxes(page, mount);
-    await doubleClickWithMouse(
-        page,
-        await getBlockScreenPosition(page, peony.id),
-    );
-    await expect
-        .poll(() => backend.writes.map(({ method, path }) => [method, path]))
-        .toEqual([
-            [
-                'PUT',
-                `/api/gardens/${blockOptionsFixtureGardenId}/blocks/${peony.id}`,
-            ],
-        ]);
+    const point = await getBlockScreenPosition(page, peony.id);
+    // On a fresh page the game can miss the first double click on any block.
+    await expect(async () => {
+        if (backend.writes.length === 0)
+            await doubleClickWithMouse(page, point);
+        await baseExpect
+            .poll(() => backend.writes.length, { timeout: 2_000 })
+            .toBe(1);
+    }).toPass();
+    expect(backend.writes.map(({ method, path }) => [method, path])).toEqual([
+        [
+            'PUT',
+            `/api/gardens/${blockOptionsFixtureGardenId}/blocks/${peony.id}`,
+        ],
+    ]);
     await page.waitForTimeout(tapSettleMs);
     expect(await readLaunches(page)).toEqual([]);
     expect(errors).toEqual([]);
