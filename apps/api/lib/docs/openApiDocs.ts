@@ -32,7 +32,7 @@ type AttributeDefinitionLoader = (
 ) => Promise<DirectoryAttributeDefinition[]>;
 
 type AttributePropertiesResult = {
-    properties: NonNullable<OpenAPIV3_1.SchemaObject['properties']>;
+    properties: Record<string, OpenAPIV3_1.NonArraySchemaObject>;
     requiredCategories: string[];
 };
 
@@ -109,7 +109,7 @@ function resolveJsonPropertyData(
     function unwrapToOpenApiProperties(
         schemaObj: Record<string, unknown>,
         path: string,
-    ): OpenAPIV3_1.SchemaObject {
+    ): OpenAPIV3_1.NonArraySchemaObject {
         const properties: Record<
             string,
             OpenAPIV3_1.SchemaObject | OpenAPIV3_1.ReferenceObject
@@ -301,11 +301,11 @@ export async function buildAttributeDefinitionProperties(
     attributeDefinitions: DirectoryAttributeDefinition[],
     loadAttributeDefinitions: AttributeDefinitionLoader = getAttributeDefinitions,
 ): Promise<AttributePropertiesResult> {
-    const properties: NonNullable<OpenAPIV3_1.SchemaObject['properties']> = {};
+    const properties: Record<string, OpenAPIV3_1.NonArraySchemaObject> = {};
     const requiredCategories = new Set<string>();
 
     for (const attributeDefinition of attributeDefinitions) {
-        const categoryObject = properties[attributeDefinition.category];
+        const category = properties[attributeDefinition.category];
         const propertyData = await resolvePropertyData(
             attributeDefinition,
             loadAttributeDefinitions,
@@ -313,7 +313,7 @@ export async function buildAttributeDefinitionProperties(
         if (attributeDefinition.required) {
             requiredCategories.add(attributeDefinition.category);
         }
-        if (categoryObject === undefined) {
+        if (category === undefined) {
             properties[attributeDefinition.category] = {
                 type: 'object',
                 properties: {
@@ -324,7 +324,6 @@ export async function buildAttributeDefinitionProperties(
                     : undefined,
             };
         } else {
-            const category = categoryObject as OpenAPIV3_1.SchemaObject;
             category.properties = {
                 ...category.properties,
                 [attributeDefinition.name]: propertyData,
@@ -349,7 +348,7 @@ export async function buildAttributeDefinitionProperties(
 async function openApiEntitiesDoc(
     entityType: Awaited<ReturnType<typeof getEntityTypes>>[0],
 ): Promise<Required<Pick<OpenAPIV3_1.Document, 'paths' | 'components'>>> {
-    let properties: OpenAPIV3_1.SchemaObject['properties'] = {
+    let properties: OpenAPIV3_1.BaseSchemaObject['properties'] = {
         id: {
             type: 'number',
         },
@@ -1128,7 +1127,7 @@ export async function getDirectoryEntityJsonSchema(entityTypeName: string) {
     const document = await openApiDocs(undefined, entityType);
     const schemas = document.components?.schemas ?? {};
     const schema = schemas[`entity-${entityType.name}`];
-    if (!schema)
+    if (typeof schema !== 'object')
         throw new Error('Entity schema missing from directory OpenAPI');
 
     const componentPrefix = '#/components/schemas/';
@@ -1150,7 +1149,7 @@ export async function getDirectoryEntityJsonSchema(entityTypeName: string) {
                 const definition = Object.hasOwn(schemas, name)
                     ? schemas[name]
                     : undefined;
-                if (!definition) {
+                if (definition === undefined) {
                     throw new Error('Referenced directory schema is missing');
                 }
                 definitions.set(name, definition);

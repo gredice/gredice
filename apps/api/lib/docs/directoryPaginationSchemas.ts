@@ -5,7 +5,7 @@ import { paginationSchema } from '../http/pagination';
 export function directoryPaginationParameters(
     defaultLimit = 50,
     maximum = 100,
-): OpenAPIV3_1.ParameterObject[] {
+) {
     return [
         {
             name: 'limit',
@@ -30,7 +30,7 @@ export function directoryPaginationParameters(
             description:
                 'Continuation token from nextCursor. Omit for the first page. Keep the same filters and sort while paging.',
         },
-    ];
+    ] satisfies OpenAPIV3_1.ParameterObject[];
 }
 
 export const communityEditHistoryItemSchema = {
@@ -74,8 +74,10 @@ export const communityEditHistoryItemSchema = {
 } satisfies OpenAPIV3_1.SchemaObject;
 
 export function directoryPaginationSchema(
-    item: OpenAPIV3_1.SchemaObject | OpenAPIV3_1.ReferenceObject,
-    metadata?: Record<string, OpenAPIV3_1.SchemaObject>,
+    item:
+        | Exclude<OpenAPIV3_1.SchemaObject, boolean>
+        | OpenAPIV3_1.ReferenceObject,
+    metadata?: Record<string, Exclude<OpenAPIV3_1.SchemaObject, boolean>>,
 ): OpenAPIV3_1.SchemaObject {
     const schema = paginationSchema(item, metadata);
     return {
