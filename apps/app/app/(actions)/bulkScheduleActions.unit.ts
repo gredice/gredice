@@ -40,10 +40,10 @@ class ScheduleTaskSubmissionError extends Error {}
 mock.module('@gredice/storage', {
     exports: { getRaisedBedFieldContext, ScheduleTaskSubmissionError },
 });
-mock.module('next/cache', { namedExports: { revalidatePath } });
-mock.module('../../lib/auth/auth.ts', { namedExports: { auth } });
+mock.module('next/cache', { exports: { revalidatePath } });
+mock.module('../../lib/auth/auth.ts', { exports: { auth } });
 mock.module('./operationActions.ts', {
-    namedExports: {
+    exports: {
         acceptOperationAction,
         assignOperationUserAction,
         rescheduleOperationAction,
@@ -51,7 +51,7 @@ mock.module('./operationActions.ts', {
     },
 });
 mock.module('./raisedBedFieldsActions.ts', {
-    namedExports: {
+    exports: {
         acceptRaisedBedFieldAction,
         assignRaisedBedFieldUserAction,
         rescheduleRaisedBedFieldAction,

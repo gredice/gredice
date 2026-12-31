@@ -58,12 +58,16 @@ jobs:
   test:
     timeout-minutes: ${{ matrix.shard.timeoutMinutes || 15 }}
     runs-on: ubuntu-26.04
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || inputs.storybookProductionArtifact
+    if: >-
+      github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
+      inputs.storybookProductionArtifact ||
+      (inputs.nextBuildCache && inputs.buildOnly && github.event_name == 'push' && github.ref == 'refs/heads/main')
     name: "test${{ matrix.shard.name && format(' ({0})', matrix.shard.name) || (matrix.shard.total != 1 && format(' ({0}/{1})', matrix.shard.index, matrix.shard.total) || '') }}"
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.testShardMatrix) }}
+        # A cache seed only needs one build, regardless of the PR test matrix.
+        shard: ${{ fromJSON(inputs.buildOnly && '[{"index":1,"total":1}]' || inputs.testShardMatrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -90,15 +94,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pnpm-store-
 
-      - uses: actions/cache@v6.1.0
-        if: inputs.nextBuildCache
-        name: ✨ Setup Next.js build cache
-        with:
-          path: ${{ inputs.path }}/.next/cache
-          key: ${{ runner.os }}-isolated-nextjs-${{ inputs.name }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-isolated-nextjs-${{ inputs.name }}-${{ hashFiles('pnpm-lock.yaml') }}-
-
       - name: 📦️ Install dependencies
         run: |
           if [ "$CI_INSTALL_ALL_WORKSPACES" = "true" ]; then
@@ -108,6 +103,23 @@ jobs:
           fi
         env:
           CI_INSTALL_ALL_WORKSPACES: ${{ inputs.installAllWorkspaces }}
+
+      - name: Identify compatible Next.js caches
+        if: inputs.nextBuildCache && !matrix.shard.componentOnly
+        id: next-cache-key
+        working-directory: ${{ inputs.path }}
+        run: |
+          next_version=$(node -p "require('next/package.json').version")
+          echo "prefix=${{ runner.os }}-${{ runner.arch }}-isolated-nextjs-${{ inputs.name }}-$next_version-${{ hashFiles('.nvmrc', format('{0}/next.config.*', inputs.path)) }}-" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6.1.0
+        if: inputs.nextBuildCache && !matrix.shard.componentOnly
+        id: next-cache
+        name: ✨ Setup Next.js build cache
+        with:
+          path: ${{ inputs.path }}/.next/cache
+          key: ${{ steps.next-cache-key.outputs.prefix }}${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ steps.next-cache-key.outputs.prefix }}
 
       - name: 📦 Prepare offline package manager
         run: |
@@ -120,7 +132,7 @@ jobs:
 
       - name: 🔎 Check Playwright dependency
         id: playwright
-        if: ${{ !matrix.shard.unitScript }}
+        if: ${{ !matrix.shard.unitScript && !inputs.buildOnly }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
@@ -162,17 +174,22 @@ jobs:
         working-directory: ${{ inputs.path }}/
 
       - name: ⚒️ Test app
-        if: ${{ !inputs.storybookProductionArtifact }}
+        # Only the main cache seed can skip a build. PRs always run their suites.
+        if: >-
+          ${{ !inputs.storybookProductionArtifact &&
+          !(github.event_name == 'push' && inputs.nextBuildCache && inputs.buildOnly && steps.next-cache.outputs.cache-hit == 'true') }}
         run: |
           database_args=(--database)
-          if [ "$CI_APP_NAME" = "garden" ] || [ "$CI_BUILD_ONLY" = "true" ]; then database_args=(); fi
+          if [[ "$CI_APP_NAME" == "garden" || "$CI_BUILD_ONLY" == "true" || "$CI_COMPONENT_ONLY" == "true" ]]; then
+            database_args=()
+          fi
           bash scripts/ci-isolated-tests.sh "${database_args[@]}" bash scripts/ci-test-app.sh
         env:
           TEST_ARGS: ${{ matrix.shard.args || (matrix.shard.total != 1 && format('--shard={0}/{1}', matrix.shard.index, matrix.shard.total)) || '' }}
           CI_APP_NAME: ${{ inputs.name }}
           CI_APP_PATH: ${{ inputs.path }}
           CI_PREPARE_SCRIPT: ${{ inputs.testShardPrepareScript }}
-          CI_RUN_SCRIPT: ${{ inputs.testShardRunScript }}
+          CI_RUN_SCRIPT: ${{ matrix.shard.runScript || inputs.testShardRunScript }}
           CI_BUILD_ONLY: ${{ inputs.buildOnly }}
           CI_COMPONENT_ONLY: ${{ matrix.shard.componentOnly || false }}
           CI_UNIT_SCRIPT: ${{ matrix.shard.unitScript }}

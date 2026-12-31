@@ -570,7 +570,13 @@ Turbo build/test results are cached remotely through Vercel for the `gredice` te
 Next.js 16.3 enables the Turbopack filesystem cache for development and
 production builds by default. Vercel persists `.next/cache` automatically,
 while the reusable GitHub Actions workflow persists it only when the caller
-sets `nextBuildCache: true`.
+sets `nextBuildCache: true`. Admin PRs run two jobs in parallel, each
+with two Chromium workers. The component job runs `*.spec.tsx` without a Next.js
+build or database. The other job builds Admin and runs unit tests and the
+remaining Playwright tests. On affected pushes to `main`, Admin builds to seed a missing
+cache for other PRs. The cache prefers an exact lockfile match and falls back
+to the same app, OS, architecture, Node version, Next.js version and Next.js
+config. Turbopack revalidates the inputs on each build.
 
 ### Public page revalidation
 
