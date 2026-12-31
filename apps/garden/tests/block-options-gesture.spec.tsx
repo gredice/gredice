@@ -1530,8 +1530,12 @@ test.describe('touch', () => {
             await Promise.all([
                 touch.start(from),
                 touch.move({ x: from.x + 60, y: from.y }),
-                touch.end(),
             ]);
+            // Lifted while it still moves, the finger starts a fling, even on
+            // a canvas that does not scroll. Chromium then swallows the next
+            // tap for about a second, except on macOS.
+            await page.waitForTimeout(100);
+            await touch.end();
             await page.waitForTimeout(clickSettleMs);
             expect(backend.writes).toEqual([]);
 
