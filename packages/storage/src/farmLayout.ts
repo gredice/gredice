@@ -85,7 +85,7 @@ export const farmGround = {
 
 // Bound the amount of terrain a single mistyped or sparse identifier can create.
 const maxBeds = 1000;
-// Leave room for both side runs and the bottom fence on the longest plot.
+// Allow saved layouts with fences on both long sides and across the bottom.
 const maxSurroundings = 1000 + 2 * maxBeds + 32;
 const maxTerrainLayers = 16000;
 const side = 5;
@@ -510,19 +510,18 @@ export function resolveFarmLayout(
     if (!saved) {
         for (let x = bounds.minX; x <= bounds.maxX; x++) fence(x, bounds.maxY);
     }
-    for (const x of [bounds.minX, bounds.maxX]) {
-        if (
-            previousTop !== undefined &&
-            !surroundings.some(
-                (item) =>
-                    item.name === 'Fence' &&
-                    item.x === x &&
-                    item.y === previousTop,
-            )
+    const pineSide = bounds.minX;
+    if (
+        previousTop === undefined ||
+        surroundings.some(
+            (item) =>
+                item.name === 'Fence' &&
+                item.x === pineSide &&
+                item.y === previousTop,
         )
-            continue;
+    ) {
         for (let y = bounds.minY; y < (previousTop ?? bounds.maxY); y++)
-            fence(x, y);
+            fence(pineSide, y);
     }
     const newTerrain = landscapeBeds(added, terrain, occupied, bounds);
     return {
