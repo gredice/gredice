@@ -8,6 +8,7 @@ import {
     Matrix4,
     Sphere,
     type TypedArray,
+    type TypedArrayConstructor,
     Vector3,
 } from 'three';
 
@@ -39,16 +40,9 @@ export function meshGeometryComponentCount(geometry: BufferGeometry) {
 }
 
 export function allocateLike(array: TypedArray, length: number): TypedArray {
-    if (array instanceof Float32Array) return new Float32Array(length);
-    if (array instanceof Float64Array) return new Float64Array(length);
-    if (array instanceof Uint32Array) return new Uint32Array(length);
-    if (array instanceof Uint16Array) return new Uint16Array(length);
-    if (array instanceof Uint8Array) return new Uint8Array(length);
-    if (array instanceof Uint8ClampedArray)
-        return new Uint8ClampedArray(length);
-    if (array instanceof Int32Array) return new Int32Array(length);
-    if (array instanceof Int16Array) return new Int16Array(length);
-    return new Int8Array(length);
+    // Three.js uses native Float16Array for half-floats where available.
+    const AttributeArray = array.constructor as TypedArrayConstructor;
+    return new AttributeArray(length);
 }
 
 function packAttribute(
