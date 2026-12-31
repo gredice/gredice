@@ -1,10 +1,71 @@
 import { newYearCelebration } from '@gredice/js/newYear';
-import { GameFireworksIcon } from '@gredice/ui/GameIcons';
+import {
+    GameFireworksIcon,
+    GameGiftIcon,
+    GameLightningIcon,
+    GameSpeakerIcon,
+    GameTimerIcon,
+} from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
+import Image from 'next/image';
 import { useGameAudio } from '../../hooks/useGameAudio';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gameMotionIndex, gamePopClassName } from '../../shared-ui/game-motion';
 import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
+import hero from '../recap/assets/new-year-hero.webp';
+import { NewYearRecapSky } from '../recap/NewYearRecapSky';
+
+const steps = [
+    { Icon: GameTimerIcon, label: '10, 9, 8…' },
+    { Icon: GameFireworksIcon, label: '2 minute' },
+    { Icon: GameGiftIcon, label: `Tvoja ${newYearCelebration.recapYear}.` },
+];
+
+/** The artwork is named after another use, and a browser shows that name. */
+const noTooltipClassName = 'pointer-events-none';
+
+/** What is going to happen, told in pictures. */
+function ShowPreview({ withSteps }: { withSteps: boolean }) {
+    return (
+        <NewYearRecapSky className="flex-none">
+            {/* The picture has a lot of empty sky around the garden, so it is
+                larger than its frame. A low screen has no room for it. */}
+            <div className="relative h-44 md:h-56 [@media(max-height:37.5rem)]:h-32 [@media(max-height:30rem)]:hidden">
+                <Image
+                    alt="Zimski vrt s gredicama i snijegom pod vatrometom"
+                    className="absolute top-[-9%] left-1/2 h-[122%] w-auto max-w-none -translate-x-1/2"
+                    draggable={false}
+                    height={1024}
+                    loading="eager"
+                    src={hero}
+                    unoptimized
+                    width={1536}
+                />
+            </div>
+            {withSteps ? (
+                <ol className="relative grid grid-cols-3 gap-2 px-3 pt-2 pb-4">
+                    {steps.map(({ Icon, label }, index) => (
+                        <li
+                            className={cx(
+                                'flex flex-col items-center gap-1 text-center text-sm leading-tight font-extrabold',
+                                gamePopClassName,
+                            )}
+                            key={label}
+                            style={gameMotionIndex(index + 1)}
+                        >
+                            <Icon
+                                aria-hidden
+                                className={cx('size-11', noTooltipClassName)}
+                            />
+                            {label}
+                        </li>
+                    ))}
+                </ol>
+            ) : null}
+        </NewYearRecapSky>
+    );
+}
 
 /** Turns the sound on without leaving the dialog. */
 function MutedNotice() {
@@ -23,16 +84,19 @@ function MutedNotice() {
                     Uključi zvuk
                 </GameCandyButton>
             }
+            icon={
+                <GameSpeakerIcon aria-hidden className={noTooltipClassName} />
+            }
             tone="water"
         >
-            Zvuk je isključen. Vatromet je ljepši sa zvukom.
+            Zvuk je isključen.
         </GameNotice>
     );
 }
 
 /**
- * Explains the show before it starts. The parent decides what the button
- * does and keeps the dialog open until the show can really begin.
+ * Shows what is coming before the show starts. The parent decides what the
+ * button does and keeps the dialog open until the show can really begin.
  */
 export function NewYearStartDialog({
     busy,
@@ -59,6 +123,7 @@ export function NewYearStartDialog({
     /** The show was started already, perhaps on another device. */
     used: boolean;
 }) {
+    const recapLabel = `Otvori svoju ${newYearCelebration.recapYear}.`;
     return (
         <GameModal
             className="md:max-w-lg"
@@ -72,25 +137,27 @@ export function NewYearStartDialog({
             title="Novogodišnji vatromet"
         >
             <div className="mt-4 flex flex-col gap-4">
+                <ShowPreview withSteps={!used} />
                 {used ? (
-                    <p className="leading-relaxed">
-                        {`Tvoj je vatromet već pokrenut, možda na drugom uređaju. Pregled svoje ${newYearCelebration.recapYear}. i dalje možeš otvoriti.`}
+                    <p className="text-center font-bold">
+                        Tvoj je vatromet već pokrenut.
                     </p>
                 ) : (
                     <>
-                        <p className="leading-relaxed">
-                            {`Kamera će se spustiti na tlo tvog vrta i pogledati u nebo. Razgledaj, odbroji od 10 i uživaj u dvije minute vatrometa. Na kraju te čeka tvoja ${newYearCelebration.recapYear}. u Gredicama.`}
-                        </p>
-                        <GameNotice tone={rehearsal ? 'water' : 'sunflower'}>
+                        <GameNotice
+                            icon={
+                                <GameLightningIcon
+                                    aria-hidden
+                                    className={noTooltipClassName}
+                                />
+                            }
+                            tone={rehearsal ? 'water' : 'sunflower'}
+                        >
                             {rehearsal
-                                ? 'Ovo je proba. Možeš je ponoviti i ne troši tvoj pravi vatromet.'
-                                : 'Vatromet možeš pokrenuti samo jednom.'}
+                                ? 'Proba, možeš je ponoviti. Ima bljeskova.'
+                                : 'Pokreće se samo jednom. Ima bljeskova.'}
                         </GameNotice>
                         <MutedNotice />
-                        <p className="text-sm leading-relaxed">
-                            U vatrometu ima bljeskova. Mirniji je ako na uređaju
-                            uključiš smanjeno kretanje.
-                        </p>
                     </>
                 )}
                 {error ? (
@@ -99,17 +166,19 @@ export function NewYearStartDialog({
                     </GameNotice>
                 ) : null}
                 <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    {/* A rehearsal never uses the show up, so its button in
+                        the HUD would otherwise never lead to the recap. */}
                     <GameCandyButton
                         disabled={locked}
-                        onClick={onClose}
+                        onClick={rehearsal ? onOpenRecap : onClose}
                         size="lg"
                         tone="cream"
                     >
-                        {used ? 'Zatvori' : 'Kasnije'}
+                        {rehearsal ? recapLabel : used ? 'Zatvori' : 'Kasnije'}
                     </GameCandyButton>
                     {used ? (
                         <GameCandyButton onClick={onOpenRecap} size="lg">
-                            {`Otvori svoju ${newYearCelebration.recapYear}.`}
+                            {recapLabel}
                         </GameCandyButton>
                     ) : (
                         <GameCandyButton

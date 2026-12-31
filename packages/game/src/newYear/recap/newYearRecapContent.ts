@@ -363,7 +363,7 @@ export function createNewYearRecapContent(
     const cardTitle = joinedAfter
         ? 'Moj početak u Gredicama'
         : `Moja ${recap.year}. u Gredicama`;
-    const cardWish = `Neka ti ${newYear}. bude još plodnija!`;
+    const cardWish = `Sretnu i plodnu ${newYear}. godinu!`;
     const highlights = joinCroatian(
         cardFacts
             .slice(0, maxFactsInText)
