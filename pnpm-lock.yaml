@@ -18963,3 +18963,5 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
 
   zwitch@2.0.4: {}
+
+# Temporary #6506 probe to exercise the compatible Next.js cache fallback.
