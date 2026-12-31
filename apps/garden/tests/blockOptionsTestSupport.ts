@@ -372,6 +372,40 @@ export async function doubleClickWithMouse(
 }
 
 /**
+ * A quick mouse drag through CDP that sends all its events at once.
+ * `page.mouse` waits for the page to answer each event. On a slow frame that
+ * outlasts the 320 ms hold, which lifts the block instead of panning.
+ */
+export async function dragWithMouse(
+    page: Page,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+) {
+    await page.mouse.move(from.x, from.y);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await Promise.all(
+            (
+                [
+                    { type: 'mousePressed', buttons: 1, ...from },
+                    { type: 'mouseMoved', buttons: 1, ...to },
+                    { type: 'mouseReleased', buttons: 0, ...to },
+                ] as const
+            ).map((event) =>
+                cdp.send('Input.dispatchMouseEvent', {
+                    ...event,
+                    button: 'left',
+                    clickCount: 1,
+                    pointerType: 'mouse',
+                }),
+            ),
+        );
+    } finally {
+        await cdp.detach();
+    }
+}
+
+/**
  * Real touch input through CDP (`Input.dispatchTouchEvent`), because
  * `page.touchscreen.tap` cannot hold or drag. Detach when done.
  */
