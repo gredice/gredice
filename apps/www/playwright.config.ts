@@ -10,6 +10,7 @@ import {
     shouldReusePlaywrightServer,
 } from '../../scripts/app-registry.ts';
 import { blobGuardLaunchArgs } from '../../scripts/blob-test-fixtures.mjs';
+import { componentViteConfig } from '../../scripts/playwright-ct-vite.mjs';
 
 const app = getAppByName('www');
 const reporter: PlaywrightTestConfig['reporter'] = [
@@ -44,9 +45,7 @@ export const config: PlaywrightTestConfig = {
         trace: 'on-first-retry',
         ctPort: getComponentTestPort(app),
         ctViteConfig: {
-            // Playwright CT 1.62 bundles Vite 8, whose CJS interop turns default imports
-            // of Next's CJS entry points (e.g. next/image) into module objects.
-            legacy: { inconsistentCjsInterop: true },
+            ...componentViteConfig,
             resolve: {
                 dedupe: ['nuqs', 'react', 'react-dom'],
             },

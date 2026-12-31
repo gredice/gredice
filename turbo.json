@@ -23,6 +23,7 @@
     ],
     "globalDependencies": [
         "scripts/blob-test-fixtures.mjs",
+        "scripts/playwright-ct-vite.mjs",
         "scripts/ci-blob-network-guard.mjs",
         "apps/www/public/assets/plants/placeholder.png",
         "scripts/ci-isolated-tests.sh",

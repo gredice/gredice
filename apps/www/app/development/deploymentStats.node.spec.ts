@@ -4,7 +4,7 @@ import test from 'node:test';
 test('shares successful aggregate reads until the time boundary, omits provider metadata and retries provider failures', async (t) => {
     const cached = new Map<string, unknown>();
     t.mock.module('next/cache', {
-        namedExports: {
+        exports: {
             unstable_cache:
                 (read: () => Promise<unknown>, parts: string[]) => async () => {
                     const key = JSON.stringify(parts);

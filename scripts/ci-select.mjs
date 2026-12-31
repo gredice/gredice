@@ -31,14 +31,22 @@ function jobFor(workspace) {
 // runtime, so group them by observed cost and keep a catch-all for new specs.
 const slowFiles = [
     ['autumn-prop-wind', 'autumn-season', 'chestnut-steam'],
-    ['garden-palette-packets', 'magic-snow-cover', 'kestenijada'],
+    ['garden-palette-packets', 'magic-snow-cover'],
     [
         'hedgehog-lifecycle',
         'rain-ripples',
         'squirrel-caching',
         'autumn-photo-prompts',
         'cold-weather',
+    ],
+    [
         'localized-steam',
+        'kestenijada',
+        'raised-bed-notification-bubble',
+        'pumpkin-trail',
+        'rigid-fauna-batches',
+        'distant-bird-flocks',
+        'leaf-steps',
     ],
 ];
 const filePattern = (files, extension = 'tsx') => `tests/(${files.join('|')})\\.spec\\.${extension}\\b`;
@@ -46,8 +54,8 @@ const componentArgs = '--config=playwright.ci-components.config.ts --project=chr
 const components = [
     ...slowFiles.map((files) => `--grep=${filePattern(files)}`),
     `--grep-invert=${filePattern(slowFiles.flat())}`,
-].map((filter, index) => ({
-    name: `webgl components ${index + 1}/4`,
+].map((filter, index, groups) => ({
+    name: `webgl components ${index + 1}/${groups.length}`,
     args: `${componentArgs} ${filter}`,
     componentOnly: true,
     timeoutMinutes: 30,
@@ -62,27 +70,32 @@ function shards(name, args, count, options = {}) {
 }
 
 const unit = { name: 'unit', unitScript: 'test:ci:unit' };
-// These routes need the built app and a software WebGL context. Counting
-// them like ordinary DOM tests overloaded one of the two Chromium shards.
+// Leave software WebGL on a dedicated single worker. Both route groups
+// use the built server and the component groups only need Playwright CT.
 const sceneRoutes = filePattern(
     ['entity-grid', 'entity-navigation', 'foliage-preview', 'garden-initial-reveal', 'terrain-details'],
     'ts',
 );
+const routeArgs = '--config=playwright.routes.config.ts --project=chromium';
 const chromium = [
-    // A passing shard takes 12 minutes, or 15 on a slow runner.
-    ...shards('chromium', `--project=chromium --grep-invert=${sceneRoutes}`, 2, {
-        timeoutMinutes: 20,
-    }),
-    { name: 'webgl routes', args: `--project=chromium --grep=${sceneRoutes}` },
+    { name: 'chromium routes', args: `${routeArgs} --grep-invert=${sceneRoutes}` },
+    { name: 'webgl routes', args: `${routeArgs} --grep=${sceneRoutes}` },
+    ...shards(
+        'chromium components',
+        '--config=playwright.components.config.ts --reporter=list --workers=2',
+        2,
+        { componentOnly: true, timeoutMinutes: 20 },
+    ),
 ];
 const routes = [
     { name: 'kestenijada route', args: '--config=playwright.kestenijada-route.config.ts' },
     { name: 'pumpkin trail route', args: '--config=playwright.pumpkin-trail-route.config.ts' },
     { name: 'outlet', args: '--project=chromium-webgl-outlet', timeoutMinutes: 25 },
 ];
+// The first job in a build matrix is the only Next.js cache writer.
 const allGarden = [
-    unit,
     ...chromium,
+    unit,
     ...components,
     ...shards('webgl block options', componentArgs + '-block-options', 3, {
         componentOnly: true,
@@ -104,7 +117,7 @@ function gardenMatrix(files) {
     const appSource =
         /^apps\/garden\/(?:(?:app|components|lib|misc)\/.+\.tsx?|(?:instrumentation|proxy)\.ts|tests\/[\w-]+\.spec\.ts)$/;
     if (files.every((file) => profiling.test(file) || appSource.test(file))) {
-        return [unit, ...chromium, ...routes];
+        return [...chromium, unit, ...routes];
     }
     return allGarden;
 }

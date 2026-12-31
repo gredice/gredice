@@ -9,12 +9,12 @@ test('keeps the garden start background task alive until analytics delivery fini
     const delivery = Promise.withResolvers<void>();
     const captureImmediate = t.mock.fn(() => delivery.promise);
     t.mock.module('next/server', {
-        namedExports: {
+        exports: {
             after: (task: () => Promise<void>) => tasks.push(task),
         },
     });
     t.mock.module('../../../lib/posthog-server.ts', {
-        namedExports: {
+        exports: {
             getPostHogClient: async () => ({
                 captureImmediate,
                 capture: () => undefined,

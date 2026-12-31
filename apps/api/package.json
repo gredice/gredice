@@ -16,7 +16,7 @@
         "test": "pnpm run /^test:.*/",
         "unit": "node ../../scripts/run-unit-tests.mjs api",
         "test:run": "playwright test",
-        "test:node": "node --experimental-test-module-mocks --import tsx --test --conditions=react-server ./lib/**/*.node.spec.ts",
+        "test:node": "node --experimental-test-module-mocks --import tsx --test ${CI_NODE_TEST_SHARD:+--test-shard=$CI_NODE_TEST_SHARD} --conditions=react-server './lib/**/*.node.spec.ts'",
         "test:infrastructure-cost-report": "node --test ../../scripts/infrastructure-cost-report.test.mjs",
         "prepare:autumn-packs": "node --import tsx ./scripts/prepareAutumnGardenPacks.ts",
         "test:fiscalization": "pnpm --filter @gredice/fiscalization test:unit",
