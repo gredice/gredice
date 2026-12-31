@@ -15,6 +15,7 @@ import {
     type Mesh,
     Vector3,
 } from 'three';
+import { isDraggedClick } from '../../controls/deferredClick';
 import { useGameFlags } from '../../GameFlagsContext';
 import {
     useSceneDeadline,
@@ -796,6 +797,7 @@ export function Squirrel({
 
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (

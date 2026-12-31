@@ -2,6 +2,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Group } from 'three';
 import { areBlockInteractionsSuppressed } from '../controls/blockInteractionSuppression';
+import { isDraggedClick } from '../controls/deferredClick';
 import { useBlockData } from '../hooks/useBlockData';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
@@ -360,6 +361,7 @@ export function BeachBall({
 
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
 
         if (areBlockInteractionsSuppressed()) {
             return;

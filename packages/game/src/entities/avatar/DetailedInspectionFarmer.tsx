@@ -9,6 +9,7 @@ import {
 import type { Group } from 'three';
 import { MathUtils } from 'three';
 import { useSnowContacts } from '../../audio/SnowContactsProvider';
+import { isDraggedClick } from '../../controls/deferredClick';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import { useSceneTimeInvalidation } from '../../scene/SceneTime';
 import { useGameState } from '../../useGameState';
@@ -191,6 +192,7 @@ export function DetailedInspectionFarmer({
 
     function handleOpen(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
         onOpen();
     }
 
