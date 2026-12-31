@@ -14,6 +14,8 @@ import { useNewYearPhase } from './useNewYearPhase';
 
 const askAgainMs = 5_000;
 const askAgainAfterErrorMs = 60_000;
+/** How far a device clock may run ahead and still reach the server. */
+const fastClockMs = 24 * 60 * 60_000;
 
 /**
  * Whether this garden offers the New Year show, and which one.
@@ -34,11 +36,13 @@ export function useNewYearCelebration(enabled = true) {
     // Somebody whose data could not be refreshed is still signed in.
     const userId = enabled && online ? (user.data?.id ?? null) : null;
     const devicePhase = useNewYearPhase();
+    const isLongOver = useNewYearPhase(-fastClockMs) === 'closed';
     const query = useQuery({
         queryKey: newYearStatusKey(userId),
         queryFn: ({ signal }) => getNewYearStatus(signal),
-        // Also before the opening, to know the server's clock by then.
-        enabled: userId !== null && (flagged || devicePhase !== 'closed'),
+        // Also before the opening, to know the server's clock by then, and
+        // for a day after the end, which a fast clock reaches too early.
+        enabled: userId !== null && (flagged || !isLongOver),
         retry: (failures, error) =>
             failures < 3 && !isNewYearRequestRefused(error),
         staleTime: 30_000,

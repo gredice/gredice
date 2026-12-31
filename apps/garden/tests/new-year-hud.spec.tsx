@@ -152,6 +152,28 @@ test('opens on time on a device whose clock is an hour behind', async ({
     await expect(entry(page)).toBeVisible();
 });
 
+test('is still there on a device whose clock is past the end too early', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: new Date('2027-01-03T19:30:00.000Z') });
+    await routeNewYearApi(page, { clockAheadMs: 60 * 60_000 });
+    await mount(<NewYearHudFixture />);
+    await expect(entry(page)).toBeVisible();
+});
+
+test('asks nothing once the three nights are long over', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: new Date('2027-01-05T19:00:00.000Z') });
+    const { requests } = await routeNewYearApi(page);
+    await mount(<NewYearHudFixture />);
+    await page.clock.runFor(5_000);
+    await expect(entry(page)).toHaveCount(0);
+    expect(requests).not.toContain(statusRequest);
+});
+
 test('stays while the signed-in user cannot be refreshed', async ({
     mount,
     page,
