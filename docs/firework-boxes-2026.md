@@ -23,6 +23,7 @@ The effects are listed in `packages/game/src/fireworkBoxes/fireworkBoxes.ts`. Na
 - **Lighting is free and can be repeated.** A box stays in the garden. It can be lit again when its fireworks are out. Nothing is saved, so other players do not see it.
 - **Where a tap works**: the player's own garden and the sandbox (`canLightFireworkBoxes`). On covers, in previews and in a visited public garden a box is a decoration, because nothing there would put it out again.
 - **Gestures**: a tap lights the box, a double tap turns it, a hold opens its options, a drag after a hold moves it and a quick drag pans the garden. While Expand is open, a tap sets the corner. On a walk, the player aims the gardener at a box and clicks or taps, as with the beach ball and the benches. Like those, a box has no keyboard shortcut.
+- **During the New Year show** no box can be lit, and one that burns goes out when the show starts. Boxes and show together could flash more often than is safe. After the show and its recap, boxes work again (`endFireworkBoxesForNewYearShow`).
 - **A lit box** has an open lid, glowing tubes and a flickering spark on its fuse. At night it lights the ground around it. With reduced motion the lid is open at once and nothing flickers.
 - **In the shop**: **Zima → Vatromet**, the first group, from December to February. In the other months **Dekoracija → Vatromet**.
 - **The year** that the Finale box writes comes from the New Year show (`shape:year`). Update it there before the boxes are sold for another New Year.
@@ -46,7 +47,7 @@ Without a name it rebuilds all seven. Then export with `pnpm generate:models-typ
 Each step in production needs the owner's approval first. The commands need the same environment as the [winter release](./winter-release-2026.md#publishing).
 
 1. Done: the prices above are approved. They are set in `packages/js/src/fireworkBoxes`.
-2. Merge the show, then the change that draws the fireworks, then this one. A box on sale before that would open and show nothing.
+2. Merge this change. The show it builds on is on `main`, and the boxes and their fireworks come together.
 3. Deploy Garden and the website, so the models, covers and 2D images are live. The publish command checks them.
 4. In `packages/storage`, look at the draft rows, then create them:
 

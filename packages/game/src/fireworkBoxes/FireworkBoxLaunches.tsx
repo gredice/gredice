@@ -2,10 +2,12 @@
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import type { WeatherDebugOptions } from '../scene/weather/weatherDebug';
 import type { GameQualityProfile } from '../scene/gameQuality';
+import type { WeatherDebugOptions } from '../scene/weather/weatherDebug';
+import { useGameStateStore } from '../useGameState';
 import type { FireworkDebugRequest } from './fireworkBoxDebug';
 import { useFireworkBoxLaunchStore } from './fireworkBoxLaunchStore';
+import { endFireworkBoxesForNewYearShow } from './lightFireworkBox';
 
 const FireworkBoxScene = lazy(async () => {
     try {
@@ -41,6 +43,7 @@ export function FireworkBoxLaunches({
     quality: GameQualityProfile;
     weatherDebug?: WeatherDebugOptions;
 }) {
+    const gameStore = useGameStateStore();
     const store = useFireworkBoxLaunchStore();
     const lit = useStore(store, ({ launches }) => launches.length > 0);
     const [needed, setNeeded] = useState(false);
@@ -56,6 +59,8 @@ export function FireworkBoxLaunches({
         const { finish, launches } = store.getState();
         for (const { id } of launches) finish(id);
     }, [gardenId, store]);
+
+    useEffect(() => endFireworkBoxesForNewYearShow(gameStore), [gameStore]);
 
     if (!needed) return null;
     return (

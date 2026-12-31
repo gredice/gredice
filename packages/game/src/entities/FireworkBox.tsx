@@ -15,6 +15,7 @@ import {
 } from '../fireworkBoxes/lightFireworkBox';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import type { GLTFResult } from '../models/GameAssets';
+import { useNewYearShowActive } from '../newYear/newYearShowStore';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
@@ -162,7 +163,9 @@ export function FireworkBox({
     const weatherOff = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
-    const canLight = useGameState(canLightFireworkBoxes) && !preview;
+    const showPlaying = useNewYearShowActive();
+    const canLight =
+        useGameState(canLightFireworkBoxes) && !preview && !showPlaying;
     const firing = useFireworkBoxFiring(block.id) && !preview;
     const [hovered, setHovered] = useState(false);
 

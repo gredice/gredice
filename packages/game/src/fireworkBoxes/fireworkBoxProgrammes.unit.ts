@@ -203,7 +203,10 @@ describe('a garden without a lit box', () => {
         assert.deepEqual(loaded, [
             'react',
             'zustand',
+            // Every garden has these two already, for the blocks themselves.
+            '../useGameState',
             './fireworkBoxLaunchStore',
+            './lightFireworkBox',
         ]);
         assert.match(source, /import\('\.\/scene\/FireworkBoxScene'\)/);
     });

@@ -1,3 +1,4 @@
+import { getNewYearShowStore } from '../newYear/newYearShowStore';
 import type { Block } from '../types/Block';
 import { type GameStateStore, isStagedScene } from '../useGameState';
 import { type FireworkBoxName, getFireworkBox } from './fireworkBoxes';
@@ -40,7 +41,30 @@ export function canLightFireworkBoxes(
     );
 }
 
-/** Lights a placed box. Returns false if it is firing or is not a box. */
+/**
+ * The New Year show has the sky to itself. Its bursts and those of the boxes
+ * together could flash more often than is safe.
+ */
+function isNewYearShowPlaying(gameStore: GameStateStore) {
+    return getNewYearShowStore(gameStore).getState().stage !== 'idle';
+}
+
+/** Puts out the boxes that burn when the New Year show starts. */
+export function endFireworkBoxesForNewYearShow(gameStore: GameStateStore) {
+    const launchStore = getFireworkBoxLaunchStore(gameStore);
+    function endAll() {
+        if (!isNewYearShowPlaying(gameStore)) return;
+        const { finish, launches } = launchStore.getState();
+        for (const { id } of launches) finish(id);
+    }
+    endAll();
+    return getNewYearShowStore(gameStore).subscribe(endAll);
+}
+
+/**
+ * Lights a placed box. Returns false if it is firing, if it is not a box or
+ * while the New Year show plays.
+ */
 export function lightFireworkBox({
     block,
     gameStore,
@@ -53,7 +77,13 @@ export function lightFireworkBox({
     stackPosition: { x: number; z: number };
 }) {
     const box = getFireworkBox(block.name)?.name;
-    if (!box || !canLightFireworkBoxes(gameStore.getState())) return false;
+    if (
+        !box ||
+        !canLightFireworkBoxes(gameStore.getState()) ||
+        isNewYearShowPlaying(gameStore)
+    ) {
+        return false;
+    }
     return getFireworkBoxLaunchStore(gameStore)
         .getState()
         .launch({
