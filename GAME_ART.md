@@ -782,6 +782,24 @@ look. Nothing is a muted exception.
   described before.
 - Check every change at dawn, midday, dusk and night, and in each season.
 
+### The New Year fireworks
+
+One show, seen from the ground, may leave the bright night above. Nothing
+else does.
+
+- A violet veil (`newYear/scene/newYearNightVeil.ts`) deepens only the sky
+  behind the garden, from `#0d0730` overhead to `#2b1a6b` at the horizon.
+  Bursts would wash out on the garden's own night. Blocks and plants keep
+  the light they have.
+- The bursts shine on the garden as one glow through the scene's own ambient
+  light, smoothed over about a third of a second, so a barrage never flashes
+  the ground. With reduced motion this glow is off.
+- Stars are soft round lights in clear party colours. Only their cores may
+  come near white.
+- The veil, the light, the night and the camera all go back when the show
+  ends. See [docs/new-year-fireworks.md](./docs/new-year-fireworks.md) for
+  the timeline and for how to hold the show at one second.
+
 ## Weather
 
 Proposed and built 2026-11-24. Weather is part of the toy diorama: chunky, rounded,

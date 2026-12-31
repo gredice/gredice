@@ -27,6 +27,7 @@ import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInte
 import type { GameAssetName } from '../../data/models';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
+import { useNewYearShowActive } from '../../newYear/newYearShowStore';
 import {
     type GameQualityProfileTier,
     getGameQualityAutoProfileMetrics,
@@ -194,6 +195,7 @@ const avatarCrouchLowerLegLength = 0.41;
 const pointerLookSensitivity = 0.0023;
 const touchLookSensitivity = 0.006;
 const fishingBoatInteractionRange = 3.2;
+const newYearViewerClearance = 1.6;
 const fishingBoatForwardSpeed = 1.75;
 const fishingBoatReverseSpeed = 0.9;
 const fishingBoatAcceleration = 3.8;
@@ -835,7 +837,11 @@ function WornGardenAvatar({
     const { track } = useGameAnalytics();
     const footsteps = useAvatarFootsteps(roamSeed);
     const snowStep = useSnowFootsteps('boot');
-    const view = useGameState((state) => state.gardenAvatarView);
+    // The New Year fireworks have their own camera on the ground and use the
+    // same view state for the sky. The avatar keeps to its walks meanwhile.
+    const newYearShowActive = useNewYearShowActive();
+    const storedView = useGameState((state) => state.gardenAvatarView);
+    const view = newYearShowActive ? 'overview' : storedView;
     const collisionDebugVisible = useGameState(
         (state) => state.gardenAvatarCollisionDebugVisible,
     );
@@ -872,6 +878,7 @@ function WornGardenAvatar({
     const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const readWallClockSeconds = useSceneWallClockTimeReader();
     const actorRef = useRef<Group>(null);
+    const modelRef = useRef<Group>(null);
     const yawRef = useRef(0);
     const pitchRef = useRef(-0.08);
     const velocityRef = useRef(new Vector3());
@@ -1580,6 +1587,7 @@ function WornGardenAvatar({
         const editingMode = gameStateStore.getState().blockEditing?.mode;
         if (
             !actor ||
+            newYearShowActive ||
             view !== 'overview' ||
             (editingMode !== undefined && editingMode !== 'menu')
         ) {
@@ -1597,7 +1605,14 @@ function WornGardenAvatar({
         roamRef.current.route = [];
         dismissSpeechMessage();
         setView('third-person');
-    }, [camera, dismissSpeechMessage, gameStateStore, setView, view]);
+    }, [
+        camera,
+        dismissSpeechMessage,
+        gameStateStore,
+        newYearShowActive,
+        setView,
+        view,
+    ]);
 
     useEffect(() => {
         if (
@@ -1688,6 +1703,13 @@ function WornGardenAvatar({
         const delta = Math.min(frameDelta, 0.05);
         const now = frameElapsed;
         let movingSpeed = 0;
+        // Walking up to somebody who watches the sky would fill their view.
+        if (modelRef.current) {
+            modelRef.current.visible =
+                !newYearShowActive ||
+                camera.position.distanceToSquared(actor.position) >
+                    newYearViewerClearance ** 2;
+        }
 
         const mountedBoat = mountedBoatRef.current;
         if (
@@ -2361,10 +2383,12 @@ function WornGardenAvatar({
                         opacity={0}
                     />
                 </mesh>
-                <group scale={avatarModelScale}>
+                <group ref={modelRef} scale={avatarModelScale}>
                     <primitive object={model.scene} />
                 </group>
-                {view === 'overview' && showActivationPrompt ? (
+                {view === 'overview' &&
+                showActivationPrompt &&
+                !newYearShowActive ? (
                     <SceneHtml
                         center
                         position={[0, 1.43, 0]}

@@ -81,6 +81,17 @@ export const enableGardenAvatarFlag = flag<boolean>({
     options: booleanFlagOptions,
 });
 
+export const enableNewYearFireworksFlag = flag<boolean>({
+    key: 'enableNewYearFireworks',
+    description:
+        'Novogodišnji vatromet i pregled godine izvan termina, kao proba.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
 export const enableGardenWebGpuFlag = flag<boolean>({
     key: 'enableGardenWebGpu',
     description:

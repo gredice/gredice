@@ -103,6 +103,10 @@ import { usePendingHudPlacementActive } from './hud/pendingHudPlacement';
 import { RaisedBedNotificationBubbles } from './hud/RaisedBedNotificationBubbles';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
 import { PlacementGrid } from './indicators/PlacementGrid';
+import {
+    useNewYearShow,
+    useNewYearShowStore,
+} from './newYear/newYearShowStore';
 import { isOperationVisualRewardDebugProfile } from './operationVisualRewardDebugProfile';
 import { ParticleSystemProvider } from './particles/ParticleSystem';
 import {
@@ -173,6 +177,8 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     debugHud?: boolean;
     /** Debug: walk as this profile avatar's figure (an avatar id such as `rabbit`). */
     debugAvatarId?: string;
+    /** Debug: start the New Year show at this second once the garden shows. */
+    debugNewYearShowAt?: number;
     noWeather?: boolean;
     /** Debug weather switches (style, hidden layers, reduced motion). */
     weatherDebug?: WeatherDebugOptions;
@@ -226,6 +232,46 @@ type GameSceneInnerProps = Omit<
 const DenseProfileActivity = lazy(
     () => import('./scene/webgpu/DenseProfileActivity'),
 );
+const NewYearShowScene = lazy(async () => {
+    try {
+        const { NewYearShowScene } = await import(
+            './newYear/scene/NewYearShowScene'
+        );
+        return { default: NewYearShowScene };
+    } catch (error) {
+        // Without its chunk the show would never end. Keep the garden, and
+        // let the player go on to the recap.
+        console.error('Failed to load the New Year show', error);
+        return { default: MissingNewYearShowScene };
+    }
+});
+
+function MissingNewYearShowScene() {
+    const store = useNewYearShowStore();
+    useEffect(() => store.getState().leave(), [store]);
+    return null;
+}
+
+/** A show belongs to the garden it started in. */
+function useNewYearShowLifecycle(
+    gardenId: number | undefined,
+    debugStartAt: number | undefined,
+) {
+    const store = useNewYearShowStore();
+    const shownGardenIdRef = useRef(gardenId);
+    useEffect(() => {
+        if (gardenId === undefined) return;
+        const shownGardenId = shownGardenIdRef.current;
+        shownGardenIdRef.current = gardenId;
+        if (shownGardenId !== undefined && shownGardenId !== gardenId) {
+            store.getState().reset();
+        }
+    }, [gardenId, store]);
+    useEffect(() => {
+        if (debugStartAt === undefined) return;
+        store.getState().start({ startAtSeconds: debugStartAt });
+    }, [debugStartAt, store]);
+}
 
 // Opening a bed updates the camera and HUD while the retained scene stays
 // unchanged. Let each entity group react to its own props and subscriptions.
@@ -418,6 +464,7 @@ const GameSceneContent = memo(function GameSceneContent({
     flags,
     debugHud,
     debugAvatarId,
+    debugNewYearShowAt,
     quality,
     weather,
     deferDetails,
@@ -470,8 +517,13 @@ const GameSceneContent = memo(function GameSceneContent({
     );
     const weatherDisabled = noWeather || weatherVisualizationDisabled;
     const gardenAvatarEnabled = Boolean(flags?.enableGardenAvatarFlag);
-    const gardenAvatarActive =
-        gardenAvatarEnabled && gardenAvatarView !== 'overview';
+    // The New Year fireworks also look from the ground, with or without the
+    // avatar, so they hold the garden's own camera and picking the same way.
+    const newYearShowActive = useNewYearShow((state) => state.stage !== 'idle');
+    const newYearShowId = useNewYearShow((state) => state.showId);
+    const groundCameraActive =
+        newYearShowActive ||
+        (gardenAvatarEnabled && gardenAvatarView !== 'overview');
     const deferredRenderDetails = useDeferredSceneDetails(
         deferDetails && !coordinateInitialReveal,
     );
@@ -606,7 +658,7 @@ const GameSceneContent = memo(function GameSceneContent({
     ]);
     const staticOpaqueCacheEnabled = Boolean(
         // A frame drawn from the cache is opaque, so it needs the sky.
-        staticOpaqueSceneCache && !noBackground && !gardenAvatarActive,
+        staticOpaqueSceneCache && !noBackground && !groundCameraActive,
     );
     const [adaptiveHighProfile, setAdaptiveHighProfile] =
         useState<AdaptiveHighQualityLevelProfile>(adaptiveHighQualityLevels.L0);
@@ -746,10 +798,25 @@ const GameSceneContent = memo(function GameSceneContent({
         garden?.farmId,
     );
     useEffect(() => {
-        if (!gardenAvatarEnabled && gardenAvatarView !== 'overview') {
+        if (
+            !gardenAvatarEnabled &&
+            !newYearShowActive &&
+            gardenAvatarView !== 'overview'
+        ) {
             setGardenAvatarView('overview');
         }
-    }, [gardenAvatarEnabled, gardenAvatarView, setGardenAvatarView]);
+    }, [
+        gardenAvatarEnabled,
+        gardenAvatarView,
+        newYearShowActive,
+        setGardenAvatarView,
+    ]);
+    useNewYearShowLifecycle(
+        gardenData?.id,
+        garden && blockData && initialSceneReady && sceneVisible
+            ? debugNewYearShowAt
+            : undefined,
+    );
     const isLoading = gardenLoading && transitionedGardenData === undefined;
     const interactWithAvatarBlock = useCallback(
         (block: Block): GardenAvatarInteractionResult => {
@@ -972,6 +1039,22 @@ const GameSceneContent = memo(function GameSceneContent({
                             {garden ? (
                                 <GameThemeScene owner="foreground" />
                             ) : null}
+                            {garden && newYearShowActive ? (
+                                <Suspense fallback={null}>
+                                    <NewYearShowScene
+                                        key={newYearShowId}
+                                        blockData={blockData}
+                                        gardenId={garden.id}
+                                        gardenPalette={gardenBackgroundPalette}
+                                        noSound={noSound}
+                                        qualityProfile={qualityProfile}
+                                        snowAccumulation={
+                                            weather?.snowAccumulation
+                                        }
+                                        stacks={retainedScene.stacks}
+                                    />
+                                </Suspense>
+                            ) : null}
                             {enableStaticOpaqueSceneCacheOcclusionFixture &&
                             staticOpaqueCacheEnabled ? (
                                 <StaticOpaqueSceneCacheOcclusionFixture />
@@ -1042,7 +1125,7 @@ const GameSceneContent = memo(function GameSceneContent({
                                 <BlockInteractionLayer
                                     scene={retainedScene}
                                     controlsEnabled={
-                                        !noControls && !gardenAvatarActive
+                                        !noControls && !groundCameraActive
                                     }
                                     sharedControllerEnabled
                                     stacks={retainedScene.stacks}
@@ -1221,6 +1304,7 @@ const GameSceneContent = memo(function GameSceneContent({
                                 {!hideHud &&
                                     renderDetails &&
                                     zoom !== 'far' &&
+                                    !newYearShowActive &&
                                     !openedDetailedInspectionForCurrentGarden &&
                                     detailedInspectionFirstReport &&
                                     detailedInspectionMessage &&
@@ -1245,6 +1329,7 @@ const GameSceneContent = memo(function GameSceneContent({
                                 {!hideHud &&
                                     renderDetails &&
                                     zoom !== 'far' &&
+                                    !newYearShowActive &&
                                     !openedDetailedInspectionForCurrentGarden && (
                                         <RaisedBedNotificationBubbles
                                             blockData={blockData}
@@ -1306,7 +1391,7 @@ const GameSceneContent = memo(function GameSceneContent({
                             </ModelLodGroup>
                             <GameCameraRig
                                 controlsEnabled={
-                                    !noControls && !gardenAvatarActive
+                                    !noControls && !groundCameraActive
                                 }
                                 initialPosition={sceneCameraPosition}
                                 initialSnapshot={gardenHomeCamera}
@@ -1351,7 +1436,7 @@ const GameSceneContent = memo(function GameSceneContent({
                 />
             ) : null}
             <GardenPreviewCaptureController
-                enabled={!isLocalSandbox && !isMock}
+                enabled={!isLocalSandbox && !isMock && !newYearShowActive}
                 garden={garden}
             />
             {!hideHud && (

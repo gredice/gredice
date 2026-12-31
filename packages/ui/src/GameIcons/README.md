@@ -70,6 +70,12 @@ is the reminders button. The bell is plain, with no seasonal trim, so other
 reminder and notification controls can reuse it. Prompts are recorded in
 `assets/santa-hat-prompts.json` and `assets/bell-prompts.json`.
 
+## New Year
+
+`GameFireworksIcon` is the toy rocket of the New Year fireworks, on their HUD
+button and in the header of their start dialog. Its prompts are in
+[`assets/fireworks.prompt.json`](assets/fireworks.prompt.json).
+
 ## Account menu
 
 `GameGardenIcon`, `GameGardenPlanIcon`, `GameProfileIcon`, `GameSettingsIcon`,
@@ -131,7 +137,6 @@ inventory includes these shared exports under Public-site artwork. See
 
 WWW opts into `variant="game"` on OperationImage and OperationCategoryIcon for
 category controls and image fallbacks. Other consumers keep the default variant.
-
 
 ## Public attribute cards
 
