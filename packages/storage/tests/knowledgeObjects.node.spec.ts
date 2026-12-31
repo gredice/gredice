@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from 'undici';
+import {
+    fetch,
+    getGlobalDispatcher,
+    MockAgent,
+    setGlobalDispatcher,
+} from 'undici';
 import {
     knowledgeHash,
     readKnowledgeObject,
@@ -64,6 +69,8 @@ test('private Blob requires a dedicated credential and checks bytes on retries a
 
     await writeKnowledgeObject(file, bytes);
     await writeKnowledgeObject({ ...file, id: 'two' }, bytes);
+    // Route the SDK's global fetch through the same offline MockAgent as uploads.
+    t.mock.method(globalThis, 'fetch', fetch);
     const store = agent.get('https://fixture.private.blob.vercel-storage.com');
     const read = {
         path: `/${key}?cache=0`,
