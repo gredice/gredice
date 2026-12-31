@@ -134,6 +134,7 @@ Admin, Farm and Garden can run Chromium `.spec.tsx` tests that mount components 
 
 ```bash
 pnpm --filter app test:component tests/social-integrations-overview.spec.tsx -g 'long account key'
+pnpm --filter farm exec playwright test --config=playwright.components.config.ts app/FarmTodayView.spec.tsx
 pnpm --filter garden test:component tests/items-hud.spec.tsx -g 'phone dock'
 ```
 
@@ -576,12 +577,17 @@ to `main`, CI builds each app once if its cache is missing. PR builds prefer
 an exact lockfile match and fall back to the same app, OS, architecture, Node
 version, Next.js version and Next.js config. Turbopack revalidates the inputs
 on each build. Only the first shard uploads a cache, so place a server build
-first in each matrix. Component-only and unit-only shards skip this cache.
+first in each matrix. PRs reuse a compatible fallback without uploading a
+private copy for each lockfile change. Component-only and unit-only shards
+skip this cache.
 
 Admin and Farm run their mount-only tests and their remaining tests in parallel
 with two Chromium workers per job. Delivery uses two workers for each of its
-browser suites. News and Delivery run `test:ci` after the workflow builds the
-app. Use the regular test scripts locally to include the build.
+browser suites. API splits `test:node` across two disposable databases. Its
+first job builds the app and runs the other test scripts once alongside the
+first half of the Node tests. News and Delivery run `test:ci` after the
+workflow builds the app. Use the regular test scripts locally to include the
+build.
 
 ### Public page revalidation
 

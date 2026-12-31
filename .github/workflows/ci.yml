@@ -533,6 +533,12 @@ jobs:
       path: "apps/api"
       nextBuildCache: true
       buildOnly: ${{ github.event_name == 'push' }}
+      # Run all other test scripts once, alongside the first half of test:node.
+      testShardMatrix: >-
+        [
+          {"name":"routes and units 1/2","runScript":"test","nodeTestShard":"1/2"},
+          {"name":"units 2/2","unitScript":"test:node","nodeTestShard":"2/2"}
+        ]
 
   ci_api_consumer_types:
     name: "CI - API consumer types"

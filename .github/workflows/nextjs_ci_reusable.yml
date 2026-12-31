@@ -62,7 +62,7 @@ jobs:
       github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
       inputs.storybookProductionArtifact ||
       (inputs.nextBuildCache && inputs.buildOnly && github.event_name == 'push' && github.ref == 'refs/heads/main')
-    name: "test${{ matrix.shard.name && format(' ({0})', matrix.shard.name) || (matrix.shard.total != 1 && format(' ({0}/{1})', matrix.shard.index, matrix.shard.total) || '') }}"
+    name: "test${{ matrix.shard.name && format(' ({0})', matrix.shard.name) || (matrix.shard.total > 1 && format(' ({0}/{1})', matrix.shard.index, matrix.shard.total) || '') }}"
     strategy:
       fail-fast: false
       matrix:
@@ -187,7 +187,8 @@ jobs:
           fi
           bash scripts/ci-isolated-tests.sh "${database_args[@]}" bash scripts/ci-test-app.sh
         env:
-          TEST_ARGS: ${{ matrix.shard.args || (matrix.shard.total != 1 && format('--shard={0}/{1}', matrix.shard.index, matrix.shard.total)) || '' }}
+          TEST_ARGS: ${{ matrix.shard.args || (matrix.shard.total > 1 && format('--shard={0}/{1}', matrix.shard.index, matrix.shard.total)) || '' }}
+          CI_NODE_TEST_SHARD: ${{ matrix.shard.nodeTestShard }}
           CI_APP_NAME: ${{ inputs.name }}
           CI_APP_PATH: ${{ inputs.path }}
           CI_PREPARE_SCRIPT: ${{ inputs.testShardPrepareScript }}
@@ -199,10 +200,13 @@ jobs:
 
       # The first shard owns the upload. Other route shards can restore the
       # same cache without racing to reserve or upload hundreds of MB.
+      # A PR with a compatible fallback can keep reusing it. Only refresh
+      # the shared lockfile key on main instead of saving a copy per PR.
       - name: Save Next.js build cache
         if: >-
           strategy.job-index == 0 && steps.next-cache.outputs.cache-primary-key != '' &&
-          steps.next-cache.outputs.cache-hit != 'true'
+          steps.next-cache.outputs.cache-hit != 'true' &&
+          (github.event_name != 'pull_request' || steps.next-cache.outputs.cache-matched-key == '')
         uses: actions/cache/save@v6.1.0
         with:
           path: ${{ inputs.path }}/.next/cache

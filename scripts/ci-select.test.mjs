@@ -212,7 +212,16 @@ test('CI runs prebuilt suites once and skips builds for isolated shards', () => 
     assert.deepEqual(commands('farm', { CI_COMPONENT_ONLY: 'true', TEST_ARGS: '--config=playwright.components.config.ts' }), [
         '--dir apps/farm run test:run --config=playwright.components.config.ts',
     ]);
-    assert.deepEqual(commands('api'), ['run test --filter=api --cache=local:rw']);
+    const api = JSON.parse(workflow.jobs.ci_api.with.testShardMatrix);
+    assert.deepEqual(api.map((shard) => shard.nodeTestShard), ['1/2', '2/2']);
+    assert.deepEqual(commands('api', { CI_RUN_SCRIPT: api[0].runScript }), [
+        'build --filter=api --cache=local:rw',
+        '--dir apps/api run test',
+    ]);
+    assert.deepEqual(commands('api', { CI_UNIT_SCRIPT: api[1].unitScript }), [
+        '--dir apps/api run test:node',
+    ]);
+    assert.deepEqual(commands('status'), ['run test --filter=status --cache=local:rw']);
     assert.deepEqual(commands('www', { CI_BUILD_ONLY: 'true' }), [
         'build --filter=www --cache=local:rw',
     ]);
