@@ -61,6 +61,12 @@ export function FireworkBoxScene({
         ({ timeOfDay }) => timeOfDay > glowFrom || timeOfDay < glowUntil,
     );
     const stageRef = useRef<FireworkStage>(null);
+    // The same stage, for the debug fireworks to move to a new one.
+    const [stage, setStage] = useState<FireworkStage | null>(null);
+    const debugRef = useRef<{
+        over: Set<string>;
+        request: FireworkDebugRequest;
+    }>(null);
     const lastFrameRef = useRef<number | null>(null);
     // A new quality setting, or a visit to another page, builds the stage
     // again. The boxes go on from where they were.
@@ -87,6 +93,7 @@ export function FireworkBoxScene({
             sound,
         });
         stageRef.current = stage;
+        setStage(stage);
         scene.add(stage.group);
         stage.warm();
 
@@ -143,19 +150,26 @@ export function FireworkBoxScene({
     );
 
     useEffect(() => {
-        const stage = stageRef.current;
         if (!debug || !stage) return;
         const { at = 0, hold = false, play, positions, run } = debug;
         const programme = getFireworkDebugProgramme(play);
         const ids = positions.map((_, index) => `debug:${run}:${index}`);
         // As far apart as if all were lit at once.
         const starts = spreadFireworks(programme, positions.length);
+        // On a new stage the same request goes on, and what is over stays over.
+        const before =
+            debugRef.current?.request === debug ? debugRef.current : null;
+        const over = before?.over ?? new Set<string>();
+        debugRef.current = { over, request: debug };
         for (const [index, position] of positions.entries()) {
-            const seconds = at - starts[index];
-            if (hold && seconds < 0) continue;
+            const id = ids[index];
+            const seconds =
+                (before && progressRef.current.get(id)) ?? at - starts[index];
+            if (over.has(id) || (hold && seconds < 0)) continue;
             stage.add({
                 hold,
-                id: ids[index],
+                id,
+                onEnd: () => over.add(id),
                 points: { box: position },
                 programme,
                 seed: index + 1,
@@ -168,7 +182,7 @@ export function FireworkBoxScene({
             for (const id of ids) stage.remove(id);
             requestRender('firework-debug');
         };
-    }, [debug, requestRender]);
+    }, [debug, requestRender, stage]);
 
     useSceneTimeInvalidation(
         'firework-boxes',
