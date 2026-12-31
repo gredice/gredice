@@ -29,7 +29,13 @@ for (const width of [390, 820, 1280]) {
         }
         await expect(rows).toHaveText(['a', 'b', 'c']);
         const start = page.url();
-        const length = await page.evaluate(() => history.length);
+        // Chromium caps history.length at 50 in a reused component-test tab.
+        const navigations: string[] = [];
+        page.on('framenavigated', (frame) => {
+            if (frame === page.mainFrame()) {
+                navigations.push(frame.url());
+            }
+        });
         const status = page.getByRole('button', {
             name: /^Uredi filtar: Status /,
         });
@@ -49,11 +55,12 @@ for (const width of [390, 820, 1280]) {
         await expect(pickup).not.toHaveAttribute('aria-description');
         await pickup.check();
         await expect(page).toHaveURL(start);
+        expect(navigations).toHaveLength(0);
         const apply = page.getByRole('button', { name: 'Primijeni filtre' });
         await expect(apply).toBeInViewport();
         await apply.click();
         await expect(rows).toHaveText(['a', 'b']);
-        expect(await page.evaluate(() => history.length)).toBe(length + 1);
+        expect(navigations).toEqual([page.url()]);
         const applied = new URL(page.url()).searchParams;
         expect(applied.get('slot')).toBe('today');
         expect(applied.get('mode')).toBe('pickup');
@@ -67,7 +74,7 @@ for (const width of [390, 820, 1280]) {
         await expect(apply).toHaveCount(0);
         await expect(status).toBeFocused();
         await expect(rows).toHaveText(['a', 'b']);
-        expect(await page.evaluate(() => history.length)).toBe(length + 1);
+        expect(navigations).toEqual([page.url()]);
         expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width);

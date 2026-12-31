@@ -493,6 +493,8 @@ jobs:
       name: "app"
       path: "apps/app"
       nextBuildCache: true
+      # PR caches are private to each merge ref. Seed a shared baseline on main.
+      buildOnly: ${{ github.event_name == 'push' }}
 
   ci_api:
     name: "CI - api"

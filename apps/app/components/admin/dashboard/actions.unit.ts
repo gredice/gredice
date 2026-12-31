@@ -7,7 +7,7 @@ let authError: Error | undefined;
 const cachedAnalytics = { cached: true };
 
 mock.module('../../../lib/auth/auth.ts', {
-    namedExports: {
+    exports: {
         auth: async (roles: string[]) => {
             calls.push('auth');
             assert.deepEqual(roles, ['admin']);
@@ -16,7 +16,7 @@ mock.module('../../../lib/auth/auth.ts', {
     },
 });
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         ...storageExports,
         redisCached: async () => {
             calls.push('cache');
