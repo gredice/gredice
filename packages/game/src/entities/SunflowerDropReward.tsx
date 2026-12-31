@@ -3,6 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Group } from 'three';
+import { isDraggedClick } from '../controls/deferredClick';
 import {
     useClaimSunflowerDrop,
     useSunflowerDrop,
@@ -185,6 +186,7 @@ function SunflowerDropAtPlacement({
 
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
         if (claimSunflowerDrop.isPending) {
             return;
         }

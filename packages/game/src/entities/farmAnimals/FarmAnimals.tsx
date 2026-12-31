@@ -8,6 +8,7 @@ import {
     type Object3D,
     Vector3,
 } from 'three';
+import { isDraggedClick } from '../../controls/deferredClick';
 import { PickableGroup } from '../../controls/PickableGroup';
 import { RotatableGroup } from '../../controls/RotatableGroup';
 import { useGameFlags } from '../../GameFlagsContext';
@@ -2051,6 +2052,7 @@ function FarmAnimal({
 
     function handleClick(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
         const group = groupRef.current;
         if (!group) {
             return;

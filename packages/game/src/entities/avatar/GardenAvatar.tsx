@@ -24,6 +24,7 @@ import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { avatarStrideLength } from '../../audio/footstepState';
 import { useAvatarFootsteps } from '../../audio/useAvatarFootsteps';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
+import { isDraggedClick } from '../../controls/deferredClick';
 import type { GameAssetName } from '../../data/models';
 import { useBlockData } from '../../hooks/useBlockData';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
@@ -1628,6 +1629,7 @@ function WornGardenAvatar({
 
     function enterAvatarView(event: ThreeEvent<MouseEvent>) {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
         activateAvatarView();
     }
 

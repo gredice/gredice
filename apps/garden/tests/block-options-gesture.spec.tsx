@@ -61,6 +61,7 @@ type SceneNode = {
     name: string;
     parent: SceneNode | null;
     position: { y: number };
+    matrixWorld: { elements: number[] };
     getObjectByName: (name: string) => SceneNode | undefined;
 };
 
@@ -234,25 +235,120 @@ async function mountGestureFixture(
 
 const fenceGate = 'fence-gate';
 const fenceGatePath = `/api/gardens/${blockOptionsFixtureGardenId}/blocks/${fenceGate}`;
+const paintRoller = 'paint-roller';
 
-/** The fixture garden with a shut `FenceGate` on grass at (-1, 1). */
-async function mountFenceGateFixture(
+/** The fixture garden with one more block on the grass at (-1, 1). */
+async function mountExtraBlockFixture(
     page: Page,
+    block: { id: string; name: string },
     mount: (component: JSX.Element) => Promise<unknown>,
 ) {
     const errors = collectPageErrors(page);
     const stacks = createBlockOptionsFixtureStacks();
     stacks
         .find((stack) => stack.position.x === -1 && stack.position.z === 1)
-        ?.blocks.push({ id: fenceGate, name: 'FenceGate', rotation: 0 });
+        ?.blocks.push({ ...block, rotation: 0 });
     const backend = await installBlockOptionsBackend(page, {
         garden: createBlockOptionsFixtureGarden({ stacks }),
     });
     await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
     await mount(<BlockOptionsFixture viewport="desktop" stacks={stacks} />);
-    await waitForBlockOptionsFixture(page, { blockId: fenceGate });
+    await waitForBlockOptionsFixture(page, { blockId: block.id });
     await installGestureSpy(page);
     return { backend, errors };
+}
+
+/** The fixture garden with a shut `FenceGate` on grass at (-1, 1). */
+function mountFenceGateFixture(
+    page: Page,
+    mount: (component: JSX.Element) => Promise<unknown>,
+) {
+    return mountExtraBlockFixture(
+        page,
+        { id: fenceGate, name: 'FenceGate' },
+        mount,
+    );
+}
+
+const sunflowerDropId = '95100000-0000-4000-8000-000000000001';
+
+/**
+ * The fixture garden with the gardener and a sunflower drop by the bush.
+ * Reduced motion keeps the gardener standing and the drop from bouncing.
+ */
+async function mountGardenerAndDropFixture(
+    page: Page,
+    mount: (component: JSX.Element) => Promise<unknown>,
+) {
+    const errors = collectPageErrors(page);
+    const backend = await installBlockOptionsBackend(page);
+    await page.route('**/sunflowers/drops/gardens/*', (route) =>
+        route.fulfill({
+            json: {
+                spawn: {
+                    amount: 5,
+                    expiresAt: '2026-06-16T00:00:00Z',
+                    gardenId: blockOptionsFixtureGardenId,
+                    rewardDate: '2026-06-15',
+                    sourceBlockId: bush,
+                    spawnId: sunflowerDropId,
+                },
+            },
+        }),
+    );
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await installSceneObserver(page);
+    await mount(<BlockOptionsFixture gardenerAndDrop />);
+    await waitForBlockOptionsFixture(page, { blockId: bush });
+    await installGestureSpy(page);
+    return { backend, errors };
+}
+
+/**
+ * Pans with a quick mouse drag from a point on an object, once each way.
+ * Moving at once, before the hold, pans. Sideways the object stays under the
+ * pointer, so the release arrives as a click on it.
+ */
+async function panFrom(page: Page, readPoint: () => Promise<Point>) {
+    const readTarget = async () =>
+        (await readBlockOptionsProbe(page))?.camera.target;
+    for (const dx of [60, -60]) {
+        const target = await readTarget();
+        const from = await readPoint();
+        await dragWithMouse(page, from, { x: from.x + dx, y: from.y });
+        await expect.poll(readTarget).not.toEqual(target);
+        const to = await readPoint();
+        expect(Math.abs(to.x - from.x - dx)).toBeLessThan(1);
+        await page.waitForTimeout(clickSettleMs);
+    }
+}
+
+/** A click with a slightly shaky hand, within a mouse's limit. */
+async function clickShakily(page: Page, readPoint: () => Promise<Point>) {
+    const point = await readPoint();
+    await dragWithMouse(page, point, { x: point.x + 5, y: point.y });
+}
+
+/** The middle of a named object that is not a block. */
+async function getObjectScreenPosition(
+    page: Page,
+    name: string,
+): Promise<Point> {
+    const point = await page.evaluate((objectName) => {
+        for (const scene of window.__blockOptionsGestureScenes ?? []) {
+            const matrix = scene.getObjectByName(objectName)?.matrixWorld;
+            if (matrix) {
+                const [x = 0, y = 0, z = 0] = matrix.elements.slice(12, 15);
+                return window.__blockOptionsProbe?.projectWorld(x, y, z);
+            }
+        }
+        return null;
+    }, name);
+    if (!point) {
+        throw new Error(`${name} is not in the scene.`);
+    }
+    return point;
 }
 
 function readEditing(page: Page) {
@@ -770,29 +866,17 @@ test.describe('mouse', () => {
         page,
     }) => {
         const { backend, errors } = await mountFenceGateFixture(page, mount);
-        const readTarget = async () =>
-            (await readBlockOptionsProbe(page))?.camera.target;
-
         for (const blockId of [fenceGate, gardenBox]) {
-            // Moving at once, before the hold, pans. Sideways the block stays
-            // under the pointer, so the release arrives as a click on it.
-            for (const dx of [60, -60]) {
-                const target = await readTarget();
-                const from = await getBlockScreenPosition(page, blockId);
-                await dragWithMouse(page, from, { x: from.x + dx, y: from.y });
-                await expect.poll(readTarget).not.toEqual(target);
-                const to = await getBlockScreenPosition(page, blockId);
-                expect(Math.abs(to.x - from.x - dx)).toBeLessThan(1);
-                await page.waitForTimeout(clickSettleMs);
-            }
+            await panFrom(page, () => getBlockScreenPosition(page, blockId));
         }
         expect(backend.writes).toEqual([]);
         expect(await readOpenGardenBoxBlockId(page)).toBeNull();
 
         // A click with a slightly shaky hand still opens both.
         for (const blockId of [fenceGate, gardenBox]) {
-            const point = await getBlockScreenPosition(page, blockId);
-            await dragWithMouse(page, point, { x: point.x + 5, y: point.y });
+            await clickShakily(page, () =>
+                getBlockScreenPosition(page, blockId),
+            );
             await page.waitForTimeout(clickSettleMs);
         }
         await expect
@@ -831,6 +915,156 @@ test.describe('mouse', () => {
         expect(backend.writes).toMatchObject([
             { method: 'PUT', path: fenceGatePath, body: { rotation: 1 } },
         ]);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14e a quick drag pans from a paint roller without changing the background; a click changes it', async ({
+        mount,
+        page,
+    }) => {
+        const { backend, errors } = await mountExtraBlockFixture(
+            page,
+            { id: paintRoller, name: 'PaintRoller' },
+            mount,
+        );
+        const readPalette = () =>
+            page.evaluate(
+                () =>
+                    window.__blockOptionsGestureSpy?.store.getState()
+                        .backgroundPaletteIndex,
+            );
+        const palette = await readPalette();
+        expect(palette).toEqual(expect.any(Number));
+        // The sleeve lies at the edge of the cell; its middle is empty.
+        const sleeve = await cellDelta(page, -0.05, 0.27);
+        const readSleeve = async () => {
+            const cell = await getBlockScreenPosition(page, paintRoller);
+            return { x: cell.x + sleeve.x, y: cell.y + sleeve.y };
+        };
+
+        await panFrom(page, readSleeve);
+        expect(await readPalette()).toBe(palette);
+        expect(backend.writes).toEqual([]);
+
+        await clickShakily(page, readSleeve);
+        await expect.poll(readPalette).not.toBe(palette);
+        await expect
+            .poll(() => backend.writes)
+            .toMatchObject([
+                {
+                    method: 'PATCH',
+                    path: `/api/gardens/${blockOptionsFixtureGardenId}`,
+                    body: { backgroundPalette: expect.any(String) },
+                },
+            ]);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14f a quick drag pans from a block without its tap bounce; a click plays it', async ({
+        mount,
+        page,
+    }) => {
+        const { backend, errors } = await mountGestureFixture(
+            page,
+            { blockId: snowman },
+            mount,
+        );
+        // Per entity and instanced.
+        for (const blockId of [snowman, bush]) {
+            await panFrom(page, () => getBlockScreenPosition(page, blockId));
+        }
+        expect(await readBounces(page)).toEqual([]);
+
+        for (const blockId of [snowman, bush]) {
+            await clickShakily(page, () =>
+                getBlockScreenPosition(page, blockId),
+            );
+            await page.waitForTimeout(clickSettleMs);
+        }
+        expect(await readBounces(page)).toEqual([
+            { blockId: snowman, kind: 'tap' },
+            { blockId: bush, kind: 'tap' },
+        ]);
+        expect(backend.writes).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14g a quick drag pans from a beach ball without kicking it; a click kicks it', async ({
+        mount,
+        page,
+    }) => {
+        const { errors } = await mountGestureFixture(
+            page,
+            { blockId: beachBall },
+            mount,
+        );
+        const readBall = () =>
+            page.evaluate(
+                () =>
+                    window.__blockOptionsGestureSpy?.store
+                        .getState()
+                        .faunaWorld.getSpeciesPresences('BeachBall')[0]
+                        ?.position,
+            );
+        await expect.poll(readBall).toBeTruthy();
+        const ball = await readBall();
+
+        const readPoint = () => getBlockScreenPosition(page, beachBall);
+        await panFrom(page, readPoint);
+        expect(await readBall()).toEqual(ball);
+
+        await clickShakily(page, readPoint);
+        await expect.poll(readBall).not.toEqual(ball);
+        expect(errors).toEqual([]);
+    });
+
+    test('#14h a quick drag pans from the gardener without starting the walk; a click starts it', async ({
+        mount,
+        page,
+    }) => {
+        const { errors } = await mountGardenerAndDropFixture(page, mount);
+        const readGardener = () =>
+            getObjectScreenPosition(page, 'Interaction:GardenAvatar');
+        await expect(readGardener).toPass({ timeout: 30_000 });
+        const readView = () =>
+            page.evaluate(
+                () =>
+                    window.__blockOptionsGestureSpy?.store.getState()
+                        .gardenAvatarView,
+            );
+
+        await panFrom(page, readGardener);
+        expect(await readView()).toBe('overview');
+
+        await clickShakily(page, readGardener);
+        await expect.poll(readView).toBe('third-person');
+        expect(errors).toEqual([]);
+    });
+
+    test('#14i a quick drag pans from a sunflower drop without claiming it; a click claims it', async ({
+        mount,
+        page,
+    }) => {
+        const { backend, errors } = await mountGardenerAndDropFixture(
+            page,
+            mount,
+        );
+        const readDrop = () =>
+            getObjectScreenPosition(page, 'Interaction:SunflowerDropPickup');
+        await expect(readDrop).toPass({ timeout: 30_000 });
+
+        await panFrom(page, readDrop);
+        expect(backend.writes).toEqual([]);
+
+        await clickShakily(page, readDrop);
+        await expect
+            .poll(() => backend.writes)
+            .toMatchObject([
+                {
+                    method: 'POST',
+                    path: `/api/accounts/current/sunflowers/drops/${sunflowerDropId}/claim`,
+                },
+            ]);
         expect(errors).toEqual([]);
     });
 

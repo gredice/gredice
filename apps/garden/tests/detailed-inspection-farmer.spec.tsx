@@ -1,3 +1,4 @@
+import { dragWithMouse } from './blockOptionsTestSupport';
 import { DetailedInspectionFarmerFixture } from './DetailedInspectionFarmerFixture';
 import { expect, test } from './webglComponentTest';
 
@@ -35,5 +36,44 @@ test('renders wider advice that still opens the inspection review', async ({
     await bubble.evaluate((element) => {
         element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
+    await expect(fixture).toHaveAttribute('data-opened', 'true');
+});
+
+test('opens the review on a click on the farmer, not at the end of a drag', async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<DetailedInspectionFarmerFixture />);
+    await expect(fixture).toHaveAttribute('data-render-ready', 'true');
+    const box = await fixture.boundingBox();
+    if (!box) throw new Error('The fixture has no bounds.');
+    // The scene's camera looks at the origin from (4, 4, 4) at zoom 70.
+    const readFarmer = async () => {
+        const [x, y, z] = await Promise.all(
+            ['x', 'y', 'z'].map(async (axis) =>
+                Number(await fixture.getAttribute(`data-actor-${axis}`)),
+            ),
+        );
+        return {
+            x: box.x + box.width / 2 + ((x - z) * 70) / Math.SQRT2,
+            y:
+                box.y +
+                box.height / 2 -
+                ((2 * (y + 0.6) - x - z) * 70) / Math.sqrt(6),
+        };
+    };
+
+    // This scene does not pan, so the drag stays within the farmer.
+    const from = await readFarmer();
+    await dragWithMouse(
+        page,
+        { x: from.x - 10, y: from.y },
+        { x: from.x + 10, y: from.y },
+    );
+    await page.waitForTimeout(500);
+    await expect(fixture).toHaveAttribute('data-opened', 'false');
+
+    const point = await readFarmer();
+    await dragWithMouse(page, point, { x: point.x + 5, y: point.y });
     await expect(fixture).toHaveAttribute('data-opened', 'true');
 });
