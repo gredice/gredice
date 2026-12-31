@@ -1,12 +1,13 @@
 'use client';
 
 import { authCurrentUserQueryKeys } from '@gredice/ui/auth';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
-import { queryClient } from '../../components/providers/ClientAppProvider';
 import { invalidatePage } from '../(actions)/sharedActions';
 
 export function UrlAuthForward() {
+    const queryClient = useQueryClient();
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -64,7 +65,7 @@ export function UrlAuthForward() {
         };
 
         void forwardAuthSession();
-    }, [router, searchParams]);
+    }, [queryClient, router, searchParams]);
 
     return null;
 }

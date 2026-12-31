@@ -9,8 +9,8 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { endUierReviewSession } from '@gredice/ui/UierReview';
+import { useQueryClient } from '@tanstack/react-query';
 import { useActionState } from 'react';
-import { queryClient } from '../../../components/providers/ClientAppProvider';
 
 function getLandingUrl() {
     return getBrowserGrediceAppOrigin('www');
@@ -21,6 +21,7 @@ function autoSubmitForm(form: HTMLFormElement | null) {
 }
 
 export function LogoutForm() {
+    const queryClient = useQueryClient();
     const [error, submitAction] = useActionState(async () => {
         const response = await fetch('/api/logout', {
             method: 'POST',

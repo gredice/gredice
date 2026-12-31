@@ -15,12 +15,13 @@ import { Modal } from '@gredice/ui/Modal';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { usePostHog } from '@posthog/next';
+import { useQueryClient } from '@tanstack/react-query';
 import { useActionState, useCallback, useState } from 'react';
 import { invalidatePage } from '../../../app/(actions)/sharedActions';
-import { queryClient } from '../../providers/ClientAppProvider';
 
 export function LoginDialog() {
     const posthog = usePostHog();
+    const queryClient = useQueryClient();
     const [emailExpanded, setEmailExpanded] = useState(false);
     const fetchLastLogin = useCallback(
         () => fetch('/api/gredice/api/auth/last-login'),
