@@ -898,7 +898,7 @@
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
-                "sha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663"
+                "sha256": "7115de9b5b77769582db6214e5dc51149fdb3772f3521f0a7eb1f6b7d0298f61"
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
@@ -1906,7 +1906,7 @@
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
-                "sha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663"
+                "sha256": "7115de9b5b77769582db6214e5dc51149fdb3772f3521f0a7eb1f6b7d0298f61"
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
@@ -2915,7 +2915,7 @@
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
-                "sha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663"
+                "sha256": "7115de9b5b77769582db6214e5dc51149fdb3772f3521f0a7eb1f6b7d0298f61"
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
