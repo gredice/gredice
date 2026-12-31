@@ -32,10 +32,9 @@ export function resolveGameProfileFireworks({
     fire,
     hold,
     point,
-}: Record<
-    'at' | 'count' | 'fire' | 'hold' | 'point',
-    string | undefined
->): FireworkDebugRequest | undefined {
+}: Record<'at' | 'count' | 'fire' | 'hold' | 'point', string | undefined>):
+    | FireworkDebugRequest
+    | undefined {
     if (!isFireworkDebugPlay(fire)) return undefined;
     const [x, y, z] = point?.split(',') ?? [];
     return {
