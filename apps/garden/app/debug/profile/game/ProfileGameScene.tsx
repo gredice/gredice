@@ -1,8 +1,10 @@
 'use client';
 
 import { GameScene, type GameSceneProps } from '@gredice/game';
+import type { FireworkDebugRequest } from '@gredice/game/firework-debug';
 import { useEffect, useMemo, useState } from 'react';
 import { normalizePublicGardenStacks } from '../../../../../../packages/game/src/viewers/PublicGardenViewer';
+import { FireworksDebugPanel } from './FireworksDebugPanel';
 import { createAutumnLaunchFixture } from './profileAutumnLaunch';
 import { restoreGameProfileDate } from './profileDate';
 import {
@@ -30,6 +32,8 @@ const foliageOptions = [
 ] as const;
 
 type ProfileGameSceneProps = Omit<GameSceneProps, 'freezeTime'> & {
+    fireworks?: FireworkDebugRequest;
+    showFireworksPicker?: boolean;
     foliageStyle?: string;
     showFoliagePicker?: boolean;
     freezeTime?: string;
@@ -41,6 +45,8 @@ type ProfileGameSceneProps = Omit<GameSceneProps, 'freezeTime'> & {
 };
 
 export function ProfileGameScene({
+    fireworks: initialFireworks,
+    showFireworksPicker,
     foliageStyle,
     showFoliagePicker,
     gardenSwitchEnabled = false,
@@ -147,6 +153,7 @@ export function ProfileGameScene({
             );
     }, [cacheClearanceWitnessMode]);
 
+    const [fireworks, setFireworks] = useState(initialFireworks);
     const [style, setStyle] = useState(foliageStyle);
     const flags = useMemo<GameSceneProps['flags']>(() => {
         const selected = foliageOptions.find(([value]) => value === style)?.[0];
@@ -158,6 +165,7 @@ export function ProfileGameScene({
         <GameScene
             key={profileSandboxKey}
             {...gameSceneProps}
+            debugFireworks={fireworks}
             flags={flags}
             enableGameProfileController={resolveGameProfileControllerEnabled(
                 matrixProfileSize
@@ -195,6 +203,12 @@ export function ProfileGameScene({
                 />
             )}
             {scene}
+            {fireworks && showFireworksPicker && (
+                <FireworksDebugPanel
+                    onChange={setFireworks}
+                    request={fireworks}
+                />
+            )}
             {showFoliagePicker && (
                 <fieldset
                     className="absolute inset-x-0 bottom-18 min-[900px]:bottom-5 z-40 mx-auto flex w-fit gap-1 rounded-full bg-white/95 p-1 text-xs font-medium text-stone-700 shadow-lg"

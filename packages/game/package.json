@@ -10,6 +10,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./sandbox-blocks": "./src/localSandboxBlockData.ts",
+        "./firework-debug": "./src/fireworkBoxes/fireworkBoxDebug.ts",
         "./seasonal-debug": "./src/scene/seasonDebugDates.ts",
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
         "./capture-pixels": "./src/viewers/publicGardenCapturePixels.ts",

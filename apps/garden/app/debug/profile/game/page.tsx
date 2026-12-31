@@ -16,6 +16,7 @@ import {
     resolveGameProfileDate,
     serializeGameProfileDate,
 } from './profileDate';
+import { resolveGameProfileFireworks } from './profileFireworks';
 import {
     highTargetOperationVisualHighlightTarget,
     resolveGameProfileAdaptiveHigh,
@@ -585,6 +586,14 @@ export default async function GameProfilePage({
                     showLegend &&
                     enableControls
                 }
+                fireworks={resolveGameProfileFireworks({
+                    at: firstValue(params.at),
+                    count: firstValue(params.count),
+                    fire: firstValue(params.fire),
+                    hold: firstValue(params.hold),
+                    point: firstValue(params.point),
+                })}
+                showFireworksPicker={showLegend}
                 fixedTimeSeconds={fixedTimeSeconds ?? undefined}
                 freezeTime={serializeGameProfileDate(freezeTime)}
                 debugHud={showDebugHud}
