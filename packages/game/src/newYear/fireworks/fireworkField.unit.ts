@@ -26,7 +26,7 @@ test('draws finite quads that fit the buffers all through the show', () => {
         const field = createFireworkField({ density, shells });
         // The capacity the scene gives it, see `newYearFireworkMeshes.ts`.
         const target = createTarget(Math.ceil(12_000 * density));
-        for (let time = 0; time <= 121; time += 0.25) {
+        for (let time = 0; time <= 61; time += 0.25) {
             const count = field.writeStars(time, view, target);
             assert.ok(count < target.capacity, `${count} stars at ${time}`);
             assert.ok(isFiniteUpTo(target.matrices, count * 16), `${time}`);
@@ -67,7 +67,7 @@ test('the sky is dark before the first rocket and after the last ember', () => {
     const field = createFireworkField({ shells });
     const target = createTarget(100);
     const light = { r: 0, g: 0, b: 0, strength: 0 };
-    for (const time of [-1, 0, 120, 300]) {
+    for (const time of [-1, 0, 60, 300]) {
         assert.equal(field.writeStars(time, view, target), 0);
         assert.equal(field.writeGlows(time, view, target), 0);
         assert.equal(field.readLight(time, light).strength, 0);
@@ -78,7 +78,7 @@ test('the finale throws the most light on the garden', () => {
     const field = createFireworkField({ shells });
     const light = { r: 0, g: 0, b: 0, strength: 0 };
     let before = 0;
-    for (let time = 0; time < 98; time += 0.1) {
+    for (let time = 0; time < 38; time += 0.1) {
         before = Math.max(before, field.readLight(time, light).strength);
     }
     const finale = field.readLight(fireworkFinaleAt + 0.3, light).strength;

@@ -410,7 +410,7 @@ export default async function GameProfilePage({
     // `newYear=1` offers the New Year fireworks outside their three nights, as
     // the flag does. `newYearAt=<seconds>` starts the show at that second of
     // it once the garden is ready: 0 is the flight down, 9 the countdown, 19
-    // the first firework, 130.5 the big shell and 139 the end. Add
+    // the first firework, 70.5 the big shell and 79 the end. Add
     // `fixedTimeSeconds=0` to hold it there for a picture, or `sound=1` to
     // hear it.
     const newYearAt = resolveNonNegativeNumber(firstValue(params.newYearAt));

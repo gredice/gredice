@@ -10,8 +10,8 @@ import {
 
 const shells = createFireworkShow();
 
-test('everything has its place within the two minutes', () => {
-    assert.equal(fireworkShowSeconds, 120);
+test('everything has its place within the minute', () => {
+    assert.equal(fireworkShowSeconds, 60);
     assert.equal(new Set(shells.map(({ id }) => id)).size, shells.length);
     for (const shell of shells) {
         assert.ok(shell.burstAt - shell.launchSeconds >= 0, `${shell.id}`);
@@ -50,8 +50,8 @@ test('the finale is the largest and the loudest, straight ahead', () => {
     }
     const inWindow = (from: number, to: number) =>
         shells.filter(({ burstAt }) => burstAt >= from && burstAt < to).length;
-    for (let from = 0; from + 20 <= 98; from += 2) {
-        assert.ok(inWindow(98, 118) > inWindow(from, from + 20));
+    for (let from = 0; from + 20 <= 38; from += 2) {
+        assert.ok(inWindow(38, 58) > inWindow(from, from + 20));
     }
 });
 

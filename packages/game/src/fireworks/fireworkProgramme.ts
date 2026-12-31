@@ -40,7 +40,7 @@ export type FireworkCue = {
     power?: number;
 };
 
-/** A box, a birthday or a two-minute show: a list of fireworks in time. */
+/** A box, a birthday or a whole show: a list of fireworks in time. */
 export type FireworkProgramme = { cues: readonly FireworkCue[] };
 
 /** A cue with every choice made. */
