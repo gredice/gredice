@@ -22,7 +22,7 @@ const providerResponse = {
     response: { privatePayload: 'synthetic-private-provider-payload' },
 };
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         ...actualStorage,
         getNotificationSetting: async (key: string) => {
             assert.equal(key, 'slack.shopping.channel');
@@ -35,7 +35,7 @@ mock.module('@gredice/storage', {
     },
 });
 mock.module(slackModule, {
-    namedExports: {
+    exports: {
         postMessage: async (input: SlackPostMessageInput) => {
             captured = input;
             await input.beforeProviderSubmission?.();

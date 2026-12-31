@@ -9,19 +9,19 @@ test('keeps the public CTA background task alive until analytics delivery finish
     const delivery = Promise.withResolvers<void>();
     const captureImmediate = t.mock.fn(() => delivery.promise);
     t.mock.module('next/server', {
-        namedExports: {
+        exports: {
             after: (task: () => Promise<void>) => tasks.push(task),
             NextResponse: Response,
         },
     });
     t.mock.module('next/headers', {
-        namedExports: {
+        exports: {
             headers: async () => headers,
             cookies: async () => new Map(),
         },
     });
     t.mock.module('../../../lib/posthog-server.ts', {
-        namedExports: {
+        exports: {
             getPostHogClient: async () => ({
                 captureImmediate,
                 capture: () => undefined,

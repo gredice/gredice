@@ -36,7 +36,7 @@ jobs:
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/check-ui-primitives.test.mjs
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/blob-test-fixtures.test.mjs
       - run: node --test scripts/vercel-ignore-build.test.mjs scripts/vercel-routing.test.mjs
-      - run: node --test scripts/run-heavy-check.test.mjs scripts/node-version.test.mjs
+      - run: node --test scripts/run-heavy-check.test.mjs scripts/node-version.test.mjs scripts/playwright-ct-vite.test.mjs
       - run: node --test scripts/operation-cover-assets.test.ts
       - run: bash scripts/ci-isolated-tests.sh node scripts/ci-network-isolation-check.mjs
       - run: node scripts/check-ui-primitives.mjs
@@ -81,6 +81,7 @@ jobs:
               - apps/garden/package.json
               - packages/game/**
             app_www:
+              - scripts/playwright-ct-vite.mjs
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
@@ -111,6 +112,7 @@ jobs:
               - packages/storage/**
               - packages/ui/**
             app_garden:
+              - scripts/playwright-ct-vite.mjs
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
@@ -136,6 +138,7 @@ jobs:
               - scripts/validate-android-store-listing.mjs
               - scripts/validate-garden-twa-contract.mjs
             app_farm:
+              - scripts/playwright-ct-vite.mjs
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -152,6 +155,7 @@ jobs:
               - packages/storage/**
               - packages/ui/**
             app_delivery:
+              - scripts/playwright-ct-vite.mjs
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -181,6 +185,7 @@ jobs:
               - scripts/delivery-android*.ts
               - scripts/*delivery-android*.sh
             app_app:
+              - scripts/playwright-ct-vite.mjs
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
@@ -396,6 +401,8 @@ jobs:
     with:
       name: "www"
       path: "apps/www"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
       testShardMatrix: >-
         [
           {"name":"a11y","args":"tests/a11y.spec.ts"},
@@ -411,6 +418,9 @@ jobs:
     with:
       name: "news"
       path: "apps/news"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      testShardRunScript: "test:ci"
 
   ci_storybook:
     name: "CI - storybook"
@@ -441,6 +451,8 @@ jobs:
     with:
       name: "garden"
       path: "apps/garden"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
       testShardMatrix: ${{ needs.changes.outputs.garden_matrix }}
       extraUnitScript: ${{ needs.changes.outputs.garden_profile == 'true' && 'test:profile:tooling' || '' }}
 
@@ -462,6 +474,13 @@ jobs:
     with:
       name: "farm"
       path: "apps/farm"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      testShardMatrix: >-
+        [
+          {"name":"units and routes","args":"--config=playwright.routes.config.ts"},
+          {"name":"components","componentOnly":true,"args":"--config=playwright.components.config.ts"}
+        ]
 
   ci_delivery:
     name: "CI - delivery"
@@ -471,6 +490,9 @@ jobs:
     with:
       name: "delivery"
       path: "apps/delivery"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      testShardRunScript: "test:ci"
 
   ci_delivery_android:
     name: "CI - delivery Android"
@@ -495,8 +517,8 @@ jobs:
       nextBuildCache: true
       testShardMatrix: >-
         [
-          {"name":"components","componentOnly":true,"runScript":"test:component","args":"--reporter=list"},
-          {"name":"units and routes","args":"--config=playwright.routes.config.ts"}
+          {"name":"units and routes","args":"--config=playwright.routes.config.ts"},
+          {"name":"components","componentOnly":true,"runScript":"test:component","args":"--reporter=list"}
         ]
       # PR caches are private to each merge ref. Seed a shared baseline on main.
       buildOnly: ${{ github.event_name == 'push' }}
@@ -509,6 +531,8 @@ jobs:
     with:
       name: "api"
       path: "apps/api"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
 
   ci_api_consumer_types:
     name: "CI - API consumer types"
@@ -547,6 +571,8 @@ jobs:
     with:
       name: "status"
       path: "apps/status"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
 
   ci_desktop:
     name: "CI - desktop"

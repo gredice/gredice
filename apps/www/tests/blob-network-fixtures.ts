@@ -6,6 +6,7 @@ import {
 import {
     blobImageFixture,
     createBlobFixtureFetch,
+    installCiOptimizerFixtures,
     isBlobUrl,
 } from '../../../scripts/blob-test-fixtures.mjs';
 
@@ -15,6 +16,7 @@ export async function installBlobImageFixtures(context: BrowserContext) {
     if (!isolated && process.env.GREDICE_CI_BLOB_FIXTURES !== '1') {
         return async () => {};
     }
+    await installCiOptimizerFixtures(context);
     const blocked = new Set<string>();
     const localFetch = createBlobFixtureFetch(() => {
         throw new Error('An explicit local asset fixture is required.');

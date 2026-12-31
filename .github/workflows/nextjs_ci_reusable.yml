@@ -16,12 +16,12 @@ on:
       nextBuildCache:
         required: false
         type: boolean
-        description: "Persist the experimental Turbopack build cache"
+        description: "Reuse the Turbopack build cache for jobs that build Next.js"
         default: false
       buildOnly:
         required: false
         type: boolean
-        description: "Run the build for apps without a test script; build includes their typecheck"
+        description: "Run only the build, including cache seeds on main"
         default: false
       installAllWorkspaces:
         required: false
@@ -51,8 +51,8 @@ on:
       testShardRunScript:
         required: false
         type: string
-        description: "Package script that runs Playwright tests for a shard"
-        default: "test:run"
+        description: "Package script to run against the built app instead of the default test task"
+        default: ""
 
 jobs:
   test:
@@ -105,15 +105,15 @@ jobs:
           CI_INSTALL_ALL_WORKSPACES: ${{ inputs.installAllWorkspaces }}
 
       - name: Identify compatible Next.js caches
-        if: inputs.nextBuildCache && !matrix.shard.componentOnly
+        if: inputs.nextBuildCache && !matrix.shard.componentOnly && !matrix.shard.unitScript
         id: next-cache-key
         working-directory: ${{ inputs.path }}
         run: |
           next_version=$(node -p "require('next/package.json').version")
           echo "prefix=${{ runner.os }}-${{ runner.arch }}-isolated-nextjs-${{ inputs.name }}-$next_version-${{ hashFiles('.nvmrc', format('{0}/next.config.*', inputs.path)) }}-" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v6.1.0
-        if: inputs.nextBuildCache && !matrix.shard.componentOnly
+      - uses: actions/cache/restore@v6.1.0
+        if: steps.next-cache-key.outputs.prefix != ''
         id: next-cache
         name: ✨ Setup Next.js build cache
         with:
@@ -179,9 +179,11 @@ jobs:
           ${{ !inputs.storybookProductionArtifact &&
           !(github.event_name == 'push' && inputs.nextBuildCache && inputs.buildOnly && steps.next-cache.outputs.cache-hit == 'true') }}
         run: |
-          database_args=(--database)
-          if [[ "$CI_APP_NAME" == "garden" || "$CI_BUILD_ONLY" == "true" || "$CI_COMPONENT_ONLY" == "true" ]]; then
-            database_args=()
+          database_args=()
+          # WWW and News read the local catalogue during static generation, including on main.
+          if [[ "$CI_APP_NAME" == "www" || "$CI_APP_NAME" == "news" ]] ||
+             [[ "$CI_APP_NAME" != "garden" && "$CI_APP_NAME" != "status" && "$CI_BUILD_ONLY" != "true" && "$CI_COMPONENT_ONLY" != "true" ]]; then
+            database_args=(--database)
           fi
           bash scripts/ci-isolated-tests.sh "${database_args[@]}" bash scripts/ci-test-app.sh
         env:
@@ -194,6 +196,17 @@ jobs:
           CI_COMPONENT_ONLY: ${{ matrix.shard.componentOnly || false }}
           CI_UNIT_SCRIPT: ${{ matrix.shard.unitScript }}
           CI_EXTRA_UNIT_SCRIPT: ${{ inputs.extraUnitScript }}
+
+      # The first shard owns the upload. Other route shards can restore the
+      # same cache without racing to reserve or upload hundreds of MB.
+      - name: Save Next.js build cache
+        if: >-
+          strategy.job-index == 0 && steps.next-cache.outputs.cache-primary-key != '' &&
+          steps.next-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ inputs.path }}/.next/cache
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
 
       - name: Build Storybook for production
         if: inputs.storybookProductionArtifact

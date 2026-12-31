@@ -1,6 +1,5 @@
 import { fireworkBoxNames } from '@gredice/js/fireworkBoxes';
 import { winterCollectionNames } from '@gredice/js/winterCollection';
-import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { encryptOverrides } from 'flags';
 import type { AdventReceipt } from '../../../packages/game/src/hooks/adventCampaignRequests';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
@@ -10,6 +9,12 @@ import {
 } from '../app/debug/profile/game/profileAutumnLaunch';
 import { returningUserStorageKey } from '../lib/auth/returningUser';
 import { gardenTestFlagsSecret } from '../playwright/gardenFlagTestSupport';
+import {
+    type ConsoleMessage,
+    expect,
+    type Page,
+    test,
+} from './gardenRouteTest';
 
 type GardenRenderProbeWindow = Window & {
     __gardenWebglContextRequests?: number;
@@ -1662,6 +1667,8 @@ test('keeps landscape game dialogs inside the safe area', async ({ page }) => {
         `${landscapeSafeArea.right + 24}px`,
     );
 
+    // GameModal briefly scales past its final size as it opens.
+    await expect(dialog).toHaveCSS('scale', 'none');
     const closeBounds = await dialog
         .getByRole('button', { name: 'Zatvori' })
         .boundingBox();
