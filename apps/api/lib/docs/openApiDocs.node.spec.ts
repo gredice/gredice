@@ -29,8 +29,8 @@ function attributeDefinition(
 
 function schemaObject(
     value: OpenAPIV3_1.ReferenceObject | OpenAPIV3_1.SchemaObject | undefined,
-): OpenAPIV3_1.SchemaObject {
-    assert.ok(value);
+) {
+    assert.ok(typeof value === 'object');
     assert.ok(!('$ref' in value));
     return value;
 }

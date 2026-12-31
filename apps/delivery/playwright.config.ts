@@ -9,6 +9,7 @@ import {
     getComponentTestPort,
 } from '../../scripts/app-registry.ts';
 import { blobGuardLaunchArgs } from '../../scripts/blob-test-fixtures.mjs';
+import { componentViteConfig } from '../../scripts/playwright-ct-vite.mjs';
 
 const app = getAppByName('delivery');
 const deliveryRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -28,16 +29,14 @@ export const config: PlaywrightTestConfig = {
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    workers: process.env.CI ? 2 : undefined,
     reporter,
     use: {
         launchOptions: { args: blobGuardLaunchArgs() },
         trace: 'on-first-retry',
         ctPort: getComponentTestPort(app),
         ctViteConfig: {
-            // Playwright CT 1.62 bundles Vite 8, whose CJS interop turns default imports
-            // of Next's CJS entry points (e.g. next/image) into module objects.
-            legacy: { inconsistentCjsInterop: true },
+            ...componentViteConfig,
             css: {
                 postcss: deliveryRoot,
             },

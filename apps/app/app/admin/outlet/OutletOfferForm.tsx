@@ -2,9 +2,11 @@ import type { OutletOfferWithAvailability } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Stack } from '@gredice/ui/Stack';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
+import { UnsavedChangesGuard } from '../../../components/shared/UnsavedChangesGuard';
 import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
 import { KnownPages } from '../../../src/KnownPages';
-import { formatDateInputValue, formatDateTimeInputValue } from './format';
+import { formatDateInputValue } from './format';
 import { OutletOfferFormFields } from './OutletOfferFormFields';
 import { OutletOfferImagesField } from './OutletOfferImagesField';
 import {
@@ -19,10 +21,10 @@ type OutletOfferFormProps = {
     submitLabel: string;
 };
 
+const weekMs = 7 * 24 * 60 * 60 * 1000;
+
 function defaultEndAt(now: Date) {
-    const date = new Date(now);
-    date.setDate(date.getDate() + 7);
-    return formatDateTimeInputValue(date);
+    return new Date(now.getTime() + weekMs);
 }
 
 export function OutletOfferForm({
@@ -44,21 +46,19 @@ export function OutletOfferForm({
         sowingDate: offer
             ? formatDateInputValue(offer.sowingDate)
             : formatDateInputValue(now),
-        startAt: offer
-            ? formatDateTimeInputValue(offer.startAt)
-            : formatDateTimeInputValue(now),
-        endAt: offer
-            ? formatDateTimeInputValue(offer.endAt)
-            : defaultEndAt(now),
+        startAt: (offer?.startAt ?? now).toISOString(),
+        endAt: (offer?.endAt ?? defaultEndAt(now)).toISOString(),
     };
 
     return (
         <Card className="max-w-4xl">
             <form action={action}>
+                <UnsavedChangesGuard />
                 <Stack spacing={8} className="p-6">
                     <OutletOfferFormFields
                         initialValues={initialValues}
                         plantSortItems={plantSortItems}
+                        renderedAt={now}
                     />
 
                     <OutletOfferImagesField
@@ -83,7 +83,9 @@ export function OutletOfferForm({
                     </Stack>
 
                     <div className="flex flex-wrap items-center gap-3">
-                        <Button type="submit">{submitLabel}</Button>
+                        <SubmitButton pendingLabel="Spremanje…">
+                            {submitLabel}
+                        </SubmitButton>
                         <Button
                             href={
                                 offer

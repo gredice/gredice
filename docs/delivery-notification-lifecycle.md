@@ -107,3 +107,24 @@ reconciliation workers have separate default-off flags, but Garden has no
 delivery-channel visibility flag: channel controls cannot accidentally remain
 hidden when either producer is enabled. Delivery-only preference updates remain
 writable when the broader premium-controls rollout is disabled.
+
+## Messages from admin steps
+
+Steps in the admin delivery request list are not part of this contract. Each one
+tells the team in Slack. Only these also message the customer:
+
+| Admin step | Customer message |
+|---|---|
+| Spreman | Email from the hourly `delivery-ready-emails` job. Only for a delivery with a slot, not for pickup. |
+| Otkaži zahtjev | Email. Only for a delivery with a slot, not for pickup. |
+| Vrati u potvrđeno | Notification with the slot, once per restore. If the slot has ended, it says that a new time will follow. |
+| New slot | Notification with the new slot, only when the slot changed. |
+
+Potvrdi, U pripremi and Ispunjen send the customer nothing. The `delivery-survey`
+job can still ask about a fulfilled delivery later. When a step starts or stops
+messaging the customer, update this table and the notice „Kupac će dobiti
+obavijest.” in the admin together.
+
+Both notifications give the time in `Europe/Zagreb`. A cancelled or fulfilled
+request keeps its slot. If a notification or the cancellation email fails, the
+saved step stays and the admin is told to contact the customer.

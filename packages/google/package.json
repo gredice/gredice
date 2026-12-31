@@ -13,8 +13,8 @@
         "typecheck": "tsc --noEmit --pretty false"
     },
     "devDependencies": {
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "server-only": "0.0.1",
-        "typescript": "7.0.2"
+        "typescript": "7.1.2"
     }
 }

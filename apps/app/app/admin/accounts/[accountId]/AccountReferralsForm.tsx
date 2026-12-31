@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReferralAccountSummary } from '@gredice/storage';
-import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { Clear, Save } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
@@ -9,7 +8,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { KnownPages } from '../../../../src/KnownPages';
 import {
     type AccountReferralActionState,
@@ -35,36 +34,6 @@ function ActionMessage({ state }: { state: AccountReferralActionState }) {
         <Typography level="body2" color={state.success ? 'success' : 'danger'}>
             {state.message}
         </Typography>
-    );
-}
-
-function SaveCodeButton() {
-    const { pending } = useFormStatus();
-
-    return (
-        <Button
-            type="submit"
-            disabled={pending}
-            startDecorator={<Save className="size-4" />}
-        >
-            {pending ? 'Spremanje...' : 'Spremi kod'}
-        </Button>
-    );
-}
-
-function ClearUsedCodeButton() {
-    const { pending } = useFormStatus();
-
-    return (
-        <Button
-            type="submit"
-            disabled={pending}
-            variant="outlined"
-            color="danger"
-            startDecorator={<Clear className="size-4" />}
-        >
-            {pending ? 'Čišćenje...' : 'Očisti preporučitelja'}
-        </Button>
     );
 }
 
@@ -96,7 +65,12 @@ export function AccountReferralsForm({
                         autoComplete="off"
                         helperText="Do 32 znaka: slova, brojevi, _ i -."
                     />
-                    <SaveCodeButton />
+                    <SubmitButton
+                        pendingLabel="Spremanje…"
+                        startDecorator={<Save className="size-4" />}
+                    >
+                        Spremi kod
+                    </SubmitButton>
                     <ActionMessage state={setCodeState} />
                 </Stack>
             </form>
@@ -148,7 +122,14 @@ export function AccountReferralsForm({
                                 name="accountId"
                                 value={accountId}
                             />
-                            <ClearUsedCodeButton />
+                            <SubmitButton
+                                variant="outlined"
+                                color="danger"
+                                pendingLabel="Čišćenje…"
+                                startDecorator={<Clear className="size-4" />}
+                            >
+                                Očisti preporučitelja
+                            </SubmitButton>
                             <ActionMessage state={clearCodeState} />
                         </Stack>
                     </form>

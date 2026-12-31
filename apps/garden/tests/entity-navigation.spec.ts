@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { webglLaunchOptions } from '../playwright/webgl';
+import { expect, test } from './gardenRouteTest';
 
 test.describe.configure({ timeout: 60_000 });
 

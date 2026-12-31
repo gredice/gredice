@@ -20,6 +20,7 @@ import { earnSunflowersOnce } from './accountsRepo';
 import { createEvent, knownEventTypes } from './events';
 import { createNotification } from './notificationsRepo';
 import { getRaisedBedFieldsWithEvents } from './raisedBedFieldsRepo';
+import { wasPlantCycleRefunded } from './refundCreditsRepo';
 import { getRaisedBedFieldSunflowerRefundAmount } from './shoppingCartRepo';
 
 type DatabaseClient =
@@ -53,6 +54,7 @@ async function refundTarget(
             raisedBedId,
             positionIndex,
             key: `legacy:${cycle.plantPlaceEventId}`,
+            plantPlaceEventId: cycle.plantPlaceEventId,
             startedAt: cycle.startedAt,
             sowedAt: cycle.plantSowDate,
             hasSprouted: plantCycleHasSprouted({
@@ -89,6 +91,7 @@ async function refundTarget(
         raisedBedId: planting.raisedBedId,
         positionIndex: planting.anchorPositionIndex,
         key: `selected:${planting.id}`,
+        plantPlaceEventId: undefined,
         startedAt: projection.startedAt,
         sowedAt: projection.statusChanges.find(
             (change) =>
@@ -144,16 +147,27 @@ export async function settleNotSproutedPlanting(
             eq(events.aggregateId, settlementKey),
         ),
     });
+    // The refund of a cancelled sowing stays when the sowing is back in the bed.
+    const isRefunded =
+        previous ||
+        (target.plantPlaceEventId &&
+            (await wasPlantCycleRefunded(
+                db,
+                bed.accountId,
+                target.plantPlaceEventId,
+            )));
     let refundAmount = 0;
     if (eligible && !previous) {
-        refundAmount = await getRaisedBedFieldSunflowerRefundAmount({
-            accountId: bed.accountId,
-            db,
-            plantCycleStartedAt: target.startedAt,
-            positionIndex: target.positionIndex,
-            purchase: target.purchase,
-            raisedBedId: target.raisedBedId,
-        });
+        if (!isRefunded) {
+            refundAmount = await getRaisedBedFieldSunflowerRefundAmount({
+                accountId: bed.accountId,
+                db,
+                plantCycleStartedAt: target.startedAt,
+                positionIndex: target.positionIndex,
+                purchase: target.purchase,
+                raisedBedId: target.raisedBedId,
+            });
+        }
         const sowingType =
             target.sowingLocation === 'greenhouse'
                 ? 'sowingGreenhouse'
@@ -195,7 +209,7 @@ export async function settleNotSproutedPlanting(
                 db,
             );
     }
-    const refundMessage = previous
+    const refundMessage = isRefunded
         ? 'Povrat za ovu sadnju već je obrađen. Ponovna promjena stanja ne donosi dodatni povrat.'
         : target.hasSprouted
           ? 'U povijesti ove sadnje evidentirano je da je biljka već proklijala ili dosegla kasniju fazu razvoja, pa suncokreti nisu vraćeni.'

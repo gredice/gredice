@@ -157,6 +157,18 @@ export const snowPresets = {
         noiseScale: 1.5,
         coverageMultiplier: 1.35,
     },
+    /**
+     * Snow lies on the lids and steps of the firework boxes. Their painted
+     * sides and the figures on the lids, which tell the boxes apart, take it
+     * only where they lie almost flat.
+     */
+    fireworkBox: {
+        maxThickness: 0.05,
+        slopeExponent: 2.5,
+        noiseScale: 1.5,
+        coverageMultiplier: 1.4,
+        slopeRange: [0.9, 0.985],
+    },
     winterIce: {
         maxThickness: 0.05,
         slopeExponent: 2.5,

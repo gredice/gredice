@@ -29,6 +29,11 @@ export function dateInputToTimestamp(value: string) {
     return parseDateInput(value)?.toISOString();
 }
 
+/** Written on the server, whose clock can run in another zone. */
+export function formatSproutedDate(date: Date) {
+    return date.toLocaleDateString('hr-HR', { timeZone: 'Europe/Zagreb' });
+}
+
 export function getSproutedDateInputError({
     maximumDate,
     minimumDate,

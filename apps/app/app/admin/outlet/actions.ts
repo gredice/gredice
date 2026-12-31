@@ -9,6 +9,7 @@ import {
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
+import { formInstant } from '../../../lib/utils/formValues';
 import { KnownPages } from '../../../src/KnownPages';
 
 const outletOfferStatuses: OutletOfferStatus[] = [
@@ -56,9 +57,8 @@ function parseOptionalPriceCents(
 }
 
 function parseDateTime(formData: FormData, key: string, label: string) {
-    const rawValue = formText(formData, key);
-    const date = new Date(rawValue);
-    if (!rawValue || Number.isNaN(date.getTime())) {
+    const date = formInstant(formData, key, label);
+    if (!date) {
         throw new Error(`${label} mora biti valjan datum.`);
     }
 

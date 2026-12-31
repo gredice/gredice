@@ -16,6 +16,7 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { KnownPages } from '../../../src/KnownPages';
 import { createSurveyTemplateDraftAction } from './actions';
 import { SurveyDefinitionForm } from './SurveyDefinitionForm';
@@ -71,8 +72,8 @@ export function SurveyDesignView({
                                         survey.id,
                                     )}
                                 >
-                                    <Button
-                                        type="submit"
+                                    <SubmitButton
+                                        pendingLabel="Izrada nacrta…"
                                         size="sm"
                                         variant="outlined"
                                     >
@@ -80,7 +81,7 @@ export function SurveyDesignView({
                                         {survey.key === advent2026SurveyKey
                                             ? 'odabir preuzimanja'
                                             : 'zadovoljstvo dostavom'}
-                                    </Button>
+                                    </SubmitButton>
                                 </form>
                             )}
                     </CardHeader>

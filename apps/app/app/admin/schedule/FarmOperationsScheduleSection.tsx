@@ -174,6 +174,7 @@ export function FarmOperationsScheduleSection({
             entityId: operation.entityId,
             taskVersionEventId: operation.taskVersionEventId,
             label: getOperationLabel(operation, operationDataById),
+            notifiesCustomer: Boolean(operation.accountId),
         }));
 
     const totalDuration = dayOperations.reduce(
@@ -484,6 +485,9 @@ export function FarmOperationsScheduleSection({
                                         operation.taskVersionEventId
                                     }
                                     label={operationLabel}
+                                    notifiesCustomer={Boolean(
+                                        operation.accountId,
+                                    )}
                                     onConfirm={() =>
                                         runOptimisticAction({
                                             operationPatches: [
@@ -520,6 +524,9 @@ export function FarmOperationsScheduleSection({
                                     }
                                     label={operationLabel}
                                     conditions={operationData?.conditions}
+                                    notifiesCustomer={Boolean(
+                                        operation.accountId,
+                                    )}
                                     onConfirm={(imageUrls, notes) =>
                                         runOptimisticAction({
                                             operationPatches: [
@@ -668,6 +675,7 @@ export function FarmOperationsScheduleSection({
                                 <CancelOperationModal
                                     operation={{
                                         id: operation.id,
+                                        accountId: operation.accountId,
                                         entityId: operation.entityId,
                                         taskVersionEventId:
                                             operation.taskVersionEventId,

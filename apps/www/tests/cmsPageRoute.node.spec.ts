@@ -45,8 +45,16 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
         exports: { sectionsComponentRegistry: {} },
     });
     const companionPlantingSections = {};
-    t.mock.module('../app/[...slug]/companionPlanting/sections', {
-        exports: { companionPlantingSections },
+    const zagrebSections = {};
+    const harvestSections = {};
+    t.mock.module('../app/[...slug]/guides/sections', {
+        exports: {
+            guideSections: new Map([
+                ['/biljni-susjedi', companionPlantingSections],
+                ['/dostava-povrca-zagreb', zagrebSections],
+                ['/kvaliteta-i-sigurnost-uroda', harvestSections],
+            ]),
+        },
     });
     t.mock.module('../lib/plants/getFaqData', {
         exports: { getFaqData: async () => [] },
@@ -122,6 +130,16 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     );
     assert.equal(guide.props.children[1].props.items[1].href, '/savjeti');
     assert.equal(guide.props.children.at(-1).props.href, '/savjeti');
+    assert.equal(
+        (await render(params('dostava-povrca-zagreb'))).props.children[2].props
+            .componentsRegistry,
+        zagrebSections,
+    );
+    assert.equal(
+        (await render(params('kvaliteta-i-sigurnost-uroda'))).props.children[2]
+            .props.componentsRegistry,
+        harvestSections,
+    );
     const renderZagreb = async () =>
         (await render(params('dostava-povrca-zagreb'))).props.children[0];
     assert.equal((await renderZagreb()).props.service, 'zagreb');

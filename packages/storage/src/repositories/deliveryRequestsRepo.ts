@@ -106,6 +106,15 @@ export class DeliveryRequestFulfillmentError extends Error {
     }
 }
 
+/** A cancelled or fulfilled request keeps the slot it had. */
+export class DeliveryRequestSlotChangeError extends Error {
+    override name = 'DeliveryRequestSlotChangeError';
+
+    constructor(readonly state: 'cancelled' | 'fulfilled') {
+        super(`Cannot change the slot of a ${state} delivery request`);
+    }
+}
+
 export class CheckoutDeliveryRequestConflictError extends Error {
     override name = 'CheckoutDeliveryRequestConflictError';
 }
@@ -1940,11 +1949,12 @@ export async function getOrCreateDeliveryRequest(
     });
 }
 
-// Change the time slot for an existing delivery request
+// Change the time slot for an existing delivery request. Returns false when the
+// request already has the slot, so the caller announces only a real change.
 export async function changeDeliveryRequestSlot(
     requestId: string,
     newSlotId: number,
-): Promise<void> {
+): Promise<boolean> {
     // Validate new slot
     const slot = await storage().query.timeSlots.findFirst({
         where: eq(timeSlots.id, newSlotId),
@@ -1969,16 +1979,22 @@ export async function changeDeliveryRequestSlot(
         throw new Error('Time slot is not available for booking');
     }
 
-    await withDeliveryDispatchTransaction(async (tx) => {
+    return await withDeliveryDispatchTransaction(async (tx) => {
         const request = await getDeliveryRequestCore(requestId, tx);
 
         if (!request) {
             throw new Error('Delivery request not found');
         }
+        if (
+            request.state === DeliveryRequestStates.CANCELLED ||
+            request.state === DeliveryRequestStates.FULFILLED
+        ) {
+            throw new DeliveryRequestSlotChangeError(request.state);
+        }
         if (!request.slot?.id) {
             throw new Error('Delivery request has no slot to change');
         }
-        if (request.slot.id === newSlotId) return;
+        if (request.slot.id === newSlotId) return false;
         await assertDeliveryRequestHasNoActiveAssignment(requestId, tx);
 
         await createEvent(
@@ -1988,18 +2004,20 @@ export async function changeDeliveryRequestSlot(
             }),
             tx,
         );
+        return true;
     });
 }
 
-// Cancel a delivery request
+// Returns false when the request was already cancelled, so the caller announces
+// only its own cancellation.
 export async function cancelDeliveryRequest(
     requestId: string,
     actorType: 'user' | 'admin' | 'system',
     cancelReason: string,
     note?: string,
     actorId?: string,
-): Promise<void> {
-    await withDeliveryDispatchTransaction(async (tx) => {
+): Promise<boolean> {
+    return await withDeliveryDispatchTransaction(async (tx) => {
         const cancelledAt = new Date();
         const request = await getDeliveryRequestCore(requestId, tx);
 
@@ -2019,7 +2037,7 @@ export async function cancelDeliveryRequest(
                 recordedByUserId: recordedByUser?.id,
                 db: tx,
             });
-            return;
+            return false;
         }
         if (request.state === DeliveryRequestStates.FULFILLED) {
             throw new Error('Cannot cancel a fulfilled delivery request');
@@ -2049,6 +2067,7 @@ export async function cancelDeliveryRequest(
             recordedByUserId: recordedByUser?.id,
             db: tx,
         });
+        return true;
     });
 }
 
@@ -2080,13 +2099,15 @@ export async function cancelDeliveryRequestForAccount({
     );
 }
 
+// Returns false when the request was not cancelled, so the caller announces only
+// a real restore.
 export async function uncancelDeliveryRequest(
     requestId: string,
-): Promise<void> {
-    await withDeliveryDispatchTransaction(async (tx) => {
+): Promise<boolean> {
+    return await withDeliveryDispatchTransaction(async (tx) => {
         const request = await getDeliveryRequestCore(requestId, tx);
         if (!request) throw new Error('Delivery request not found');
-        if (request.state !== DeliveryRequestStates.CANCELLED) return;
+        if (request.state !== DeliveryRequestStates.CANCELLED) return false;
 
         await createEvent(
             knownEvents.delivery.requestConfirmedV1(requestId, {
@@ -2094,6 +2115,7 @@ export async function uncancelDeliveryRequest(
             }),
             tx,
         );
+        return true;
     });
 }
 
@@ -2112,34 +2134,45 @@ const progressEvents = {
         }),
 };
 
+// Returns false when the request already has this status or is cancelled. Only
+// uncancelDeliveryRequest brings back a request its customer thinks is off.
 async function setDeliveryRequestProgress(
     requestId: string,
     status: keyof typeof progressEvents,
 ) {
-    await withDeliveryDispatchTransaction(async (tx) => {
+    return await withDeliveryDispatchTransaction(async (tx) => {
         const request = await getDeliveryRequestCore(requestId, tx);
         if (!request) throw new Error('Delivery request not found');
-        if (request.state === status) return;
+        if (
+            request.state === status ||
+            request.state === DeliveryRequestStates.CANCELLED
+        ) {
+            return false;
+        }
         await createEvent(progressEvents[status](requestId), tx);
+        return true;
     });
 }
 
 export async function confirmDeliveryRequest(requestId: string) {
-    await setDeliveryRequestProgress(
+    return await setDeliveryRequestProgress(
         requestId,
         DeliveryRequestStates.CONFIRMED,
     );
 }
 
 export async function prepareDeliveryRequest(requestId: string) {
-    await setDeliveryRequestProgress(
+    return await setDeliveryRequestProgress(
         requestId,
         DeliveryRequestStates.PREPARING,
     );
 }
 
 export async function readyDeliveryRequest(requestId: string) {
-    await setDeliveryRequestProgress(requestId, DeliveryRequestStates.READY);
+    return await setDeliveryRequestProgress(
+        requestId,
+        DeliveryRequestStates.READY,
+    );
 }
 
 // Compare the reviewed snapshot under the same lock as the write. A retry or a
@@ -2337,25 +2370,25 @@ export async function markDeliveryReadyEmailsProcessed({
     );
 }
 
-// Fulfill a delivery request
+// Fulfill a delivery request. Returns false when it was already fulfilled.
 export async function fulfillDeliveryRequest(
     requestId: string,
     deliveryNotes?: string,
     db?: DatabaseClient,
     handoffVerification?: DeliveryRequestHandoffVerificationPayload,
     fulfilledAt?: Date,
-): Promise<void> {
+): Promise<boolean> {
     if (!db) {
-        await withDeliveryDispatchTransaction(async (tx) => {
-            await fulfillDeliveryRequest(
-                requestId,
-                deliveryNotes,
-                tx,
-                handoffVerification,
-                fulfilledAt,
-            );
-        });
-        return;
+        return await withDeliveryDispatchTransaction(
+            async (tx) =>
+                await fulfillDeliveryRequest(
+                    requestId,
+                    deliveryNotes,
+                    tx,
+                    handoffVerification,
+                    fulfilledAt,
+                ),
+        );
     }
 
     await acquireDeliveryDispatchLock(db);
@@ -2370,7 +2403,7 @@ export async function fulfillDeliveryRequest(
 
     if (request.state === DeliveryRequestStates.FULFILLED) {
         // Idempotent - already fulfilled
-        return;
+        return false;
     }
 
     if (request.state === DeliveryRequestStates.CANCELLED) {
@@ -2404,6 +2437,7 @@ export async function fulfillDeliveryRequest(
               }),
         db,
     );
+    return true;
 }
 
 export interface DeliverySurveyCandidate {

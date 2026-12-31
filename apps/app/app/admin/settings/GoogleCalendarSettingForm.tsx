@@ -5,6 +5,7 @@ import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { Calendar, Down, ExternalLink } from '@gredice/ui/icons';
 import { useActionState, useState } from 'react';
+import { SubmitButton } from '../../../components/shared/SubmitButton';
 import { updateGoogleCalendarSettingsAction } from '../../(actions)/googleCalendarSettingsActions';
 import { SettingsCardBody } from './_components/SettingsCardBody';
 import { SettingsCardFooter } from './_components/SettingsCardFooter';
@@ -259,13 +260,11 @@ export function GoogleCalendarSettingForm({
                     </SettingsCardBody>
                     <SettingsCardFooter>
                         <SettingsFormMessage state={state} />
-                        <Button type="submit" loading={isPending}>
-                            {isPending
-                                ? 'Spremanje…'
-                                : hasPrivateKey
-                                  ? 'Spremi promjene'
-                                  : 'Poveži kalendar'}
-                        </Button>
+                        <SubmitButton pendingLabel="Spremanje…">
+                            {hasPrivateKey
+                                ? 'Spremi promjene'
+                                : 'Poveži kalendar'}
+                        </SubmitButton>
                     </SettingsCardFooter>
                 </form>
             </details>

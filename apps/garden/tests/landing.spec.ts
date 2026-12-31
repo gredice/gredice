@@ -1,5 +1,5 @@
+import { fireworkBoxNames } from '@gredice/js/fireworkBoxes';
 import { winterCollectionNames } from '@gredice/js/winterCollection';
-import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { encryptOverrides } from 'flags';
 import type { AdventReceipt } from '../../../packages/game/src/hooks/adventCampaignRequests';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
@@ -9,6 +9,12 @@ import {
 } from '../app/debug/profile/game/profileAutumnLaunch';
 import { returningUserStorageKey } from '../lib/auth/returningUser';
 import { gardenTestFlagsSecret } from '../playwright/gardenFlagTestSupport';
+import {
+    type ConsoleMessage,
+    expect,
+    type Page,
+    test,
+} from './gardenRouteTest';
 
 type GardenRenderProbeWindow = Window & {
     __gardenWebglContextRequests?: number;
@@ -386,6 +392,13 @@ async function mockGardenApi(
             body = null;
         } else if (pathname.endsWith('/api/occasions/advent/active')) {
             body = { campaign: null };
+        } else if (pathname.endsWith('/api/occasions/new-year')) {
+            // Closed on every real date, so the HUD here never changes.
+            body = {
+                open: false,
+                serverTime: '2026-12-31T12:00:00.000Z',
+                startedAt: null,
+            };
         } else if (pathname.endsWith('/api/accounts/current/sunflowers')) {
             body = { amount: 0, items: [], nextCursor: null };
         } else if (
@@ -1269,6 +1282,29 @@ test('2D overview loads every winter piece at all four rotations', async ({
     expect(failures).toEqual([]);
 });
 
+test('2D overview loads every firework box at all four rotations', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    const failures = collectRuntimeFailures(page);
+    const pieces = fireworkBoxNames.map((name, index) => ({
+        id: `firework-box-${index}`,
+        name,
+        rotation: index % 4,
+    }));
+    const stacks: Record<number, Record<number, OverviewPiece[]>> = {};
+    for (const [index, piece] of pieces.entries()) {
+        stacks[index - 3] = {
+            0: [
+                { id: `grass-${index}`, name: 'Block_Grass', rotation: 0 },
+                piece,
+            ],
+        };
+    }
+    await expectOverviewPieces(page, stacks, pieces, new Set());
+    expect(failures).toEqual([]);
+});
+
 test('renders the shared HUD over a React-only 2D garden overview', async ({
     context,
     page,
@@ -1631,6 +1667,8 @@ test('keeps landscape game dialogs inside the safe area', async ({ page }) => {
         `${landscapeSafeArea.right + 24}px`,
     );
 
+    // GameModal briefly scales past its final size as it opens.
+    await expect(dialog).toHaveCSS('scale', 'none');
     const closeBounds = await dialog
         .getByRole('button', { name: 'Zatvori' })
         .boundingBox();

@@ -32,7 +32,10 @@ export function RaisedBedActionsMenu({
                 </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80 p-4">
-                <MergeRaisedBedsForm targetRaisedBedId={targetRaisedBedId} />
+                <MergeRaisedBedsForm
+                    targetRaisedBedId={targetRaisedBedId}
+                    targetRaisedBedName={raisedBedName}
+                />
                 <AbandonRaisedBedButton
                     disabled={!accountId || !gardenId}
                     isAbandoned={isRaisedBedAbandoned(status)}

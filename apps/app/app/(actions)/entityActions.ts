@@ -6,15 +6,12 @@ import {
     deleteAttributeValue,
     deleteEntity,
     getAttributeDefinition,
-    getEntitiesRaw,
     getEntityIncomingLinks,
     getEntityRaw,
+    getEntityTypes,
     type IncomingEntityLinkGroup,
-    isPlantHealthAffectedPlantAttributeDefinition,
-    isPlantHealthIssueEntityTypeName,
     isPlantRelationshipAttributeDefinition,
     parsePlantRelationshipTargetId,
-    plantHealthOperationIntentForAttributeDefinition,
     type SelectAttributeDefinition,
     type SelectAttributeValue,
     createEntity as storageCreateEntity,
@@ -32,13 +29,14 @@ import {
     revalidatePublicDirectoryPagesForEntityType,
     revalidatePublicDirectoryPagesForEntityTypes,
 } from '../../lib/revalidation/publicDirectoryPages';
+import { formText } from '../../lib/utils/formValues';
 import { entityImageUploadMetadata } from '../../src/entities/entityImageUpload';
-import {
-    normalizeSunflowerPackageAttributeValue,
-    sunflowerPackageActivePricingError,
-    sunflowerPackageAttributeValueError,
-} from '../../src/entities/sunflowerPackageAdmin';
+import { normalizeSunflowerPackageAttributeValue } from '../../src/entities/sunflowerPackageAdmin';
 import { KnownPages } from '../../src/KnownPages';
+import {
+    referenceTargetProblem,
+    sunflowerPackageValueProblem,
+} from './attributeValueChecks';
 
 export async function createEntityType(
     entityTypeName: string,
@@ -73,17 +71,26 @@ export async function updateEntityType(
     id: number,
     entityTypeName: string,
     label: string,
-    categoryId?: number,
+    categoryId?: number | null,
     isRoot = true,
     icon?: string,
     inventorySourceAttributeDefinitionId?: number | null,
-    previousName = entityTypeName,
 ) {
     await auth(['admin']);
 
+    // Records are stored under this key. A page opened before the key became
+    // read-only can still send a new one.
+    const storedEntityType = (await getEntityTypes()).find(
+        (entityType) => entityType.id === id,
+    );
+    if (storedEntityType?.name !== entityTypeName) {
+        throw new Error(
+            'Naziv tipa zapisa ne može se mijenjati jer ga zapisi koriste.',
+        );
+    }
+
     await upsertEntityType({
         id,
-        name: entityTypeName,
         label,
         icon: icon || null,
         categoryId,
@@ -94,7 +101,7 @@ export async function updateEntityType(
     revalidatePath(KnownPages.Directories);
     revalidatePath(KnownPages.DirectoryEntityType(entityTypeName));
     await revalidatePublicDirectoryPagesForEntityTypes(
-        ['catalog', previousName, entityTypeName],
+        ['catalog', entityTypeName],
         'entity-type.update',
     );
 }
@@ -134,6 +141,14 @@ export async function deleteEntityType(id: number) {
     redirect(KnownPages.Directories);
 }
 
+/** `null` for "Bez kategorije": an update skips `undefined` and keeps the old one. */
+function entityTypeCategoryId(value: string) {
+    if (value === 'none') {
+        return null;
+    }
+    return value ? parseInt(value, 10) : undefined;
+}
+
 export async function updateEntityTypeFromEditPage(formData: FormData) {
     await auth(['admin']);
 
@@ -142,11 +157,7 @@ export async function updateEntityTypeFromEditPage(formData: FormData) {
     const label = formData.get('label') as string;
     const icon = (formData.get('icon') as string) || undefined;
     const resolvedIcon = icon === 'none' ? undefined : icon;
-    const categoryId =
-        (formData.get('categoryId') as string) === 'none'
-            ? undefined
-            : (formData.get('categoryId') as string);
-    const originalName = formData.get('originalName') as string;
+    const categoryId = entityTypeCategoryId(formText(formData, 'categoryId'));
     const isRoot = (formData.get('isRoot') as string) !== 'false';
     const inventorySourceAttributeDefinitionIdRaw = formData.get(
         'inventorySourceAttributeDefinitionId',
@@ -171,15 +182,13 @@ export async function updateEntityTypeFromEditPage(formData: FormData) {
         id,
         name,
         label,
-        categoryId ? parseInt(categoryId, 10) : undefined,
+        categoryId,
         isRoot,
         resolvedIcon,
         inventorySourceAttributeDefinitionId,
-        originalName,
     );
 
     revalidatePath(KnownPages.Directories);
-    revalidatePath(KnownPages.DirectoryEntityType(originalName));
     revalidatePath(KnownPages.DirectoryEntityType(name));
     redirect(KnownPages.DirectoryEntityType(name));
 }
@@ -244,7 +253,8 @@ function entityActionErrorMessage(error: unknown) {
     return 'Promjena statusa nije uspjela.';
 }
 
-async function assertPlantRelationshipValueCanSave({
+/** Why two plants cannot be linked this way, or `null` when they can. */
+async function plantRelationshipProblem({
     attributeDefinition,
     attributeValueId,
     entityId,
@@ -253,18 +263,18 @@ async function assertPlantRelationshipValueCanSave({
     attributeDefinition: SelectAttributeDefinition;
     attributeValueId?: number;
     entityId: number;
-    newValue?: string | null;
+    newValue: string | null;
 }) {
     if (!isPlantRelationshipAttributeDefinition(attributeDefinition)) {
-        return;
+        return null;
     }
 
     const targetId = parsePlantRelationshipTargetId(newValue);
     if (!targetId) {
-        return;
+        return null;
     }
     if (targetId === entityId) {
-        throw new Error('Biljka ne može biti povezana sama sa sobom.');
+        return 'Biljka ne može biti povezana sama sa sobom.';
     }
 
     const [entity, target] = await Promise.all([
@@ -272,7 +282,7 @@ async function assertPlantRelationshipValueCanSave({
         getEntityRaw(targetId),
     ]);
     if (target?.entityTypeName !== 'plant') {
-        throw new Error('Odabrana povezana biljka nije pronađena.');
+        return 'Odabrana povezana biljka nije pronađena.';
     }
 
     const duplicateValue = entity?.attributes.find(
@@ -281,29 +291,11 @@ async function assertPlantRelationshipValueCanSave({
             attribute.id !== attributeValueId &&
             attribute.value === String(targetId),
     );
-    if (duplicateValue) {
-        throw new Error('Ova povezana biljka već je dodana.');
-    }
+    return duplicateValue ? 'Ova povezana biljka već je dodana.' : null;
 }
 
-function referenceEntityTypeName(
-    attributeDefinition: SelectAttributeDefinition,
-) {
-    return attributeDefinition.dataType.startsWith('ref:')
-        ? attributeDefinition.dataType.substring(4)
-        : null;
-}
-
-function parseReferenceTargetId(value: string | null | undefined) {
-    if (!value) {
-        return null;
-    }
-
-    const parsed = Number.parseInt(value, 10);
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-async function assertReferenceValueCanSave({
+/** Why a reference cannot be saved in this field, or `null` when it can. */
+async function referenceProblem({
     attributeDefinition,
     attributeValueId,
     entityId,
@@ -312,55 +304,30 @@ async function assertReferenceValueCanSave({
     attributeDefinition: SelectAttributeDefinition;
     attributeValueId?: number;
     entityId: number;
-    newValue?: string | null;
+    newValue: string | null;
 }) {
-    const refTypeName = referenceEntityTypeName(attributeDefinition);
-    if (!refTypeName) {
-        return;
-    }
-
-    const targetId = parseReferenceTargetId(newValue);
-    if (!targetId) {
-        return;
-    }
+    const targetProblem = await referenceTargetProblem(
+        attributeDefinition,
+        entityId,
+        newValue,
+    );
     if (
-        refTypeName === attributeDefinition.entityTypeName &&
-        targetId === entityId
+        targetProblem ||
+        !attributeDefinition.multiple ||
+        !attributeDefinition.dataType.startsWith('ref:') ||
+        !newValue
     ) {
-        throw new Error('Zapis ne može biti povezan sam sa sobom.');
+        return targetProblem;
     }
 
-    const [entity, target] = await Promise.all([
-        getEntityRaw(entityId),
-        getEntityRaw(targetId),
-    ]);
-    if (target?.entityTypeName !== refTypeName) {
-        throw new Error('Odabrani povezani zapis nije pronađen.');
-    }
-
-    if (attributeDefinition.multiple) {
-        const duplicateValue = entity?.attributes.find(
-            (attribute) =>
-                attribute.attributeDefinitionId === attributeDefinition.id &&
-                attribute.id !== attributeValueId &&
-                attribute.value === String(targetId),
-        );
-        if (duplicateValue) {
-            throw new Error('Ovaj povezani zapis već je dodan.');
-        }
-    }
-
-    const isPlantHealthReference =
-        isPlantHealthIssueEntityTypeName(attributeDefinition.entityTypeName) &&
-        (isPlantHealthAffectedPlantAttributeDefinition(attributeDefinition) ||
-            plantHealthOperationIntentForAttributeDefinition(
-                attributeDefinition,
-            ));
-    if (isPlantHealthReference && target.state !== 'published') {
-        throw new Error(
-            'Povezane biljke i radnje na bolestima i štetnicima moraju biti objavljene.',
-        );
-    }
+    const entity = await getEntityRaw(entityId);
+    const duplicateValue = entity?.attributes.find(
+        (attribute) =>
+            attribute.attributeDefinitionId === attributeDefinition.id &&
+            attribute.id !== attributeValueId &&
+            attribute.value === newValue,
+    );
+    return duplicateValue ? 'Ovaj povezani zapis već je dodan.' : null;
 }
 
 export async function updateEntityStateAction(entity: UpdateEntity) {
@@ -427,93 +394,44 @@ export async function handleValueSave(
     );
     const newAttributeValueValue =
         normalizedValue && normalizedValue.length > 0 ? normalizedValue : null;
-    const packageValidationError = sunflowerPackageAttributeValueError(
+    const packageProblem = await sunflowerPackageValueProblem(
         attributeDefinition,
         newAttributeValueValue,
+        attributeDefinition.entityTypeName === sunflowerPackageEntityTypeName
+            ? await getEntityRaw(entityId)
+            : undefined,
     );
-    if (packageValidationError) {
-        return { success: false, message: packageValidationError } as const;
-    }
-
-    if (attributeDefinition.entityTypeName === sunflowerPackageEntityTypeName) {
-        const entity = await getEntityRaw(entityId);
-        if (entity) {
-            const activePricingError = sunflowerPackageActivePricingError(
-                attributeDefinition,
-                newAttributeValueValue,
-                entity,
-            );
-            if (activePricingError) {
-                return {
-                    success: false,
-                    message: activePricingError,
-                } as const;
-            }
-        }
-
-        if (
-            attributeDefinition.category === 'presentation' &&
-            attributeDefinition.name === 'code' &&
-            newAttributeValueValue
-        ) {
-            const packageEntities = await getEntitiesRaw(
-                sunflowerPackageEntityTypeName,
-            );
-            const currentCode = entity?.attributes
-                .find(
-                    (attribute) =>
-                        attribute.attributeDefinitionId ===
-                        attributeDefinition.id,
-                )
-                ?.value?.trim();
-            if (
-                entity?.state === 'published' &&
-                currentCode &&
-                currentCode !== newAttributeValueValue
-            ) {
-                return {
-                    success: false,
-                    message:
-                        'Kod objavljenog paketa je stabilan jer povezuje checkout i evidenciju kupnje. Za promjenu koda prvo izradite novi paket.',
-                } as const;
-            }
-
-            const duplicateCode = packageEntities.some(
-                (packageEntity) =>
-                    packageEntity.id !== entityId &&
-                    packageEntity.attributes.some(
-                        (attribute) =>
-                            attribute.attributeDefinitionId ===
-                                attributeDefinition.id &&
-                            attribute.value?.trim() === newAttributeValueValue,
-                    ),
-            );
-            if (duplicateCode) {
-                return {
-                    success: false,
-                    message: `Kod paketa „${newAttributeValueValue}” već postoji.`,
-                } as const;
-            }
-        }
+    if (packageProblem) {
+        return { success: false, message: packageProblem } as const;
     }
 
     const authData = await auth(['admin']);
-    await assertPlantRelationshipValueCanSave({
+    // Two saves before the page refreshes both come without an id. With two
+    // rows the editor would change one and the public page show the other.
+    const storedValueId =
+        attributeValueId || attributeDefinition.multiple
+            ? attributeValueId
+            : (await getEntityRaw(entityId))?.attributes.find(
+                  (attribute) =>
+                      attribute.attributeDefinitionId ===
+                      attributeDefinition.id,
+              )?.id;
+    const value = {
         attributeDefinition,
-        attributeValueId,
+        attributeValueId: storedValueId,
         entityId,
         newValue: newAttributeValueValue,
-    });
-    await assertReferenceValueCanSave({
-        attributeDefinition,
-        attributeValueId,
-        entityId,
-        newValue: newAttributeValueValue,
-    });
+    };
+    const linkProblem =
+        (await plantRelationshipProblem(value)) ??
+        (await referenceProblem(value));
+    if (linkProblem) {
+        return { success: false, message: linkProblem } as const;
+    }
 
     await upsertAttributeValue(
         {
-            id: !attributeValueId ? undefined : attributeValueId,
+            id: storedValueId || undefined,
             attributeDefinitionId: attributeDefinition.id,
             entityTypeName: entityTypeName,
             entityId: entityId,

@@ -1,6 +1,9 @@
 'use client';
 
-import { plantFieldStatusLabel } from '@gredice/js/plants';
+import {
+    type NotSproutedPlanting,
+    plantFieldStatusLabel,
+} from '@gredice/js/plants';
 import { Button } from '@gredice/ui/Button';
 import { GamePlantStatusIcon } from '@gredice/ui/GameIcons';
 import { Input } from '@gredice/ui/Input';
@@ -15,6 +18,8 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import { raisedBedFieldUpdatePlant } from '../../app/(actions)/raisedBedFieldsActions';
 import { canUpdatePlantingTaskStatus } from '../../app/admin/schedule/scheduleShared';
 import { raisedBedFieldPlantStatusItems } from '../../src/raisedBedFieldPlantStatusItems';
+import { fieldStatusChangeNotifiesCustomer } from './fieldStatusNotification';
+import { NotSproutedConsequences } from './NotSproutedConsequences';
 import type { RaisedBedFieldDateItem } from './RaisedBedFieldDatesPopover';
 
 type RaisedBedFieldStatusDateChipProps = {
@@ -27,6 +32,7 @@ type RaisedBedFieldStatusDateChipProps = {
     expectedPlantStatusEventId: number | null;
     date: string | null;
     dateItems?: RaisedBedFieldDateItem[];
+    planting: NotSproutedPlanting;
     className?: string;
     compact?: boolean;
 };
@@ -101,6 +107,7 @@ export function RaisedBedFieldStatusDateChip({
     expectedPlantStatusEventId,
     date,
     dateItems = [],
+    planting,
     className,
     compact = false,
 }: RaisedBedFieldStatusDateChipProps) {
@@ -119,6 +126,13 @@ export function RaisedBedFieldStatusDateChip({
             ) ?? { value: status, label: status },
         [status],
     );
+    const timestamp = selectedDate
+        ? dateInputToTimestamp(selectedDate)
+        : undefined;
+    // Saving the same status without a date changes nothing.
+    const savesNotSprouted =
+        selectedStatus === 'notSprouted' &&
+        (status !== 'notSprouted' || timestamp !== undefined);
 
     useEffect(() => {
         setMounted(true);
@@ -153,9 +167,7 @@ export function RaisedBedFieldStatusDateChip({
                     expectedPlantSortId,
                     expectedPlantStatus: status,
                     expectedPlantStatusEventId,
-                    timestamp: selectedDate
-                        ? dateInputToTimestamp(selectedDate)
-                        : undefined,
+                    timestamp,
                 });
                 router.refresh();
                 setOpen(false);
@@ -288,6 +300,17 @@ export function RaisedBedFieldStatusDateChip({
                         </div>
                     </div>
                 )}
+                {savesNotSprouted ? (
+                    <NotSproutedConsequences
+                        planting={planting}
+                        changedAt={timestamp ?? new Date()}
+                    />
+                ) : planting.withoutEconomy !== 'noCustomer' &&
+                  fieldStatusChangeNotifiesCustomer(status, selectedStatus) ? (
+                    <Typography level="body2">
+                        Kupac će dobiti obavijest.
+                    </Typography>
+                ) : null}
                 <Button
                     fullWidth
                     size="sm"

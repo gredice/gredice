@@ -25,6 +25,16 @@ export async function updateOperationTaskAdminAction(
                 parsed.error.issues[0]?.message ?? 'Provjeri unesene podatke.',
         };
     try {
+        if (parsed.data.status === 'canceled') {
+            const current = await getOperationById(operationId);
+            if (current.status !== 'canceled') {
+                return {
+                    success: false,
+                    message:
+                        'Zadatak otkaži gumbom „Otkaži operaciju”, gdje biraš povrat suncokreta i obavijest.',
+                };
+            }
+        }
         await administerOperationTask({
             operationId,
             expectedTaskVersionEventId,

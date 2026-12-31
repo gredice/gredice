@@ -81,7 +81,13 @@ export function unpackGridModel(model: GridModel) {
             material.emissive.fromArray(colors, 3);
         }
     }
-    const scene = loader.parseObject(model.object, geometries, materials, {});
+    const scene = loader.parseObject(
+        model.object,
+        geometries,
+        materials,
+        {},
+        {},
+    );
     if (!(scene instanceof Group)) throw new Error('Invalid grid model');
     scene.updateMatrixWorld(true);
     return scene;

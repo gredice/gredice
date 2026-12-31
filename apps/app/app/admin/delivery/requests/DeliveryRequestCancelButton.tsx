@@ -5,6 +5,8 @@ import { Close } from '@gredice/ui/icons';
 import { useRouter } from 'next/navigation';
 import { CancelRequestModal } from '../../schedule/CancelRequestModal';
 import { updateDeliveryRequestStatusAction } from './actions';
+import { useDeliveryRequestNotice } from './DeliveryRequestNoticeProvider';
+import { hasDeliveryEmails } from './DeliveryRequestStatusFlow';
 import type { DeliveryRequestActionData } from './DeliveryRequestTypes';
 
 function canCancelDeliveryRequest(state: string) {
@@ -19,6 +21,7 @@ export function DeliveryRequestCancelButton({
     request: DeliveryRequestActionData;
 }) {
     const router = useRouter();
+    const showNotice = useDeliveryRequestNotice();
 
     if (!canCancelDeliveryRequest(request.state)) {
         return null;
@@ -35,13 +38,18 @@ export function DeliveryRequestCancelButton({
             throw new Error(result.message);
         }
 
+        if (result.notificationFailed) showNotice(result.message);
         router.refresh();
     }
 
     return (
         <CancelRequestModal
             label={label}
-            description="Zahtjev će biti otkazan i korisnik će dobiti obavijest o otkazivanju."
+            description={
+                hasDeliveryEmails(request)
+                    ? 'Zahtjev će biti otkazan i kupac će dobiti obavijest o otkazivanju.'
+                    : 'Zahtjev će biti otkazan. Kupac neće dobiti obavijest, javi mu se.'
+            }
             confirmLabel="Otkaži zahtjev"
             hiddenFields={
                 <>

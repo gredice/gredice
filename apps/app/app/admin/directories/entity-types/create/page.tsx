@@ -1,5 +1,4 @@
 import { getEntityTypeCategories } from '@gredice/storage';
-import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
@@ -10,6 +9,7 @@ import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
 } from '../../../../../components/admin/navigation';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
 import { auth } from '../../../../../lib/auth/auth';
 import { submitCreateForm } from '../../../../(actions)/entityFormActions';
 
@@ -95,13 +95,13 @@ export default async function CreateEntityTypePage() {
                                     defaultValue="true"
                                 />
                             </Stack>
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
+                                pendingLabel="Stvaranje…"
                                 className="w-fit"
                             >
                                 Stvori tip zapisa
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>

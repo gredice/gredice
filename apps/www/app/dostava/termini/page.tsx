@@ -8,15 +8,17 @@ import {
     GameIdeaIcon,
     GameLocationIcon,
 } from '@gredice/ui/GameIcons';
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { ArrowRight } from '@gredice/ui/icons';
+import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
-import { StyledHtml } from '@gredice/ui/StyledHtml';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import DeliveryTruck from '../../../assets/DeliveryTruck.webp';
 import { RelatedFaq } from '../../../components/faq/RelatedFaq';
-import { Card, CardContent, CardHeader } from '../../../components/shared/Card';
+import { Card } from '../../../components/shared/Card';
 import { CtaBand } from '../../../components/shared/CtaBand';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { WhatsAppCard } from '../../../components/social/WhatsAppCard';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
@@ -81,7 +83,7 @@ type SlotRange = ReturnType<typeof deliveryCalendarRange>;
 async function fetchTimeSlots({
     fromDate,
     toDate,
-}: SlotRange): Promise<TimeSlot[]> {
+}: SlotRange): Promise<TimeSlot[] | null> {
     try {
         const slots = await collectCursorPages(async (cursor) => {
             const response = await clientPublic().api.delivery.slots.$get({
@@ -111,7 +113,7 @@ async function fetchTimeSlots({
         });
     } catch (error) {
         console.error('Error fetching slots:', error);
-        return [];
+        return null;
     }
 }
 
@@ -202,7 +204,7 @@ function groupSlotsByWeek(
         }));
 }
 
-function WeekRange({ startAt, endAt }: Pick<WeekSlots, 'startAt' | 'endAt'>) {
+function DateRange({ startAt, endAt }: Pick<WeekSlots, 'startAt' | 'endAt'>) {
     const isSameMonth =
         startAt.getFullYear() === endAt.getFullYear() &&
         startAt.getMonth() === endAt.getMonth();
@@ -240,34 +242,23 @@ function WeekRange({ startAt, endAt }: Pick<WeekSlots, 'startAt' | 'endAt'>) {
 async function SlotsDisplay() {
     const range = deliveryCalendarRange();
     const slots = await fetchTimeSlots(range);
-    const weeks = groupSlotsByWeek(slots, range);
-
-    if (weeks.length === 0) {
+    if (!slots?.length) {
         return (
-            <Card className="p-6 border-tertiary border-b-4">
-                <CardContent noHeader>
-                    <Stack spacing={4} className="text-center">
-                        <GameCalendarIcon
-                            aria-hidden
-                            className="mx-auto size-16"
-                        />
-                        <Typography level="h6" component="h3">
-                            Nema dostupnih termina
-                        </Typography>
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            Trenutno nema termina za dostavu ili osobno
-                            preuzimanje u sljedećih mjesec dana.
-                        </Typography>
-                    </Stack>
-                </CardContent>
+            <Card className="space-y-2 rounded-2xl p-5">
+                <Typography level="h5" component="h2">
+                    <DateRange startAt={range.fromDate} endAt={range.toDate} />
+                </Typography>
+                <Typography level="body1" secondary>
+                    {slots === null
+                        ? 'Termine trenutačno nije moguće učitati. Pokušaj ponovno kasnije.'
+                        : 'Trenutno nema termina za dostavu ili osobno preuzimanje u sljedećih mjesec dana.'}
+                </Typography>
             </Card>
         );
     }
 
     const now = range.fromDate.getTime();
+    const weeks = groupSlotsByWeek(slots, range);
 
     return (
         <Stack spacing={5}>
@@ -275,6 +266,9 @@ async function SlotsDisplay() {
                 delivery={findNextOpenSlot(slots, 'delivery', now)}
                 pickup={findNextOpenSlot(slots, 'pickup', now)}
             />
+            <Typography level="h4" component="h2" className="mt-4">
+                Termini dostave i preuzimanja
+            </Typography>
             {weeks.map((week, weekIndex) => (
                 <section key={week.startAt.toISOString()}>
                     <div className="mb-2 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -282,7 +276,7 @@ async function SlotsDisplay() {
                             <span className="font-normal text-muted-foreground">
                                 Tjedan{' '}
                             </span>
-                            <WeekRange
+                            <DateRange
                                 startAt={week.startAt}
                                 endAt={week.endAt}
                             />
@@ -372,7 +366,7 @@ async function SlotsDisplay() {
                                                                 : 'bg-background text-foreground',
                                                         )}
                                                     >
-                                                        <div className="inline-flex min-h-9 items-center gap-2 px-2.5 py-1.5 text-sm">
+                                                        <div className="inline-flex min-h-9 flex-wrap items-center gap-2 px-2.5 py-1.5 text-sm">
                                                             <SlotIcon
                                                                 aria-hidden
                                                                 className={cx(
@@ -383,7 +377,7 @@ async function SlotsDisplay() {
                                                             />
                                                             <span
                                                                 className={cx(
-                                                                    'font-medium tabular-nums',
+                                                                    'font-medium whitespace-nowrap tabular-nums',
                                                                     isClosed &&
                                                                         'line-through',
                                                                 )}
@@ -412,7 +406,7 @@ async function SlotsDisplay() {
                                                             {slot.type ===
                                                                 'pickup' &&
                                                                 slot.location && (
-                                                                    <span className="border-l pl-2 text-xs">
+                                                                    <span className="border-l pl-2 text-xs wrap-anywhere">
                                                                         {
                                                                             slot
                                                                                 .location
@@ -450,74 +444,84 @@ async function SlotsDisplay() {
 
 export default async function DeliverySlotsPage() {
     return (
-        <Container maxWidth="md" padded={false}>
-            <Stack spacing={8}>
-                <PageHeader
-                    padded
+        <Container maxWidth="md" padded={false} className="pt-4 pb-12 sm:pt-8">
+            <Stack spacing={6}>
+                <DirectoryHeader
+                    tagline="Raspored berbe i dostave"
                     header="Termini dostave"
                     visual={
-                        <GameCalendarIcon aria-hidden className="size-48 p-6" />
+                        <GameCalendarIcon aria-hidden className="size-full" />
                     }
-                    subHeader="Vidi termine za dostavu ili osobno preuzimanje u sljedećih mjesec dana."
+                    subHeader={
+                        <>
+                            Pogledaj termine dostave i osobnog preuzimanja za
+                            sljedećih mjesec dana. Termin biraš pri narudžbi
+                            branja u{' '}
+                            <a
+                                href={KnownPages.GardenApp}
+                                className="font-semibold underline underline-offset-4"
+                            >
+                                aplikaciji Gredice
+                            </a>
+                            .
+                        </>
+                    }
                 />
-
-                <Typography level="body1">
-                    Ovdje možeš vidjeti raspoložive i zatvorene termine za
-                    dostavu ili osobno preuzimanje u sljedećih mjesec dana.
-                    Raspoloživ termin možeš rezervirati u{' '}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="flex items-center gap-2">
+                        <GameIdeaIcon aria-hidden className="size-7 shrink-0" />
+                        <span>
+                            Planiraj dostavu barem{' '}
+                            <strong>48 sati unaprijed</strong>.
+                        </span>
+                    </span>
                     <a
-                        href={KnownPages.GardenApp}
-                        className="font-semibold underline underline-offset-4"
+                        href="#rezervacija-termina"
+                        className="font-medium underline underline-offset-4"
                     >
-                        aplikaciji Gredice
-                    </a>{' '}
-                    tijekom narudžbe branja.
-                </Typography>
-
-                <Typography
-                    level="body2"
-                    className="text-muted-foreground italic"
+                        Kako rezervirati termin?
+                    </a>
+                </div>
+                <SlotsDisplay />
+                <section
+                    aria-labelledby="rezervacija-termina"
+                    className="mt-4 grid items-center gap-5 rounded-2xl border border-tertiary border-b-4 bg-card p-5 text-card-foreground sm:p-7 md:grid-cols-2 md:gap-8"
                 >
-                    Napomena: planiraj dostavu barem 48 sati unaprijed kako bi
-                    sve bilo spremno i dostavljeno na vrijeme. Termini unutar
-                    dva dana mogu biti ograničeni.
-                </Typography>
-
-                <Card className="w-fit p-4 pr-12 border-tertiary border-b-4">
-                    <CardHeader>
-                        <h2 className="text-2xl font-semibold tracking-tight">
-                            <GameIdeaIcon
-                                aria-hidden
-                                className="mr-2 inline-block size-7 align-text-bottom"
-                            />{' '}
+                    <div className="flex flex-col items-start gap-4">
+                        <Typography
+                            id="rezervacija-termina"
+                            level="h4"
+                            component="h2"
+                            className="scroll-mt-28"
+                        >
                             Kako rezervirati termin?
-                        </h2>
-                    </CardHeader>
-                    <CardContent>
-                        <StyledHtml>
-                            <ol>
-                                <li>Dodaj barem jedno branje u košaricu</li>
-                                <li>Potvrdi plaćanje</li>
-                                <li>
-                                    Odaberi način dostave i preferirani termin
-                                </li>
-                                <li>Završi narudžbu</li>
-                            </ol>
-                        </StyledHtml>
-                    </CardContent>
-                </Card>
-
-                <Stack spacing={4}>
-                    <Typography level="h4" component="h2">
-                        Termini dostave i preuzimanja
-                    </Typography>
-                    <Typography level="body2" className="text-muted-foreground">
-                        Dostava se vrši u 2-satnim blokovima na području Zagreba
-                        i okolice, a osobno preuzimanje na našim lokacijama u
-                        Zagrebu.
-                    </Typography>
-                    <SlotsDisplay />
-                </Stack>
+                        </Typography>
+                        <Typography
+                            level="body1"
+                            secondary
+                            className="text-pretty"
+                        >
+                            U Zagrebu i okolici dostavljamo u terminima od dva
+                            sata. Urod možeš i osobno preuzeti u Zagrebu. Izbor
+                            termina unutar dva dana može biti ograničen.
+                        </Typography>
+                        <NavigatingButton
+                            href={KnownPages.GardenApp}
+                            color="brand"
+                            endDecorator={
+                                <ArrowRight aria-hidden className="size-4" />
+                            }
+                        >
+                            Otvori svoj vrt
+                        </NavigatingButton>
+                    </div>
+                    <ol className="list-decimal space-y-3 rounded-xl bg-muted py-5 pr-5 pl-10 marker:font-bold dark:bg-accent">
+                        <li>Dodaj barem jedno branje u košaricu.</li>
+                        <li>Potvrdi plaćanje.</li>
+                        <li>Odaberi način dostave i željeni termin.</li>
+                        <li>Završi narudžbu.</li>
+                    </ol>
+                </section>
 
                 <Stack spacing={4}>
                     <Typography level="h6" component="h2">
@@ -529,6 +533,7 @@ export default async function DeliverySlotsPage() {
                 <RelatedFaq placement="deliverySlots" />
                 <CtaBand
                     id="delivery-slots-cta-title"
+                    image={DeliveryTruck}
                     title="Rezerviraj termin kad plodovi dozriju."
                     description="Složi gredicu u aplikaciji, a termin dostave ili preuzimanja odabireš pri narudžbi branja."
                     secondaryAction={{

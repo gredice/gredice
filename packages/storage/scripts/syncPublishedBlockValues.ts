@@ -1,5 +1,6 @@
 import { autumnGrasses } from '@gredice/js/autumnGrasses';
 import { autumnLeafPiles } from '@gredice/js/autumnLeafPiles';
+import { fireworkBoxCollection } from '@gredice/js/fireworkBoxes';
 import { winterCollection } from '@gredice/js/winterCollection';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
@@ -30,6 +31,7 @@ const sources = {
     autumnGrasses: () => getDraftBlockSpecs(autumnGrasses),
     autumnLeafPiles: () => getDraftBlockSpecs(autumnLeafPiles),
     winterCollection: () => getDraftBlockSpecs(winterCollection),
+    fireworkBoxes: () => getDraftBlockSpecs(fireworkBoxCollection),
     sizes: getBlockSizeSpecs,
 };
 

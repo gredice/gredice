@@ -138,7 +138,7 @@ export function RaisedBedDiaryCancelAction({
                         Otkazat ćeš {entryName}.{' '}
                         {target.type === 'selectedPlanting'
                             ? 'Otkazivanje vrijedi za cijelu sadnju. Mogući povrat prikazat će se nakon potvrde.'
-                            : 'Suncokreti će se vratiti na račun, a obavijest će ostati u porukama.'}
+                            : 'Obavijest o otkazivanju i mogućem povratu suncokreta ostat će u porukama.'}
                     </Typography>
                 </Stack>
 

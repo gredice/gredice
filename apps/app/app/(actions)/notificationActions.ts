@@ -3,6 +3,7 @@
 import { createNotification, type InsertNotification } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../lib/auth/auth';
+import { formText, parseInstant } from '../../lib/utils/formValues';
 import { KnownPages } from '../../src/KnownPages';
 
 export async function createNotificationAction(
@@ -10,6 +11,16 @@ export async function createNotificationAction(
     formData: FormData,
 ) {
     await auth(['admin']);
+
+    const timestampText = formText(formData, 'timestamp');
+    const timestamp = timestampText ? parseInstant(timestampText) : new Date();
+    if (!timestamp) {
+        return {
+            success: false,
+            message:
+                'Datum obavijesti: vrijeme nije ispravno. Osvježi stranicu i pokušaj ponovno.',
+        };
+    }
 
     const notification: InsertNotification = {
         header: formData.get('header') as string,
@@ -26,9 +37,7 @@ export async function createNotificationAction(
             ? Number(formData.get('raisedBedId'))
             : undefined,
         blockId: (formData.get('blockId') as string) || undefined,
-        timestamp: formData.get('timestamp')
-            ? new Date(formData.get('timestamp') as string)
-            : new Date(),
+        timestamp,
         readAt: null,
         readWhere: undefined,
     };

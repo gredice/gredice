@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { holdBlockInteractions } from './blockInteractionSuppression';
-import { scheduleDeferredClick } from './deferredClick';
+import { isDraggedClick, scheduleDeferredClick } from './deferredClick';
 
 test('preparation runs outside the tap handler without changing selection time', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -51,4 +51,24 @@ test('suppression during the delay prevents speculative work', (t) => {
         release();
         cancel();
     }
+});
+
+test('a click that moved past the tap limit of its pointer is a drag', () => {
+    const click = (delta: number, pointerType?: string) => {
+        const nativeEvent = new Event('click');
+        if (pointerType !== undefined) {
+            Object.defineProperty(nativeEvent, 'pointerType', {
+                value: pointerType,
+            });
+        }
+        return isDraggedClick({ delta, nativeEvent });
+    };
+    assert.equal(click(0, 'mouse'), false);
+    assert.equal(click(6, 'mouse'), false);
+    assert.equal(click(7, 'mouse'), true);
+    assert.equal(click(12, 'touch'), false);
+    assert.equal(click(13, 'touch'), true);
+    // A browser whose clicks are plain mouse events.
+    assert.equal(click(12), false);
+    assert.equal(click(13), true);
 });

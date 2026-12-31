@@ -49,7 +49,7 @@ export function GardenPetsIntro() {
                             </span>
                             <Stack spacing={1}>
                                 <Typography
-                                    component="h3"
+                                    component="h2"
                                     level="body1"
                                     semiBold
                                 >

@@ -175,7 +175,12 @@ export function CmsPageMarkdownEditor({
                     ) : null}
                 </div>
             ) : null}
-            <div className={editorShellClassName}>
+            <div
+                className={editorShellClassName}
+                // Its toolbar reports a change whenever the caret moves to
+                // another kind of text. The text itself comes in `onChange`.
+                onChange={(event) => event.stopPropagation()}
+            >
                 <MDXEditor
                     ref={editorRef}
                     suppressHtmlProcessing={Boolean(privateUpload)}
@@ -187,7 +192,8 @@ export function CmsPageMarkdownEditor({
                     )}
                     markdown={inputValue}
                     onChange={(nextValue, initial) => {
-                        if (initial && privateUpload) return;
+                        // The same text in its own spelling, before any edit.
+                        if (initial) return;
                         setInputValue(nextValue);
                         onChange(nextValue);
                         if (uploadError) {

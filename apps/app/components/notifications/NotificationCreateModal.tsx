@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
@@ -14,6 +13,8 @@ import { getAccountData } from '../../app/(actions)/accountDataActions';
 import { createNotificationAction } from '../../app/(actions)/notificationActions';
 import { SelectRaisedBed } from '../../app/admin/raised-beds/[raisedBedId]/SelectRaisedBed';
 import { KnownPages } from '../../src/KnownPages';
+import { DateTimeField } from '../shared/fields/DateTimeField';
+import { SubmitButton } from '../shared/SubmitButton';
 
 type TargetMode = 'all' | 'selected' | 'single';
 
@@ -68,7 +69,7 @@ export function NotificationCreateModal({
         string | null
     >(null);
     const [blockId, setBlockId] = useState('');
-    const [timestamp, setTimestamp] = useState('');
+    const [timestamp, setTimestamp] = useState<string | null>(null);
     const [accountGardens, setAccountGardens] = useState<
         Array<{ id: number; name: string }>
     >([]);
@@ -375,15 +376,12 @@ export function NotificationCreateModal({
                                 fullWidth
                             />
                             <div className="sm:col-span-2">
-                                <Input
+                                <DateTimeField
                                     name="timestamp"
-                                    type="datetime-local"
                                     label="Datum obavijesti (opcionalno)"
                                     disabled={pending}
-                                    value={timestamp}
-                                    onChange={(e) =>
-                                        setTimestamp(e.target.value)
-                                    }
+                                    defaultValue={timestamp}
+                                    onValueChange={setTimestamp}
                                     fullWidth
                                 />
                             </div>
@@ -437,17 +435,18 @@ export function NotificationCreateModal({
                             </Stack>
                         )}
 
-                        <Button
-                            type="submit"
-                            loading={pending}
-                            disabled={pending}
-                        >
+                        <SubmitButton pendingLabel="Slanje…">
                             Pošalji
-                        </Button>
+                        </SubmitButton>
                     </Stack>
                     {state?.success && (
                         <Typography level="body2" color="success">
                             Obavijest uspješno poslana!
+                        </Typography>
+                    )}
+                    {state?.message && (
+                        <Typography level="body2" color="danger" role="alert">
+                            {state.message}
                         </Typography>
                     )}
                 </form>

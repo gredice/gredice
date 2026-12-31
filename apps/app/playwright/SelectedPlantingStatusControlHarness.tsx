@@ -37,7 +37,27 @@ export function SelectedPlantingStatusControlHarness() {
                             label: 'Proklijala',
                             minimumDate: '2026-08-02T08:00:00Z',
                         },
+                        {
+                            value: 'notSprouted',
+                            label: 'Nije proklijala',
+                            minimumDate: '2026-08-02T08:00:00Z',
+                        },
                     ],
+                    notSprouted: {
+                        sowedAt: new Date('2026-08-02T08:00:00Z'),
+                        statusChanges: [
+                            {
+                                eventId: 2,
+                                status: 'sowed',
+                                occurredAt: new Date('2026-08-02T08:00:00Z'),
+                            },
+                        ],
+                        purchase: {
+                            cartItemId: 7,
+                            currency: 'eur',
+                            euroAmountCents: 350,
+                        },
+                    },
                 }}
             />
         </AppRouterContext.Provider>

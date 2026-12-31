@@ -49,9 +49,13 @@ export function AutomationDetailLayout({
                 <div
                     role="tabpanel"
                     aria-labelledby={editorTabId}
+                    // The page header changes the status from either tab, so
+                    // an error in the editor shows on both.
                     className={cx(
                         'min-w-0 flex-col',
-                        activeTab === 'editor' ? 'flex' : 'hidden xl:flex',
+                        activeTab === 'editor'
+                            ? 'flex'
+                            : 'hidden has-[[role=alert]]:flex xl:flex',
                     )}
                 >
                     {editor}

@@ -29,6 +29,7 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
 import { updateHarvestTraceStatusAction } from '../actions';
@@ -37,6 +38,7 @@ export const dynamic = 'force-dynamic';
 
 const dateFormatter = new Intl.DateTimeFormat('hr-HR', {
     dateStyle: 'medium',
+    timeZone: 'Europe/Zagreb',
 });
 
 function parseTraceId(value: string) {
@@ -75,15 +77,15 @@ function HarvestTraceStatusForm({
         <form action={updateHarvestTraceStatusAction}>
             <input name="traceId" type="hidden" value={trace.id} />
             <input name="status" type="hidden" value={nextStatus} />
-            <Button
+            <SubmitButton
                 color={trace.status === 'active' ? 'danger' : 'success'}
-                type="submit"
+                pendingLabel="Spremanje…"
                 variant={trace.status === 'active' ? 'outlined' : 'solid'}
             >
                 {trace.status === 'active'
                     ? 'Opozovi trag'
                     : 'Ponovno aktiviraj'}
-            </Button>
+            </SubmitButton>
         </form>
     );
 }

@@ -7,6 +7,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { ListSearch } from '../../../../components/admin/ListSearch';
 import { auth } from '../../../../lib/auth/auth';
 import { DeliveryGroupReviewProvider } from './DeliveryGroupReviewProvider';
+import { DeliveryRequestNoticeProvider } from './DeliveryRequestNoticeProvider';
 import { DeliveryRequestsFilters } from './DeliveryRequestsFilters';
 import { DeliveryRequestsList } from './DeliveryRequestsList';
 import { filterDeliveryRequests } from './deliveryRequestFilters';
@@ -39,16 +40,18 @@ export default async function AdminDeliveryRequestsPage({
             />
             <ListSearch placeholder="Kontakt, grad, lokacija ili broj radnje" />
             <DeliveryGroupReviewProvider key={JSON.stringify(params)}>
-                <Card>
-                    <CardOverflow>
-                        <DeliveryRequestsList
-                            {...results}
-                            total={requests.length}
-                            timeSlots={timeSlots}
-                            now={now}
-                        />
-                    </CardOverflow>
-                </Card>
+                <DeliveryRequestNoticeProvider>
+                    <Card>
+                        <CardOverflow>
+                            <DeliveryRequestsList
+                                {...results}
+                                total={requests.length}
+                                timeSlots={timeSlots}
+                                now={now}
+                            />
+                        </CardOverflow>
+                    </Card>
+                </DeliveryRequestNoticeProvider>
             </DeliveryGroupReviewProvider>
         </Stack>
     );

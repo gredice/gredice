@@ -6,6 +6,8 @@ import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { type ChangeEvent, useState } from 'react';
+import { FieldSaveError } from '../../../../../../components/shared/attributes/FieldSaveError';
+import { useChangeSaver } from '../../../../../../components/shared/attributes/useChangeSaver';
 import { upsertAttributeDefinition } from '../../../../../(actions)/definitionActions';
 import {
     attributeDataTypeItems,
@@ -33,26 +35,32 @@ export function FormInput({
     placeholder?: string;
 }) {
     const [internalValue, setValue] = useState(value);
+    const { error, save } = useChangeSaver(value);
     const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
         setValue(e.target.value);
-    const handleBlur = async () => {
-        await upsertAttributeDefinition({
-            id: definition.id,
-            [name]:
-                typeof internalValue === 'string' && internalValue.length > 0
-                    ? internalValue
-                    : null,
-        });
-    };
+    const handleBlur = () =>
+        save(internalValue, () =>
+            upsertAttributeDefinition({
+                id: definition.id,
+                [name]:
+                    typeof internalValue === 'string' &&
+                    internalValue.length > 0
+                        ? internalValue
+                        : null,
+            }),
+        );
     return (
-        <Input
-            name={name}
-            value={internalValue}
-            label={label}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            placeholder={placeholder}
-        />
+        <div className="space-y-1">
+            <Input
+                name={name}
+                value={internalValue}
+                label={label}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                placeholder={placeholder}
+            />
+            <FieldSaveError error={error} />
+        </div>
     );
 }
 
@@ -71,31 +79,27 @@ export function FormDataTypeSelect({
     const parsedRangeDataType = parseRangeDataType(value);
     const [rangeMinValue, setRangeMinValue] = useState(parsedRangeDataType.min);
     const [rangeMaxValue, setRangeMaxValue] = useState(parsedRangeDataType.max);
+    // A plain `range` has no stored limits, so compare the limits as shown.
+    const { error, save } = useChangeSaver(
+        isInitialRangeDataType
+            ? buildRangeDataType(rangeMinValue, rangeMaxValue)
+            : value,
+    );
     const isRangeDataType = selectedDataType === 'range';
 
-    const handleValueChange = async (nextValue: string) => {
-        setSelectedDataType(nextValue);
-
-        const nextDataType =
+    const saveDataType = (nextValue: string) => {
+        const dataType =
             nextValue === 'range'
                 ? buildRangeDataType(rangeMinValue, rangeMaxValue)
                 : nextValue;
-        await upsertAttributeDefinition({
-            id: definition.id,
-            dataType: nextDataType,
-        });
+        return save(dataType, () =>
+            upsertAttributeDefinition({ id: definition.id, dataType }),
+        );
     };
 
-    const handleRangeBlur = async () => {
-        if (!isRangeDataType) {
-            return;
-        }
-
-        const rangeDataType = buildRangeDataType(rangeMinValue, rangeMaxValue);
-        await upsertAttributeDefinition({
-            id: definition.id,
-            dataType: rangeDataType,
-        });
+    const handleValueChange = (nextValue: string) => {
+        setSelectedDataType(nextValue);
+        return saveDataType(nextValue);
     };
 
     const items = attributeDataTypeItems.some(
@@ -128,7 +132,7 @@ export function FormDataTypeSelect({
                         onChange={(event) =>
                             setRangeMinValue(event.target.value)
                         }
-                        onBlur={handleRangeBlur}
+                        onBlur={() => saveDataType('range')}
                         fullWidth
                     />
                     <Input
@@ -138,11 +142,12 @@ export function FormDataTypeSelect({
                         onChange={(event) =>
                             setRangeMaxValue(event.target.value)
                         }
-                        onBlur={handleRangeBlur}
+                        onBlur={() => saveDataType('range')}
                         fullWidth
                     />
                 </div>
             )}
+            <FieldSaveError error={error} />
         </Stack>
     );
 }
@@ -159,19 +164,22 @@ export function FormCheckbox({
     value?: string;
 }) {
     const [internalValue, setValue] = useState(value === 'true');
-    const handleOnCheckedChange = async (checked: boolean) => {
-        setValue(!!checked);
-        await upsertAttributeDefinition({
-            id: definition.id,
-            [name]: checked,
-        });
+    const { error, save } = useChangeSaver(value ?? 'false');
+    const handleOnCheckedChange = (checked: boolean) => {
+        setValue(checked);
+        return save(String(checked), () =>
+            upsertAttributeDefinition({ id: definition.id, [name]: checked }),
+        );
     };
     return (
-        <Checkbox
-            name={name}
-            checked={internalValue}
-            label={label}
-            onCheckedChange={handleOnCheckedChange}
-        />
+        <div className="space-y-1">
+            <Checkbox
+                name={name}
+                checked={internalValue}
+                label={label}
+                onCheckedChange={handleOnCheckedChange}
+            />
+            <FieldSaveError error={error} />
+        </div>
     );
 }

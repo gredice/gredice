@@ -16,9 +16,11 @@ import { OperationImage } from '@gredice/ui/OperationImage';
 import { Popper } from '@gredice/ui/Popper';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Typography } from '@gredice/ui/Typography';
+import { useId } from 'react';
 import type { AdminApprovalTask } from '../../../src/approvalTasks';
 import { KnownPages } from '../../../src/KnownPages';
 import { ApprovalStatusTransition } from './ApprovalStatusTransition';
+import { approvalNotice } from './approvalNotice';
 import { splitApprovalTaskNote } from './approvalTaskNote';
 import { RaisedBedTaskLink } from './RaisedBedTaskLink';
 
@@ -46,6 +48,8 @@ export function ApprovalTaskRow({
     const note = splitApprovalTaskNote(
         task.kind === 'plantStatusRequest' ? task.note : null,
     );
+    const noticeId = useId();
+    const notice = approvalNotice(task);
 
     return (
         <li
@@ -182,6 +186,15 @@ export function ApprovalTaskRow({
                                 Čeka verifikaciju sijanja.
                             </Typography>
                         )}
+                        {notice ? (
+                            <Typography
+                                id={noticeId}
+                                level="body3"
+                                className="text-foreground"
+                            >
+                                {notice}
+                            </Typography>
+                        ) : null}
                         {error ? (
                             <p
                                 role="alert"
@@ -222,6 +235,7 @@ export function ApprovalTaskRow({
                             size="sm"
                             className="max-sm:min-h-10"
                             onClick={onApprove}
+                            aria-describedby={notice ? noticeId : undefined}
                             data-approval-primary-action
                             startDecorator={
                                 <Check

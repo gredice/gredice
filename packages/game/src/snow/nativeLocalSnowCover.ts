@@ -30,10 +30,8 @@ function createLocalSnowCoverNode(values: LocalSnowCoverUniforms) {
     const capacity = values.uGrediceLocalSnowAmounts.value.length;
     const rectangles = Array.from({ length: capacity }, () => new Vector4());
     const area = uniformArray(rectangles, 'vec4');
-    const amount = uniformArray(
-        Array.from({ length: capacity }, () => 0),
-        'float',
-    );
+    const amounts = Array.from({ length: capacity }, () => 0);
+    const amount = uniformArray(amounts, 'float');
     const active = uniform(0, 'int').onRenderUpdate(() => count.value);
     area.onRenderUpdate(() => {
         const source = values.uGrediceLocalSnowAreas.value;
@@ -44,8 +42,7 @@ function createLocalSnowCoverNode(values: LocalSnowCoverUniforms) {
     });
     amount.onRenderUpdate(() => {
         for (let index = 0; index < count.value; index++) {
-            amount.array[index] =
-                values.uGrediceLocalSnowAmounts.value[index] ?? 0;
+            amounts[index] = values.uGrediceLocalSnowAmounts.value[index] ?? 0;
         }
         return amount.value;
     });

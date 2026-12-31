@@ -58,3 +58,32 @@ test('scopes hover highlight to operation card groups', async ({
     expect(cardClasses).not.toContain('group-hover:bg-accent');
     expect(cardClasses).not.toContain('group-hover:text-accent-foreground');
 });
+
+test('operation cards distinguish available, unavailable and internal prices', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <div>
+            <OperationCard operation={operation} />
+            <OperationCard
+                operation={{ ...operation, id: 2, prices: { perOperation: 0 } }}
+            />
+            <OperationCard
+                operation={{
+                    ...operation,
+                    id: 3,
+                    attributes: { ...operation.attributes, internal: true },
+                }}
+                variant="compact"
+            />
+        </div>,
+    );
+    await expect(page.getByRole('link', { name: /1,00 €/ })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: /Nije dostupno/ })).toHaveCount(
+        1,
+    );
+    await expect(page.getByRole('link', { name: /Bez naplate/ })).toHaveCount(
+        1,
+    );
+});

@@ -479,6 +479,25 @@ are in `adventPineDesign` (`packages/game/src/entities/pineAdventLayout.ts`).
 - Draw calls: the snow, the baubles, the bulbs and the halos are one draw
   each, and the wire and the bauble caps share one.
 
+## Firework boxes
+
+- The seven boxes (`FireworkBox*`, made by
+  `assets/scripts/generate-firework-boxes.py`) are one family: gold trim, a
+  round cream label with a picture on each side and a red-tipped fuse on the
+  front corner. They differ in body colour, body shape and the figure on the
+  lid, which shows the firework that comes out. A new box needs its own
+  silhouette, not only a new colour.
+- `_Body` and `_Lid` always show. The lid's origin is its hinge. `_Glow` (the
+  mouths of the tubes) and `_Spark` (on the fuse) are drawn only while the box
+  fires. The spark may reach past the 0.9×0.9 footprint.
+- At night a firing box paints its light: a glow over the tubes and a warm pool
+  on the ground. Do not give it a lamp. A lamp that comes and goes changes the
+  number of lights, every lit material compiles again, and a phone freezes for
+  a second at the tap.
+- Snow lies on the lid and the steps and leaves the labels and the figure
+  clear (`snowPresets.fireworkBox`), because those tell the boxes apart.
+- Prices, texts and rules: [docs/firework-boxes-2026.md](./docs/firework-boxes-2026.md).
+
 ## Colour
 
 - Choose colours by how they look on screen. The scene lights a sunlit top
@@ -781,6 +800,24 @@ look. Nothing is a muted exception.
   [docs/autumn-art-direction-2026.md](./docs/autumn-art-direction-2026.md)
   described before.
 - Check every change at dawn, midday, dusk and night, and in each season.
+
+### The New Year fireworks
+
+One show, seen from the ground, may leave the bright night above. Nothing
+else does.
+
+- A violet veil (`newYear/scene/newYearNightVeil.ts`) deepens only the sky
+  behind the garden, from `#0d0730` overhead to `#2b1a6b` at the horizon.
+  Bursts would wash out on the garden's own night. Blocks and plants keep
+  the light they have.
+- The bursts shine on the garden as one glow through the scene's own ambient
+  light, smoothed over about a third of a second, so a barrage never flashes
+  the ground. With reduced motion this glow is off.
+- Stars are soft round lights in clear party colours. Only their cores may
+  come near white.
+- The veil, the light, the night and the camera all go back when the show
+  ends. See [docs/new-year-fireworks.md](./docs/new-year-fireworks.md) for
+  the timeline and for how to hold the show at one second.
 
 ## Weather
 

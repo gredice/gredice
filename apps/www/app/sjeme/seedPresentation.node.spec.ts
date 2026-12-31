@@ -73,7 +73,9 @@ test('seed presentation formats catalogue values in Croatian', () => {
     assert.equal(formatSeedWeight(1000), '1 kg');
     assert.equal(formatSeedArea(2.25), '2,25 m²');
     assert.equal(seedCountLabel(1), '1 pakiranje sjemena');
+    assert.equal(seedCountLabel(11), '11 pakiranja sjemena');
     assert.equal(seedCountLabel(12), '12 pakiranja sjemena');
+    assert.equal(seedCountLabel(21), '21 pakiranje sjemena');
     assert.equal(seedGtin13(seed), '1234567890123');
     assert.equal(seedGtin13({ information: { barcode: null } }), null);
 });

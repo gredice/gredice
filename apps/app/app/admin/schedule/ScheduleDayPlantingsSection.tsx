@@ -75,6 +75,9 @@ export async function getScheduleDayPlantingsSection({
         raisedBeds,
         affectedRaisedBedIds,
     );
+    const customerBedIds = new Set(
+        raisedBeds.filter((bed) => bed.accountId).map((bed) => bed.id),
+    );
 
     const dayFieldsToApprove = scheduledFields
         .filter(
@@ -183,6 +186,9 @@ export async function getScheduleDayPlantingsSection({
                           expectedPlantCycleVersionEventId,
                           expectedPlantSortId: field.plantSortId,
                           label: `${field.positionIndex + 1}`,
+                          notifiesCustomer: customerBedIds.has(
+                              field.raisedBedId,
+                          ),
                       },
                   ]
                 : [];
@@ -270,6 +276,9 @@ export async function getScheduleDayPlantingsSection({
                                 timeZone={timeZone}
                                 physicalId={physicalId}
                                 firstBedId={firstBedId}
+                                notifiesCustomer={customerBedIds.has(
+                                    firstBedId,
+                                )}
                                 scheduledFields={scheduleBedFields(
                                     beds,
                                     scheduledFields,

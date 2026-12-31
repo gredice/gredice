@@ -1,7 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { areBlockInteractionsSuppressed } from './blockInteractionSuppression';
-import { scheduleDeferredClick } from './deferredClick';
+import { isDraggedClick, scheduleDeferredClick } from './deferredClick';
 import { resolveInstancedDeferredSelectionClick } from './instancedBlockInteractionCore';
 
 const defaultDelayMs = 340;
@@ -26,6 +26,7 @@ export function useDeferredSingleClick(
 
     return (event: ThreeEvent<MouseEvent>, prepare?: () => void) => {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
 
         cancelRef.current?.();
         cancelRef.current = null;
@@ -95,6 +96,7 @@ export function useDeferredSingleClickByTarget(
         prepare?: () => void,
     ) => {
         event.stopPropagation();
+        if (isDraggedClick(event)) return;
 
         const cancelByTargetKey = cancelByTargetKeyRef.current;
         const suppressed = areBlockInteractionsSuppressed();

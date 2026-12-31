@@ -14,17 +14,21 @@ import { HighlightChip } from './HighlightChip';
 export function PageHero({
     chip,
     chipIcon,
+    id,
     title,
     description,
+    primaryAction = { href: getGardenBaseUrl(), label: 'Složi svoju gredicu' },
     secondaryAction,
     children,
 }: {
     chip: string;
     chipIcon: ReactNode;
+    id?: string;
     /** Content of the page `h1`. */
     title: ReactNode;
     /** The lead paragraph; inline links here come before the actions. */
     description: ReactNode;
+    primaryAction?: { href: string; label: string };
     secondaryAction: { href: string; label: string };
     /** The visual beside the copy: a photo frame or the page's main tool. */
     children: ReactNode;
@@ -34,6 +38,7 @@ export function PageHero({
             <div className="flex flex-col gap-6">
                 <HighlightChip icon={chipIcon}>{chip}</HighlightChip>
                 <Typography
+                    id={id}
                     level="h1"
                     className="text-4xl leading-tight sm:text-5xl xl:text-6xl"
                 >
@@ -48,14 +53,14 @@ export function PageHero({
                 </Typography>
                 <div className="flex flex-wrap gap-3">
                     <NavigatingButton
-                        href={getGardenBaseUrl()}
+                        href={primaryAction.href}
                         size="lg"
                         color="brand"
                         endDecorator={
                             <ArrowRight aria-hidden className="size-4" />
                         }
                     >
-                        Složi svoju gredicu
+                        {primaryAction.label}
                     </NavigatingButton>
                     <Button
                         href={secondaryAction.href}

@@ -15,6 +15,8 @@ const config: StorybookConfig = {
         // Generated HUD artwork the game components load by URL (the
         // backpack, the basket, the block options medallions).
         { from: '../../garden/public/assets/hud', to: '/assets/hud' },
+        // The 3D models of the scene stories.
+        { from: '../../garden/public/assets/models', to: '/assets/models' },
         { from: '../../www/public/assets/plants', to: '/assets/plants' },
         {
             from: '../../www/public/assets/faq-categories',

@@ -162,6 +162,7 @@ export function RaisedBedOperationsScheduleSection({
                 entityId: operation.entityId,
                 taskVersionEventId: operation.taskVersionEventId,
                 label,
+                notifiesCustomer: Boolean(operation.accountId),
             };
         });
 
@@ -481,6 +482,9 @@ export function RaisedBedOperationsScheduleSection({
                                             operation.taskVersionEventId
                                         }
                                         label={operationLabel}
+                                        notifiesCustomer={Boolean(
+                                            operation.accountId,
+                                        )}
                                         onConfirm={() =>
                                             runOptimisticAction({
                                                 operationPatches: [
@@ -518,6 +522,9 @@ export function RaisedBedOperationsScheduleSection({
                                         label={operationLabel}
                                         raisedBedPhysicalId={physicalId}
                                         conditions={operationData?.conditions}
+                                        notifiesCustomer={Boolean(
+                                            operation.accountId,
+                                        )}
                                         onConfirm={(imageUrls, notes) =>
                                             runOptimisticAction({
                                                 operationPatches: [
@@ -672,6 +679,7 @@ export function RaisedBedOperationsScheduleSection({
                                     <CancelOperationModal
                                         operation={{
                                             id: operation.id,
+                                            accountId: operation.accountId,
                                             entityId: operation.entityId,
                                             taskVersionEventId:
                                                 operation.taskVersionEventId,

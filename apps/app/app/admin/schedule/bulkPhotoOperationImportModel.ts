@@ -7,6 +7,7 @@ export type BulkPhotoOperationTarget = {
     expectedEntityId: number;
     expectedTaskVersionEventId: number;
     physicalId: string;
+    notifiesCustomer: boolean;
 };
 
 export type BulkPhotoSelectionItem = {

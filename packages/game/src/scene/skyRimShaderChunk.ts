@@ -17,7 +17,13 @@ export const skyRimStrength = 0.055;
  * the rim only builds up where a surface turns away from the view.
  */
 export function buildSkyRimShaderChunk() {
-    return `${getLitSurfacePatchMarker('sky-rim')}#if defined( STANDARD ) && defined( RE_IndirectDiffuse ) && NUM_HEMI_LIGHTS > 0
+    return `${getLitSurfacePatchMarker('sky-rim')}#if defined( STANDARD ) && defined( RE_IndirectDiffuse )
+// Since r188, ambient and hemisphere fills also produce specular light.
+// Keep the authored rim as the only sky reflection in the garden.
+#ifndef USE_ENVMAP
+    reflectedLight.indirectSpecular = vec3( 0.0 );
+#endif
+#if NUM_HEMI_LIGHTS > 0
 {
     float skyRimFacing = saturate( dot( geometryNormal, geometryViewDir ) );
     float skyRimUp = dot( geometryNormal, hemisphereLights[ 0 ].direction );
@@ -28,6 +34,7 @@ export function buildSkyRimShaderChunk() {
         smoothstep( -0.15, 0.65, skyRimUp );
     reflectedLight.indirectDiffuse += hemisphereLights[ 0 ].skyColor * ( skyRim * ${skyRimStrength.toFixed(4)} );
 }
+#endif
 #endif
 `;
 }

@@ -1,0 +1,48 @@
+{
+  "recordedAt": "2026-12-31T19:37:01.083Z",
+  "scope": "Compare the three autumn arrangements before and after the Three.js r188 and React Three Fiber upgrade. The archive, public previews and publication settings stay unchanged.",
+  "sources": {
+    "base": {
+      "commit": "85a1fbf3279b9a92087a447b3a099814f90090a4",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/firework-boxes-input-check-2026-12-31.json"
+    },
+    "candidate": {
+      "commit": "bf3dbc687deb2c61a42ac080a619a402eb420211",
+      "tree": "7425cd5fa5fb8761cd91fc22f755fbcb7c6bb87c"
+    }
+  },
+  "capture": {
+    "command": "pnpm run heavy --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=3 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "baseTestsPassed": 6,
+    "candidateTestsPassed": 6,
+    "method": "Render each revision in a separate clean worktree. Compare the PNG bytes and the six JSON records excluding the top-level source field."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "largestChannelDifference": 0,
+    "largestShareOfPixels": 0,
+    "largestMeanAbsoluteError": 0,
+    "matchingCaptureRecords": 6,
+    "baseManifestSha256": "6c4961d0e07d04939ffc4a16fcaffc4dddc74bf652bd7d3b663370966874d096",
+    "manifestSha256": "6c4961d0e07d04939ffc4a16fcaffc4dddc74bf652bd7d3b663370966874d096",
+    "captureRecordNote": "Only Git provenance changed in the six records.",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/scene/skyRimShaderChunk.ts",
+      "previousSha256": "8ce043147b6a5736a85973c68ebb12b841b0d6238ab17559e6fa005084b56663",
+      "currentSha256": "7115de9b5b77769582db6214e5dc51149fdb3772f3521f0a7eb1f6b7d0298f61",
+      "note": "Three.js r188 adds specular reflections from ambient and hemisphere lights. Keep the existing sky rim and diffuse fill for garden surfaces without environment maps."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "f14c8e0dc459d8f126bcb65f178559954dc39822b81961b2c43d9ebda645135c",
+      "currentSha256": "ee50c4e2981b26200444578cc776b7c3e856eb0e9ca36a06af4df4a75ef9c9fa",
+      "note": "Only the sky rim shader hash changed for each of the three arrangements."
+    }
+  ]
+}

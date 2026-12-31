@@ -21,14 +21,15 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
+import { ConfirmActionButton } from '../../../../components/shared/ConfirmActionButton';
 import { Field } from '../../../../components/shared/fields/Field';
 import { FieldSet } from '../../../../components/shared/fields/FieldSet';
-import { ServerActionButton } from '../../../../components/shared/ServerActionButton';
 import { auth } from '../../../../lib/auth/auth';
 import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
 import { financeListContext } from '../../billing/financeQuery';
+import { formatBillingMoney } from '../../billing/previews/billingPreviewModel';
 import { fiscalizeReceiptAction } from './actions';
 import { ReceiptActions } from './ReceiptActions';
 
@@ -81,6 +82,7 @@ export default async function ReceiptPage({
         null,
         receiptIdNumber,
     );
+    const isFiscalized = receipt.cisStatus === 'confirmed' && receipt.jir;
     const propertyItems: EntityDetailsPropertyListItem[] = [
         { id: 'id', label: 'Račun ID', value: receipt.id, mono: true },
         {
@@ -160,13 +162,20 @@ export default async function ReceiptPage({
                                         justifyContent="space-between"
                                     >
                                         <CardTitle>Fiskalni podaci</CardTitle>
-                                        <ServerActionButton
-                                            onClick={
-                                                fiscalizeReceiptActionBound
-                                            }
-                                        >
-                                            Fiskaliziraj račun
-                                        </ServerActionButton>
+                                        {!isFiscalized && (
+                                            <ConfirmActionButton
+                                                action={
+                                                    fiscalizeReceiptActionBound
+                                                }
+                                                confirmLabel="Fiskaliziraj račun"
+                                                dialogTitle="Fiskalizacija računa"
+                                                errorMessage="Fiskalizacija nije uspjela. Pokušaj ponovno."
+                                                explanation={`Račun na ${formatBillingMoney(receipt.totalAmount, receipt.currency)} šalje se Poreznoj upravi na potvrdu. Potvrđen račun više ne možeš obrisati. To se ne može poništiti.`}
+                                                question={`Fiskalizirati račun ${receipt.yearReceiptNumber}?`}
+                                            >
+                                                Fiskaliziraj račun
+                                            </ConfirmActionButton>
+                                        )}
                                     </Row>
                                 </CardHeader>
                                 <CardContent>

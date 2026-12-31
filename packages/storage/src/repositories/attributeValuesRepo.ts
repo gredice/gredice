@@ -1,6 +1,6 @@
 import 'server-only';
 import { getAdvancedSowingLayoutOptions } from '@gredice/js/plants';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, countDistinct, eq, inArray, ne, sql } from 'drizzle-orm';
 import { storage } from '..';
 import {
     bustCached,
@@ -27,6 +27,7 @@ import {
 import {
     attributeDefinitions,
     attributeValues,
+    entities,
     entityRevisions,
     type InsertAttributeValue,
     type SelectAttributeDefinition,
@@ -183,6 +184,29 @@ async function getAttributeDefinitionForMutation(
             eq(attributeDefinitions.isDeleted, false),
         ),
     });
+}
+
+/** How many records have something filled in for this attribute. */
+export async function countEntitiesWithAttributeValue(
+    attributeDefinitionId: number,
+) {
+    const [result] = await storage()
+        .select({ count: countDistinct(attributeValues.entityId) })
+        .from(attributeValues)
+        .innerJoin(entities, eq(attributeValues.entityId, entities.id))
+        .where(
+            and(
+                eq(
+                    attributeValues.attributeDefinitionId,
+                    attributeDefinitionId,
+                ),
+                eq(attributeValues.isDeleted, false),
+                // Skips `null` too: comparing it with a text is never true.
+                ne(attributeValues.value, ''),
+                eq(entities.isDeleted, false),
+            ),
+        );
+    return result?.count ?? 0;
 }
 
 async function refreshEntitySearchDocumentAfterMutation(
@@ -1387,4 +1411,209 @@ export async function deleteAttributeValue(
               }
             : undefined,
     );
+}
+
+export type ImportedAttributeValues = {
+    attributeDefinitionId: number;
+    /** Everything the record should hold in this attribute; none empties it. */
+    values: string[];
+};
+
+/** The changes that leave a record with exactly the given values. */
+async function attributeValueChanges({
+    db,
+    definition,
+    entityId,
+    values,
+}: {
+    db: DatabaseClient;
+    definition: SelectAttributeDefinition;
+    entityId: number;
+    values: string[];
+}) {
+    const rows = await db.query.attributeValues.findMany({
+        where: and(
+            eq(attributeValues.attributeDefinitionId, definition.id),
+            eq(attributeValues.entityId, entityId),
+            eq(attributeValues.isDeleted, false),
+        ),
+        orderBy: asc(attributeValues.id),
+    });
+
+    if (definition.multiple) {
+        const missing = [...values];
+        const replaceable = rows.filter((row) => {
+            // An empty row was added in the editor and is not filled in yet.
+            if (!row.value) {
+                return false;
+            }
+            const index = missing.indexOf(row.value);
+            if (index >= 0) {
+                missing.splice(index, 1);
+            }
+            return index < 0;
+        });
+        return {
+            deletes: replaceable.slice(missing.length),
+            upserts: missing.map((value, index) => ({
+                id: replaceable[index]?.id,
+                value,
+            })),
+        };
+    }
+
+    // Older imports added a second row instead of changing the first one.
+    const [row, ...duplicates] = rows;
+    const [value = null] = values;
+    // Shown while nothing is stored, and saved when a field is emptied.
+    const defaultValue = await generatedAttributeValueForMutation({
+        db,
+        definition,
+        entityId,
+    });
+    const isUnchanged =
+        value === (row?.value || null) ||
+        (value ?? defaultValue) === (row ? row.value : defaultValue);
+    return {
+        deletes: duplicates,
+        // Deleting a duplicate also clears an image generated from this value,
+        // and saving the value brings it back.
+        upserts:
+            isUnchanged && duplicates.length === 0
+                ? []
+                : [{ id: row?.id, value }],
+    };
+}
+
+/**
+ * Saves the attributes of an imported file, all of them or none. An attribute
+ * that already holds the given values is left alone. Returns the ids of the
+ * changed attribute definitions.
+ */
+export async function importEntityAttributeValues(
+    {
+        entityId,
+        entityTypeName,
+        attributes,
+    }: {
+        entityId: number;
+        entityTypeName: string;
+        attributes: ImportedAttributeValues[];
+    },
+    actor?: { id?: string; name?: string },
+) {
+    const sideEffects = createAttributeValueMutationSideEffects();
+    const changedDefinitionIds = await storage().transaction(async (db) => {
+        // Imports of the same record wait for each other, so that two of them
+        // cannot both add a missing value.
+        const [entity] = await db
+            .select({ id: entities.id })
+            .from(entities)
+            .where(
+                and(
+                    eq(entities.id, entityId),
+                    eq(entities.entityTypeName, entityTypeName),
+                    eq(entities.isDeleted, false),
+                ),
+            )
+            .for('no key update');
+        if (!entity) {
+            throw new Error(
+                `Entity ${entityId} of type ${entityTypeName} was not found.`,
+            );
+        }
+
+        const valuesByDefinitionId = new Map(
+            attributes.map(({ attributeDefinitionId, values }) => [
+                attributeDefinitionId,
+                values,
+            ]),
+        );
+        const definitions = await db.query.attributeDefinitions.findMany({
+            where: and(
+                inArray(
+                    attributeDefinitions.id,
+                    Array.from(valuesByDefinitionId.keys()),
+                ),
+                eq(attributeDefinitions.entityTypeName, entityTypeName),
+                eq(attributeDefinitions.isDeleted, false),
+            ),
+            orderBy: asc(attributeDefinitions.id),
+        });
+        if (definitions.length !== valuesByDefinitionId.size) {
+            throw new Error('An imported attribute definition was not found.');
+        }
+
+        // Saving a value can generate an image, so given images come last.
+        const orderedDefinitions = [
+            ...definitions.filter(({ dataType }) => dataType !== 'image'),
+            ...definitions.filter(({ dataType }) => dataType === 'image'),
+        ];
+        const spacingMutations: AdvancedSowingAttributeValueBatchMutation[] =
+            [];
+        const changedIds: number[] = [];
+        for (const definition of orderedDefinitions) {
+            const { deletes, upserts } = await attributeValueChanges({
+                db,
+                definition,
+                entityId,
+                values: valuesByDefinitionId.get(definition.id) ?? [],
+            });
+            if (deletes.length === 0 && upserts.length === 0) {
+                continue;
+            }
+
+            changedIds.push(definition.id);
+            const nextValues = upserts.map((upsert) => ({
+                ...upsert,
+                attributeDefinitionId: definition.id,
+                entityId,
+                entityTypeName,
+            }));
+            if (isAdvancedSowingAttributeDefinition(definition)) {
+                spacingMutations.push(
+                    ...deletes.map(({ id }) => ({
+                        action: 'delete' as const,
+                        attributeValueId: id,
+                    })),
+                    ...nextValues.map((attributeValue) => ({
+                        action: 'upsert' as const,
+                        attributeValue,
+                    })),
+                );
+                continue;
+            }
+            for (const { id } of deletes) {
+                await deleteAttributeValueInternal(id, actor, {
+                    db,
+                    sideEffects,
+                });
+            }
+            for (const attributeValue of nextValues) {
+                await upsertAttributeValueInternal(attributeValue, actor, {
+                    db,
+                    sideEffects,
+                });
+            }
+        }
+        // Plant spacings are only valid together.
+        await applyAdvancedSowingAttributeValueBatch(spacingMutations, actor, {
+            db,
+            sideEffects,
+        });
+
+        if (changedIds.length > 0) {
+            await db.insert(entityRevisions).values({
+                entityId,
+                entityTypeName,
+                action: 'entity.imported',
+                actorId: actor?.id,
+                actorName: actor?.name,
+            });
+        }
+        return changedIds;
+    });
+
+    await flushAttributeValueMutationSideEffects(sideEffects);
+    return changedDefinitionIds;
 }

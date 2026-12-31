@@ -7,6 +7,7 @@ import {
     hasCloserNonLayerIntersection,
     resolveBlockInteractionLayerTarget,
 } from '../../controls/BlockInteractionResolver';
+import { fireworkBoxes } from '../../fireworkBoxes/fireworkBoxes';
 import type { Stack } from '../../types/Stack';
 import type {
     AnimalPresenceEntry,
@@ -52,9 +53,10 @@ export function isPettableAnimalSpecies(
     );
 }
 
-const gardenAvatarWorldInteractionBlockNames = new Set([
+const gardenAvatarWorldInteractionBlockNames = new Set<string>([
     'BeachBall',
     'BeachChair',
+    ...fireworkBoxes.map(({ name }) => name),
     'GardenBox',
     'WoodenBench',
     'WoodenSign',

@@ -1,11 +1,10 @@
 'use client';
 
-import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { useActionState, useEffect, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { SubmitButton } from '../../../../components/shared/SubmitButton';
 import { createTimeSlotAction } from './actions';
 
 type Location = {
@@ -16,16 +15,6 @@ type Location = {
 type CreateTimeSlotFormProps = {
     locations: Location[];
 };
-
-function SubmitButton() {
-    const { pending } = useFormStatus();
-
-    return (
-        <Button type="submit" disabled={pending}>
-            {pending ? 'Kreiranje...' : 'Kreiraj slot'}
-        </Button>
-    );
-}
 
 function formatDateInputValue(date: Date) {
     const year = date.getFullYear();
@@ -107,7 +96,9 @@ export function CreateTimeSlotForm({ locations }: CreateTimeSlotFormProps) {
                     helperText="Prazno koristi zadano automatsko zatvaranje"
                 />
 
-                <SubmitButton />
+                <SubmitButton pendingLabel="Kreiranje…">
+                    Kreiraj slot
+                </SubmitButton>
 
                 {state?.message && (
                     <div

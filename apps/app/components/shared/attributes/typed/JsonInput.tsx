@@ -79,7 +79,9 @@ export function JsonInput({
                         </Typography>
                         <InputComponent
                             value={
-                                typeof inputValue[key] === 'string'
+                                // An emptied field holds null, which must not show as text.
+                                typeof inputValue[key] === 'string' ||
+                                inputValue[key] === null
                                     ? inputValue[key]
                                     : JSON.stringify(inputValue[key])
                             }

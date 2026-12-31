@@ -260,6 +260,9 @@ export function Button(props: ButtonProps) {
         loading,
         size,
         startDecorator,
+        // Browsers submit the form from a button without a type, so "Cancel"
+        // would also save. Only a button that says `submit` may do that.
+        type = 'button',
         variant,
         ...rest
     } = props;
@@ -280,6 +283,7 @@ export function Button(props: ButtonProps) {
                 className,
             )}
             disabled={disabled || loading}
+            type={type}
             {...rest}
         >
             {buttonContent({ children, endDecorator, loading, startDecorator })}

@@ -11,6 +11,8 @@ const numberFormatter = new Intl.NumberFormat('hr-HR', {
     maximumFractionDigits: 2,
 });
 
+const pluralRules = new Intl.PluralRules('hr-HR');
+
 const kilogramFormatter = new Intl.NumberFormat('hr-HR', {
     maximumFractionDigits: 3,
 });
@@ -49,7 +51,9 @@ export function seedMatchesSearch(seed: SeedSearchData, search: string) {
 }
 
 export function seedCountLabel(count: number) {
-    return `${numberFormatter.format(count)} ${count === 1 ? 'pakiranje' : 'pakiranja'} sjemena`;
+    const noun =
+        pluralRules.select(count) === 'one' ? 'pakiranje' : 'pakiranja';
+    return `${numberFormatter.format(count)} ${noun} sjemena`;
 }
 
 export function formatSeedWeight(weight: number) {

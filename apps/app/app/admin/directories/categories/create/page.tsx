@@ -1,4 +1,3 @@
-import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -6,6 +5,7 @@ import {
     AdminDirectoryBreadcrumbs,
     AdminPageHeader,
 } from '../../../../../components/admin/navigation';
+import { SubmitButton } from '../../../../../components/shared/SubmitButton';
 import { auth } from '../../../../../lib/auth/auth';
 import { createEntityTypeCategoryFromForm } from '../../../../(actions)/entityTypeCategoryActions';
 import { EntityTypeCategoryFormFields } from '../EntityTypeCategoryFormFields';
@@ -41,13 +41,13 @@ export default async function CreateEntityTypeCategoryPage() {
                     <form action={createEntityTypeCategoryFromForm}>
                         <Stack spacing={8}>
                             <EntityTypeCategoryFormFields />
-                            <Button
+                            <SubmitButton
                                 variant="solid"
-                                type="submit"
+                                pendingLabel="Stvaranje…"
                                 className="w-fit"
                             >
                                 Stvori kategoriju
-                            </Button>
+                            </SubmitButton>
                         </Stack>
                     </form>
                 </Stack>

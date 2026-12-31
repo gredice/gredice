@@ -1,12 +1,14 @@
 import { decodeRouteParam } from '@gredice/js/uri';
+import { Button } from '@gredice/ui/Button';
 import { ImageGallery } from '@gredice/ui/ImageGallery';
-import { PageHeader } from '@gredice/ui/PageHeader';
+import { ArrowDown } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DirectoryHeader } from '../../../components/shared/DirectoryHeader';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
@@ -124,7 +126,7 @@ export default async function SeedPage(props: PageProps<'/sjeme/[slug]'>) {
     ].filter((identifier) => identifier !== null);
 
     return (
-        <div className="py-8">
+        <div className="pb-12">
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',
@@ -153,17 +155,19 @@ export default async function SeedPage(props: PageProps<'/sjeme/[slug]'>) {
                     ],
                 }}
             />
-            <Stack spacing={8}>
+            <Stack className="gap-6 md:gap-8">
                 <PublicBreadcrumbs
                     items={[
+                        { label: 'Naslovnica', href: KnownPages.Landing },
                         { label: 'Sjeme', href: KnownPages.Seeds },
                         { label: seed.information.name },
                     ]}
                 />
-                <PageHeader
+                <DirectoryHeader
+                    tagline="Sjeme"
                     visual={
                         <span
-                            className="public-content-card-view-transition inline-flex size-48 items-center justify-center overflow-hidden"
+                            className="public-content-card-view-transition inline-flex size-full overflow-hidden rounded-2xl border border-tertiary bg-card"
                             style={{
                                 viewTransitionName:
                                     getSeedImageViewTransitionName(seed.id),
@@ -173,81 +177,106 @@ export default async function SeedPage(props: PageProps<'/sjeme/[slug]'>) {
                                 seed={seed}
                                 width={192}
                                 height={192}
+                                className="p-1.5 sm:p-2"
                                 preload
                             />
                         </span>
                     }
                     header={seed.information.name}
-                    alternativeName={
-                        seed.information.plantSort.information.name
-                    }
-                />
+                    subHeader={`Sorta ${seed.information.plantSort.information.name}`}
+                >
+                    {packageImages.length > 0 && (
+                        <div className="flex @5xl/directory:justify-end">
+                            <Button
+                                href="#slike-pakiranja"
+                                variant="outlined"
+                                endDecorator={
+                                    <ArrowDown aria-hidden className="size-4" />
+                                }
+                            >
+                                Pogledaj pakiranje
+                            </Button>
+                        </div>
+                    )}
+                </DirectoryHeader>
+                <div className="grid items-start gap-6 md:gap-8 xl:grid-cols-3">
+                    <Stack spacing={4} className="xl:col-span-2">
+                        <Typography level="h2" className="text-2xl">
+                            Informacije o pakiranju
+                        </Typography>
+                        <SeedAttributeCards seed={seed} />
+                    </Stack>
 
-                <Stack spacing={4}>
-                    <Typography level="h2" className="text-2xl">
-                        Informacije o pakiranju
-                    </Typography>
-                    <SeedAttributeCards seed={seed} />
-                </Stack>
-
-                <Stack spacing={4}>
-                    <Typography level="h2" className="text-2xl">
-                        Povezano
-                    </Typography>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        <SeedRelatedCard
-                            header="Brend"
-                            name={seed.information.brand.information.name}
-                            linkLabel="Otvori brend"
-                            href={KnownPages.SeedBrand(
-                                seed.information.brand.information.name,
-                            )}
-                            visual={
-                                <BrandLogo
-                                    brand={seed.information.brand}
-                                    width={80}
-                                    height={80}
-                                />
-                            }
-                        />
-                        <SeedRelatedCard
-                            header="Biljka"
-                            name={seed.information.plant.information.name}
-                            linkLabel="Otvori biljku"
-                            href={KnownPages.Plant(
-                                seed.information.plant.information.name,
-                            )}
-                            visual={
-                                <PlantOrSortImage
-                                    plant={seed.information.plant}
-                                    width={80}
-                                    height={80}
-                                    className="size-full object-contain p-2"
-                                />
-                            }
-                        />
-                        <SeedRelatedCard
-                            header="Sorta"
-                            name={seed.information.plantSort.information.name}
-                            linkLabel="Otvori sortu"
-                            href={KnownPages.PlantSort(
-                                seed.information.plant.information.name,
-                                seed.information.plantSort.information.name,
-                            )}
-                            visual={
-                                <PlantOrSortImage
-                                    plantSort={seed.information.plantSort}
-                                    width={80}
-                                    height={80}
-                                    className="size-full object-contain p-2"
-                                />
-                            }
-                        />
-                    </div>
-                </Stack>
-
-                {packageImages.length > 0 ? (
                     <Stack spacing={4}>
+                        <Typography level="h2" className="text-2xl">
+                            Povezano
+                        </Typography>
+                        <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-1">
+                            <SeedRelatedCard
+                                header="Brend"
+                                name={seed.information.brand.information.name}
+                                linkLabel="Otvori brend"
+                                href={KnownPages.SeedBrand(
+                                    seed.information.brand.information.name,
+                                )}
+                                visual={
+                                    <BrandLogo
+                                        brand={seed.information.brand}
+                                        width={80}
+                                        height={80}
+                                        className={
+                                            seed.information.brand.information
+                                                .logo?.url
+                                                ? 'bg-white p-2'
+                                                : undefined
+                                        }
+                                    />
+                                }
+                            />
+                            <SeedRelatedCard
+                                header="Biljka"
+                                name={seed.information.plant.information.name}
+                                linkLabel="Otvori biljku"
+                                href={KnownPages.Plant(
+                                    seed.information.plant.information.name,
+                                )}
+                                visual={
+                                    <PlantOrSortImage
+                                        plant={seed.information.plant}
+                                        width={80}
+                                        height={80}
+                                        className="size-full object-contain p-2"
+                                    />
+                                }
+                            />
+                            <SeedRelatedCard
+                                header="Sorta"
+                                name={
+                                    seed.information.plantSort.information.name
+                                }
+                                linkLabel="Otvori sortu"
+                                href={KnownPages.PlantSort(
+                                    seed.information.plant.information.name,
+                                    seed.information.plantSort.information.name,
+                                )}
+                                visual={
+                                    <PlantOrSortImage
+                                        plantSort={seed.information.plantSort}
+                                        width={80}
+                                        height={80}
+                                        className="size-full object-contain p-2"
+                                    />
+                                }
+                            />
+                        </div>
+                    </Stack>
+                </div>
+                {packageImages.length > 0 ? (
+                    <Stack
+                        spacing={4}
+                        className="scroll-mt-24"
+                        id="slike-pakiranja"
+                    >
                         <Typography level="h2" className="text-2xl">
                             Slike pakiranja
                         </Typography>

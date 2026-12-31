@@ -6,6 +6,11 @@ export interface GameFeatureFlags {
     enableAdventCalendarDateSimulationFlag?: boolean;
     enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
+    /**
+     * Shows the New Year fireworks outside their three nights as a rehearsal.
+     * During them everybody has the show, with or without the flag.
+     */
+    enableNewYearFireworksFlag?: boolean;
     /** Local art comparison on the game profiling page. */
     foliagePreview?: 'sprigs' | 'layers' | 'lush' | 'clusters';
     enableGardenMeadowFlag?: boolean;

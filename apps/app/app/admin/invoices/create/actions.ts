@@ -1,6 +1,11 @@
 'use server';
 
 import {
+    calculateInvoiceAmounts,
+    findInvoiceProblem,
+    type InvoiceLine,
+} from '@gredice/js/invoices';
+import {
     createInvoice,
     getAccount,
     getAccountUsers,
@@ -11,7 +16,9 @@ import {
     type SelectShoppingCartItem,
 } from '@gredice/storage';
 import type { EntityStandardized } from '../../../../lib/@types/EntityStandardized';
-import { auth } from '../../../../lib/auth/auth';
+import { adminRefusal } from '../../../../lib/auth/adminRefusal';
+import { cartUnitPrice } from '../../shopping-carts/cartPrice';
+import { offerErrorDetails } from '../shared/offerErrorDetails';
 
 interface InvoiceCreationData {
     accountId: string;
@@ -27,23 +34,35 @@ interface InvoiceCreationData {
     billToCountry: string;
     notes: string;
     terms: string;
-    subtotal: string;
-    taxAmount: string;
-    totalAmount: string;
+    vatEnabled: boolean;
     issueDate: Date;
     dueDate: Date;
-    items: Array<{
-        description: string;
-        quantity: string;
-        unitPrice: string;
-        totalPrice: string;
-    }>;
+    items: InvoiceLine[];
 }
 
 export async function createInvoiceAction(data: InvoiceCreationData) {
-    await auth(['admin']);
+    const refusal = await adminRefusal();
+    if (refusal) {
+        return { success: false, error: refusal };
+    }
+    // Older pages send totals instead. Without this the VAT would be lost.
+    if (typeof data.vatEnabled !== 'boolean') {
+        return {
+            success: false,
+            error: 'Stranica je zastarjela. Osvježi je i pokušaj ponovno.',
+        };
+    }
 
     try {
+        const problem = findInvoiceProblem(data.items, data.vatEnabled);
+        if (problem) {
+            return { success: false, error: problem };
+        }
+        const { lines, ...totals } = calculateInvoiceAmounts(
+            data.items,
+            data.vatEnabled,
+        );
+
         // Generate invoice number based on current year
         const year = new Date().getFullYear();
         const invoiceNumber = `PON-${year}-${Date.now().toString()}`;
@@ -55,9 +74,7 @@ export async function createInvoiceAction(data: InvoiceCreationData) {
             transactionId: data.transactionId
                 ? parseInt(data.transactionId, 10)
                 : null,
-            subtotal: data.subtotal,
-            taxAmount: data.taxAmount,
-            totalAmount: data.totalAmount,
+            ...totals,
             currency: data.currency,
             status: data.status,
             issueDate: data.issueDate,
@@ -74,11 +91,11 @@ export async function createInvoiceAction(data: InvoiceCreationData) {
         };
 
         // Prepare invoice items
-        const itemsData = data.items.map((item) => ({
-            description: item.description,
-            quantity: item.quantity, // Keep as string for decimal field
-            unitPrice: item.unitPrice, // Keep as string for decimal field
-            totalPrice: item.totalPrice, // Keep as string for decimal field
+        const itemsData = lines.map((line) => ({
+            description: line.description.trim(),
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            totalPrice: line.totalPrice,
         }));
 
         // Create invoice with items
@@ -86,19 +103,23 @@ export async function createInvoiceAction(data: InvoiceCreationData) {
 
         return { success: true, invoiceId };
     } catch (error) {
-        console.error('Error creating invoice:', error);
+        console.error('Offer creation failed', {
+            accountId: data.accountId,
+            transactionId: data.transactionId,
+            error: offerErrorDetails(error),
+        });
         return {
             success: false,
-            error:
-                error instanceof Error
-                    ? error.message
-                    : 'Unknown error occurred',
+            error: 'Došlo je do pogreške. Pokušaj ponovno.',
         };
     }
 }
 
 export async function getTransactionsAction() {
-    await auth(['admin']);
+    const refusal = await adminRefusal();
+    if (refusal) {
+        return { success: false, error: refusal };
+    }
 
     try {
         const transactions = await getAllTransactions();
@@ -118,7 +139,10 @@ export async function getTransactionsAction() {
 }
 
 export async function getShoppingCartsAction(accountId?: string) {
-    await auth(['admin']);
+    const refusal = await adminRefusal();
+    if (refusal) {
+        return { success: false, error: refusal };
+    }
 
     try {
         const allShoppingCarts = await getAllShoppingCarts({ status: null });
@@ -151,7 +175,16 @@ export async function getShoppingCartsAction(accountId?: string) {
                 new Date(a.createdAt).getTime(),
         );
 
-        return { success: true, shoppingCarts };
+        const items = await withNamesAndPrices(
+            shoppingCarts.flatMap((cart) => cart.items),
+        );
+        return {
+            success: true,
+            shoppingCarts: shoppingCarts.map((cart) => ({
+                ...cart,
+                items: items.filter((item) => item.cartId === cart.id),
+            })),
+        };
     } catch (error) {
         console.error('Error fetching shopping carts:', error);
         return { success: false, error: 'Failed to fetch shopping carts' };
@@ -159,7 +192,10 @@ export async function getShoppingCartsAction(accountId?: string) {
 }
 
 export async function getShoppingCartAction(accountId: string) {
-    await auth(['admin']);
+    const refusal = await adminRefusal();
+    if (refusal) {
+        return { success: false, error: refusal };
+    }
 
     try {
         const cart = await getOrCreateShoppingCart(accountId, 'new');
@@ -171,7 +207,10 @@ export async function getShoppingCartAction(accountId: string) {
 }
 
 export async function getAccountDetailsAction(accountId: string) {
-    await auth(['admin']);
+    const refusal = await adminRefusal();
+    if (refusal) {
+        return { success: false, error: refusal };
+    }
 
     try {
         const [account, accountUsers] = await Promise.all([
@@ -179,8 +218,9 @@ export async function getAccountDetailsAction(accountId: string) {
             getAccountUsers(accountId),
         ]);
 
+        // Every typed letter asks, so most of the answers are "no such account".
         if (!account) {
-            return { success: false, error: 'Account not found' };
+            return { success: true, account: null };
         }
 
         // Get first linked user for email
@@ -197,15 +237,15 @@ export async function getAccountDetailsAction(accountId: string) {
         };
     } catch (error) {
         console.error('Error fetching account details:', error);
-        return { success: false, error: 'Failed to fetch account details' };
+        return {
+            success: false,
+            error: 'Došlo je do pogreške. Pokušaj ponovno.',
+        };
     }
 }
 
-export async function getShoppingCartItemsWithEntityNamesAction(
-    shoppingCartItems: SelectShoppingCartItem[],
-) {
-    await auth(['admin']);
-
+/** The price is the one on the cart page, or `null` when it shows none. */
+async function withNamesAndPrices(shoppingCartItems: SelectShoppingCartItem[]) {
     // Get unique entity types
     const entityTypes = [
         ...new Set(shoppingCartItems.map((item) => item.entityTypeName)),
@@ -236,12 +276,7 @@ export async function getShoppingCartItemsWithEntityNamesAction(
                 entity?.information?.label ||
                 entity?.information?.name ||
                 `${item.entityTypeName} ${item.entityId}`,
-            price:
-                entity?.prices?.perPlant ||
-                entity?.information?.plant?.prices?.perPlant ||
-                entity?.prices?.perOperation ||
-                entity?.information?.plant?.prices?.perOperation ||
-                0,
+            unitPrice: cartUnitPrice(entity, item.currency) || null,
         };
     });
 

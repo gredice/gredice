@@ -12,6 +12,7 @@ import {
     horseAppearanceVariants,
 } from '@gredice/js/entityAppearanceVariants';
 import { fallenLog } from '@gredice/js/fallenLog';
+import { fireworkBoxNames } from '@gredice/js/fireworkBoxes';
 import { gardenBrazier } from '@gredice/js/gardenBrazier';
 import { gardenScarecrow } from '@gredice/js/gardenScarecrow';
 import { gardenTeaTable } from '@gredice/js/gardenTeaTable';
@@ -103,6 +104,7 @@ import {
     usePendingHudPlacementActive,
     usePendingHudPlacementSupported,
 } from './pendingHudPlacement';
+import { getReleasedItemNames } from './releasedItemNames';
 import { useBeginPendingHudPlacement } from './useBeginPendingHudPlacement';
 import {
     type HudDragOptions,
@@ -573,6 +575,7 @@ const defaultHudEntityNames = new Set([
     ...collectEntityNames(items),
     ...harvestPumpkinNames,
     ...winterCollectionNames,
+    ...fireworkBoxNames,
 ]);
 
 function getSandboxExtraItemsByPicker(
@@ -813,6 +816,34 @@ function getHudItems({
             getCollectionEntityItem(name, blockData),
         ),
     }));
+    // Fireworks lead the winter group for the New Year. The rest of the year
+    // they are a group among the decorations.
+    const releasedNames = getReleasedItemNames({ blockData, isSandbox });
+    const releasedFireworks = fireworkBoxNames.filter((name) =>
+        releasedNames.has(name),
+    );
+    const fireworkPickers: HudItemPicker[] =
+        releasedFireworks.length > 0
+            ? [
+                  {
+                      type: 'picker',
+                      label: 'Vatromet',
+                      imageSrc: getBlockImageUrl(releasedFireworks[0]),
+                      items: releasedFireworks.map((name) =>
+                          getCollectionEntityItem(name, blockData),
+                      ),
+                  },
+              ]
+            : [];
+    if (winterTray) winterPickers.unshift(...fireworkPickers);
+    const yearRoundItems =
+        winterTray || fireworkPickers.length === 0
+            ? items
+            : items.map<HudItem>((item) =>
+                  item.type === 'picker' && item.label === 'Dekoracija'
+                      ? { ...item, items: [...item.items, ...fireworkPickers] }
+                      : item,
+              );
     // A phone has room for one season in its tray. The other one is a group
     // among the decorations, beside the summer.
     const [traySeason, otherSeason] = [
@@ -832,7 +863,7 @@ function getHudItems({
                 ? Number(b.label === 'Zima') - Number(a.label === 'Zima')
                 : 0,
         );
-    const seasonalItems = items.flatMap<HudItem>((item) =>
+    const seasonalItems = yearRoundItems.flatMap<HudItem>((item) =>
         item.type === 'picker' && item.label === 'Dekoracija' && traySeason
             ? [
                   otherSeason

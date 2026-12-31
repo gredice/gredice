@@ -36,7 +36,7 @@ jobs:
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/check-ui-primitives.test.mjs
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/blob-test-fixtures.test.mjs
       - run: node --test scripts/vercel-ignore-build.test.mjs scripts/vercel-routing.test.mjs
-      - run: node --test scripts/run-heavy-check.test.mjs scripts/node-version.test.mjs
+      - run: node --test scripts/run-heavy-check.test.mjs scripts/node-version.test.mjs scripts/playwright-ct-vite.test.mjs
       - run: node --test scripts/operation-cover-assets.test.ts
       - run: bash scripts/ci-isolated-tests.sh node scripts/ci-network-isolation-check.mjs
       - run: node scripts/check-ui-primitives.mjs
@@ -81,6 +81,7 @@ jobs:
               - apps/garden/package.json
               - packages/game/**
             app_www:
+              - scripts/playwright-ct-vite.mjs
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
@@ -111,6 +112,7 @@ jobs:
               - packages/storage/**
               - packages/ui/**
             app_garden:
+              - scripts/playwright-ct-vite.mjs
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
@@ -136,6 +138,7 @@ jobs:
               - scripts/validate-android-store-listing.mjs
               - scripts/validate-garden-twa-contract.mjs
             app_farm:
+              - scripts/playwright-ct-vite.mjs
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -152,6 +155,7 @@ jobs:
               - packages/storage/**
               - packages/ui/**
             app_delivery:
+              - scripts/playwright-ct-vite.mjs
               - scripts/blob-test-fixtures.mjs
               - scripts/ci-blob-network-guard.mjs
               - scripts/ci-isolated-tests.sh
@@ -181,6 +185,7 @@ jobs:
               - scripts/delivery-android*.ts
               - scripts/*delivery-android*.sh
             app_app:
+              - scripts/playwright-ct-vite.mjs
               - scripts/block-image-version.ts
               - scripts/operation-cover-assets.ts
               - scripts/blob-test-fixtures.mjs
@@ -262,6 +267,7 @@ jobs:
               - packages/client/**
               - packages/game/**
               - packages/js/**
+              - packages/notifications/**
               - packages/stripe/**
               - packages/ui/**
             plugin_package:
@@ -396,10 +402,12 @@ jobs:
     with:
       name: "www"
       path: "apps/www"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
       testShardMatrix: >-
         [
           {"name":"a11y","args":"tests/a11y.spec.ts"},
-          {"name":"rest","args":"tests/landing.spec.ts tests/search.spec.ts tests/search-interactive.spec.tsx tests/titlesPresent.spec.ts tests/cms-markdown.spec.tsx tests/blob-network-guard.spec.ts tests/inline-login-dialog.spec.tsx tests/regional-calendar.spec.ts tests/public-html.spec.ts tests/public-api.spec.ts"}
+          {"name":"rest","args":"tests/landing.spec.ts tests/search.spec.ts tests/search-interactive.spec.tsx tests/titlesPresent.spec.ts tests/cms-markdown.spec.tsx tests/blob-network-guard.spec.ts tests/inline-login-dialog.spec.tsx tests/regional-calendar.spec.ts tests/public-html.spec.ts tests/public-api.spec.ts tests/newsletter-sign-up.spec.tsx"}
         ]
       testShardPrepareScript: "test:prepare:routes"
 
@@ -411,6 +419,9 @@ jobs:
     with:
       name: "news"
       path: "apps/news"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      testShardRunScript: "test:ci"
 
   ci_storybook:
     name: "CI - storybook"
@@ -441,6 +452,8 @@ jobs:
     with:
       name: "garden"
       path: "apps/garden"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
       testShardMatrix: ${{ needs.changes.outputs.garden_matrix }}
       extraUnitScript: ${{ needs.changes.outputs.garden_profile == 'true' && 'test:profile:tooling' || '' }}
 
@@ -462,6 +475,13 @@ jobs:
     with:
       name: "farm"
       path: "apps/farm"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      testShardMatrix: >-
+        [
+          {"name":"units and routes","args":"--config=playwright.routes.config.ts"},
+          {"name":"components","componentOnly":true,"args":"--config=playwright.components.config.ts"}
+        ]
 
   ci_delivery:
     name: "CI - delivery"
@@ -471,6 +491,9 @@ jobs:
     with:
       name: "delivery"
       path: "apps/delivery"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      testShardRunScript: "test:ci"
 
   ci_delivery_android:
     name: "CI - delivery Android"
@@ -493,6 +516,13 @@ jobs:
       name: "app"
       path: "apps/app"
       nextBuildCache: true
+      testShardMatrix: >-
+        [
+          {"name":"units and routes","args":"--config=playwright.routes.config.ts"},
+          {"name":"components","componentOnly":true,"runScript":"test:component","args":"--reporter=list"}
+        ]
+      # PR caches are private to each merge ref. Seed a shared baseline on main.
+      buildOnly: ${{ github.event_name == 'push' }}
 
   ci_api:
     name: "CI - api"
@@ -502,6 +532,14 @@ jobs:
     with:
       name: "api"
       path: "apps/api"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
+      # Run all other test scripts once, alongside the first half of test:node.
+      testShardMatrix: >-
+        [
+          {"name":"routes and units 1/2","runScript":"test","nodeTestShard":"1/2"},
+          {"name":"units 2/2","unitScript":"test:node","nodeTestShard":"2/2"}
+        ]
 
   ci_api_consumer_types:
     name: "CI - API consumer types"
@@ -540,6 +578,8 @@ jobs:
     with:
       name: "status"
       path: "apps/status"
+      nextBuildCache: true
+      buildOnly: ${{ github.event_name == 'push' }}
 
   ci_desktop:
     name: "CI - desktop"
@@ -595,7 +635,7 @@ jobs:
         run: bash scripts/ci-isolated-tests.sh --database env -u POSTGRES_URL -u TEST_ENV -u VERCEL_ENV -u NEXT_PUBLIC_VERCEL_ENV pnpm run test --filter=@gredice/storage --cache=local:rw
 
   test_game_package:
-    name: "CI - test @gredice/game and @gredice/js"
+    name: "CI - test @gredice/game, @gredice/js and @gredice/notifications"
     timeout-minutes: 5
     runs-on: ubuntu-latest
     needs: changes
@@ -628,7 +668,7 @@ jobs:
             ${{ runner.os }}-pnpm-store-
 
       - name: 📦️ Install dependencies
-        run: pnpm install --frozen-lockfile --filter @gredice/game... --filter @gredice/js... --filter .
+        run: pnpm install --frozen-lockfile --filter @gredice/game... --filter @gredice/js... --filter @gredice/notifications... --filter .
 
       - name: 📦 Prepare offline package manager
         run: |
@@ -636,7 +676,7 @@ jobs:
           COREPACK_HOME="$RUNNER_TEMP/gredice-corepack" pnpm exec corepack pnpm --version
 
       - name: ⚒️ Test packages
-        run: bash scripts/ci-isolated-tests.sh pnpm run test --filter=@gredice/game --filter=@gredice/js --cache=local:rw
+        run: bash scripts/ci-isolated-tests.sh pnpm run test --filter=@gredice/game --filter=@gredice/js --filter=@gredice/notifications --cache=local:rw
 
   test_email_package:
     name: "CI - test @gredice/email"

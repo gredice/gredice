@@ -112,7 +112,8 @@ export const columnsPlugin = realmPlugin({
             visitNode({ mdastNode, lexicalParent, actions }) {
                 if (
                     mdastNode.type !== 'blockquote' ||
-                    !$isRootNode(lexicalParent)
+                    !('append' in lexicalParent) ||
+                    lexicalParent.getType() !== 'root'
                 )
                     return actions.nextVisitor();
                 const columns = readColumns(mdastNode);

@@ -1,5 +1,6 @@
 import {
     getImageObservablePlantStatusTargets,
+    type NotSproutedPlanting,
     plantFieldStatusLabel,
 } from '@gredice/js/plants';
 import type { RaisedBedPlantingWithFields } from '@gredice/storage';
@@ -67,6 +68,16 @@ export function getSelectedPlantingStatusControl(
             planting.lifecycleStatusChanges.at(-1)?.occurredAt ??
             planting.lifecycleStartedAt
         ).toISOString(),
+        // The server reads the same sowing date for the refund.
+        notSprouted: {
+            sowedAt: planting.lifecycleStatusChanges.find(
+                (change) =>
+                    change.status === 'pendingVerification' ||
+                    change.status === 'sowed',
+            )?.occurredAt,
+            statusChanges: planting.lifecycleStatusChanges,
+            purchase: task.purchase,
+        } satisfies NotSproutedPlanting,
     };
 }
 
