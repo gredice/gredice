@@ -530,6 +530,14 @@ function signalsDeliveryLifecycleReconciliation(type: string) {
     );
 }
 
+/**
+ * The time of an event that does not bring its own. The column default is the
+ * time its transaction began. A writer that then waits for a lock would be
+ * dated before the events saved while it waited, and readers sort by time first.
+ * `insertedEventTypes` in `publicWriteFence.ts` has to know this expression.
+ */
+const writtenAt = sql`statement_timestamp()`;
+
 export async function createEvent(
     input: Event,
     database?: DatabaseClient,
@@ -553,7 +561,7 @@ export async function createEvent(
                 version,
                 aggregateId,
                 data,
-                ...(createdAt && { createdAt }),
+                createdAt: createdAt ?? writtenAt,
             })
             .returning(),
     );
@@ -611,7 +619,7 @@ export async function createEvents(
                         version,
                         aggregateId,
                         data,
-                        ...(createdAt && { createdAt }),
+                        createdAt: createdAt ?? writtenAt,
                     }),
                 ),
             )

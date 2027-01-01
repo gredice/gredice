@@ -1225,6 +1225,60 @@ test('no delivery step replaces a cancellation, also at the same moment', async 
     }
 });
 
+test('a cancellation that gets the lock after a delivery step stays cancelled', {
+    // Both transactions must be open at once, so the single connection of the
+    // embedded database cannot run this.
+    skip: process.env.GREDICE_TEST_DB_PROVIDER === 'pglite',
+}, async (t) => {
+    const { requestId } = await createDeliveryRequestWithTraceFixture();
+    const request = await getDeliveryRequest(requestId);
+    const slotId = request?.slot?.id ?? null;
+    const steps = {
+        confirm: () => confirmDeliveryRequest(requestId),
+        prepare: () => prepareDeliveryRequest(requestId),
+        ready: () => readyDeliveryRequest(requestId),
+        advance: () =>
+            advanceDeliveryRequestFromState({
+                id: requestId,
+                state: DeliveryRequestStates.CONFIRMED,
+                slotId,
+            }),
+    };
+    const db = storage();
+    const transaction = db.transaction.bind(db);
+
+    for (const [name, step] of Object.entries(steps)) {
+        const begun = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        // Hold the cancellation between its `begin` and its request for the lock.
+        t.mock.method(
+            db,
+            'transaction',
+            (...[callback, config]: Parameters<typeof transaction>) =>
+                transaction(async (tx) => {
+                    begun.resolve();
+                    await resume.promise;
+                    return callback(tx);
+                }, config),
+            { times: 1 },
+        );
+        const cancellation = cancelDeliveryRequest(
+            requestId,
+            'user',
+            'Predomislio sam se',
+        );
+        await Promise.race([begun.promise, cancellation]);
+        assert.equal(await step().finally(resume.resolve), true, name);
+        assert.equal(await cancellation, true, name);
+        assert.equal(
+            (await getDeliveryRequest(requestId))?.state,
+            DeliveryRequestStates.CANCELLED,
+            name,
+        );
+        assert.equal(await uncancelDeliveryRequest(requestId), true, name);
+    }
+});
+
 test('account cancellation cannot mutate another account request', async () => {
     const fixture = await createDeliveryRequestWithTraceFixture();
     const foreignAccountId = await createTestAccount();

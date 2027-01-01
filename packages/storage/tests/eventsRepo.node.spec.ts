@@ -7,6 +7,7 @@ import {
     createAutomationRun,
     createDeliveryLifecycleNotificationDecisionOnce,
     createEvent,
+    createEvents,
     getAiAnalysisEvents,
     getAiAnalysisTotals,
     getAllEvents,
@@ -18,6 +19,7 @@ import {
     knownEvents,
     knownEventTypes,
     recordAutomationRunStep,
+    storage,
 } from '@gredice/storage';
 import { createTestDb } from './testDb';
 
@@ -52,6 +54,38 @@ test('createEvent and getEvents basic usage', async () => {
         events.some(
             (e) => e.type === event.type && e.aggregateId === aggregateId,
         ),
+    );
+});
+
+test('events sort in the order they were written, whichever transaction began first', {
+    // Two transactions are open at once. The embedded database has one connection.
+    skip: process.env.GREDICE_TEST_DB_PROVIDER === 'pglite',
+}, async () => {
+    createTestDb();
+    const aggregateId = `write-order-${randomUUID()}`;
+    const event = knownEvents.accounts.sunflowersEarnedV1(aggregateId, {
+        amount: 1,
+        reason: 'test',
+    });
+    const ownTime = new Date('2026-01-01T12:00:00.000Z');
+
+    const written = await storage().transaction(async (early) => {
+        const first = await storage().transaction((late) =>
+            createEvent(event, late),
+        );
+        const second = await createEvent(event, early);
+        const [third, dated, fourth] = await createEvents(
+            [event, { ...event, createdAt: ownTime }, event],
+            early,
+        );
+        assert.deepEqual(dated?.createdAt, ownTime);
+        return [dated, first, second, third, fourth];
+    });
+
+    const saved = await getEvents(event.type, [aggregateId]);
+    assert.deepEqual(
+        saved.map(({ id }) => id),
+        written.map((row) => row?.id),
     );
 });
 

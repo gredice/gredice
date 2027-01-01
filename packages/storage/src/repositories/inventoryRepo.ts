@@ -337,7 +337,7 @@ async function getInventoryProjection(
 
     const adventStock = new Map<string, { total: number; eligible: number }>();
     // A transaction can begin before the grant and wait for its account lock.
-    // PostgreSQL's default event timestamp is the begin time, so project causal
+    // Events saved until January 2027 carry the begin time, so project causal
     // order from insert IDs instead of timestamps.
     for (const { entityId, delta, source } of adventStockEvents.sort(
         (a, b) => a.id - b.id,

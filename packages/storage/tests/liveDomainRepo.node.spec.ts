@@ -8,6 +8,11 @@ import { eq, inArray } from 'drizzle-orm';
 import { mutationEffects } from '../src/cache/publicWriteFence';
 import { getNextDueWorkAt } from '../src/repositories/dueWorkRepo';
 import {
+    createEvent,
+    createEvents,
+    knownEvents,
+} from '../src/repositories/events';
+import {
     acknowledgeLiveDomain,
     prepareLiveDomain,
 } from '../src/repositories/liveDomainRepo';
@@ -31,6 +36,28 @@ test('bulk and correction hints include statements outside the garden cache', ()
         'delete from "events"',
     ])
         assert.equal(mutationEffects(stmt).signalDomain, true);
+});
+
+test('an event with the time of its write touches no unrelated cache or hint', async (t) => {
+    const queries = t.mock.method(storage()._.session, 'prepareQuery');
+    const event = knownEvents.delivery.requestCancelledV1('private', {
+        actorType: 'user',
+        cancelReason: 'test',
+    });
+    await createEvent(event);
+    await createEvents([event, event]);
+    const inserts = queries.mock.calls
+        .map((call) => call.arguments)
+        .filter(([query]) => query.sql.startsWith('insert into "events"'));
+    assert.deepEqual(
+        inserts.map(([query, , , , , metadata]) =>
+            mutationEffects(query.sql, metadata, query.params),
+        ),
+        [
+            { tables: [], signalDomain: false },
+            { tables: [], signalDomain: false },
+        ],
+    );
 });
 
 test('outbox follows rollback, bulk imports, corrections, future releases, late commits and exact ACKs', async () => {
