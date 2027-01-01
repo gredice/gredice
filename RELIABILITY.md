@@ -31,6 +31,10 @@ Use this guide for database, storage, background jobs, payments, notifications, 
   explicit zero. Never apply placement defaults when reading stored blocks.
 - Log enough context to diagnose failures without logging secrets or unnecessary personal data.
 - Keep partial failure behavior explicit: skipped, retryable, failed, or completed.
+- Readers replay events by time, then ID. Write them with `createEvent` or
+  `createEvents`, which date an event when it is saved. Writers that take turns
+  on a lock then keep that order. A direct insert into `events` is dated when
+  its transaction began, which can be before the wait for the lock.
 
 Seasonal sowing waterings commit a `raisedBed.seasonalSowingOffer.granted` event
 with their operations in one transaction under the raised-bed advisory lock.

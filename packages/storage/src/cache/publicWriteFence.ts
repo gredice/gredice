@@ -22,7 +22,8 @@ type WriteFence = ReturnType<typeof publicWriteFence>;
 function insertedEventTypes(statement: string, params: unknown[]) {
     const insert =
         /^\s*insert\s+into\s+(?:"?public"?\.)?"?events"?\s*\(([^)]+)\)\s+values\s+((?:\(\s*(?:default|\$\d+)(?:\s*,\s*(?:default|\$\d+))*\s*\)\s*,?\s*)+)(?:returning\s+[^;]+)?;?\s*$/i.exec(
-            statement,
+            // The time `createEvent` lets the database set.
+            statement.replaceAll('statement_timestamp()', 'default'),
         );
     if (!insert) return null;
     const typeIndex = insert[1]

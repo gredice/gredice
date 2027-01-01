@@ -193,6 +193,8 @@ touches the transactional `events` table.
 Migration `0101_live_domain_outbox` records a marker in the business transaction
 for inserts, deletes and changes to type, ID or creation time touching the 50
 domain types. It seeds the initial projection and schedules future timestamps.
+An event from `createEvent` is dated after its transaction began, so it adds a
+second marker for that time. One run normally picks up both.
 The trigger covers old deployments, direct bulk writes and account cleanup. No
 event data or business identifiers enter the queue. Change the SQL allowlist
 and shared catalog together. PostgreSQL owns business history.
