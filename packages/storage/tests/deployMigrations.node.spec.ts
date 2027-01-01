@@ -86,7 +86,7 @@ function fixture(t: TestContext) {
     return { dir, root: repo, git, env, advance };
 }
 
-test('the production command keeps Drizzle and both mandatory readbacks fail-fast and ordered', () => {
+test('the production command keeps index builds, Drizzle and both mandatory readbacks fail-fast and ordered', () => {
     const { scripts } = JSON.parse(
         readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
     );
@@ -95,6 +95,7 @@ test('the production command keeps Drizzle and both mandatory readbacks fail-fas
         'tsx --conditions=react-server ./scripts/deployMigrations.ts',
     );
     assert.deepEqual(scripts['migrate:verify'].split(' && '), [
+        'pnpm run migrate:indexes',
         'tsx --conditions=react-server ./src/migrate.ts',
         'pnpm run stripe-payment-claim:migration-readback',
         'pnpm run garden-packs:migration-readback',

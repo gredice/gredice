@@ -4,16 +4,56 @@
 `pnpm --filter @gredice/storage migrate:deploy` after the API build succeeds
 and before activation. A full run executes `migrate:verify` in order.
 
-1. Drizzle applies pending migrations from `src/migrations`.
-2. The [Stripe 0078 readback](stripe-checkout-processing-claims.md) verifies
+1. [Index builds](#index-builds) prepare pending migrations.
+2. Drizzle applies pending migrations from `src/migrations`.
+3. The [Stripe 0078 readback](stripe-checkout-processing-claims.md) verifies
    the journal and claim schema.
-3. The [garden-pack 0094 readback](garden-packs.md) verifies the journal,
+4. The [garden-pack 0094 readback](garden-packs.md) verifies the journal,
    readiness, functions, triggers and indexes.
 
 A failure stops the sequence and fails the build. The isolated preview
 [host checks](../apps/api/scripts/migratePreviewDatabase.mjs) still run before
 any opted-in preview migration. Preview and manual invocations always run
 the complete sequence and cannot seed production evidence.
+
+## Index builds
+
+Drizzle applies all pending migrations in one transaction. An index that is
+created or dropped there blocks requests to its table until the transaction
+ends, and several tables can deadlock with live requests. For a table in use,
+write the migration like
+[0104](../packages/storage/src/migrations/0104_cursor_pagination_indexes.sql).
+It puts each `CREATE INDEX` between `$index$` marks and only runs it if the
+index is missing.
+
+Before Drizzle starts, the [build step](../packages/storage/scripts/migrationIndexes.ts)
+reads the marked indexes of all pending migrations. It creates each one with
+`CREATE INDEX CONCURRENTLY`, and then drops what those migrations drop with
+`DROP INDEX IF EXISTS "name"`. Requests continue meanwhile, and the migration
+finds the work done.
+
+When you write such a migration:
+
+- Give a changed index a new name. Under its old name, the step would take the
+  existing index for the new one and then drop it.
+- Use `DROP INDEX IF EXISTS` only if the replacement is marked and its columns
+  exist already. The step ignores a plain `DROP INDEX "name"`, which then runs
+  in the migration.
+- The migration itself builds an index whose table or column it adds. That
+  blocks the table. If the table is in use, add the index in the next
+  deployment. An empty database gets all its indexes from the migrations.
+
+When it runs:
+
+- A concurrent build needs its own session, so the step connects to Neon's
+  direct host instead of the pooler.
+- A failed or cancelled build leaves an index that PostgreSQL never reads. The
+  next attempt replaces it. Old indexes are only dropped once all new ones are
+  usable.
+- After three failed attempts the deployment fails before Drizzle starts. The
+  last log line before the error names the index. Redeploy to continue where it
+  stopped.
+- Overlapping deployments build one after the other.
 
 ## When a build can skip PostgreSQL
 
@@ -39,7 +79,7 @@ the following.
 Redis atomically advances a matching record to the new SHA without extending
 its 24-hour lifetime. Otherwise it replaces the previous record with an
 attempt identifier **before** migration. Only that attempt can record success
-after all three commands pass. Overlapping attempts run full checks and
+after all four commands pass. Overlapping attempts run full checks and
 disable reuse until an hour passes without another overlap. The marker
 coordinates evidence only. PostgreSQL retains its existing transaction and
 locking behavior.
