@@ -39,8 +39,8 @@ export function pendingIndexes(migrations: Migration[], applied: number) {
     };
 }
 
-// The table or column is as new as the index. Nobody uses it yet, so the
-// migration can build the index itself.
+// The table or column only comes with the migration, which then also builds the
+// index.
 function isMissingTarget(error: unknown) {
     return (
         error instanceof Error &&
@@ -92,29 +92,35 @@ export async function buildMigrationIndexes(
     }
 
     const names = builds.map(({ name }) => name);
-    const existing = await session.query<{ name: string; usable: boolean }>(
-        `select relname as name, indisvalid as usable
+    const existing = await session.query<{
+        name: string;
+        usable: boolean;
+        definition: string;
+    }>(
+        `select relname as name, indisvalid as usable,
+            pg_get_indexdef(indexrelid) as definition
         from pg_index join pg_class on pg_class.oid = indexrelid
         where relnamespace = 'public'::regnamespace and relname = any($1)`,
         [[...names, ...drops]],
     );
-    const usable = new Map(existing.rows.map((row) => [row.name, row.usable]));
+    const indexes = new Map(existing.rows.map((row) => [row.name, row]));
+    // The last line before a failure names the index that caused it.
     for (const { name, statement } of builds) {
-        if (usable.get(name)) {
-            console.info(`${name} exists.`);
+        const index = indexes.get(name);
+        if (index?.usable) {
+            console.info(`Already there: ${index.definition}`);
             continue;
         }
+        console.info(`Building ${name}.`);
         // An interrupted build leaves an index that PostgreSQL never reads.
-        if (usable.has(name)) {
-            await session.query(`drop index concurrently "${name}"`);
-        }
+        if (index) await session.query(`drop index concurrently "${name}"`);
         const start = Date.now();
         try {
             await session.query(statement);
-            console.info(`${name} built in ${Date.now() - start} ms.`);
+            console.info(`Built in ${Date.now() - start} ms.`);
         } catch (error) {
             if (!isMissingTarget(error)) throw error;
-            console.info(`${name} is left to the migration.`);
+            console.info('Left to the migration.');
         }
     }
 
@@ -127,11 +133,13 @@ export async function buildMigrationIndexes(
         [names],
     );
     for (const { table } of computed.rows) {
+        console.info(`Analyzing ${table}.`);
         await session.query(`analyze ${table}`);
     }
 
-    for (const name of drops.filter((name) => usable.has(name))) {
+    for (const name of drops.filter((name) => indexes.has(name))) {
+        console.info(`Dropping ${name}.`);
         await session.query(`drop index concurrently "${name}"`);
-        console.info(`${name} dropped.`);
     }
+    console.info('Indexes are ready for the migration.');
 }

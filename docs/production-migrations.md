@@ -28,17 +28,32 @@ index is missing.
 
 Before Drizzle starts, the [build step](../packages/storage/scripts/migrationIndexes.ts)
 reads the marked indexes of all pending migrations. It creates each one with
-`CREATE INDEX CONCURRENTLY`, and then drops the indexes that those migrations
-drop. Requests continue meanwhile, and the migration finds the work done.
+`CREATE INDEX CONCURRENTLY`, and then drops what those migrations drop with
+`DROP INDEX IF EXISTS "name"`. Requests continue meanwhile, and the migration
+finds the work done.
+
+When you write such a migration:
+
+- Give a changed index a new name. Under its old name, the step would take the
+  existing index for the new one and then drop it.
+- Use `DROP INDEX IF EXISTS` only if the replacement is marked and its columns
+  exist already. The step ignores a plain `DROP INDEX "name"`, which then runs
+  in the migration.
+- The migration itself builds an index whose table or column it adds. That
+  blocks the table. If the table is in use, add the index in the next
+  deployment. An empty database gets all its indexes from the migrations.
+
+When it runs:
 
 - A concurrent build needs its own session, so the step connects to Neon's
   direct host instead of the pooler.
 - A failed or cancelled build leaves an index that PostgreSQL never reads. The
-  next attempt replaces it. After three failed attempts the deployment fails
-  before Drizzle starts, and the old indexes are still there.
+  next attempt replaces it. Old indexes are only dropped once all new ones are
+  usable.
+- After three failed attempts the deployment fails before Drizzle starts. The
+  last log line before the error names the index. Redeploy to continue where it
+  stopped.
 - Overlapping deployments build one after the other.
-- If a table or column of an index is still missing, the migration builds that
-  index itself. An empty database gets all its indexes from the migrations.
 
 ## When a build can skip PostgreSQL
 

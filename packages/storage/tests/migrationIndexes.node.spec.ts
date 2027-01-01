@@ -58,6 +58,11 @@ test('every marked index in the migrations is found', () => {
             statement.startsWith(`CREATE INDEX CONCURRENTLY "${name}" ON "`),
         ),
     );
+    // A changed index needs a new name, or it is taken for the old one.
+    for (const migration of migrations) {
+        const own = pendingIndexes([migration], 0);
+        assert.ok(!own.builds.some(({ name }) => own.drops.includes(name)));
+    }
     const last = Math.max(...migrations.map((item) => item.folderMillis));
     assert.deepEqual(pendingIndexes(migrations, last), {
         builds: [],
@@ -76,17 +81,26 @@ test('a failed build keeps the old index, and the next run completes the work on
     ]);
 
     await session.exec('delete from items where amount = 0');
+    const query = t.mock.method(session, 'query');
+    const statements = () =>
+        query.mock.calls.map(({ arguments: [text] }) => text);
     await buildMigrationIndexes(session, [pending]);
+    assert.deepEqual(
+        statements().filter((text) => text.startsWith('drop')),
+        [
+            'drop index concurrently "items_share_idx"',
+            'drop index concurrently "items_old_idx"',
+        ],
+    );
     assert.deepEqual(await indexes(), ['items_amount_idx', 'items_share_idx']);
     const statistics = await session.query(
         `select from pg_stats where tablename = 'items_share_idx'`,
     );
     assert.equal(statistics.rows.length, 1);
 
-    const query = t.mock.method(session, 'query');
+    query.mock.resetCalls();
     await buildMigrationIndexes(session, [pending]);
-    const statements = query.mock.calls.map(({ arguments: [text] }) => text);
-    assert.ok(!statements.some((text) => /"items_(share|amount)/.test(text)));
+    assert.ok(!statements().some((text) => /"items_(share|amount)/.test(text)));
 });
 
 test('an applied migration and an empty database need no index work', async (t) => {
