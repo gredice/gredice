@@ -35,10 +35,12 @@ export const events = pgTable(
         index('events_e_type_idx').on(table.type),
         index('events_e_aggregate_id_idx').on(table.aggregateId),
         index('events_e_created_at_idx').on(table.createdAt),
+        // Drizzle declares descending columns as NULLS LAST. ORDER BY ... DESC means
+        // NULLS FIRST, and Postgres only uses the index for sorting if they match.
         index('events_aggregate_created_id_idx').on(
             table.aggregateId,
-            table.createdAt.desc(),
-            table.id.desc(),
+            table.createdAt.desc().nullsFirst(),
+            table.id.desc().nullsFirst(),
         ),
         index('events_photo_analysis_account_created_idx')
             .on(sql`(${table.data}->>'accountId')`, table.createdAt)

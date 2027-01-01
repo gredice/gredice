@@ -48,6 +48,8 @@ Growing database-backed histories use a range predicate over the same columns as
 their sort, including a unique tie breaker, and fetch one lookahead row. Cursor
 boundaries retain PostgreSQL microseconds where the database timestamp is in
 the ordering key. The supporting indexes are declared in `packages/storage`.
+Surveys, published CMS pages, directory entities and the tasks of one garden
+have no index of their own, because one saved at most 0.2 ms at realistic sizes.
 
 Some sorted sources are assembled from cached catalogues or reconstructed from
 events before a page can be cut. These use the same cursor contract over their
@@ -61,9 +63,7 @@ Local synthetic plan checks used a 51-row query (50 records plus lookahead).
 | --- | --- | --- |
 | Public gardens, about 12,000 eligible rows deep in a 200,000-row fixture | 1,030 shared buffers with `OFFSET` on the new index | 9 shared buffers on the same index with a seek |
 | Correlated latest operation event, 1,000 lookups in an 800,000-event fixture | 8.172 ms median and a per-aggregate sort | 3.941 ms median and an ordered index scan |
-| CMS page list in a 100,000–200,000-row fixture | 22,051 index rows visited | 51 index rows visited |
 | Delivery slots in a 100,000–200,000-row fixture | About 60,053 index rows visited | 51 index rows visited |
-| Admin survey definitions in a 240,000-row fixture | 120,000 sequential candidates and a sort | 51 rows from an index-only scan |
 
 These measurements cover local database plans. They exclude network and
 application hydration, and use synthetic data distributions. Apply generated
