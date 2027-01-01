@@ -15,6 +15,7 @@ Use this guide for database, storage, background jobs, payments, notifications, 
 
 - Edit schema under `packages/storage`.
 - Run `pnpm db-generate` after modifying schema.
+- Mark new indexes on tables in use for a [concurrent build](docs/production-migrations.md#index-builds). Otherwise the migration blocks requests.
 - Do not run `pnpm db-push`.
 - For shared PRs, leave new migration files out of version control unless explicitly requested.
 - Coordinate with maintainers before merging schema work so migrations can be ordered manually.

@@ -1,8 +1,8 @@
--- Create these indexes in production by hand with CREATE INDEX CONCURRENTLY
--- before this migration runs. It then finds them and takes no table locks.
--- CREATE INDEX IF NOT EXISTS locks the table even when the index exists, and
--- locks on many tables in one transaction deadlock with live requests.
--- Any other database builds the missing indexes here.
+-- A deployment builds the marked indexes concurrently before this migration
+-- runs, see docs/production-migrations.md. It then finds them and takes no
+-- table locks. CREATE INDEX IF NOT EXISTS locks the table even when the index
+-- exists, and locks on many tables in one transaction deadlock with live
+-- requests. Any other database builds the missing indexes here.
 SET LOCAL lock_timeout = '3s';
 --> statement-breakpoint
 DO $$
@@ -48,7 +48,7 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- The new indexes replace these. Drop them by hand too, for the same reason.
+-- The new indexes replace these. A deployment drops them beforehand, too.
 DROP INDEX IF EXISTS "users_au_account_id_idx";
 --> statement-breakpoint
 DROP INDEX IF EXISTS "automation_runs_created_at_idx";
