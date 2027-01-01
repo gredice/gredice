@@ -742,16 +742,14 @@ function getOperationEventStatusExpression() {
 }
 
 function getOperationStatusExpression() {
-    // Keep each lookup on the aggregate ID index before filtering by event type.
+    // events_aggregate_created_id_idx returns the newest event of a task first, so
+    // each lookup stops at the first status event. `is true` keeps Postgres off
+    // the event type index, which it could read in full for every task.
     return sql<OperationStatus>`coalesce((
         select ${getOperationEventStatusExpression()}
-        from (
-            select ${events.id}, ${events.type}, ${events.createdAt}, ${events.data}
-            from ${events}
-            where ${events.aggregateId} = CAST(${operations.id} as text)
-            offset 0
-        ) as ${events}
-        where ${inArray(events.type, operationTimelineStatusTypes)}
+        from ${events}
+        where ${events.aggregateId} = CAST(${operations.id} as text)
+          and (${inArray(events.type, operationTimelineStatusTypes)}) is true
         order by ${events.createdAt} desc, ${events.id} desc limit 1
     ), 'new')`;
 }
