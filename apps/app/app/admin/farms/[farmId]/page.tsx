@@ -21,12 +21,9 @@ import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navig
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { RelatedKnowledge } from '../../../../components/admin/RelatedKnowledge';
 import { auth } from '../../../../lib/auth/auth';
-import {
-    type ListSearchParams,
-    listHref,
-    listValue,
-} from '../../../../lib/utils/listQuery';
+import { listHref, listValue } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { parsePositiveIntegerRouteParam } from '../../../../src/routeParams';
 import { FarmSlackChannelForm } from './FarmSlackChannelForm';
 import { FarmSnowAccumulationForm } from './FarmSnowAccumulationForm';
 import { FarmUsersCard } from './FarmUsersCard';
@@ -36,12 +33,10 @@ export const dynamic = 'force-dynamic';
 export default async function FarmPage({
     params,
     searchParams,
-}: {
-    searchParams: Promise<ListSearchParams>;
-    params: Promise<{ farmId: number }>;
-}) {
+}: PageProps<'/admin/farms/[farmId]'>) {
     await auth(['admin']);
-    const { farmId } = await params;
+    const farmId = parsePositiveIntegerRouteParam((await params).farmId);
+    if (!farmId || farmId > 2147483647) notFound();
     const from = listValue((await searchParams).from);
 
     const farm = await getFarm(farmId);
