@@ -209,6 +209,8 @@ test('keeps location before completion and exposes no manual links', async ({
     page,
 }) => {
     await page.setViewportSize({ width: 320, height: 720 });
+    // The card adds the year to dates outside the current year.
+    await page.clock.setFixedTime(new Date(`${selectedDateKey}T08:00:00.000Z`));
     const component = await mount(
         <FarmScheduleOperationTaskCard
             completionAction={completionAction('Dovrši radnju')}
