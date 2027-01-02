@@ -1,0 +1,1 @@
+Prilagodili smo aplikaciju Androidu 16 i ažurirali način na koji se vrt otvara na mobitelu. U vrtu te čekaju novi izgled gredica i pregledniji izbornik za sadnju.

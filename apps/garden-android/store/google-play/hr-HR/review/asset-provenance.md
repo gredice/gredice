@@ -30,11 +30,11 @@ Screenshots 01 and 02 retain the original headings and phone frames. The screens
 
 ### Original Play listing assets
 
-The four original 1080×1920 images came from the live Croatian Google Play listing for `com.gredice.vrt.twa` on 2026-08-03 and were converted from RGBA PNG to opaque JPEG without changing their content. The checksums below still apply to screenshots 03 and 04.
+The four original 1080×1920 images came from the live Croatian Google Play listing for `com.gredice.vrt.twa` on 2026-08-03 and were converted from RGBA PNG to opaque JPEG without changing their content. Version 2.0.1 retires the old basket and benefits images (03 and 04). They show an earlier checkout and a free-delivery claim that does not reflect the [current delivery zones](https://www.gredice.com/dostava).
 
 - `01-build-your-garden-1080x1920.jpg`: `https://play-lh.googleusercontent.com/54OKn8HwsqXB528hd_QbykafegK4TijWI7EMKuhaeOWr4SBrqWcMjfXVvQD3_bGER346qTQ3JfjmLanIatqQ=s0`; SHA-256 `462581e5cc3ed7bf872e97e4b874900620fa4e877e7132262cc0c98156a0c94d`
 - `02-plant-and-care-1080x1920.jpg`: `https://play-lh.googleusercontent.com/9BqsaAfCoiSxJszm2gbzA-QLDMeyWwbwsjL2ntUlinxagZYyLPOIZO5Nj5IMy98A9_dO3hSOE44SGmtByOzorg=s0`; SHA-256 `ad1c8961cccc12216ce1d9f50d254c101cc1b26b60f95910f59ba88f2e70a579`
 - `03-basket-1080x1920.jpg`: `https://play-lh.googleusercontent.com/1LJWpO1zFvJuun1W6LAQkTPU2mjaLreaTr0XOfiYSCpM62nI5tkwUVwHpLRhocJWkhqOunWYDY2513Sg9XAcvVA=s0`; SHA-256 `72c4ba96386437fe0878d19275550e40f03db6b5dc902d21147b9b7cd2be09c5`
 - `04-benefits-1080x1920.jpg`: `https://play-lh.googleusercontent.com/QuLL6i0YHBmWAsQiHo75pC0aYDEdg9b5SaMbYN93GeQP46RW5iGlUU1fkWZlWhLq3OorPneQwCR7S_qwm-hd5fQ=s0`; SHA-256 `f9fe06da61daab3f531de5054a9706b01d2d2ebe75ce23c79407239b5b084ac4`
 
-Check all four screens against production before uploading the listing update.
+Use only the two refreshed Garden captures above for the 2.0.1 listing.

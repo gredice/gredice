@@ -1,14 +1,12 @@
-Gredice spajaju virtualni vrt sa stvarnim povrćem.
+Što želiš ubrati iz svoje gredice? U aplikaciji Moj vrt odaberi povrće i rasporedi ga po gredici. Naš tim u Bosiljevu posadit će odabrane biljke, a ti možeš pratiti kako rastu i naručiti berbu kad urod bude spreman.
 
-Složi vrt po svojoj mjeri, odaberi gredice i zasadi povrće koje želiš. U aplikaciji pratiš svoj vrt i brineš o biljkama, a kada je urod spreman preuzimaš stvarno povrće iz svojih gredica.
+Složi plan sadnje
+Odaberi što voliš jesti i koliko se želiš baviti vrtom. Uvodni vodič predložit će ti nekoliko rasporeda. Zamijeni biljke, popuni slobodna polja i provjeri cijenu u košarici prije narudžbe.
 
-Što možeš napraviti:
-• urediti vlastiti virtualni vrt
-• odabrati i zasaditi povrće
-• pratiti razvoj biljaka i stanje vrta
-• obaviti radove ili ih prepustiti Gredicama
-• pregledati košaricu i dogovoriti preuzimanje uroda
+Prati svoj vrt
+Na fotografijama pogledaj kako napreduje tvoja gredica. U aplikaciji prati radove i odaberi koje želiš obaviti u virtualnom vrtu, a koje prepustiti timu Gredica.
 
-Nema pretplate ni oglasa. Plaćaš samo ono što odabereš za svoj vrt, a ista prijava i podaci dostupni su ti na webu i u Android aplikaciji.
+Naruči berbu
+Odaberi osobno preuzimanje u Zagrebu ili provjeri dostupnost i cijenu dostave za svoju adresu.
 
-Gredice su za ljude koji žele svoje povrće i iskustvo vrta, bez potrebe za vlastitim zemljištem, alatom i svakodnevnim odlaskom na lokaciju.
+S istim računom možeš nastaviti uređivati vrt na mobitelu i na webu.
