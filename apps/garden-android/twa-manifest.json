@@ -19,7 +19,7 @@
     "path": "./android.keystore",
     "alias": "android"
   },
-  "appVersionCode": 2,
+  "appVersionCode": 3,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://vrt.gredice.com/manifest.json",
@@ -47,6 +47,6 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "protocolHandlers": [],
-  "appVersion": "2.0.0",
+  "appVersion": "2.0.1",
   "launchHandlerClientMode": "navigate-existing"
 }
