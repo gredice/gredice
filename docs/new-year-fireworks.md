@@ -7,7 +7,7 @@ A one-minute fireworks show over the player's own garden, followed by a recap of
 | | |
 | --- | --- |
 | Opens | 31 December 2026 at 20:00, Zagreb time |
-| Closes | 3 January 2027 at 20:00, Zagreb time |
+| Closes | 7 January 2027 at 20:00, Zagreb time |
 | Who | Everyone signed in, guests with a temporary account included |
 | How often | One show per person. The recap can be opened again until the window closes |
 

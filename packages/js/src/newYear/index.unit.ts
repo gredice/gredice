@@ -14,14 +14,14 @@ function zagrebClock(value: string) {
     }).format(new Date(value));
 }
 
-test('opens at 20:00 in Zagreb on New Year’s Eve for three nights', () => {
+test('opens at 20:00 in Zagreb on New Year’s Eve for one week', () => {
     assert.equal(
         zagrebClock(newYearCelebration.startsAt),
         '31/12/2026, 20:00:00',
     );
     assert.equal(
         zagrebClock(newYearCelebration.endsAt),
-        '03/01/2027, 20:00:00',
+        '07/01/2027, 20:00:00',
     );
 });
 

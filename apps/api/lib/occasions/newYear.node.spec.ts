@@ -13,7 +13,7 @@ const userId = 'fixture-user';
 const attemptId = randomUUID();
 const beforeOpening = new Date('2026-12-31T18:59:59.999Z');
 const opening = new Date(newYearCelebration.startsAt);
-const lastMoment = new Date('2027-01-03T18:59:59.999Z');
+const lastMoment = new Date('2027-01-07T18:59:59.999Z');
 const closing = new Date(newYearCelebration.endsAt);
 const recap: NewYearRecap = {
     year: 2026,

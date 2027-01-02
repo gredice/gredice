@@ -407,7 +407,7 @@ export default async function GameProfilePage({
     const gardenAvatar = resolveGameProfileGardenAvatar(
         firstValue(params.avatar),
     );
-    // `newYear=1` offers the New Year fireworks outside their three nights, as
+    // `newYear=1` offers the New Year fireworks outside the event week, as
     // the flag does. `newYearAt=<seconds>` starts the show at that second of
     // it once the garden is ready: 0 is the flight down, 9 the countdown, 19
     // the first firework, 70.5 the big shell and 79 the end. Add

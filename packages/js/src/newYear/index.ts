@@ -1,15 +1,15 @@
 /**
  * The New Year fireworks and the recap of the year that ends with them.
  *
- * Opens at 20:00 in Zagreb on New Year's Eve and stays open for three nights,
- * until 20:00 on 3 January. Both ends are in winter time (UTC+1).
+ * Opens at 20:00 in Zagreb on New Year's Eve and stays open for one week,
+ * until 20:00 on 7 January. Both ends are in winter time (UTC+1).
  */
 export const newYearCelebration = {
     id: 'new-year-2027',
     recapYear: 2026,
     newYear: 2027,
     startsAt: '2026-12-31T19:00:00.000Z',
-    endsAt: '2027-01-03T19:00:00.000Z',
+    endsAt: '2027-01-07T19:00:00.000Z',
     timeZone: 'Europe/Zagreb',
 } as const;
 

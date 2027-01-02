@@ -49,7 +49,7 @@ async function routeNewYearApi(
             const now = deviceNow - clockAheadMs;
             const open =
                 now >= Date.parse('2026-12-31T19:00:00Z') &&
-                now < Date.parse('2027-01-03T19:00:00Z');
+                now < Date.parse('2027-01-07T19:00:00Z');
             answer = status?.() ?? {
                 json: {
                     open,
@@ -127,11 +127,11 @@ test('is offered in an open tab the moment the clock passes 20:00', async ({
     expect(requests).toEqual([statusRequest, statusRequest]);
 });
 
-test('leaves an open tab when the three nights are over', async ({
+test('leaves an open tab when the event week ends', async ({
     mount,
     page,
 }) => {
-    await page.clock.install({ time: new Date('2027-01-03T18:59:30.000Z') });
+    await page.clock.install({ time: new Date('2027-01-07T18:59:30.000Z') });
     await routeNewYearApi(page);
     await mount(<NewYearHudFixture />);
     const dialog = await openStartDialog(page);
@@ -156,17 +156,17 @@ test('is still there on a device whose clock is past the end too early', async (
     mount,
     page,
 }) => {
-    await page.clock.install({ time: new Date('2027-01-03T19:30:00.000Z') });
+    await page.clock.install({ time: new Date('2027-01-07T19:30:00.000Z') });
     await routeNewYearApi(page, { clockAheadMs: 60 * 60_000 });
     await mount(<NewYearHudFixture />);
     await expect(entry(page)).toBeVisible();
 });
 
-test('asks nothing once the three nights are long over', async ({
+test('asks nothing once the event week is long over', async ({
     mount,
     page,
 }) => {
-    await page.clock.install({ time: new Date('2027-01-05T19:00:00.000Z') });
+    await page.clock.install({ time: new Date('2027-01-09T19:00:00.000Z') });
     const { requests } = await routeNewYearApi(page);
     await mount(<NewYearHudFixture />);
     await page.clock.runFor(5_000);
@@ -475,8 +475,8 @@ test('opens the recap on every later visit once the show is used up', async ({
     mount,
     page,
 }) => {
-    // Almost at the end of the third night.
-    await page.clock.install({ time: new Date('2027-01-03T18:30:00.000Z') });
+    // Almost at the end of the event week.
+    await page.clock.install({ time: new Date('2027-01-07T18:30:00.000Z') });
     const { requests } = await routeNewYearApi(page, {
         startedAt: opened.toISOString(),
     });
