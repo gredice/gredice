@@ -15,7 +15,6 @@ import {
     isGroundFirework,
     resolveFireworkCue,
 } from './fireworkProgramme';
-import type { FireworkLook } from './fireworkQuads';
 import { createFireworkView, readFireworkView } from './fireworkView';
 
 const point = { x: 2, y: 0.6, z: -3 };
@@ -73,15 +72,12 @@ function prepare(cue: FireworkCue, { calm = false, density = 1 } = {}) {
         look(
             time: number,
             camera: Camera = createOverview(),
-            {
-                capacity,
-                look = 'glow',
-            }: { capacity?: number; look?: FireworkLook } = {},
+            { capacity }: { capacity?: number } = {},
         ) {
             const stars = createPen(capacity);
             const glows = createPen(32);
             const view = readFireworkView(camera, createFireworkView());
-            play.draw({ glows, look, stars, time, view });
+            play.draw({ glows, stars, time, view });
             const { colors, matrices } = stars.target;
             return {
                 colors: colors.slice(0, stars.count * 3),
@@ -277,7 +273,6 @@ describe('less motion around a picture', () => {
             const stars = createPen();
             play.draw({
                 glows: createPen(32),
-                look: 'glow',
                 stars,
                 time,
                 view,
@@ -302,21 +297,9 @@ describe('the drawing', () => {
         );
     });
 
-    it('drops the flash by day, where it would be fog', () => {
+    it('opens a burst with one flash', () => {
         const { look } = prepare({ at: 1, effect: 'peony' });
         assert.equal(look(1.1).glows, 1);
-        assert.equal(look(1.1, undefined, { look: 'paint' }).glows, 0);
-    });
-
-    it('keeps a light blue apart from the sky by day', () => {
-        const { look } = prepare({ at: 1, effect: 'shape:year' });
-        const day = look(3, undefined, { look: 'paint' }).colors;
-        const night = look(3).colors;
-        assert.ok(day.length > 100);
-        for (let star = 0; star < day.length; star += 3) {
-            assert.ok(day[star + 1] < day[star + 2] * 0.3);
-            assert.ok(night[star + 1] > night[star + 2] * 0.6);
-        }
     });
 
     it('draws nothing thinner than a pixel, which would flicker', () => {

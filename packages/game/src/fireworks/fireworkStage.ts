@@ -5,7 +5,7 @@ import {
     type FireworkPoint,
 } from './fireworkPlay';
 import type { FireworkProgramme } from './fireworkProgramme';
-import { createFireworkQuads, type FireworkLook } from './fireworkQuads';
+import { createFireworkQuads } from './fireworkQuads';
 import type { FireworkSoundPlayer } from './fireworkSound';
 import {
     canJoinFireworks,
@@ -138,7 +138,7 @@ export function createFireworkStage({
             fuses.set(run.id, play);
         }
         const time = run.waited % (fuseEverySeconds * fuse.cues.length);
-        play.draw({ glows, look: quads.getLook(), stars, time, view });
+        play.draw({ glows, stars, time, view });
     }
 
     return {
@@ -171,16 +171,7 @@ export function createFireworkStage({
             fuses.delete(id);
         },
         /** Moves everything on by one frame and draws it for this camera. */
-        update({
-            camera,
-            delta,
-            look,
-        }: {
-            camera: Camera;
-            delta: number;
-            /** What suits the garden now. A change waits for a dark sky. */
-            look: FireworkLook;
-        }) {
+        update({ camera, delta }: { camera: Camera; delta: number }) {
             if (runs.size === 0 && stars.count + glows.count === 0) return;
             const step = Math.min(longestStepSeconds, Math.max(0, delta));
             clock += step;
@@ -189,7 +180,6 @@ export function createFireworkStage({
             readFireworkView(camera, view);
             let playing = 0;
             for (const { play } of runs.values()) if (play) playing += 1;
-            if (playing === 0) quads.setLook(look);
             const ended: ActiveRun[] = [];
             // The first in line goes first, or a big one might never start.
             let queued = false;
@@ -219,7 +209,6 @@ export function createFireworkStage({
                 playSounds(run, play, soundShare / Math.sqrt(playing));
                 play.draw({
                     glows,
-                    look: quads.getLook(),
                     stars,
                     time: run.seconds,
                     view,

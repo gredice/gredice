@@ -20,7 +20,6 @@ import {
     resolveFireworkCue,
     showTilesPerTile,
 } from './fireworkProgramme';
-import type { FireworkLook } from './fireworkQuads';
 import {
     type FireworkView,
     getFireworkHeading,
@@ -56,11 +55,11 @@ const widestStar = 1.05;
 /** Dimmer than this, a star is not worth a quad. */
 const faintest = 0.03;
 /** Width beside the show's stars, which are made for a large dark sky. */
-const lookWidth: Record<FireworkLook, number> = { glow: 1.75, paint: 0.8 };
+const starWidth = 1.75;
 /** A picture has few stars, and each has to count. */
-const pictureWidth: Record<FireworkLook, number> = { glow: 1.7, paint: 1.4 };
+const pictureWidth = 1.7;
 /** Long trails lie side by side, and would close up into a disc. */
-const trailWidth: Record<FireworkLook, number> = { glow: 0.85, paint: 0.6 };
+const trailWidth = 0.85;
 /**
  * The show lights up a dark sky. Over a garden the same flash changed more of
  * the screen at once than lightning may, so here it is only a hint (see
@@ -75,13 +74,7 @@ const lostStar = 0.45;
 const steadyTrail = 1.5;
 
 /** Pulls a colour towards its own hue, and a pale one further. */
-const lookDepth: Record<FireworkLook, readonly [all: number, pale: number]> = {
-    glow: [0.8, 0.9],
-    paint: [1.25, 1.8],
-};
-
-/** Green beside the blue of a star that still stands out from a blue sky. */
-const skyGreen = 0.25;
+const colorDepth = { all: 0.8, pale: 0.9 };
 
 const yAxis = new Vector3(0, 1, 0);
 
@@ -261,11 +254,11 @@ function isLongTrail({ kind }: Pick<ResolvedFireworkCue, 'kind'>) {
 }
 
 /** A smaller firework has finer stars, but never as fine as its size. */
-function getStarWidth(cue: ResolvedFireworkCue, look: FireworkLook) {
+function getStarWidth(cue: ResolvedFireworkCue) {
     const { kind, scale } = cue;
-    const width = lookWidth[look] * Math.min(1.1, Math.sqrt(scale));
-    if (kind === 'shape') return width * pictureWidth[look];
-    return isLongTrail(cue) ? width * trailWidth[look] : width;
+    const width = starWidth * Math.min(1.1, Math.sqrt(scale));
+    if (kind === 'shape') return width * pictureWidth;
+    return isLongTrail(cue) ? width * trailWidth : width;
 }
 
 /**
@@ -277,7 +270,6 @@ function copyQuads({
     count,
     fade,
     flash = false,
-    look,
     offset,
     pen,
     pivotY,
@@ -295,7 +287,6 @@ function copyQuads({
     trailed: boolean;
     fade: number;
     flash?: boolean;
-    look: FireworkLook;
     offset: Vector3;
     pen: FireworkPen;
     pivotY: number;
@@ -306,7 +297,6 @@ function copyQuads({
     width: number;
 }) {
     const { colors: fromColors, matrices: from } = scratch;
-    const [deepAll, deepPale] = lookDepth[look];
     const { capacity, colors, matrices } = pen.target;
     // The rows of the turn, scaled: its columns are where the axes go.
     const xx = axisX.x * scale;
@@ -330,14 +320,10 @@ function copyQuads({
         let wide = 1;
         if (!flash) {
             const pale = Math.min(r, g, b) / brightness;
-            const depth = deepAll + pale * deepPale;
+            const depth = colorDepth.all + pale * colorDepth.pale;
             r = (r / brightness) ** depth;
             g = (g / brightness) ** depth;
             b = (b / brightness) ** depth;
-            if (look === 'paint' && b > g && g > skyGreen) {
-                r *= skyGreen / g;
-                g = skyGreen;
-            }
             const burning = Math.min(1, brightness * steady) ** 0.6;
             wide = width * burning;
             // Pieces of a trail only get thinner, or gaps would open in it
@@ -530,13 +516,11 @@ export function createFireworkPlay(options: PlayOptions) {
         /** Adds this second of the programme to the scene's quads. */
         draw({
             glows,
-            look,
             stars,
             time,
             view,
         }: {
             glows: FireworkPen;
-            look: FireworkLook;
             stars: FireworkPen;
             time: number;
             view: FireworkView;
@@ -559,7 +543,6 @@ export function createFireworkPlay(options: PlayOptions) {
                 );
                 const place = {
                     fade,
-                    look,
                     offset,
                     pivotY,
                     pivotZ,
@@ -568,17 +551,14 @@ export function createFireworkPlay(options: PlayOptions) {
                     steady: isLongTrail(cue) ? steadyTrail : 1,
                     trailed: rising || trailedKinds.has(cue.kind),
                     // A longer way makes a longer trail, not a thicker one.
-                    width: rising
-                        ? lookWidth[look] / stretch
-                        : getStarWidth(cue, look),
+                    width: rising ? starWidth / stretch : getStarWidth(cue),
                 };
                 copyQuads({
                     ...place,
                     count: field.writeStars(moment, basis, scratch),
                     pen: stars,
                 });
-                // By day a flash would only be fog.
-                if (rising || look === 'paint') continue;
+                if (rising) continue;
                 copyQuads({
                     ...place,
                     count: field.writeGlows(moment, basis, scratch),

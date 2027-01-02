@@ -16,8 +16,7 @@ import {
     useSceneRuntimeVisibility,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
-import { visualDayNightTimes } from '../../scene/visualDayNight';
-import { useGameState, useGameStateStore } from '../../useGameState';
+import { useGameStateStore } from '../../useGameState';
 import {
     type FireworkDebugRequest,
     getFireworkDebugProgramme,
@@ -31,13 +30,6 @@ export type FireworkBoxSceneProps = {
     quality: GameQualityProfile;
     reducedMotion?: boolean;
 };
-
-/**
- * The sky stays bright pink and lilac for a while after sunset, and a soft
- * glow is lost on it. Stars glow from late dusk to early dawn.
- */
-const glowFrom = 0.85;
-const glowUntil = visualDayNightTimes.dawnLightStart;
 
 /**
  * Draws and plays the boxes that are lit. Loaded with the first one, and
@@ -57,9 +49,6 @@ export function FireworkBoxScene({
     const prefersReducedMotion = usePrefersReducedMotion();
     const calm = reducedMotion ?? prefersReducedMotion;
     const [firing, setFiring] = useState(false);
-    const dark = useGameState(
-        ({ timeOfDay }) => timeOfDay > glowFrom || timeOfDay < glowUntil,
-    );
     const stageRef = useRef<FireworkStage>(null);
     // The same stage, for the debug fireworks to move to a new one.
     const [stage, setStage] = useState<FireworkStage | null>(null);
@@ -196,7 +185,7 @@ export function FireworkBoxScene({
         const delta =
             lastFrameRef.current === null ? 0 : now - lastFrameRef.current;
         lastFrameRef.current = now;
-        stage.update({ camera, delta, look: dark ? 'glow' : 'paint' });
+        stage.update({ camera, delta });
         if (firing && stage.isEmpty()) {
             lastFrameRef.current = null;
             setFiring(false);
