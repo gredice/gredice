@@ -7,7 +7,7 @@ export interface GameFeatureFlags {
     enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
     /**
-     * Shows the New Year fireworks outside their three nights as a rehearsal.
+     * Shows the New Year fireworks outside the event week as a rehearsal.
      * During them everybody has the show, with or without the flag.
      */
     enableNewYearFireworksFlag?: boolean;
