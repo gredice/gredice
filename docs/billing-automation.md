@@ -70,6 +70,22 @@ every year. The next number is the highest of that year plus one.
   as `<year>-<number>-deleted-<time>`.
 - Offers with a number in another form are skipped.
 
+## Times
+
+Messages to the tax office carry Croatian local time (`Europe/Zagreb`), whatever
+time zone the server runs in. `soapDateTime` in
+`packages/fiscalization/src/clients/helpers/soapDateTime.ts` writes it. The
+protective code (ZKI) is made from the same issue time.
+
+The tax office refuses a receipt whose issue time is later than its own clock
+(error 177). Wait a minute and use `Fiskaliziraj račun` again. If the error
+keeps coming back, check the clocks of the database and the server.
+
+The message has no field for a time zone. When the clocks go back in October,
+the hour from 2:00 to 3:00 comes twice, and the message cannot say which one it
+means. If a receipt from that hour is refused with error 177, send it again
+after 3:00.
+
 ## Happy Path
 
 1. Stripe checkout completes.

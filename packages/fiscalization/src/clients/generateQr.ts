@@ -1,4 +1,5 @@
 import { toDataURL } from 'qrcode';
+import { croatianTimeParts } from './helpers/croatianTime';
 
 export async function generateQr({
     date,
@@ -17,7 +18,8 @@ export async function generateQr({
       }) {
     // datv = GGGGMMDD_HHMM
     // izn = amount * 100 with no decimal point
-    const datev = `${date.getFullYear()}${(date.getMonth() + 1).toString().padStart(2, '0')}${date.getDate().toString().padStart(2, '0')}_${date.getHours().toString().padStart(2, '0')}${date.getMinutes().toString().padStart(2, '0')}`;
+    const { year, month, day, hour, minute } = croatianTimeParts(date);
+    const datev = `${year}${month}${day}_${hour}${minute}`;
     const izn = (amount * 100).toFixed(0);
     return await toDataURL(
         'zki' in rest

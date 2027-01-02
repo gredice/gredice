@@ -11,7 +11,7 @@
         "lint": "biome check --write",
         "lint:migrate": "biome migrate --write",
         "test": "node --import tsx --test ./tests/**/*.node.spec.ts",
-        "test:unit": "node --import tsx --test ./tests/createSoapRequest.node.spec.ts ./tests/signXml.node.spec.ts",
+        "test:unit": "TZ=UTC node --import tsx --test ./tests/createSoapRequest.node.spec.ts ./tests/croatianTime.node.spec.ts ./tests/signXml.node.spec.ts",
         "test:integration": "node --import tsx --test ./tests/echoRequest.node.spec.ts"
     },
     "devDependencies": {

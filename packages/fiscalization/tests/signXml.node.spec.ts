@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import forge from 'node-forge';
 import { Agent, MockAgent } from 'undici';
@@ -93,7 +93,11 @@ test('fiscalization XML signs and verifies with namespaced UTF-8 content', async
     );
 });
 
-test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total', async (t) => {
+const fiscalNamespace = 'http://www.apis-it.hr/fin/2012/types/f73';
+const jir = '00000000-0000-4000-8000-000000000001';
+
+/** Confirms every receipt in place of CIS and collects the sent messages. */
+function mockCis(t: TestContext) {
     const agent = new Agent();
     // Keep the mock's backing dispatcher callable after stubbing the prototype.
     agent.dispatch = agent.dispatch.bind(agent);
@@ -124,9 +128,7 @@ test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total',
             .persist();
     }
 
-    const fiscalNamespace = 'http://www.apis-it.hr/fin/2012/types/f73';
-    const jir = '00000000-0000-4000-8000-000000000001';
-    let signedXml: string | undefined;
+    const sent: string[] = [];
     transport
         .get('https://cistest.apis-it.hr:8449')
         .intercept({ method: 'POST', path: '/FiskalizacijaServiceTest' })
@@ -134,20 +136,21 @@ test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total',
             200,
             ({ body }) => {
                 assert.ok(typeof body === 'string');
-                signedXml = body;
+                sent.push(body);
                 return `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
     <soap:Body><tns:RacunOdgovor xmlns:tns="${fiscalNamespace}"><tns:Jir>${jir}</tns:Jir></tns:RacunOdgovor></soap:Body>
 </soap:Envelope>`;
             },
             { headers: { 'Content-Type': 'text/xml' } },
-        );
+        )
+        .persist();
 
-    const result = await receiptRequest(
-        {
-            date: new Date('2026-12-01T10:00:00Z'),
-            receiptNumber: '1',
-            totalAmount: 12.34,
-        },
+    return { sent, transport };
+}
+
+function sendReceipt(date: Date) {
+    return receiptRequest(
+        { date, receiptNumber: '1', totalAmount: 12.34 },
         {
             userSettings: {
                 pin: '00000000000',
@@ -160,9 +163,24 @@ test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total',
             posUser: { posPin: '00000000000' },
         },
     );
+}
+
+function restoreTimeZoneAfter(t: TestContext) {
+    const timeZone = process.env.TZ;
+    t.after(() => {
+        if (timeZone === undefined) delete process.env.TZ;
+        else process.env.TZ = timeZone;
+    });
+}
+
+test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total', async (t) => {
+    const { sent, transport } = mockCis(t);
+    const result = await sendReceipt(new Date('2026-12-01T10:00:00Z'));
     assert.ok(result.success);
     assert.equal(result.jir, jir);
     transport.assertNoPendingInterceptors();
+    assert.equal(sent.length, 1);
+    const [signedXml] = sent;
     assert.ok(signedXml);
 
     const doc = new DOMParser().parseFromString(signedXml, 'text/xml');
@@ -226,6 +244,49 @@ test('outgoing receipt uses RSA-SHA256 and SHA-256 and rejects a changed total',
         verifier.checkSignature(serializer.serializeToString(doc)),
         false,
     );
+});
+
+test('outgoing receipt holds Croatian time on any server', async (t) => {
+    restoreTimeZoneAfter(t);
+    const { sent } = mockCis(t);
+    // Issued at 0:30 on New Year's Day in Croatia and sent five seconds later
+    const issuedAt = new Date('2026-12-31T23:30:00Z');
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('2026-12-31T23:30:05Z'),
+    });
+
+    for (const serverTimeZone of ['UTC', 'Europe/Zagreb']) {
+        process.env.TZ = serverTimeZone;
+        const { zki } = await sendReceipt(issuedAt);
+
+        const message = new DOMParser().parseFromString(
+            sent.at(-1) ?? '',
+            'text/xml',
+        );
+        const textOf = (name: string) =>
+            message.getElementsByTagNameNS(fiscalNamespace, name).item(0)
+                ?.textContent;
+        assert.equal(textOf('DatVrijeme'), '01.01.2027T00:30:00');
+        assert.equal(textOf('DatumVrijeme'), '01.01.2027T00:30:05');
+        assert.equal(textOf('ZastKod'), zki);
+    }
+});
+
+test('protective code follows the Croatian issue time on any server', async (t) => {
+    restoreTimeZoneAfter(t);
+    mockCis(t);
+
+    for (const serverTimeZone of ['UTC', 'Europe/Zagreb']) {
+        process.env.TZ = serverTimeZone;
+
+        // When the clocks go back in Croatia, 2:30 comes twice and 3:30 once
+        const first = await sendReceipt(new Date('2026-10-25T00:30:00Z'));
+        const second = await sendReceipt(new Date('2026-10-25T01:30:00Z'));
+        const later = await sendReceipt(new Date('2026-10-25T02:30:00Z'));
+        assert.equal(first.zki, second.zki);
+        assert.notEqual(second.zki, later.zki);
+    }
 });
 
 test('XML transform chains preserve parsing and reject malformed octets', () => {
