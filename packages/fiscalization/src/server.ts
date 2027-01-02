@@ -8,6 +8,7 @@ import {
     type ReceiptForInvoiceData,
     updateReceiptFiscalization,
 } from '@gredice/storage';
+import { checkSigningCertificate } from './clients/checkSigningCertificate';
 import {
     type ReceiptRequestResult,
     receiptRequest,
@@ -243,5 +244,36 @@ export async function fiscalizeReceipt(
             message,
             deps,
         );
+    }
+}
+
+export async function diagnoseReceiptCertificate(
+    loadSettings = getFiscalizationUserSettings,
+) {
+    try {
+        const settings = await loadSettings();
+        if (!settings)
+            return { error: 'Nema aktivnih postavki fiskalizacije.' };
+        const environment = normalizeFiscalizationEnvironment(
+            settings.environment,
+        );
+        try {
+            const check = checkSigningCertificate({
+                cert: Buffer.from(settings.certBase64, 'base64').toString(
+                    'binary',
+                ),
+                password: settings.certPassword,
+            });
+            return { environment, check };
+        } catch {
+            return {
+                environment,
+                error: 'Nije moguće otvoriti certifikat i privatni ključ. Provjerite datoteku i lozinku.',
+            };
+        }
+    } catch {
+        return {
+            error: 'Nije moguće učitati postavke fiskalizacije. Provjerite vezu s bazom i ključ za dešifriranje.',
+        };
     }
 }
