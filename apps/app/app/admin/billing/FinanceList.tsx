@@ -21,6 +21,7 @@ import type { EntityStandardized } from '../../../lib/@types/EntityStandardized'
 import { type ListSearchParams, listHref } from '../../../lib/utils/listQuery';
 import { getTimeFilterRange } from '../../../lib/utils/timeFilters';
 import { KnownPages } from '../../../src/KnownPages';
+import { ReceiptCertificateCheck } from '../receipts/ReceiptCertificateCheck';
 import { cartUnitPrice } from '../shopping-carts/cartPrice';
 import { financeLists, financeQuery, financeStatus } from './financeQuery';
 
@@ -303,6 +304,7 @@ export async function FinanceList({
                 />
                 <Chip size="sm">Prikazano: {items.length}</Chip>
             </div>
+            {kind === 'receipts' && <ReceiptCertificateCheck />}
             <Card className="@container">
                 <CardOverflow>
                     {!items.length ? (

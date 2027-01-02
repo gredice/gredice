@@ -6,6 +6,7 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import forge from 'node-forge';
 import { Agent, MockAgent } from 'undici';
 import { SignedXml } from 'xml-crypto';
+import { checkSigningCertificate } from '../src/clients/checkSigningCertificate';
 import { receiptRequest } from '../src/clients/requests/receiptRequest';
 import { signXml } from '../src/clients/signXml';
 
@@ -328,4 +329,41 @@ test('XML transform chains preserve parsing and reject malformed octets', () => 
         () => verifier.checkSignature(signer.getSignedXml()),
         /not well-formed XML|ParseError|end tag name/,
     );
+});
+
+test('certificate check signs locally and returns only diagnostic metadata', () => {
+    const result = checkSigningCertificate(credentials, new Date('2027-01-01'));
+    assert.deepEqual(result, {
+        issuer: 'Žetva, & <Test> CA',
+        validFrom: certificate.validity.notBefore,
+        validTo: certificate.validity.notAfter,
+        withinValidityPeriod: true,
+        keyMatches: true,
+        signatureVerified: true,
+    });
+    for (const date of ['2025-01-01', '2037-01-01']) {
+        assert.equal(
+            checkSigningCertificate(credentials, new Date(date))
+                .withinValidityPeriod,
+            false,
+        );
+    }
+});
+
+test('certificate check rejects the wrong password and detects a mismatched key', () => {
+    assert.throws(() =>
+        checkSigningCertificate({ ...credentials, password: 'wrong' }),
+    );
+    const cert = forge.asn1
+        .toDer(
+            forge.pkcs12.toPkcs12Asn1(
+                issuerKeys.privateKey,
+                [certificate, issuer],
+                password,
+            ),
+        )
+        .getBytes();
+    const result = checkSigningCertificate({ cert, password });
+    assert.equal(result.keyMatches, false);
+    assert.equal(result.signatureVerified, false);
 });

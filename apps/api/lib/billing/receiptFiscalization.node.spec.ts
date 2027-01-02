@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    diagnoseReceiptCertificate,
     fiscalizeReceipt,
     issueReceiptForPaidInvoice,
 } from '@gredice/fiscalization/server';
@@ -272,4 +273,26 @@ test('fiscalizeReceipt returns existing confirmed receipt without calling CIS', 
 
     assert.equal(result.status, 'existing');
     assert.equal(requestCount, 0);
+});
+
+test('certificate diagnostics distinguish missing settings and redact failures', async () => {
+    const missing = await diagnoseReceiptCertificate(async () => null);
+    assert.deepEqual(missing, {
+        error: 'Nema aktivnih postavki fiskalizacije.',
+    });
+
+    const unavailable = await diagnoseReceiptCertificate(async () => {
+        throw new Error('private decryption details');
+    });
+    assert.deepEqual(unavailable, {
+        error: 'Nije moguće učitati postavke fiskalizacije. Provjerite vezu s bazom i ključ za dešifriranje.',
+    });
+
+    const invalid = await diagnoseReceiptCertificate(async () =>
+        userSettings(),
+    );
+    assert.deepEqual(invalid, {
+        environment: 'educ',
+        error: 'Nije moguće otvoriti certifikat i privatni ključ. Provjerite datoteku i lozinku.',
+    });
 });
