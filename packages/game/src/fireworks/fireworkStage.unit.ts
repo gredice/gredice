@@ -41,9 +41,9 @@ function setUp({ limit = 2 } = {}) {
                 ...run,
             });
         },
-        run(seconds: number, look: 'glow' | 'paint' = 'glow') {
+        run(seconds: number) {
             for (let left = seconds; left > 0; left -= frame) {
-                stage.update({ camera, delta: frame, look });
+                stage.update({ camera, delta: frame });
             }
         },
     };
@@ -99,7 +99,7 @@ describe('the fireworks stage', () => {
         const { light, run, stage } = setUp();
         light(1);
         run(0.5);
-        stage.update({ camera, delta: 90, look: 'glow' });
+        stage.update({ camera, delta: 90 });
         assert.ok((stage.readProgress().get(1) ?? 99) < 1.1);
     });
 

@@ -17,14 +17,6 @@ import {
 } from 'three';
 import type { FireworkQuadTarget } from '../newYear/fireworks/fireworkField';
 
-/**
- * How a star is drawn. The garden is bright at every hour, even its night
- * is a light violet, so added light alone washes out to white. Each star
- * covers what is behind it: at night with a soft glow around it, by day as
- * a clean spot of colour.
- */
-export type FireworkLook = 'glow' | 'paint';
-
 const textureSize = 64;
 /** In front of the falling snow and the cloud band, which is order 38. */
 const renderOrder = 39;
@@ -88,24 +80,19 @@ function smooth(from: number, to: number, value: number) {
     return share * share * (3 - 2 * share);
 }
 
-/** The light a star adds, and how much of the garden behind it hides. */
-const shades: Record<
-    FireworkLook,
-    (distance: number) => readonly [light: number, cover: number]
-> = {
-    glow: (distance) => {
-        const cover = 1 - smooth(0.2, 0.5, distance);
-        const skirt = 0.34 * (1 - distance * distance) ** 3;
-        return [Math.max(cover, skirt), cover];
-    },
-    paint: (distance) => {
-        const cover = 1 - smooth(0.8, 0.98, distance);
-        // A slightly darker edge holds gold against a pale sky.
-        return [cover * (1 - 0.2 * smooth(0.45, 0.8, distance)), cover];
-    },
-};
+/**
+ * The light a star adds, and how much of the garden behind it hides. The
+ * garden is bright at every hour, even its night is a light violet, so added
+ * light alone washes out to white. Each star covers what is behind it, with a
+ * soft glow around it, and looks the same by day and at night.
+ */
+function shadeStar(distance: number) {
+    const cover = 1 - smooth(0.2, 0.5, distance);
+    const skirt = 0.34 * (1 - distance * distance) ** 3;
+    return [Math.max(cover, skirt), cover] as const;
+}
 
-/** The flash of a fresh burst only adds light, and only at night. */
+/** The flash of a fresh burst only adds light. */
 function shadeFlash(distance: number) {
     return [0.6 * (1 - distance * distance) ** 3, 0] as const;
 }
@@ -168,27 +155,17 @@ export function createFireworkQuads(capacity: number) {
     const stars = createQuads('Fireworks:Stars', capacity);
     const glows = createQuads('Fireworks:Glows', glowCapacity);
     const flash = createDotTexture(shadeFlash);
-    const textures = {
-        glow: createDotTexture(shades.glow),
-        paint: createDotTexture(shades.paint),
-    };
+    const star = createDotTexture(shadeStar);
     const group = new Group();
     group.name = 'Fireworks';
     group.add(glows.mesh, stars.mesh);
-    let look: FireworkLook = 'glow';
     glows.material.map = flash;
-    stars.material.map = textures[look];
+    stars.material.map = star;
 
     return {
         group,
         glows,
         stars,
-        getLook: () => look,
-        setLook(next: FireworkLook) {
-            if (look === next) return;
-            look = next;
-            stars.material.map = textures[look];
-        },
         /** Puts the program, texture and buffers on the GPU, unseen. */
         warm() {
             const hidden = new Matrix4().makeScale(0, 0, 0);
@@ -202,8 +179,7 @@ export function createFireworkQuads(capacity: number) {
             stars.dispose();
             glows.dispose();
             flash.dispose();
-            textures.glow.dispose();
-            textures.paint.dispose();
+            star.dispose();
         },
     };
 }

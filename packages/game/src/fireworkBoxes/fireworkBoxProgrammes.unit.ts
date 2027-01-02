@@ -48,7 +48,7 @@ function getPeak(
     }
     let peak = 0;
     while (!stage.isEmpty()) {
-        stage.update({ camera, delta: 0.1, look: 'glow' });
+        stage.update({ camera, delta: 0.1 });
         peak = Math.max(peak, stage.getStarCount());
     }
     stage.dispose();
@@ -151,7 +151,7 @@ function lightQuickly(seed: number, pick?: FireworkBoxName) {
                 seed: id,
             });
         }
-        stage.update({ camera, delta: frame, look: 'glow' });
+        stage.update({ camera, delta: frame });
         for (const [run, seconds] of stage.readProgress()) {
             const box = lit.get(run);
             if (!box) continue;

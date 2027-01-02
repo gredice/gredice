@@ -72,17 +72,17 @@ scene: when it renders, how it pauses, and how it finds the sound.
   screen, so one very high burst makes all the others small.
 - Change the rhythm: one, a pair, a pause, then the big one.
 - Use the colours in `fireworkPalette.ts`. They read by day, on snow and at
-  night. White does not: by day it is lost in the clouds.
+  night. White does not: by day it is lost in the clouds. Cream and ice are
+  nearly as pale, so keep them for a second colour.
 
 ## What the scene does for you
 
 - **Zoom.** A show follows the zoom, larger from afar and smaller up close.
 - **Walking.** For someone on the ground the bursts open further back, low
   enough to see without looking up. Each stays where it opened.
-- **Day and night.** From late dusk to early dawn the stars glow. In between
-  they are drawn as clean, deep spots of colour without a flash. A blue as
-  light as the sky gets deeper. The time, weather and sky of the garden never
-  change.
+- **Day and night.** The stars glow in the same colours at every hour, and
+  each burst opens with the same small flash. The time, weather and sky of the
+  garden never change.
 - **Several at once.** High quality plays 4 shows, medium 3, a constrained
   device 2 and low 1. A show also waits until its bursts fit between those of
   the others (see "Comfort"). Those that wait keep their order and have a small
@@ -117,11 +117,12 @@ boxes were lit through the launch store, and each again as soon as it was out:
 | Four finale boxes at once, night | 40 | 18,259 px, 1.96% of the frame |
 | Six different boxes within 1.5 s, night | 1,934 | 16,999 px, 1.76% of the frame |
 | Five boxes with two finales, night | 554 | 16,831 px, 1.72% of the frame |
-| Four finale boxes at once, day | 117 | 8,396 px, 0.91% of the frame |
+| Four finale boxes at once, day (2 January 2027) | 92 | 23,897 px, 2.33% of the frame |
 | Four finale boxes at once, night, zoom 230 | 82 | 19,703 px, 2.27% of the frame |
 | Four finale boxes at once, night, 390 × 844 | 39 | 14,753 px |
 
-Up close the largest crown is a little over the 2% for lightning.
+By day, and up close at night, the largest crown is a little over the 2% for
+lightning. The day row was measured again when the stars began to glow by day.
 
 A second box lit within eight seconds of the first waits 0.6 seconds in the
 median case and 5.3 at most. Four finale boxes lit together start 7.7 seconds

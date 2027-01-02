@@ -1,7 +1,7 @@
 /**
  * Colours for new programmes. All of them hold against sunlit grass and
- * snow. Cream and ice are for a second colour at night: by day the scene
- * deepens them, so they read as straw and pale blue.
+ * snow. Cream and ice are for a second colour: by day they are pale beside
+ * the sky.
  */
 export const fireworkPalette = {
     red: '#ff2d20',
